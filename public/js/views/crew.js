@@ -4,12 +4,15 @@ import { ROLES, ROLE_ORDER, GAME } from '/shared/data.js';
 import {
   crewStatus, crewWage, hireCost, trainCost, bonusCost, xpForNext, crewDisplayName, rankTitle, crewPassive
 } from '/shared/formulas.js';
-import { formatMoney } from '/shared/format.js';
+import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, clock } from '../util.js';
 import { icon, medal, portrait, bar, pageHead, empty, confirmDialog, toast } from '../ui.js';
 import { serverNow, economyAt, store } from '../store.js';
 import { act, registerActions } from '../actions.js';
 import { statusChip, moodFor, nameHtml } from './common.js';
+
+/** XP counts in the narrow meter column: digits up to 9,999, then 12.3K / 781M style (no "$"). */
+const xpNum = (n) => (Math.abs(n) < 10_000 ? formatNumber(n) : formatMoney(n, { compactFrom: 10_000 }).replace('$', ''));
 
 function effectLine(role) {
   const r = ROLES[role];
@@ -17,7 +20,8 @@ function effectLine(role) {
 }
 
 function meter(label, value, { tone = '', max = 100, text = '' } = {}) {
-  return `<div class="meter"><span class="meter__label">${esc(label)}</span>${bar(value / max, { tone })}<b class="meter__val">${text || Math.round(value)}</b></div>`;
+  const val = text || String(Math.round(value));
+  return `<div class="meter"><span class="meter__label">${esc(label)}</span>${bar(value / max, { tone, label })}<b class="meter__val" title="${esc(val)}">${esc(val)}</b></div>`;
 }
 
 function memberCard(m, v, now) {
@@ -43,7 +47,7 @@ function memberCard(m, v, now) {
       <div class="member__meters">
         ${meter('Skill', m.skill, { tone: 'bone' })}
         ${meter('Loyalty', m.loyalty, { tone: loyTone })}
-        ${meter('XP', Math.min(m.xp, need), { max: need, text: `${Math.floor(m.xp)}/${need}`, tone: 'xp' })}
+        ${meter('XP', Math.min(m.xp, need), { max: need, text: `${xpNum(Math.floor(m.xp))}/${xpNum(need)}`, tone: 'xp' })}
       </div>
       <p class="member__perk">${perks.length ? perks.join('<span class="dot">·</span>') : esc(r.desc)}</p>
       <div class="member__wage">${icon('expense')}<span>Wage</span><b>${esc(formatMoney(crewWage(m)))}/h</b></div>
@@ -51,7 +55,7 @@ function memberCard(m, v, now) {
     <footer class="member__actions">
       <button class="btn btn--ghost btn--sm" type="button" data-act="train" data-id="${esc(m.id)}" data-cost="${tc}" ${busy ? 'data-block="1" disabled' : ''} title="Train to level ${m.level + 1}">${icon('team-upgrade')}<span>Train</span><em>${esc(formatMoney(tc))}</em></button>
       <button class="btn btn--ghost btn--sm" type="button" data-act="bonus" data-id="${esc(m.id)}" data-cost="${bc}" ${m.loyalty >= 100 ? 'data-block="1" disabled' : ''} title="+${GAME.bonusLoyalty} loyalty">${icon('pay-money')}<span>Bonus</span><em>${esc(formatMoney(bc))}</em></button>
-      <button class="btn btn--quiet btn--sm" type="button" data-act="fire" data-id="${esc(m.id)}" ${busy ? 'disabled' : ''} aria-label="Fire ${esc(m.name)}">${icon('exit-door')}<span>Fire</span></button>
+      <button class="btn btn--quiet btn--sm member__fire" type="button" data-act="fire" data-id="${esc(m.id)}" ${busy ? 'disabled' : ''} aria-label="Fire ${esc(crewDisplayName(m))}" title="Fire ${esc(crewDisplayName(m))}">${icon('exit-door')}<span class="member__fire-label">Fire</span></button>
     </footer>
   </article>`;
 }
@@ -89,13 +93,16 @@ export default {
     const h = v.derived.hideout;
     const full = s.crew.length >= h.crewCap;
     const rankIndex = v.derived.rank.index;
-    const capPips = Array.from({ length: Math.min(h.crewCap, 30) }, (_, i) => `<i class="${i < s.crew.length ? 'on' : ''}"></i>`).join('');
+    // One pip per bed while that stays readable; bigger hideouts get a gauge (the numbers say the rest).
+    const capPips = h.crewCap <= 12
+      ? `<span class="capacity__pips">${Array.from({ length: h.crewCap }, (_, i) => `<i class="${i < s.crew.length ? 'on' : ''}"></i>`).join('')}</span>`
+      : `<span class="capacity__meter" aria-hidden="true"><i style="width:${Math.min(100, (s.crew.length / Math.max(1, h.crewCap)) * 100).toFixed(1)}%"></i></span>`;
     const tabs = `<nav class="tabs" aria-label="Crew" data-focus="crew">
       <a class="${cls('tabs__tab', tab === 'roster' && 'is-active')}" href="#/crew"${tab === 'roster' ? ' aria-current="page"' : ''}>${icon('meeple-group')}Roster <span class="tabs__n">${s.crew.length}</span></a>
       <a class="${cls('tabs__tab', tab === 'recruit' && 'is-active')}" href="#/crew/recruit"${tab === 'recruit' ? ' aria-current="page"' : ''}>${icon('team-upgrade')}Recruit <span class="tabs__n">${s.recruits.list.length}</span></a>
     </nav>`;
     const cap = `<div class="capacity" title="Crew capacity comes from your hideout">
-      ${icon(h.icon)}<span><b>${s.crew.length}</b> / ${h.crewCap} beds</span><span class="capacity__pips">${capPips}</span>
+      ${icon(h.icon)}<span><b>${s.crew.length}</b> / ${h.crewCap} beds</span>${capPips}
       ${full ? `<a class="link" href="#/market">Upgrade hideout</a>` : ''}</div>`;
 
     let body;

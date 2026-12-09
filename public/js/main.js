@@ -6,8 +6,8 @@ import { get, post, onAuthLost } from './api.js';
 import { icon, toast, openModal, confirmDialog, closeAllModals, hydrateLazy } from './ui.js';
 import { morph } from './morph.js';
 import { startLive, onExpire, refreshNow } from './live.js';
-import { act, registerActions, installDelegation } from './actions.js';
-import { mountShell, renderShell, setActiveNav, viewRoot, NAV } from './shell.js';
+import { act, registerActions, installDelegation, setRefresher } from './actions.js';
+import { mountShell, renderShell, setActiveNav, viewRoot, NAV, setNetState } from './shell.js';
 import { startDirector, stopDirector, pump, openSnoozedEvent, onDirectorChange } from './director.js';
 import { renderTitle } from './title.js';
 import { onRemote, clearRemote } from './remote.js';
@@ -30,6 +30,12 @@ let pollTimer = 0;
 let inGame = false;
 let failures = 0;
 let refreshTimer = 0;
+let lastRefresh = 0;
+let offline = false;
+let retryTimer = 0;
+
+/** A failure that means "cannot reach the server" rather than "the server said no". */
+const isOutage = (e) => e?.code === 'network' || !e?.status || e.status >= 500 || e.status === 429;
 
 // ───────────────────────────── routing ─────────────────────────────
 function parseHash() {
@@ -42,9 +48,14 @@ function parseHash() {
 
 function route() {
   if (!inGame) return;
-  const { name, params } = parseHash();
+  let { name, params } = parseHash();
   if (!VIEWS[parts0()]) {
     history.replaceState(null, '', '#/hideout');
+  } else if (name === 'player' && !params[0]) {
+    // "#/player/" names nobody: show The Ledger instead of asking the server for an empty id.
+    name = 'ledger';
+    params = [];
+    history.replaceState(null, '', '#/ledger');
   }
   const changed = !active || active.name !== name || active.params.join('/') !== params.join('/');
   const samePage = active && active.name === name;
@@ -77,21 +88,38 @@ function renderView() {
   }
   morph(viewRoot(), html);
   hydrateLazy(viewRoot());
+  try { active.view.afterRender?.(viewRoot(), { params: active.params }); } catch (e) { console.warn('[view] afterRender failed', e); }
   refreshNow();
 }
 
 // ───────────────────────────── state refresh ─────────────────────────────
 async function refresh() {
   if (!inGame) return;
+  lastRefresh = Date.now();
   try {
     const data = await get('/state', { quiet: true });
+    if (!inGame) return;
     failures = 0;
     setView(data.view);
+    setOffline(false);
   } catch (e) {
-    if (e.code === 'auth') return;
+    if (e.code === 'auth' || !inGame) return;
     failures += 1;
-    if (failures === 3) toast('Lost contact with the city. Retrying…', 'error', { ic: 'radio-tower' });
+    if (!isOutage(e)) return;
+    setOffline(true);
+    // Retry sooner than the regular poll while the line is down: 2s, 4s, 6s… up to the poll interval.
+    refreshSoon(Math.min(POLL_MS, 2000 * failures));
   }
+}
+
+/** Sticky "lost contact" strip under the status bar while polls fail; a short toast once they work again. */
+function setOffline(on) {
+  if (on === offline) return;
+  offline = on;
+  document.documentElement.classList.toggle('is-offline', on);
+  setNetState(on ? 'offline' : null);
+  renderShell();
+  if (!on) toast('Back in contact with the city.', 'success', { ic: 'radio-tower' });
 }
 
 function refreshSoon(ms = 700) {
@@ -111,18 +139,27 @@ function stopPolling() {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && inGame) refresh();
 });
+// Coming back to this window (another tab or window may have changed things): re-sync, at most every 2 s.
+window.addEventListener('focus', () => {
+  if (inGame && !document.hidden && Date.now() - lastRefresh > 2000) refresh();
+});
 
 // ───────────────────────────── sign in / out ─────────────────────────────
 async function enterGame(me) {
   store.me = me;
   let data;
   try {
-    data = await get('/state');
-  } catch {
-    showTitle();
+    data = await get('/state', { quiet: true });
+  } catch (e) {
+    if (isOutage(e)) showUnreachable(() => enterGame(me));
+    else showTitle('login');
     return;
   }
+  clearTimeout(retryTimer);
   inGame = true;
+  failures = 0;
+  offline = false;
+  setNetState(null);
   mountShell(app);
   setView(data.view);
   if (!location.hash || !VIEWS[parts0()]) history.replaceState(null, '', '#/hideout');
@@ -135,6 +172,10 @@ async function enterGame(me) {
 function showTitle(tab) {
   inGame = false;
   active = null;
+  clearTimeout(retryTimer);
+  clearTimeout(refreshTimer);
+  offline = false;
+  document.documentElement.classList.remove('is-offline');
   stopPolling();
   stopDirector();
   closeAllModals();
@@ -148,6 +189,28 @@ async function signOut() {
   try { await post('/auth/logout', {}, { quiet: true }); } catch { /* the cookie is gone either way */ }
   history.replaceState(null, '', location.pathname);
   showTitle('login');
+}
+
+/** Ends every session of this account (other phones and browsers too), then back to the title screen. */
+async function signOutEverywhere(el) {
+  const ok = await confirmDialog({
+    title: 'Sign out everywhere?',
+    text: 'Every phone and browser signed in to this boss gets cut off, this one included.',
+    confirm: 'Sign out everywhere',
+    danger: true,
+    ic: 'exit-door'
+  });
+  if (!ok) return;
+  el?.classList.add('is-busy');
+  try {
+    await post('/auth/logout-all', {});
+  } catch {
+    el?.classList.remove('is-busy');
+    return; // api.js already told the player what went wrong; nothing was signed out
+  }
+  history.replaceState(null, '', location.pathname);
+  showTitle('login');
+  toast('Signed out on every device.', 'success', { ic: 'exit-door' });
 }
 
 onAuthLost(() => {
@@ -190,14 +253,17 @@ async function bailPrompt(el) {
 }
 
 registerActions({
+  'net-retry': () => refresh(),
   more: () => openMore(),
   signout: () => signOut(),
+  'signout-all': (el) => signOutEverywhere(el),
   'bail-prompt': (el) => bailPrompt(el),
   'open-event': () => openSnoozedEvent()
 });
 
 // ───────────────────────────── wiring ─────────────────────────────
 installDelegation(document);
+setRefresher(() => refresh());
 window.addEventListener('hashchange', route);
 subscribe(() => {
   if (!inGame) return;
@@ -210,13 +276,60 @@ onDirectorChange(() => renderShell());
 onExpire('run', () => { renderShell(); renderView(); });
 onExpire('refresh', () => refreshSoon());
 
+/**
+ * The server cannot be reached (network down, 5xx, overloaded). Not the same as being signed out: keep the
+ * session, say so, and retry on our own every few seconds (or right away from the button).
+ */
+function showUnreachable(retry) {
+  inGame = false;
+  active = null;
+  stopPolling();
+  stopDirector();
+  closeAllModals();
+  clearTimeout(retryTimer);
+  document.title = 'RED LEDGER';
+  const wait = 5;
+  app.innerHTML = `
+    <div class="boot boot--down" role="alert">
+      <div class="boot__mark" aria-hidden="true"></div>
+      <div class="boot__name">RED LEDGER</div>
+      <p class="boot__line">${icon('radio-tower')}The line to Port Carmine went dead.</p>
+      <p class="boot__sub">Nothing is lost. Trying again in <b data-retry-left>${wait}</b>s…</p>
+      <button class="btn btn--primary" type="button" data-retry>${icon('radio-tower')}Try again now</button>
+    </div>`;
+  let left = wait;
+  let busy = false;
+  const go = async () => {
+    if (busy) return;
+    busy = true;
+    clearTimeout(retryTimer);
+    const b = app.querySelector('[data-retry]');
+    b?.classList.add('is-busy');
+    await retry();
+    busy = false;
+  };
+  const tick = () => {
+    const el = app.querySelector('[data-retry-left]');
+    if (!el) return;
+    left -= 1;
+    if (left <= 0) { go(); return; }
+    el.textContent = String(left);
+    retryTimer = setTimeout(tick, 1000);
+  };
+  app.querySelector('[data-retry]').addEventListener('click', go);
+  retryTimer = setTimeout(tick, 1000);
+}
+
 async function boot() {
   let me = null;
   try {
     // A public endpoint tells us whether the session cookie is valid without logging a 401 on the title screen.
     const lb = await get('/leaderboard?limit=1', { quiet: true });
     if (lb.you) me = (await get('/me', { quiet: true })).me;
-  } catch { /* signed out or offline: show the title */ }
+  } catch (e) {
+    // Offline or the server is down: that is not "signed out", so do not show the sign-in form.
+    if (e?.code !== 'auth' && isOutage(e)) { showUnreachable(boot); return; }
+  }
   if (me) await enterGame(me);
   else showTitle();
 }

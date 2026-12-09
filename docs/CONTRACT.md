@@ -12,6 +12,8 @@ If this document and the code disagree, fix the code (or, if the contract is wro
 - Browser: vanilla ES modules, no framework, no CDN. Everything is self-hosted (icons, fonts).
 - `shared/` holds pure modules used by **both** server and browser. Express serves it at `/shared/*`.
   The browser imports `/shared/data.js`, `/shared/formulas.js`, `/shared/format.js`, `/shared/content.js`.
+  **Everything under `shared/` is public.** Data the player must not read (dialogue odds and effects) lives under
+  `server/`: dialogue events and outcome lines are in `server/game/story.js`, never served.
 - The server is authoritative for every number. The browser only previews with the same formulas.
 - Times: server timestamps are epoch **milliseconds**; durations in game data are **seconds**.
 - Money is a JS number (may become very large). Display with `formatMoney` from `shared/format.js`.
@@ -23,8 +25,8 @@ If this document and the code disagree, fix the code (or, if the contract is wro
 | Foundation (already written) | `shared/data.js`, `shared/formulas.js`, `shared/format.js`, `scripts/*`, `public/assets/*`, `public/css/fonts.css`, `docs/*` |
 | Server | `server/**`, `test/**`, `Dockerfile`, `.dockerignore`, deploy files |
 | Client | `public/index.html`, `public/css/app.css` (and other new css files), `public/js/**` **except** `public/js/portraits.js` |
-| Portraits | `public/js/portraits.js`, `public/dev/portraits.html` (dev preview page) |
-| Writing | `shared/content.js` |
+| Portraits | `public/js/portraits.js`, `public/dev/portraits.html` + `public/dev/portraits.js` (dev preview page, served only in dev mode) |
+| Writing | `shared/content.js` (characters, tutorial, tips, title quotes), `server/game/story.js` (`EVENTS`, `OUTCOME_LINES`) |
 
 Foundation files may receive bug fixes from anyone, but keep exported names and semantics stable and mention
 the change in your report.
@@ -48,6 +50,9 @@ All endpoints are under `/api`, JSON in and out. Authentication is an HttpOnly c
 
 Success: `200 { ok: true, ...payload }`. Failure: `4xx/5xx { ok: false, error: "Human readable sentence.", code?: "string" }`.
 Unauthenticated access to a protected endpoint: `401 { ok:false, error:"Not signed in.", code:"auth" }`.
+Malformed requests (bad JSON: `code:"bad_json"`; other client errors such as a bad percent-encoded URL:
+`400 code:"bad_request"`; bodies with a `Content-Encoding` (gzip/deflate are never inflated): `415 code:"bad_request"`;
+over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off `/api` they are plain text.
 
 | Method & path | Body | Payload |
 |---|---|---|
@@ -55,6 +60,7 @@ Unauthenticated access to a protected endpoint: `401 { ok:false, error:"Not sign
 | `POST /api/auth/register` | `{ name, password, avatar: { seed, gender } }` | `{ me }` + cookie |
 | `POST /api/auth/login` | `{ name, password }` | `{ me }` + cookie |
 | `POST /api/auth/logout` | | `{}` |
+| `POST /api/auth/logout-all` | | `{}` (ends every session of the player, this one included; clears the cookie) |
 | `GET /api/me` | | `{ me }` |
 | `GET /api/state` | | `{ view }` |
 | `POST /api/ops/start` | `{ opId, crewIds: [] }` | `{ view, result: { run } }` or, if a raid fired, `{ view, result: { outcome } }` |
@@ -80,25 +86,41 @@ Unauthenticated access to a protected endpoint: `401 { ok:false, error:"Not sign
 | `GET /api/wire?limit=40` | | `{ items }` |
 | `GET /api/players/:id` | | `{ profile }` |
 
-**Dev-only endpoints** (registered only when `RL_DEV=1` and `NODE_ENV` is not `production`; for local QA):
+**Dev-only endpoints** (registered only when `RL_DEV=1` **and** `NODE_ENV` is unset, `development`, `dev` or `test`
+(any letter case) **and** `PORT` is not 80/443 **and** no `DATABASE_URL` is set; otherwise the server prints a loud
+`RL_DEV=1 IGNORED` warning. The `/dev/*` preview pages are only served in that mode too):
 `POST /api/dev/grant { cash?, clean?, respect?, heat? }` adds the amounts (heat sets the value),
 `POST /api/dev/finish` makes every active run finish now (`endsAt = now`) and clears jail,
 `POST /api/dev/event { eventId? }` spawns a pending dialogue event (random eligible one when no id).
 All return `{ view }`.
 
 - `me = { playerId, name }`.
-- Names: 3–20 chars, letters, digits, spaces and `.'_-`, must contain a letter, unique case-insensitively,
-  trimmed, inner whitespace collapsed. Passwords: 6–100 chars. `avatar.seed` is an integer 0..2³¹−1,
+- Names: 3–20 code points after trimming (inner whitespace collapsed), only letters (`\p{L}`), decimal digits, spaces
+  and `.'_-`, at least one letter, no invisible (default-ignorable) characters, every letter from one script (Han,
+  kana and Hangul count as one). Unique case-insensitively (409) **and** by look-alike skeleton
+  (`server/identity.js`: NFKC, Cyrillic/Greek → Latin, `I`/`1` → `l`, `0` → `O`, `rn` → `m`, `vv` → `w`; 409 for a
+  look-alike of an existing name). Story characters' names, honorific forms and nicknames (`NPCS`) are reserved (400).
+  Passwords: 6–100 chars. `avatar.seed` is an integer 0..2³¹−1,
   `avatar.gender` is `'m'` or `'f'`.
 - Leaderboard `rows`: `[{ position, playerId, name, rankIndex, rankTitle, score, cash, crew, avatar, isYou }]`
   sorted by score desc; `you = { position, score } | null`; `total` = number of players.
 - Wire `items`: `[{ id, t, kind, text, playerId, playerName }]`, newest first. kinds: `join`, `rank`, `heist`,
   `bust`, `raid`, `front`, `event`, `leader`, `crew`.
-- Profile: `{ playerId, name, avatar, rankIndex, rankTitle, score, breakdown: {cash, crew, fronts, property},
+- Profile: `{ playerId, name, avatar, rankIndex, rankTitle, score, breakdown: {cash, crew, fronts, property, crewMult},
   crewCount, crewByRole: {role: n}, fronts: [{ id, level }], hideout, heatLevel, stats: { opsSuccess, busts,
-  earned, raids }, joinedAt, lastActive, position }`. Never expose cash split, log, password data, or events.
-- Rate limits: auth endpoints 10/minute/IP; other mutating endpoints ~20/second/player burst. 429 with
-  `{ ok:false, error:"Slow down." }`.
+  earned, raids }, joinedAt, lastActive, position }`. `score = round((cash + crew + fronts + property) × crewMult)`
+  (see `empireValue`). Never expose cash split, log, password data, or events.
+- Rate limits (429 `{ ok:false, error:"Slow down.", code:"rate" }` or a sentence for the auth limits): auth endpoints
+  10/minute/IP; successful sign-ups 8/hour/IP (only created accounts count); 5 failed sign-ins per account name per
+  15 minutes from any IP (checked before the password hash, cleared by a success); mutating game endpoints 20 burst
+  at 10/second per player; `GET /api/state` 40 burst at 10/second per player; other GETs (Ledger, Wire, dossiers)
+  30 burst at 5/second per player, or per IP when signed out. The client IP is the socket address unless
+  `TRUST_PROXY` says otherwise (§8), so a forged `X-Forwarded-For` gets no fresh bucket.
+- Caches: the Ledger top 200 + total and the Wire are served from 5-second single-flight caches (dropped on a new
+  #1, a sign-up, a ghost prune or a Wire post); your own Ledger line is always fresh. `/api/state` polls reuse a
+  position up to 30 s old; actions and `GET /api/leaderboard` refresh it.
+- Sign-up news: at most one named `join` Wire post per 2 minutes; the quiet sign-ups in between are summed up in
+  one nameless post.
 - Security headers: CSP `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';
   font-src 'self'; connect-src 'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: same-origin`. JSON body limit 10 KB.
@@ -114,6 +136,8 @@ All return `{ view }`.
   stash, clean,                            // dirty cash, clean money
   respect, heat,                           // heat 0..100
   layLowUntil: 0,
+  layLowLockedUntil: 0,                    // the part of a lay-low imposed by a dialogue (cannot be ended early)
+  layLowBonus: 0,                          // heat shed beyond the normal rate while laying low by choice
   jail: null | { since, until, bail, reason },  // bail = full bail amount at `since`
   hideout: 1,
   upgrades: { burners: 0, scanner: 0, fake_ids: 0, vault: 0, armored: 0 },
@@ -123,9 +147,10 @@ All return `{ view }`.
   fronts: { [frontId]: { level, invested } },
   active: [Run],
   pattern: { [opId]: { n, t } },
-  buffs: [{ id, kind: 'payout', value, cat: null | categoryId, uses, label }],
+  buffs: [{ id, kind: 'payout', value, cat: null | categoryId, uses, label, expiresAt }],  // expiresAt ms (absent: never)
   event: null | EventInstance,             // server-side; the view exposes a sanitized form (see §4)
   nextEventAt,
+  recentEvents: [eventId],                 // last few events seen (newest first), make repeats less likely
   log: [{ t, kind, text }],                // newest first, max GAME.maxLog; kinds: op bust raid crew front upgrade event rank wage jail system
   stats: { opsStarted, opsSuccess, opsBotched, busts, raids, earned, seized, wagesPaid, bribesPaid, eventsSeen, jailSeconds, bestScore },
   flags: { tutorialDone: false },
@@ -149,9 +174,9 @@ view = {
   derived: {
     rank,                   // rankForRespect(state.respect)
     heat: { value, level }, // level = heatLevel(heat)
-    mods,                   // empireModifiers(state, now) — includes all hourly rates
+    mods,                   // empireModifiers(state, now) — includes all hourly rates and layLowMult (1 or GAME.layLowDecayMult)
     hideout,                // hideoutInfo(state.hideout)
-    empire,                 // empireValue(state)
+    empire,                 // empireValue(state) = { total, cash, crew, fronts, property, crewMult }
     bail,                   // bailCost(state.jail, now)
     bribeCost,              // bribeCost(heat, rank.index)
     rerollCost,             // rerollCost(rank.index)
@@ -183,31 +208,57 @@ tests can be deterministic.
   crew member loses `GAME.wageMissedLoyaltyPerHour × unpaidShare × h` loyalty. Then launder
   `min(stash, launderPerHour·h)` from stash to clean. Track `stats.wagesPaid`.
 - Heat decays by `heatDecayPerMin × minutes` over the **full** elapsed time (not capped), never below 0.
-- Clear expired `jail` and `layLowUntil`. Crew with loyalty ≤ 0 walk out (log).
+  Laying low multiplies the rate by `GAME.layLowDecayMult` only while **no run is in progress**
+  (`jobsRunning(state, t)`: some run has `endsAt > t`; finished, uncollected runs do not count). `mods.layLowMult`
+  says which factor applied. Steps also break at `layLowUntil`, `layLowLockedUntil` and, while laying low, at each
+  run's `endsAt`. Heat shed beyond the normal rate during a chosen (not locked) lay-low accrues in `layLowBonus`:
+  `normal = heatBefore − (heatDecayPerMin / mods.layLowMult) × minutes`, `layLowBonus += max(0, normal − heat)`.
+- Clear expired `jail`, `layLowUntil` (with `layLowLockedUntil` and `layLowBonus`) and buffs past `expiresAt`.
+  Crew with loyalty ≤ 0 walk out (log).
 - If `now ≥ recruits.refreshAt`: generate a new candidate list, `refreshAt = now + recruitRefreshMinutes`.
-- `lastTick = now`. Actions (not reads or the sweep) set `lastActive = now`.
+- `lastTick = now`. Actions (not reads or the sweep) set `lastActive = now`, except housekeeping that changes
+  nothing worth playing for: `tutorial/done` and ending a lay-low that is not running are **passive** and do not
+  refresh the offline cap.
+- Missed wages never push loyalty below 1 on their own (`loyalty = max(min(loyalty, 1), loyalty − loss)`), so an
+  income gap while offline cannot empty the crew; members already at 0 still walk out.
+- `addLog` keeps `log` newest-first even for back-dated lines (e.g. a jail release stamped `jail.until`).
 
 **Start operation:** tick → `validateOp` (400 with its message) → if `heat ≥ GAME.raidHeat` and
-`rng < GAME.raidChance`: **raid** (seize `raidSeize × seizeMult` of the unprotected stash, jail
-`raidJailSeconds × jailMult`, heat −30, nothing started, no cost paid) → else pay `op.cost` (stash first), take
-`opPreview(state, op, crewIds, now)` as the run snapshot, `endsAt = now + time·1000`, consume one use of each
-buff in `buffIds`, `heat = min(100, heat + op.heat)`, `pattern[op] = { n: runs + 1, t: now }`, set each member's
-`runId`, `stats.opsStarted++`.
+`rng < GAME.raidChance`: **raid** (seize `min(0.9, raidSeize × seizeMult)` of the unprotected stash, freeze
+`raidCleanSeize × (1 − protect)` of clean money, jail `raidJailSeconds × jailMult` with the bust bail formula
+below (avgPay = the op's base average pay), heat −30, nothing started, no cost paid) → else pay `op.cost` (stash
+first), take `opPreview(state, op, crewIds, now)` as the run snapshot, `endsAt = now + time·1000`, consume one use
+of each buff in `buffIds`, `heat = min(100, heat + op.heat)`, `pattern[op] = { n: runs + 1, t: now }`, set each
+member's `runId`, `stats.opsStarted++`.
+
+**opPreview payouts:** `payMult = rankPayoutMult(rank) × (1 + crew payout bonuses + buffBonus)` with
+`rankPayoutMult(r) = (1 + GAME.rankPayoutBonus)^r`. Buffs come from `payoutBuffs(state, op, now)`: live payout buffs
+(not past `expiresAt`) whose `cat` is the op's category, then general ones (`cat: null`), oldest first, added up to
+`GAME.maxBuffBonus`; buffs past the cap are not used (`buffIds` lists only the used ones, `buffBonus` their capped
+sum). General buffs skip trivial jobs: average base pay below `GAME.buffMinPayShare` × the best average base pay
+among ops unlocked at the player's rank. `patternRuns` never counts a run as remembered longer because `now` reads
+earlier than `pattern.t` (clock skew).
 
 **Collect:** run must exist and `endsAt ≤ now + 1000`. Roll `rng < run.risk` → busted; else `rng < run.botch` →
 botched; else success.
 - success: `payout = randInt(payMin, payMax)` to stash; `respect += run.respect`; each member +`run.respect` xp,
   +1 loyalty; `stats.earned`, `stats.opsSuccess`.
 - botched: payout × random 0.3–0.5; respect and xp halved; heat +3; `stats.opsBotched`.
-- busted: no payout; `seized = round(stash × (1 − mods.protect) × run.seizeFrac)`; jail
-  `{ since: now, until: max(existing, now + jailSeconds·1000), bail, reason: op.name }` with
-  `bail = max(100, round(0.25 × avgPay + 50 × rankScale(rank) ^ 0.85))`; heat + `GAME.bustHeat`; respect +25% of
-  `run.respect`; each member: `rng < run.arrestChance` → `jailUntil = now + 2·jailSeconds·1000`, loyalty −10, else
+- busted: no payout; `seized = round(stash × (1 − mods.protect) × run.seizeFrac)`; jail for `jailSeconds` with
+  `bail = max(100, round(0.25 × avgPay + 50 × rankScale(rank) ^ 0.85))` (avgPay = (payMin + payMax) / 2), reason
+  `op.name`; heat + `GAME.bustHeat`; respect −25% of `run.respect`, never below the current rank's threshold (a bust
+  costs face, never a rank); xp +25% of `run.respect`; each member: `rng < run.arrestChance` → `jailUntil = now + 2·jailSeconds·1000`, loyalty −10, else
   loyalty −3; xp +25%; `stats.busts`, `stats.seized`, `stats.jailSeconds`.
 - Members: `runId = null`; level up while `xp ≥ xpForNext(level)` (subtract, `level++`, skill +2..6 capped 100).
 - Rank-up → log; Wire post for ranks ≥ 3 (Associate).
 - Event trigger: if no pending event, `now ≥ nextEventAt` and `rng < GAME.eventChanceOnCollect`, spawn one;
   `nextEventAt = now + eventCooldownMinutes`.
+
+**Jail terms** (`server/game/jail.js`, used by busts, raids and dialogue outcomes): a new term while one is running
+keeps the later release (`until = max(running.until, now + seconds·1000)`), and the charges stack: the new full
+`bail` is what was still owed on the running term (`bailCost(running, now)`) plus the new charge, with
+`since = now`. `stats.jailSeconds` grows only by the time actually added. `bailCost(jail, now) =
+max(10, ceil(bail × clamp((until − now) / (until − since), 0, 1)))`, 0 once released, never above the full bail.
 
 **Other actions** (all tick first, validate, spend with "stash first, then clean", log a line, return the view):
 hire (`crew.length < crewCap`, price `hireCost(c, crew.length)`, `invested = price`), fire (not busy; others −2
@@ -215,7 +266,8 @@ loyalty), train (not busy; `trainCost`; level+1, skill +2..5, `invested += cost`
 +`GAME.bonusLoyalty`, cap 100), reroll (`rerollCost`; new list; reset refresh timer), buy/upgrade front
 (rank-gated, `invested` tracks all spending), hideout upgrade (`hideoutInfo(level).nextCost`), equipment
 (`upgradeCost`), payroll hire (rank-gated, pay `upfront`, `stats.bribesPaid`) / drop, lay low on (`layLowUntil =
-now + layLowMinutes`) / off, bribe (needs heat ≥ 5; `bribeCost`; heat − `GAME.bribeHeatDrop`), bail
+max(layLowUntil, now + layLowMinutes)`) / off (refused while `layLowLockedUntil > now`; adds `layLowBonus` back to
+heat), bribe (needs heat ≥ 5; `bribeCost`; heat − `GAME.bribeHeatDrop`), bail
 (`bailCost`; clears jail), tutorial done.
 
 **Candidates:** pool size `recruitPoolSize + floor(hideout / 3)` (max 8). Roles: those with `ROLES[r].rank ≤
@@ -227,18 +279,29 @@ Greek…) first + last names, and a nickname ~60% of the time. Seed: random int 
 **New player:** stash `GAME.startCash`, hideout 1, fresh candidates, `nextEventAt = now + 3 min`, a welcome log
 line, a Wire `join` post.
 
-### Events (`shared/content.js` → `EVENTS`, interpreted by `server/game/events.js`)
+### Events (`server/game/story.js` → `EVENTS`, interpreted by `server/game/events.js`)
 
 - Eligible: `minRank ≤ rank`, all `when` conditions hold. Pick by `weight`. Fill tokens `{player} {crew} {city}
-  {amount}`. Store an `EventInstance` `{ id, npc, crewId, createdAt, options: [{ id, cost }] }` (costs scaled by
-  `rankScale(rank)`), expose the view form (§4).
+  {amount}`. Store an `EventInstance` `{ id, npc, crewId, crewName, rankIndex, createdAt, options: [{ id, cost }] }`
+  (costs scaled by `rankScale(rank)`; `rankIndex` is the rank at spawn, used for every amount of this event),
+  expose the view form (§4).
 - Choose: option must exist and not be disabled (affordable; required role has an idle member). Pay cost. Pick an
-  outcome by normalized `chance` (+ `boost`). Apply effects: `cash` and `respect` × `rankScale(rank)`; `heat`
-  absolute (clamped 0..100); `loyalty` all crew; `crewLoyalty`, `crewWageMult`, `removeCrew`, `hurtCrew`
-  (minutes) on the `{crew}` target; `jail` seconds; `layLow` minutes; `buff` added with a fresh id; `news` to the
-  Wire. Negative cash larger than the player's money empties stash then clean, never below 0. Return
+  outcome by normalized `chance` (+ `boost`). Apply effects: `cash` × `rankScale(rank)`; `respect` ×
+  `eventRespectScale(rank)` = `max(1, rankScale(rank) × GAME.eventRespectMult)`; `heat` absolute (clamped 0..100);
+  `loyalty` all crew; `crewLoyalty`, `crewWageMult`, `removeCrew`, `hurtCrew` (minutes) on the `{crew}` target;
+  `jail` seconds (bail `max(100, round((100 + 2·seconds) × rankScale(rank)^0.85))`, jail rules above); `layLow`
+  minutes (also sets `layLowLockedUntil`: a promise cannot be broken early); `buff` added with a fresh id and
+  `expiresAt = now + GAME.buffHours h`; `news` to the Wire. Negative cash larger than the player's money empties stash then clean, never below 0. Return
   `{ title, text, effects: [human-readable strings] }`.
 - The server must validate content at startup (`validateContent()`), and a test runs it over all `EVENTS`.
+
+### Scaling helpers (`shared/formulas.js`)
+
+- `rankScale(r) = 2^min(r, 11)`: event cash and costs, bribes (`(150 + 25·heat) × rankScale^0.85`), bail
+  (`… × rankScale^0.85`) and recruit rerolls (`150 × rankScale^0.8`) grow with rank up to Kingpin and then stay put.
+- `rankForRespect(respect)` is constant-time and total: NaN counts as 0, Infinity as `Number.MAX_VALUE`.
+- `empireValue(state) = { total: round((cash + crew + fronts + property) × crewMult), …, crewMult }` with
+  `crewMult = 1 + GAME.crewScoreBonus × crew.length` (The Ledger score; `players.score` stores `total`).
 
 ## 6. Browser modules
 
@@ -255,15 +318,33 @@ line, a Wire `join` post.
 ## 7. Database
 
 Tables (SQL that runs on both SQLite and Postgres):
-- `players(id TEXT PK, name TEXT, name_lower TEXT UNIQUE, pass_hash TEXT, created_at BIGINT, last_active BIGINT,
-  last_tick BIGINT, score DOUBLE PRECISION, cash DOUBLE PRECISION, crew_count INTEGER, rank_index INTEGER,
-  avatar TEXT, state TEXT, version INTEGER)` + index on `score`.
-- `sessions(token_hash TEXT PK, player_id TEXT, created_at BIGINT, expires_at BIGINT)`.
-- `wire(id INTEGER/SERIAL PK, created_at BIGINT, player_id TEXT, player_name TEXT, kind TEXT, text TEXT)`.
+- `players(id TEXT PK, name TEXT, name_lower TEXT UNIQUE, name_skel TEXT, pass_hash TEXT, created_at BIGINT,
+  last_active BIGINT, last_tick BIGINT, score DOUBLE PRECISION, cash DOUBLE PRECISION, crew_count INTEGER,
+  rank_index INTEGER, avatar TEXT, state TEXT, version INTEGER)`. Indexes: `score`, `players_board_idx (score DESC,
+  created_at, id)` (the Ledger order), `last_active` (the sweep), `name_skel` (look-alike check). `name_skel` is
+  added by a start-up migration that fills it in for older rows; sign-up re-checks it under a per-skeleton lock.
+- `sessions(token_hash TEXT PK, player_id TEXT, created_at BIGINT, expires_at BIGINT)`. At most 5 per player (a new
+  sign-in revokes the oldest); sliding renewal never goes past `created_at + SESSION_MAX_DAYS`.
+- `wire(id INTEGER/SERIAL PK, created_at BIGINT, player_id TEXT, player_name TEXT, kind TEXT, text TEXT)` + index on
+  `player_id`.
+- Ghost accounts (older than 7 days, never active after sign-up, no crew, score ≤ `GAME.startCash`) are deleted
+  hourly by the sweep, each in its own transaction that re-checks the conditions, with their sessions and Wire rows.
 
 Writes use optimistic locking (`UPDATE … WHERE id = ? AND version = ?`) plus an in-process per-player mutex.
 
 ## 8. Environment variables
 
-`PORT` (default 3000), `DB_PATH` (SQLite file, default `data/redledger.db`), `DATABASE_URL` (use Postgres),
-`NODE_ENV=production` (secure cookies, trust proxy), `SESSION_DAYS` (default 30).
+| Variable | Meaning |
+|---|---|
+| `PORT` | default 3000 |
+| `DB_PATH` | SQLite file, default `data/redledger.db` |
+| `DATABASE_URL` | use Postgres |
+| `NODE_ENV=production` | `Secure` session cookie and HSTS, no dev endpoints. **Needs HTTPS in front**: browsers drop a `Secure` cookie on plain `http://` (except on localhost), so nobody could stay signed in. Serve the game through a TLS-terminating reverse proxy (Caddy, Traefik, nginx, or the host platform's HTTPS). |
+| `TRUST_PROXY` | Express `trust proxy`: unset = players connect directly (X-Forwarded-For ignored); a hop count (e.g. `1`) or a list of proxy addresses when every request comes through proxies you control. Defaults to `1` on Render, Railway and Fly.io. Never set it when the game port is reachable directly. |
+| `COOKIE_SECURE` | `0` drops the `Secure` flag. **Local testing of a production build only**: it sends the session cookie in clear text. |
+| `SESSION_DAYS` | sliding sign-in lifetime, default 30 |
+| `SESSION_MAX_DAYS` | absolute sign-in lifetime however active, default 90 |
+| `RL_DEV=1` | dev cheat endpoints (§2); ignored when `NODE_ENV` is not a development value, on port 80/443, or with `DATABASE_URL` |
+
+The server logs a startup warning when cookies are `Secure` but no `TRUST_PROXY` is configured (the usual sign of a
+production build served without its TLS proxy).

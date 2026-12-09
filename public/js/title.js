@@ -75,7 +75,7 @@ function renderForm(app) {
       <form class="form" id="login-form" novalidate>
         <p class="form__lead">Welcome back. The city kept your seat warm.</p>
         <label class="field"><span class="field__label">Name</span>
-          <input class="input" name="name" autocomplete="username" maxlength="20" required placeholder="Your name in this town"></label>
+          <input class="input" name="name" autocomplete="username" maxlength="64" required placeholder="Your name in this town" spellcheck="false"></label>
         <label class="field"><span class="field__label">Password</span>
           <input class="input" name="password" type="password" autocomplete="current-password" maxlength="100" required placeholder="••••••"></label>
         <p class="form__error" role="alert" hidden></p>
@@ -86,7 +86,7 @@ function renderForm(app) {
     host.innerHTML = `
       <form class="form" id="register-form" novalidate>
         <label class="field"><span class="field__label field__label--type">What do they call you?</span>
-          <input class="input input--name" name="name" autocomplete="username" minlength="3" maxlength="20" required placeholder="e.g. Vito Marrone" spellcheck="false"></label>
+          <input class="input input--name" name="name" autocomplete="username" maxlength="64" required placeholder="e.g. Vito Marrone" spellcheck="false"></label>
         <div class="field">
           <div class="field__row"><span class="field__label">Choose your face</span>
             <div class="seg" role="group" aria-label="Portrait style">

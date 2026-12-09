@@ -2,10 +2,10 @@
 // running jobs with countdowns, collect / collect all.
 import { GAME, OPS, ROLES, CATEGORIES } from '/shared/data.js';
 import {
-  OPS_BY_ID, CATEGORIES_BY_ID, opPreview, validateOp, opCrewSlots, crewStatus, crewQuality, crewPassive, rankTitle
+  OPS_BY_ID, CATEGORIES_BY_ID, opPreview, validateOp, opCrewSlots, crewStatus, crewQuality, crewPassive, rankTitle, heatRiskMult
 } from '/shared/formulas.js';
 import { formatMoney, formatDuration, formatPercent } from '/shared/format.js';
-import { esc, cls } from '../util.js';
+import { esc, cls, prefersReducedMotion } from '../util.js';
 import { icon, medal, portrait, riskMeter, riskBand, pageHead, sectionHead, openModal, chip, toast } from '../ui.js';
 import { store, serverNow, liveState, subscribe } from '../store.js';
 import { act, registerActions } from '../actions.js';
@@ -13,6 +13,7 @@ import { morph } from '../morph.js';
 import { runRow, nameHtml } from './common.js';
 
 let lastCat = 'street';
+let centerTab = true; // bring the active racket tab into view after the next render (deep links on phones)
 
 // ───────────────────────────── crew suggestion ─────────────────────────────
 const idleWorkers = (state, now) => state.crew.filter((m) => crewStatus(m, now) === 'idle' && !ROLES[m.role]?.onRetainer);
@@ -54,6 +55,45 @@ export function suggestCrew(state, op, now) {
   return picked;
 }
 
+/**
+ * Why a job's required crew cannot go right now, or null. Hiring beats waiting: if any required role is short of
+ * people altogether the answer is "hire"; otherwise it names what the people of that role are doing.
+ */
+export function crewShortfall(op, state, now) {
+  const entries = Object.entries(op.crew || {});
+  for (const [role, n] of entries) {
+    const owned = state.crew.filter((m) => m.role === role).length;
+    if (owned < n) return { role, need: n, owned, kind: 'hire', more: n - owned };
+  }
+  for (const [role, n] of entries) {
+    const mine = state.crew.filter((m) => m.role === role);
+    const idle = mine.filter((m) => crewStatus(m, now) === 'idle').length;
+    if (idle >= n) continue;
+    const count = (st) => mine.filter((m) => crewStatus(m, now) === st).length;
+    const kind = count('busy') ? 'busy' : count('jailed') ? 'jailed' : 'hurt';
+    return { role, need: n, owned: mine.length, idle, kind };
+  }
+  return null;
+}
+
+const SHORT_LABEL = {
+  busy: { ic: 'stopwatch', text: (name) => `${name} on a job` },
+  jailed: { ic: 'handcuffs', text: (name) => `${name} in jail` },
+  hurt: { ic: 'bandage-roll', text: (name) => `${name} laid up` }
+};
+
+function shortfallAction(sf) {
+  const name = ROLES[sf.role]?.name || 'crew';
+  if (sf.kind === 'hire') {
+    const label = sf.owned ? `Hire ${sf.more} more ${name}` : `Hire ${sf.need > 1 ? `${sf.need}× ` : ''}${name}`;
+    const why = sf.owned ? `Needs ${sf.need} ${name}; you have ${sf.owned}.` : '';
+    return `<a class="btn btn--ghost btn--block" href="#/crew/recruit">${icon('team-upgrade')}${esc(label)}</a>${why ? `<p class="job__why">${esc(why)}</p>` : ''}`;
+  }
+  const l = SHORT_LABEL[sf.kind];
+  return `<button class="btn btn--ghost btn--block" type="button" disabled>${icon(l.ic)}${esc(l.text(name))}</button>
+    <p class="job__why">${esc(`Needs ${sf.need} free ${name}; ${sf.idle} free right now.`)}</p>`;
+}
+
 // ───────────────────────────── cards ─────────────────────────────
 function crewChips(op, state, now) {
   const idle = idleWorkers(state, now);
@@ -89,21 +129,20 @@ function jobCard(op, v, state, now, rankIndex) {
   const err = validateOp(state, op, crew, now);
   const cashOnly = err === 'Not enough cash.';
   const missing = err && err.startsWith('Missing crew');
+  // Rank, jail, lay low and full slots block every job; otherwise the crew comes before the money.
+  const general = err && !cashOnly && !missing;
+  const sf = general ? null : crewShortfall(op, state, now);
   const runs = p.patternRuns;
   const hot = runs > GAME.patternGraceRuns;
   const warn = runs >= GAME.patternGraceRuns;
   const buffs = p.buffIds.length ? state.buffs.filter((b) => p.buffIds.includes(b.id)) : [];
   let action;
-  if (!err || cashOnly) {
-    action = `<button class="btn btn--primary btn--block" type="button" data-act="plan" data-op="${op.id}" data-cost="${op.cost}">${icon('pistol-gun')}Plan the job</button>`;
-  } else if (missing) {
-    const role = Object.keys(op.crew).find((r) => idleWorkers(state, now).filter((m) => m.role === r).length < op.crew[r]);
-    const hasAny = state.crew.some((m) => m.role === role);
-    action = hasAny
-      ? `<button class="btn btn--ghost btn--block" type="button" disabled>${icon('stopwatch')}Crew busy</button>`
-      : `<a class="btn btn--ghost btn--block" href="#/crew/recruit">${icon('team-upgrade')}Hire ${esc(ROLES[role]?.name || 'crew')}</a>`;
+  if (general) {
+    action = `<button class="btn btn--primary btn--block" type="button" disabled>${icon('padlock')}Plan the job</button><p class="job__why">${esc(err)}</p>`;
+  } else if (sf) {
+    action = shortfallAction(sf);
   } else {
-    action = `<button class="btn btn--primary btn--block" type="button" disabled>${icon('padlock')}Plan the job</button>`;
+    action = `<button class="btn btn--primary btn--block" type="button" data-act="plan" data-op="${op.id}" data-cost="${op.cost}">${icon('pistol-gun')}Plan the job</button>`;
   }
   return `<article class="${cls('job', hot && 'is-hot')}" data-key="job-${op.id}">
     <div class="job__head">${medal(op.icon, { size: 'lg' })}<div class="job__title"><h3>${esc(op.name)}</h3><span class="job__cat">${esc(cat.name)}${op.rank ? ` · ${esc(rankTitle(op.rank))}` : ''}</span></div>
@@ -118,7 +157,7 @@ function jobCard(op, v, state, now, rankIndex) {
     <div class="job__risk"><span class="job__label">Bust risk${crew.length ? ' <em>with your best crew</em>' : ''}</span>${riskMeter(p.risk)}</div>
     <div class="job__crew">${crewChips(op, state, now) || '<span class="need need--opt">No crew needed</span>'}</div>
     ${buffs.length ? `<div class="job__buffs">${buffs.map((b) => chip(`${b.label}: +${Math.round(b.value * 100)}%`, { icon: 'swap-bag', tone: 'bone' })).join('')}</div>` : ''}
-    <footer class="job__foot">${action}${err && !cashOnly && !missing ? `<p class="job__why">${esc(err)}</p>` : ''}</footer>
+    <footer class="job__foot">${action}</footer>
   </article>`;
 }
 
@@ -129,13 +168,24 @@ function blockers(v, state, now) {
       <button class="btn btn--primary btn--sm" type="button" data-act="bail-prompt">${icon('padlock-open')}Post bail</button></div>`);
   }
   if (state.layLowUntil && state.layLowUntil > now) {
-    out.push(`<div class="banner">${medal('shadow-follower', { size: 'md' })}<div><b>Laying low.</b><span>Heat cools ${GAME.layLowDecayMult === 3 ? 'three' : GAME.layLowDecayMult} times faster. Back on the street in <span data-cd="${state.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>.</span></div>
+    const times = GAME.layLowDecayMult === 3 ? 'three' : GAME.layLowDecayMult;
+    // The extra decay only runs once every job is home (formulas.empireModifiers → mods.layLowMult).
+    const cools = v.derived.mods.layLowMult > 1 ? `Heat cools ${times} times faster.` : `Heat cools ${times} times faster once every job is back in.`;
+    const back = `Back on the street in <span data-cd="${state.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>.`;
+    if (state.layLowLockedUntil > now) {
+      // A lay-low promised in a dialogue cannot be ended early (the server answers 'laylow_locked').
+      out.push(`<div class="banner">${medal('shadow-follower', { size: 'md' })}<div><b>You promised to stay dark.</b><span>${cools} ${back}</span></div></div>`);
+    } else {
+      const giveBack = Math.round(state.layLowBonus || 0);
+      const note = giveBack >= 1 ? ` Ending early puts back the ${giveBack} heat you have shed so far.` : ' Ending early gives back the extra heat you shed.';
+      out.push(`<div class="banner">${medal('shadow-follower', { size: 'md' })}<div><b>Laying low.</b><span>${cools} ${back}${note}</span></div>
       <button class="btn btn--ghost btn--sm" type="button" data-act="laylow-off">End it early</button></div>`);
+    }
   }
   const heat = state.heat || 0;
   const layingLow = state.layLowUntil && state.layLowUntil > now;
   if (heat >= 50 && heat < GAME.raidHeat && !layingLow) {
-    const mult = (0.5 + heat / 40).toFixed(1);
+    const mult = heatRiskMult(heat).toFixed(1);
     out.push(`<div class="banner">${medal('flame', { size: 'md', tone: 'ember' })}<div><b>The street is hot.</b><span>Your heat multiplies every job's bust risk (×${mult} right now). Cool off before the big scores.</span></div>
       <a class="btn btn--ghost btn--sm" href="#/market">${icon('flame')}Heat tools</a></div>`);
   }
@@ -149,6 +199,21 @@ function blockers(v, state, now) {
 export default {
   id: 'ops',
   title: 'Operations',
+  enter() { centerTab = true; },
+  /** On phones the racket tabs scroll sideways: keep the active one on screen after a deep link or a switch. */
+  afterRender(root) {
+    if (!centerTab) return;
+    const strip = root.querySelector('.cats');
+    const tab = strip?.querySelector('.cat.is-active');
+    if (!strip || !tab) return;
+    centerTab = false;
+    if (strip.scrollWidth <= strip.clientWidth + 1) return;
+    const sr = strip.getBoundingClientRect();
+    const tr = tab.getBoundingClientRect();
+    if (tr.left >= sr.left && tr.right <= sr.right) return;
+    const left = strip.scrollLeft + (tr.left - sr.left) - (sr.width - tr.width) / 2;
+    strip.scrollTo({ left: Math.max(0, left), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  },
   render({ view: v, now, params }) {
     const state = liveState(now);
     const rankIndex = v.derived.rank.index;
@@ -177,13 +242,16 @@ export default {
         <div class="runs runs--grid">${state.active.slice().sort((a, b) => a.endsAt - b.endsAt).map((r) => runRow(r, v, now)).join('')}</div>
       </section>` : '';
 
-    const slotPips = Array.from({ length: slots }, (_, i) => `<i class="${i < state.active.length ? 'on' : ''}"></i>`).join('');
+    // A row of pips reads well for a handful of slots; big hideouts get a compact gauge instead.
+    const slotPips = slots <= 12
+      ? `<span class="slots__pips">${Array.from({ length: slots }, (_, i) => `<i class="${i < state.active.length ? 'on' : ''}"></i>`).join('')}</span>`
+      : `<span class="slots__meter" aria-hidden="true"><i style="width:${Math.min(100, (state.active.length / slots) * 100).toFixed(1)}%"></i></span>`;
     return `<div class="view view--ops">
       ${pageHead('Operations', {
         kicker: 'Five rackets. One city.',
         ic: 'pistol-gun',
         sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.',
-        right: `<div class="slots" title="Operation slots">${icon('stopwatch')}<span>Slots</span><span class="slots__pips">${slotPips}</span><b>${state.active.length}/${slots}</b></div>`
+        right: `<div class="slots" title="Operation slots">${icon('stopwatch')}<span>Slots</span>${slotPips}<b>${state.active.length}/${slots}</b></div>`
       })}
       ${blockers(v, state, now)}
       ${running}
@@ -204,7 +272,8 @@ function crewRow(m, picked, required, state, op, now) {
   const a = opPreview(state, op, withIds, now);
   const b = opPreview(state, op, withoutIds, now);
   const dRisk = (a.risk - b.risk) * 100;
-  const dPay = (a.payMult - b.payMult) * 100;
+  // payMult = rank multiplier × (1 + bonuses): compare as a ratio so a +12% Dealer reads +12% at every rank.
+  const dPay = (a.payMult / b.payMult - 1) * 100;
   const dTime = a.time - b.time;
   const fx = [];
   if (Math.abs(dRisk) >= 0.05) fx.push(`<span class="${cls('fxs', dRisk < 0 ? 'good' : 'bad')}">${dRisk < 0 ? '−' : '+'}${Math.abs(dRisk).toFixed(1)}% risk</span>`);
@@ -240,7 +309,13 @@ function previewHtml(state, op, picked, now) {
   if ((state.heat || 0) >= GAME.raidHeat) notes.push(`<div class="note note--bad">${icon('siren')}<span><b>Federal heat:</b> ${Math.round(GAME.raidChance * 100)}% chance the Feds raid you the moment you start.</span></div>`);
   else if ((state.heat || 0) + op.heat >= GAME.raidHeat) notes.push(`<div class="note note--bad">${icon('flame')}<span>This job pushes you into <b>Federal</b> heat.</span></div>`);
   if (p.buffIds.length) {
-    for (const b of state.buffs.filter((x) => p.buffIds.includes(x.id))) notes.push(`<div class="note note--good">${icon('swap-bag')}<span><b>${esc(b.label)}</b>: +${Math.round(b.value * 100)}% payout on this job.</span></div>`);
+    const used = state.buffs.filter((x) => p.buffIds.includes(x.id));
+    for (const b of used) {
+      const left = b.expiresAt ? ` Good for another ${formatDuration(Math.max(0, (b.expiresAt - now) / 1000))}.` : '';
+      notes.push(`<div class="note note--good">${icon('swap-bag')}<span><b>${esc(b.label)}</b>: +${Math.round(b.value * 100)}% payout on this job.${esc(left)}</span></div>`);
+    }
+    const sum = used.reduce((a, b) => a + b.value, 0);
+    if (sum > p.buffBonus + 1e-9) notes.push(`<div class="note">${icon('swap-bag')}<span>Favors top out at <b>+${Math.round(p.buffBonus * 100)}%</b> on one job.</span></div>`);
   }
   const slots = opCrewSlots(op);
   return `

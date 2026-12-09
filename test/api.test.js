@@ -1,64 +1,8 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
-
-import { openDb } from '../server/db.js';
-import { createApp } from '../server/routes.js';
-import { seededRandom } from '../server/game/rng.js';
 import { GAME } from '../shared/data.js';
-import { tempDir, T0, MIN, HOUR } from './helpers.js';
-
-/**
- * Boots an app on an ephemeral port with a temp SQLite file and a controllable clock.
- * Set TEST_DATABASE_URL to run the same suite against an (empty, disposable) Postgres database instead.
- */
-async function boot(opts = {}) {
-  const tmp = tempDir();
-  const pgUrl = process.env.TEST_DATABASE_URL || '';
-  const db = await openDb({ url: pgUrl, path: join(tmp.dir, 'test.db') });
-  if (pgUrl) await db.run('TRUNCATE players, sessions, wire RESTART IDENTITY');
-  const clock = { now: T0 };
-  const app = createApp({ db, clock: () => clock.now, rng: seededRandom(42), dev: true, logger: { error() {}, log() {}, warn() {} }, limits: { authPerMinute: 1000 }, ...opts });
-  const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
-  const base = `http://127.0.0.1:${server.address().port}`;
-  return {
-    app, db, clock, base,
-    async close() {
-      await new Promise((r) => server.close(r));
-      server.closeAllConnections?.();
-      await db.close();
-      tmp.cleanup();
-    }
-  };
-}
-
-/** Minimal client with a cookie jar. */
-function client(base) {
-  let cookie = '';
-  const c = {
-    get cookie() { return cookie; },
-    set cookie(v) { cookie = v; },
-    async req(method, path, body, { csrf = true, headers = {}, raw } = {}) {
-      const h = { ...headers };
-      if (cookie) h.cookie = cookie;
-      if (csrf && method !== 'GET') h['X-Requested-With'] = 'RedLedger';
-      if (body !== undefined) h['content-type'] = 'application/json';
-      const res = await fetch(base + path, { method, headers: h, body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined) });
-      for (const sc of res.headers.getSetCookie()) {
-        const [pair] = sc.split(';');
-        const [k, v] = pair.split('=');
-        if (k === 'rl_session') cookie = v ? `rl_session=${v}` : '';
-      }
-      const text = await res.text();
-      let json = null;
-      try { json = JSON.parse(text); } catch { /* not json */ }
-      return { status: res.status, body: json, text, headers: res.headers };
-    },
-    get: (p, o) => c.req('GET', p, undefined, o),
-    post: (p, b = {}, o) => c.req('POST', p, b, o)
-  };
-  return c;
-}
+import { MIN, HOUR } from './helpers.js';
+import { boot, client } from './http-helpers.js';
 
 const avatar = { seed: 1234, gender: 'm' };
 
@@ -282,7 +226,7 @@ describe('API', () => {
     assert.equal(r.status, 200);
     const p = r.body.profile;
     for (const k of ['playerId', 'name', 'avatar', 'rankIndex', 'rankTitle', 'score', 'breakdown', 'crewCount', 'crewByRole', 'fronts', 'hideout', 'heatLevel', 'stats', 'joinedAt', 'lastActive', 'position']) assert.ok(k in p, k);
-    assert.deepEqual(Object.keys(p.breakdown).sort(), ['cash', 'crew', 'fronts', 'property']);
+    assert.deepEqual(Object.keys(p.breakdown).sort(), ['cash', 'crew', 'crewMult', 'fronts', 'property']);
     assert.deepEqual(Object.keys(p.stats).sort(), ['busts', 'earned', 'opsSuccess', 'raids']);
     assert.deepEqual(p.fronts, [{ id: 'laundromat', level: 1 }]);
     assert.equal(p.crewCount, 1);

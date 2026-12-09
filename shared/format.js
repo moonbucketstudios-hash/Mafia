@@ -1,27 +1,33 @@
 // Number/time formatting shared by server log lines and the browser UI.
 const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
 
-/** 1234 → "1,234", 1234567 → "1.23M", 1e40 → "1.00e40". Negative values keep their sign. */
+/** Compact body for a ≥ 1: "1.23M", "999.9K", "1.00e40". Rounding never shows 1000 of a tier ("1000.0K" → "1.00M"). */
+function compact(a) {
+  let tier = Math.max(0, Math.floor(Math.log10(a) / 3));
+  while (tier < SUFFIXES.length) {
+    const v = a / 10 ** (tier * 3);
+    const s = v >= 100 ? v.toFixed(1) : v.toFixed(2);
+    if (Number(s) < 1000) return s + SUFFIXES[tier];
+    tier += 1; // rounded up into the next tier (999.96K → 1000.0K): format it there instead
+  }
+  return a.toExponential(2).replace('+', '');
+}
+
+/**
+ * 1234 → "1,234", 1234567 → "1.23M", 999999 → "1.00M", 1e40 → "1.00e40". Negative values keep their sign; an
+ * amount that rounds to zero is shown unsigned ("$0", never "-$0").
+ */
 export function formatMoney(n, { sign = false, compactFrom = 100_000 } = {}) {
   if (!Number.isFinite(n)) return '$—';
-  const neg = n < 0;
   const a = Math.abs(n);
-  let body;
-  if (a < compactFrom) body = Math.round(a).toLocaleString('en-US');
-  else {
-    const tier = Math.floor(Math.log10(a) / 3);
-    if (tier >= SUFFIXES.length) body = a.toExponential(2).replace('+', '');
-    else {
-      const v = a / 10 ** (tier * 3);
-      body = (v >= 100 ? v.toFixed(1) : v.toFixed(2)) + SUFFIXES[tier];
-    }
-  }
-  return (neg ? '-' : sign ? '+' : '') + '$' + body;
+  const body = a < compactFrom ? Math.round(a).toLocaleString('en-US') : compact(a);
+  const zero = /^0(\.0+)?$/.test(body);
+  return (zero ? '' : n < 0 ? '-' : sign ? '+' : '') + '$' + body;
 }
 
 export function formatNumber(n) {
   if (!Number.isFinite(n)) return '—';
-  if (Math.abs(n) < 100_000) return Math.round(n).toLocaleString('en-US');
+  if (Math.abs(n) < 100_000) return (Math.round(n) || 0).toLocaleString('en-US'); // `|| 0`: never "-0"
   return formatMoney(n).replace('$', '');
 }
 

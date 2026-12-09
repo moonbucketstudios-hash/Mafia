@@ -10,6 +10,7 @@ import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
 import { seededRandom } from '../server/game/rng.js';
 import { generateName, MALE_FIRST, FEMALE_FIRST, SURNAMES, NICKNAMES } from '../server/game/names.js';
+import { imposeJail } from '../server/game/jail.js';
 import { scripted, newState, member, T0, MIN, HOUR } from './helpers.js';
 
 const rich = (extra = {}) => newState({ stash: 10_000_000, ...extra });
@@ -117,11 +118,28 @@ describe('tick', () => {
   });
 
   test('crew with no loyalty left walk out (log + wire)', () => {
-    const s = newState({ stash: 0, crew: [member('muscle', { loyalty: 2 })] });
-    const { state, posts } = E.tick(s, T0 + HOUR, seededRandom(1));
+    const s = newState({ stash: 0, crew: [member('muscle', { loyalty: 0 })] });
+    const { state, posts } = E.tick(s, T0 + MIN, seededRandom(1));
     assert.equal(state.crew.length, 0);
     assert.ok(posts.some((p) => p.kind === 'crew'));
     assert.ok(state.log.some((l) => l.kind === 'crew' && /walked out/.test(l.text)));
+  });
+
+  test('missed pay alone never empties the crew while you are away (loyalty floors at 1)', () => {
+    // A Capo-sized payroll with no money and no fronts, offline for 12 hours.
+    const crew = Array.from({ length: 9 }, () => member('muscle', { loyalty: 70, level: 6 }));
+    const s = newState({ stash: 0, clean: 0, crew });
+    const { state, posts } = E.tick(s, T0 + 12 * HOUR, seededRandom(1));
+    assert.equal(state.crew.length, 9, 'nobody walked out while the boss was away');
+    for (const m of state.crew) assert.equal(m.loyalty, 1);
+    assert.ok(!posts.some((p) => p.kind === 'crew'));
+    assert.ok(state.log.some((l) => l.kind === 'wage'));
+    // Members already below the floor are not pushed further; loyal ones lose the normal amount.
+    const mixed = newState({ stash: 0, crew: [member('muscle', { loyalty: 0.5 }), member('muscle', { loyalty: 90 })] });
+    const after = E.tick(mixed, T0 + 30 * MIN, seededRandom(1)).state;
+    assert.equal(after.crew.length, 2);
+    assert.equal(after.crew[0].loyalty, 0.5);
+    assert.ok(Math.abs(after.crew[1].loyalty - (90 - GAME.wageMissedLoyaltyPerHour * 0.5)) < 0.01, `${after.crew[1].loyalty}`);
   });
 
   test('fronts produce clean income and launder the stash', () => {
@@ -584,5 +602,135 @@ describe('dev tools', () => {
     const f = E.devFinish({ ...started, jail: { since: T0, until: T0 + HOUR, bail: 1, reason: 'x' } }, T0 + 1000, seededRandom(1)).state;
     assert.equal(f.active[0].endsAt, T0 + 1000);
     assert.equal(f.jail, null);
+  });
+});
+
+describe('review fixes: jail terms, busts, raids, lay low, activity, log order', () => {
+  const bustRun = (id, extra = {}) => ({
+    runId: id, opId: 'pickpocket', startedAt: T0 - 10_000, endsAt: T0, crew: [], cost: 0, risk: 1, botch: 0,
+    payMin: 10, payMax: 20, respect: 2, heat: 1, jailSeconds: 92, seizeFrac: 0.1, arrestChance: 0, ...extra
+  });
+
+  test('a second, smaller sentence never lowers bail: charges stack, release is the later one (ENG-1/BAL-6)', () => {
+    const s = newState({ stash: 1e7 });
+    imposeJail(s, T0, 1640, 137_500, 'Crack a Bank Vault');
+    const before = bailCost(s.jail, T0 + 1000);
+    imposeJail(s, T0 + 1000, 92, 1724, 'Shake Down a Shop');
+    assert.equal(s.jail.until, T0 + 1640 * 1000, 'release time unchanged');
+    assert.equal(s.jail.reason, 'Crack a Bank Vault', 'the charge that holds you longest is shown');
+    assert.equal(bailCost(s.jail, T0 + 1000), before + 1724);
+    assert.equal(s.stats.jailSeconds, 1640, 'nothing added: the stay did not get longer (ENG-5)');
+    // The other way round: a long sentence on top of a short one extends the stay and keeps what was owed.
+    const t = newState();
+    imposeJail(t, T0, 92, 1000, 'small');
+    imposeJail(t, T0 + 1000, 1640, 50_000, 'big');
+    assert.equal(t.jail.until, T0 + 1000 + 1640 * 1000);
+    assert.equal(t.jail.reason, 'big');
+    assert.equal(t.jail.bail, Math.round(bailCost({ since: T0, until: T0 + 92_000, bail: 1000 }, T0 + 1000)) + 50_000);
+    assert.equal(t.stats.jailSeconds, 1641, 'equals the real length of the stay');
+  });
+
+  test('two busts collected together: bail adds up, jail time counts once (ENG-1/ENG-5)', () => {
+    const s = newState({ stash: 1000, active: [bustRun('r90'), bustRun('r91')] });
+    const { state, result } = E.collectAll(s, T0, scripted([0.0, 0.5, 0.0, 0.5]));
+    assert.deepEqual(result.outcomes.map((o) => o.type), ['busted', 'busted']);
+    const single = Math.max(100, Math.round(0.25 * 15 + 50));
+    assert.equal(state.jail.bail, 2 * single);
+    assert.equal(state.jail.until, T0 + 92_000);
+    assert.equal(state.stats.jailSeconds, 92);
+    assert.equal(state.stats.busts, 2);
+  });
+
+  test('a bust costs a quarter of the job\'s respect, but never a rank (BAL-2)', () => {
+    const lo = rankThreshold(3);
+    const mid = newState({ respect: lo + 1000, active: [bustRun('r90', { respect: 400 })] });
+    const a = E.collectOp(mid, T0, scripted([0.0, 0.5]), { runId: 'r90' });
+    assert.equal(a.result.outcome.type, 'busted');
+    assert.equal(a.result.outcome.respect, -100);
+    assert.equal(a.state.respect, lo + 900);
+    const edge = newState({ respect: lo + 30, active: [bustRun('r90', { respect: 400 })] });
+    const b = E.collectOp(edge, T0, scripted([0.0, 0.5]), { runId: 'r90' });
+    assert.equal(b.result.outcome.respect, -30, 'stops at the rank floor');
+    assert.equal(b.state.respect, lo);
+    assert.equal(b.result.outcome.rankUp, null);
+    const rookie = newState({ respect: 0, active: [bustRun('r90', { respect: 400 })] });
+    assert.equal(E.collectOp(rookie, T0, scripted([0.0, 0.5]), { runId: 'r90' }).state.respect, 0);
+  });
+
+  test('a federal raid also freezes a slice of clean money (BAL-2)', () => {
+    const frac = GAME.raidCleanSeize;
+    const s = newState({ heat: 95, stash: 10_000, clean: 1_000_000 });
+    const { state, result } = E.startOp(s, T0, scripted([0.1]), { opId: 'pickpocket' });
+    const frozen = Math.round(1_000_000 * frac);
+    assert.equal(result.outcome.type, 'raid');
+    assert.equal(result.outcome.seized, Math.round(10_000 * GAME.raidSeize) + frozen);
+    assert.equal(state.clean, 1_000_000 - frozen);
+    assert.equal(state.stats.seized, result.outcome.seized);
+    assert.match(state.log[0].text, /frozen in your accounts/);
+    // A vault protects clean money too.
+    const vaulted = newState({ heat: 95, stash: 0, clean: 1_000_000, upgrades: { ...newState().upgrades, vault: 2 } });
+    const v = E.startOp(vaulted, T0, scripted([0.1]), { opId: 'pickpocket' });
+    const protect = empireModifiers(vaulted, T0).protect;
+    assert.equal(v.state.clean, 1_000_000 - Math.round(1_000_000 * frac * (1 - protect)));
+  });
+
+  test('ending a chosen lay-low early gives the extra cooling back; sitting it out keeps it (SEC-2)', () => {
+    const decay = GAME.baseHeatDecayPerMin;
+    const on = E.layLow(rich({ heat: 80 }), T0, seededRandom(1), { on: true }).state;
+    const off = E.layLow(on, T0 + 5 * MIN, seededRandom(1), { on: false }).state;
+    assert.equal(off.layLowUntil, 0);
+    assert.ok(Math.abs(off.heat - (80 - decay * 5)) < 0.02, `heat ${off.heat}: only normal cooling counts`);
+    assert.match(off.log[0].text, /heat \+\d+/);
+    assert.equal(E.startOp(off, T0 + 5 * MIN, seededRandom(1), { opId: 'pickpocket' }).state.active.length, 1);
+    const sat = E.tick(on, T0 + GAME.layLowMinutes * MIN, seededRandom(1)).state;
+    assert.ok(Math.abs(sat.heat - (80 - decay * GAME.layLowDecayMult * GAME.layLowMinutes)) < 0.02);
+    assert.equal(sat.layLowUntil, 0);
+    assert.equal(sat.layLowBonus, 0);
+    // Laying low again never shortens a longer lay-low that is already running.
+    const long = rich({ heat: 50, layLowUntil: T0 + 30 * MIN });
+    assert.equal(E.layLow(long, T0, seededRandom(1), { on: true }).state.layLowUntil, T0 + 30 * MIN);
+  });
+
+  test('a lay-low imposed by a dialogue cannot be ended early (ENG-3)', () => {
+    const forced = rich({ heat: 60, layLowUntil: T0 + 15 * MIN, layLowLockedUntil: T0 + 15 * MIN });
+    throwsGame(() => E.layLow(forced, T0 + MIN, seededRandom(1), { on: false }), /promised to stay dark/);
+    throwsGame(() => E.startOp(forced, T0 + MIN, seededRandom(1), { opId: 'pickpocket' }), /laying low/);
+    const done = E.tick(forced, T0 + 15 * MIN, seededRandom(1)).state;
+    assert.equal(done.layLowUntil, 0);
+    assert.equal(done.layLowLockedUntil, 0);
+    // Choosing to stay down longer: only the part after the promise can be ended, and only its bonus comes back.
+    const ext = E.layLow({ ...forced, layLowUntil: T0 + 5 * MIN, layLowLockedUntil: T0 + 5 * MIN }, T0, seededRandom(1), { on: true }).state;
+    assert.equal(ext.layLowUntil, T0 + GAME.layLowMinutes * MIN);
+    throwsGame(() => E.layLow(ext, T0 + 4 * MIN, seededRandom(1), { on: false }), /promised/);
+    const out = E.layLow(ext, T0 + 7 * MIN, seededRandom(1), { on: false }).state;
+    const d = GAME.baseHeatDecayPerMin;
+    const expected = 60 - d * GAME.layLowDecayMult * 5 - d * 2; // forced part keeps its bonus, chosen part does not
+    assert.ok(Math.abs(out.heat - expected) < 0.02, `${out.heat} vs ${expected}`);
+  });
+
+  test('free no-op requests do not keep the offline cap open (BAL-10)', () => {
+    const def = FRONTS_BY_ID.laundromat;
+    const s = newState({ fronts: { laundromat: { level: 1, invested: def.cost } } });
+    let st = s;
+    for (let h = 11; h <= 44; h += 11) {
+      st = E.tutorialDone(st, T0 + h * HOUR, seededRandom(1)).state;
+      st = E.layLow(st, T0 + h * HOUR, seededRandom(1), { on: false }).state;
+    }
+    assert.equal(st.lastActive, T0);
+    assert.equal(st.flags.tutorialDone, true);
+    const capped = E.tick(st, T0 + 48 * HOUR, seededRandom(1)).state;
+    const expected = GAME.startCash + def.income * GAME.offlineCapHours;
+    assert.ok(Math.abs(capped.stash + capped.clean - expected) < 1, `${capped.stash + capped.clean} vs ${expected}`);
+    // A real action still counts.
+    assert.equal(E.layLow(s, T0 + HOUR, seededRandom(1), { on: true }).state.lastActive, T0 + HOUR);
+  });
+
+  test('the log stays newest first when a jail release is back-dated (ENG-6)', () => {
+    const s = newState({ stash: 0, crew: [member('muscle')], jail: { since: T0, until: T0 + 3 * MIN, bail: 500, reason: 'x' } });
+    const { state } = E.tick(s, T0 + 2 * HOUR, seededRandom(1));
+    const release = state.log.find((l) => l.kind === 'jail');
+    assert.equal(release.t, T0 + 3 * MIN);
+    assert.equal(state.log[0].kind, 'wage');
+    for (let i = 1; i < state.log.length; i++) assert.ok(state.log[i - 1].t >= state.log[i].t, `log[${i}] out of order`);
   });
 });

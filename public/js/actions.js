@@ -23,6 +23,21 @@ export function installDelegation(root = document) {
 }
 
 let resultHandler = () => {};
+let refresher = null;
+/** main.js registers how to re-fetch the state (GET /api/state). */
+export const setRefresher = (fn) => { refresher = fn; };
+
+/**
+ * After a refused action, re-sync with the server. A 4xx usually means this tab is behind (the job was collected,
+ * the candidate hired or the event answered in another tab), so stale buttons and cards should go away at once
+ * instead of waiting for the next poll. Rate limits and lost sessions are handled elsewhere.
+ */
+export function refreshAfterError(err) {
+  if (!err || err.code === 'auth') return;
+  const status = Number(err.status) || 0;
+  // A dead line or a server error: the refresh also tells main.js to show (or clear) the offline strip.
+  if (err.code === 'network' || status >= 500 || (status >= 400 && status !== 429 && status !== 401)) refresher?.();
+}
 /** The director registers how outcomes/events are presented. */
 export const onResult = (fn) => { resultHandler = fn; };
 
@@ -38,7 +53,8 @@ export async function act(path, body, { btn = null, success = '', successKind = 
     if (success) toast(success, successKind, { ic: successIcon });
     resultHandler(data.result || null, path);
     return data;
-  } catch {
+  } catch (err) {
+    refreshAfterError(err);
     return null;
   } finally {
     if (btn) { btn.classList.remove('is-busy'); btn.removeAttribute('aria-busy'); }

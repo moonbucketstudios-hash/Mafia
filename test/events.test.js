@@ -1,9 +1,12 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as CONTENT from '../shared/content.js';
+import * as SHARED_CONTENT from '../shared/content.js';
+import * as STORY from '../server/game/story.js';
+
+const CONTENT = { ...SHARED_CONTENT, ...STORY };
 import { ROLES, CATEGORIES } from '../shared/data.js';
-import { rankThreshold, rankScale, crewStatus, crewDisplayName } from '../shared/formulas.js';
+import { rankThreshold, rankScale, crewStatus, crewDisplayName, bailCost } from '../shared/formulas.js';
 import * as EV from '../server/game/events.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
@@ -276,5 +279,90 @@ describe('every shipped event can be spawned and every option chosen', () => {
       assert.ok(v && v.options.length >= 1);
     }
     assert.ok(CATEGORIES.length > 0);
+  });
+});
+
+describe('review fixes: event jail, forced lay-low, who an event can target', () => {
+  const TARGETING = [
+    {
+      id: 'snitch', npc: 'consigliere', weight: 5, minRank: 0, when: { lowLoyalty: true },
+      title: 'A rat', text: '{crew} talked.',
+      options: [
+        { id: 'example', label: 'Have your Muscle make an example', requires: { role: 'muscle' }, boost: { role: 'muscle', per: 0.1 },
+          outcomes: [{ chance: 0.5, text: '{crew} is gone.', effects: { removeCrew: true } }, { chance: 0.5, text: 'Missed.' }] },
+        { id: 'talk', label: 'Talk', outcomes: [{ chance: 1, text: 'Talked.', effects: { crewLoyalty: 10 } }] }
+      ]
+    },
+    {
+      id: 'hackjob', npc: 'crew', weight: 5, minRank: 0, when: { role: 'hacker' },
+      title: '{crew} found a file', text: '{crew} can wipe it.',
+      options: [
+        { id: 'wipe', label: 'Wipe it', boost: { role: 'hacker', per: 0.1 }, outcomes: [{ chance: 0.5, text: 'Gone.' }, { chance: 0.5, text: 'Half gone.' }] }
+      ]
+    }
+  ];
+  after(() => EV.useEvents());
+
+  test('an event jail while already jailed adds its bail and keeps the later release (ENG-1)', () => {
+    EV.useEvents(SYNTH);
+    const s = newState({ heat: 30, stash: 5000, crew: [member('muscle'), member('muscle')] });
+    const ev = E.devEvent(s, T0, seededRandom(1), { eventId: 'shakedown' }).state;
+    ev.jail = { since: T0, until: T0 + 1800e3, bail: 2_000_000, reason: 'big' };
+    const bad = E.chooseEvent(ev, T0, scripted([0.99]), { optionId: 'muscle' });
+    assert.equal(bad.result.text, 'Bad idea.');
+    assert.equal(bad.state.jail.until, T0 + 1800e3);
+    assert.equal(bad.state.jail.reason, 'big');
+    assert.equal(bailCost(bad.state.jail, T0), 2_000_000 + Math.max(100, 100 + 2 * 60));
+    assert.equal(bad.state.stats.jailSeconds, 0, 'the stay did not get longer');
+  });
+
+  test('a lay-low promised in a dialogue is locked until it runs out (ENG-3)', () => {
+    EV.useEvents(SYNTH);
+    const s = newState({ heat: 30, stash: 5000, crew: [member('muscle', { loyalty: 5 })] });
+    const ev = E.devEvent(s, T0, seededRandom(1), { eventId: 'rat' }).state;
+    const { state } = E.chooseEvent(ev, T0, seededRandom(1), { optionId: 'ok' });
+    assert.equal(state.layLowUntil, T0 + 10 * MIN);
+    assert.equal(state.layLowLockedUntil, T0 + 10 * MIN);
+    assert.throws(() => E.layLow(state, T0 + MIN, seededRandom(1), { on: false }), /promised to stay dark/);
+    assert.throws(() => E.startOp(state, T0 + MIN, seededRandom(1), { opId: 'pickpocket' }), /laying low/);
+    assert.equal(E.startOp(state, T0 + 10 * MIN, seededRandom(1), { opId: 'pickpocket' }).state.active.length, 1);
+  });
+
+  test('a disloyal member in jail is never the target; idle ones come first (ENG-4)', () => {
+    EV.useEvents(TARGETING);
+    const def = TARGETING[0];
+    const jailed = member('dealer', { loyalty: 5, jailUntil: T0 + 3600e3 });
+    const loyal = member('muscle', { loyalty: 70 });
+    const only = newState({ crew: [jailed, loyal] });
+    assert.equal(EV.isEligible(def, only, T0), false, 'nobody to single out');
+    assert.equal(EV.instantiateEvent(def, only, T0, seededRandom(1)), null);
+    const busy = member('lookout', { loyalty: 2, runId: 'r1' });
+    const idle = member('lookout', { loyalty: 20 });
+    const s = newState({ crew: [jailed, busy, idle, loyal], active: [{ runId: 'r1', opId: 'pickpocket', endsAt: T0 + 60e3, crew: [busy.id] }] });
+    assert.equal(EV.isEligible(def, s, T0), true);
+    assert.equal(EV.instantiateEvent(def, s, T0, seededRandom(1)).crewId, idle.id);
+    const noIdle = newState({ crew: [jailed, busy, loyal], active: [{ runId: 'r1', opId: 'pickpocket', endsAt: T0 + 60e3, crew: [busy.id] }] });
+    assert.equal(EV.instantiateEvent(def, noIdle, T0, seededRandom(1)).crewId, busy.id);
+  });
+
+  test('the target cannot answer or boost an option aimed at them (ENG-4)', () => {
+    EV.useEvents(TARGETING);
+    const rocco = member('muscle', { loyalty: 10 });
+    const alone = E.devEvent(newState({ crew: [rocco] }), T0, seededRandom(1), { eventId: 'snitch' }).state;
+    assert.equal(alone.event.crewId, rocco.id);
+    const opt = buildView(alone, T0).event.options.find((o) => o.id === 'example');
+    assert.equal(opt.disabled, true);
+    assert.match(opt.reason, /another idle Muscle/);
+    assert.throws(() => E.chooseEvent(alone, T0, seededRandom(1), { optionId: 'example' }), /another idle Muscle/);
+    // With a second Muscle the option opens up, and only that one counts toward the boost.
+    const withHelp = E.devEvent(newState({ crew: [rocco, member('muscle', { loyalty: 80 })] }), T0, seededRandom(1), { eventId: 'snitch' }).state;
+    assert.equal(withHelp.event.crewId, rocco.id);
+    assert.equal(buildView(withHelp, T0).event.options.find((o) => o.id === 'example').disabled, false);
+    assert.deepEqual(EV.outcomeChances(withHelp, T0, TARGETING[0].options[0]).map((p) => Math.round(p * 100)), [60, 40]);
+    // An event that picked its target *for* the role lets that member do the work.
+    const hacker = member('hacker');
+    const hj = E.devEvent(newState({ crew: [hacker] }), T0, seededRandom(1), { eventId: 'hackjob' }).state;
+    assert.equal(hj.event.crewId, hacker.id);
+    assert.deepEqual(EV.outcomeChances(hj, T0, TARGETING[1].options[0]).map((p) => Math.round(p * 100)), [60, 40]);
   });
 });

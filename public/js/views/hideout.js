@@ -8,6 +8,7 @@ import { esc, cls } from '../util.js';
 import { icon, medal, portrait, npcPortrait, sectionHead, empty } from '../ui.js';
 import { store } from '../store.js';
 import { remote } from '../remote.js';
+import { liveMoney } from '../live.js';
 import { runRow, logItem, wireItem } from './common.js';
 
 function pickTip(v, now) {
@@ -71,7 +72,7 @@ export default {
           <span class="kicker">${icon(d.hideout.icon)} ${esc(d.hideout.name)} · ${esc(GAME.city)}</span>
           <h1 class="hero__name">${esc(s.name)}</h1>
           <div class="hero__value">
-            <span class="hero__label">Empire value</span>
+            <span class="hero__label">Empire value${d.empire.crewMult > 1 ? ` <em class="hero__mult" title="Every crew member on the books adds ${Math.round(GAME.crewScoreBonus * 100)}% to the whole empire">· crew bonus ×${d.empire.crewMult.toFixed(2)}</em>` : ''}</span>
             <b class="hero__num" data-live="empire">${esc(formatMoney(d.empire.total))}</b>
           </div>
           <div class="hero__chips">
@@ -80,7 +81,7 @@ export default {
             <span class="pill">${icon('stopwatch')}<span>${s.active.length} / ${d.hideout.opSlots} jobs running</span></span>
           </div>
           <dl class="hero__split">
-            <div><dt>Cash</dt><dd data-live="cash">${esc(formatMoney(d.empire.cash))}</dd></div>
+            <div><dt>Cash</dt><dd data-live="cash">${esc(liveMoney(d.empire.cash))}</dd></div>
             <div><dt>Crew</dt><dd>${esc(formatMoney(d.empire.crew))}</dd></div>
             <div><dt>Fronts</dt><dd>${esc(formatMoney(d.empire.fronts))}</dd></div>
             <div><dt>Property</dt><dd>${esc(formatMoney(d.empire.property))}</dd></div>

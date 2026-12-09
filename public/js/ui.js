@@ -115,7 +115,7 @@ export function riskMeter(r, { compact = false } = {}) {
 /** Heat gauge (blood → crimson → ember → white-hot). live.js repaints it every frame. */
 export function heatGauge(heat, { extra = '' } = {}) {
   const h = Math.max(0, Math.min(100, Number(heat) || 0));
-  const lvl = heatLevel(h);
+  const lvl = heatLevel(Math.round(h));
   return `<span class="${cls('heat', `heat--${lvl.id}`, extra)}" data-heat-gauge data-band="${lvl.id}" style="--h:${h.toFixed(2)}%" role="meter" aria-label="Heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(h)}">
     <span class="heat__track"></span><span class="heat__mask"></span><span class="heat__edge"></span>
     <span class="heat__ticks" aria-hidden="true"><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:90%"></i></span></span>`;
@@ -164,7 +164,14 @@ export const modalOpen = () => stack.length > 0;
 /** Called whenever a modal closes (the director uses it to show queued dialogue). */
 export const onModalClosed = (fn) => closeListeners.add(fn);
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+// HTML controls only: a bare [href] would also match the <use href> inside every icon <svg>, which is not
+// focusable and would break the wrap-around of the focus trap.
+const FOCUSABLE = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Keyboard-focusable controls inside `root`, in tab order (visible ones only). */
+export function focusables(root) {
+  return [...root.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('svg') && !el.closest('[hidden], [inert]') && el.getClientRects().length > 0);
+}
 
 document.addEventListener('keydown', (e) => {
   const top = stack[stack.length - 1];
@@ -173,14 +180,31 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     top.close();
   } else if (e.key === 'Tab') {
-    const items = [...top.panel.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
-    if (!items.length) return;
+    const items = focusables(top.panel);
+    if (!items.length) { e.preventDefault(); top.panel.focus({ preventScroll: true }); return; }
     const first = items[0], last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    else if (!top.panel.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    const at = document.activeElement;
+    if (!top.panel.contains(at) || at === top.panel) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
   }
 });
+
+/** Where focus goes when a modal closes and the element that opened it is gone. */
+function restoreFocus(prev) {
+  const top = stack[stack.length - 1];
+  if (top) {
+    if (prev && prev.isConnected && top.panel.contains(prev)) prev.focus({ preventScroll: true });
+    else top.panel.focus({ preventScroll: true });
+    return;
+  }
+  if (prev && prev.isConnected && prev !== document.body && typeof prev.focus === 'function' && !prev.closest('[hidden], [inert]') && prev.getClientRects().length) {
+    prev.focus({ preventScroll: true });
+    if (document.activeElement === prev) return;
+  }
+  // The page's main region (tabindex=-1): the next Tab continues from the top of the current view.
+  document.getElementById('view')?.focus({ preventScroll: true });
+}
 
 /**
  * Opens a modal (a bottom sheet on phones). Returns a controller { root, panel, close(value), closed: Promise }.
@@ -194,7 +218,7 @@ export function openModal({ html, label = '', extra = '', dismissible = true, ki
   root.innerHTML = `<div class="modal__scrim"${dismissible ? ' data-modal-close' : ''}></div>
     <div class="modal__panel" role="dialog" aria-modal="true"${label ? ` aria-label="${esc(label)}"` : ''} tabindex="-1">
       ${kind === 'sheet' ? '<span class="modal__grip" aria-hidden="true"></span>' : ''}
-      ${dismissible ? `<button class="modal__x" type="button" data-modal-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>` : ''}
+      ${dismissible ? `<button class="modal__x" type="button" data-modal-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>` : ''}
       ${html}
     </div>`;
   const panel = root.querySelector('.modal__panel');
@@ -211,9 +235,10 @@ export function openModal({ html, label = '', extra = '', dismissible = true, ki
       root.classList.remove('is-open');
       root.classList.add('is-closing');
       const done = () => {
+        const hadFocus = root.contains(document.activeElement) || document.activeElement === document.body || !document.activeElement;
         root.remove();
         if (!stack.length) document.documentElement.classList.remove('has-modal');
-        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus({ preventScroll: true });
+        if (hadFocus) restoreFocus(prevFocus);
         onClose?.(value);
         resolve(value);
         for (const fn of closeListeners) fn();
@@ -230,7 +255,10 @@ export function openModal({ html, label = '', extra = '', dismissible = true, ki
   document.documentElement.classList.add('has-modal');
   requestAnimationFrame(() => {
     root.classList.add('is-open');
-    const f = (focus && panel.querySelector(focus)) || panel;
+    if (!ctl.open) return;
+    // Keep a focus the content already placed inside the panel; otherwise go to the requested control.
+    if (panel.contains(document.activeElement) && document.activeElement !== panel) return;
+    const f = (focus && [...panel.querySelectorAll(focus)].find((el) => !el.disabled && el.getClientRects().length)) || panel;
     f.focus({ preventScroll: true });
   });
   return ctl;

@@ -56,6 +56,43 @@ for (const [label, url] of targets) {
       }
     });
 
+    test('session trimming and absolute lifetime, ghost pruning, look-alike lookup, board index', async () => {
+      const { db, close } = await open();
+      try {
+        const store = createStore(db);
+        const mk = (id, name, now) => {
+          const { state } = createPlayerState({ name, avatar: { seed: 1, gender: 'm' }, now, rng: seededRandom(1) });
+          return store.createPlayer({ id, name, passHash: 'x', avatar: state.avatar, state, now });
+        };
+        await mk('p1', 'Big Al', T0);
+        for (let i = 0; i < 7; i++) await store.createSession(`h${i}`, 'p1', T0 + i, T0 + 1e9);
+        assert.equal(await store.trimSessions('p1', 'h6', 3), 4);
+        const left = await db.all("SELECT token_hash FROM sessions WHERE player_id = 'p1' ORDER BY token_hash");
+        assert.deepEqual(left.map((r) => r.token_hash), ['h4', 'h5', 'h6']);
+        assert.ok(await store.getSession('h4', T0 + 10, T0));
+        assert.equal(await store.getSession('h4', T0 + 10, T0 + 4), undefined, 'older than the absolute limit');
+        assert.equal(await store.deleteExpiredSessions(T0, T0 + 5), 2);
+        assert.equal(await store.deletePlayerSessions('p1'), 1);
+        assert.equal((await store.getPlayerBySkeleton('Big AI'))?.id, 'p1');
+        assert.equal(await store.getPlayerBySkeleton('Big Ed'), undefined);
+        // Ghosts: never acted, nothing earned, old enough. A player who acted once stays.
+        await mk('p2', 'Never Played', T0);
+        await mk('p3', 'Played Once', T0);
+        const p3 = await store.getPlayer('p3');
+        assert.equal(await store.savePlayer('p3', p3.version, { ...JSON.parse(p3.state), lastActive: T0 + 5000 }), true);
+        await store.createSession('g', 'p2', T0, T0 + 1e9);
+        await store.addWire([{ kind: 'join', text: 'ghost' }], 'p2', 'Never Played', T0);
+        assert.equal(await store.pruneGhosts(T0, 300), 0, 'not older than the cut-off');
+        assert.equal(await store.pruneGhosts(T0 + 1, 300), 2, 'Big Al and Never Played');
+        assert.deepEqual((await db.all('SELECT id FROM players')).map((r) => r.id), ['p3']);
+        assert.equal(await store.getSession('g', T0), undefined);
+        assert.equal((await store.listWire(10)).length, 0);
+        assert.equal((await store.topPlayer()).id, 'p3');
+      } finally {
+        await close();
+      }
+    });
+
     test('transactions commit, roll back, and keep other statements out', async () => {
       const { db, close } = await open();
       try {

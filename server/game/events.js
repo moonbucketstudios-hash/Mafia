@@ -1,10 +1,15 @@
 // Dialogue events: eligibility, weighted pick, instantiation, the sanitized view, choosing an option, and a
-// strict validator for the narrative content in shared/content.js (run at server startup and in tests).
+// strict validator for the narrative content in shared/content.js and server/game/story.js (run at server startup and in tests).
 import { GAME, ROLES, CATEGORIES } from '../../shared/data.js';
-import { rankForRespect, rankScale, crewStatus, crewDisplayName, totalCash, clamp } from '../../shared/formulas.js';
+import { rankForRespect, rankScale, eventRespectScale, crewStatus, crewDisplayName, totalCash, clamp } from '../../shared/formulas.js';
 import { formatMoney, formatDuration } from '../../shared/format.js';
-import * as CONTENT from '../../shared/content.js';
+import * as SHARED_CONTENT from '../../shared/content.js';
+import * as STORY from './story.js';
+
+// Everything the validator checks: client-safe content plus the server-only events and outcome lines.
+const CONTENT = { ...SHARED_CONTENT, ...STORY };
 import { weightedPick, pick } from './rng.js';
+import { imposeJail } from './jail.js';
 
 const MIN = 60_000;
 
@@ -232,13 +237,29 @@ function idleOfRole(state, role, now) {
   return (state.crew || []).filter((m) => m.role === role && crewStatus(m, now) === 'idle');
 }
 
+/**
+ * Idle members of `role` who can act on an option of the pending event. The event's {crew} target never counts
+ * (they cannot "deal with" themselves), unless the event picked them *because* of that role (when.role), in which
+ * case they are the one doing the work (e.g. the hacker who found the file).
+ */
+function helpersOfRole(state, role, now, def) {
+  const targetId = state.event?.crewId;
+  const list = idleOfRole(state, role, now);
+  if (!targetId || def?.when?.role === role) return list;
+  return list.filter((m) => m.id !== targetId);
+}
+
+/** Disloyal members an event can single out: never someone in jail; idle ones first, then the most disloyal. */
+function lowLoyaltyPool(state, now) {
+  return (state.crew || [])
+    .filter((m) => m.loyalty < LOW_LOYALTY && crewStatus(m, now) !== 'jailed')
+    .sort((a, b) => (crewStatus(a, now) === 'idle' ? 0 : 1) - (crewStatus(b, now) === 'idle' ? 0 : 1) || a.loyalty - b.loyalty);
+}
+
 /** Picks the {crew} target for an event, or null if the event cannot find one. */
 function pickTarget(def, state, now, rng) {
   const crew = state.crew || [];
-  if (def.when?.lowLoyalty) {
-    const low = crew.filter((m) => m.loyalty < LOW_LOYALTY).sort((a, b) => a.loyalty - b.loyalty);
-    return low[0] || null;
-  }
+  if (def.when?.lowLoyalty) return lowLoyaltyPool(state, now)[0] || null;
   if (def.when?.role) {
     const list = idleOfRole(state, def.when.role, now);
     return list.length ? pick(rng, list) : null;
@@ -259,7 +280,7 @@ export function isEligible(def, state, now) {
   if (w.heatMax !== undefined && heat > w.heatMax) return false;
   if (w.role && !idleOfRole(state, w.role, now).length) return false;
   if (w.minCrew !== undefined && crew.length < w.minCrew) return false;
-  if (w.lowLoyalty && !crew.some((m) => m.loyalty < LOW_LOYALTY)) return false;
+  if (w.lowLoyalty && !lowLoyaltyPool(state, now).length) return false;
   if (w.cashMin !== undefined && totalCash(state) < w.cashMin * rankScale(rank)) return false;
   if (needsCrewTarget(def) && !crew.some((m) => crewStatus(m, now) !== 'jailed')) return false;
   return true;
@@ -343,8 +364,12 @@ export function fillTokens(text, state, inst, def) {
 
 /** Why an option cannot be chosen right now, or null. */
 export function optionBlocker(state, now, def, opt, instOpt) {
-  if (opt.requires?.role && !idleOfRole(state, opt.requires.role, now).length) {
-    return `Needs an idle ${ROLES[opt.requires.role].name}.`;
+  if (opt.requires?.role && !helpersOfRole(state, opt.requires.role, now, def).length) {
+    const name = ROLES[opt.requires.role].name;
+    const target = targetOf(state, state.event);
+    return target?.role === opt.requires.role && def?.when?.role !== opt.requires.role
+      ? `Needs another idle ${name}.`
+      : `Needs an idle ${name}.`;
   }
   if ((instOpt?.cost || 0) > totalCash(state)) return 'Not enough cash.';
   return null;
@@ -373,13 +398,13 @@ export function eventView(state, now) {
 
 // ───────────────────────────── choosing ─────────────────────────────
 
-/** Normalized outcome probabilities after the role boost. */
-export function outcomeChances(state, now, opt) {
+/** Normalized outcome probabilities after the role boost (the event's own target never boosts it, see helpersOfRole). */
+export function outcomeChances(state, now, opt, def = getEventDef(state.event?.id)) {
   const raw = opt.outcomes.map((o) => Math.max(0, o.chance || 0));
   const total = raw.reduce((a, b) => a + b, 0) || 1;
   const p = raw.map((c) => c / total);
   if (opt.boost && p.length > 1) {
-    const n = idleOfRole(state, opt.boost.role, now).length;
+    const n = helpersOfRole(state, opt.boost.role, now, def).length;
     const first = Math.min(0.95, p[0] + opt.boost.per * n);
     if (first > p[0]) {
       const rest = 1 - p[0];
@@ -421,7 +446,7 @@ export function applyChoice(state, now, rng, optionId, hooks) {
     hooks.spend(io.cost);
     effects.push(formatMoney(-io.cost));
   }
-  const chances = outcomeChances(state, now, opt);
+  const chances = outcomeChances(state, now, opt, def);
   let r = rng();
   let idx = chances.length - 1;
   for (let i = 0; i < chances.length; i++) {
@@ -459,7 +484,7 @@ export function applyChoice(state, now, rng, optionId, hooks) {
     if (d !== 0) effects.push(`Heat ${signed(d)}`);
   }
   if (fx.respect) {
-    const amt = Math.round(fx.respect * scale);
+    const amt = Math.round(fx.respect * eventRespectScale(inst.rankIndex ?? rankForRespect(state.respect || 0).index));
     const before = state.respect;
     state.respect = Math.max(0, state.respect + amt);
     const d = state.respect - before;
@@ -491,19 +516,20 @@ export function applyChoice(state, now, rng, optionId, hooks) {
   }
   if (fx.jail) {
     const secs = Math.round(fx.jail);
-    const until = Math.max(state.jail?.until > now ? state.jail.until : 0, now + secs * 1000);
-    const bail = Math.max(100, Math.round((100 + 2 * secs) * scale ** 0.85));
-    state.jail = { since: now, until, bail, reason: title };
-    state.stats.jailSeconds = (state.stats.jailSeconds || 0) + secs;
+    // Overlapping terms stack their bail and keep the later release (see jail.js).
+    imposeJail(state, now, secs, Math.max(100, Math.round((100 + 2 * secs) * scale ** 0.85)), title);
     effects.push(`Jail ${formatDuration(secs)}`);
   }
   if (fx.layLow) {
-    state.layLowUntil = Math.max(state.layLowUntil > now ? state.layLowUntil : 0, now + fx.layLow * MIN);
+    // A promise made in a dialogue: this lay-low cannot be ended early (layLowLockedUntil).
+    const until = now + fx.layLow * MIN;
+    state.layLowUntil = Math.max(state.layLowUntil > now ? state.layLowUntil : 0, until);
+    state.layLowLockedUntil = Math.max(state.layLowLockedUntil > now ? state.layLowLockedUntil : 0, until);
     effects.push(`Laying low ${formatDuration(fx.layLow * 60)}`);
   }
   if (fx.buff) {
     const b = fx.buff;
-    state.buffs.push({ id: hooks.nextId('b'), kind: b.kind, value: b.value, cat: b.cat || null, uses: b.uses || 1, label: b.label });
+    state.buffs.push({ id: hooks.nextId('b'), kind: b.kind, value: b.value, cat: b.cat || null, uses: b.uses || 1, label: b.label, expiresAt: now + GAME.buffHours * 60 * MIN });
     effects.push(`${b.label}: +${Math.round(b.value * 100)}% payout`);
   }
   if (fx.news) {

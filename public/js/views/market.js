@@ -43,8 +43,16 @@ export default {
     const jailed = s.jail && s.jail.until > now;
     const low = s.layLowUntil && s.layLowUntil > now;
     const heat = eco.heat;
-    const lvl = heatLevel(heat);
+    const lvl = heatLevel(Math.round(heat)); // same rounding as the number shown (see live.js)
     const bribe = bribeCost(heat, rankIndex);
+    // A lay-low promised in a dialogue cannot be ended early; ending a chosen one early gives back the heat it shed.
+    const locked = low && s.layLowLockedUntil > now;
+    const giveBack = Math.round(s.layLowBonus || 0);
+    const lowText = locked
+      ? `You promised to stay dark. Heat cools ${GAME.layLowDecayMult}× faster once every job is back in.`
+      : low
+        ? `Heat cools ${GAME.layLowDecayMult}× faster once every job is back in.${giveBack >= 1 ? ` Ending early puts back the ${giveBack} heat shed so far.` : ' Ending early gives back the extra heat.'}`
+        : `${GAME.layLowMinutes} minutes off the street. Heat cools ${GAME.layLowDecayMult}× faster once every job is back in; no new jobs meanwhile.`;
 
     const jail = jailed ? `
       <section class="panel jailcard">
@@ -65,8 +73,10 @@ export default {
         <div class="heatcard__tools">
           <div class="tool">
             ${medal('shadow-follower', { size: 'md' })}
-            <div class="tool__body"><b>Lay low</b><span>${GAME.layLowMinutes} minutes off the street. Heat cools ${GAME.layLowDecayMult}× faster, no new jobs meanwhile.</span></div>
-            ${low
+            <div class="tool__body"><b>Lay low</b><span>${lowText}</span></div>
+            ${low && locked
+              ? `<button class="btn btn--ghost" type="button" disabled title="You promised to stay dark">${icon('padlock')}<span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((s.layLowUntil - now) / 1000)}</span> · Promised</button>`
+              : low
               ? `<button class="btn btn--ghost" type="button" data-act="laylow-off">${icon('stopwatch')}<span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((s.layLowUntil - now) / 1000)}</span> · End</button>`
               : `<button class="btn btn--ghost" type="button" data-act="laylow-on" ${heat < 1 ? 'disabled' : ''}>${icon('shadow-follower')}Lay low</button>`}
           </div>

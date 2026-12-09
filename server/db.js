@@ -12,6 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
+import { nameSkeleton } from './identity.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -57,6 +58,8 @@ function schema(dialect) {
       version INTEGER NOT NULL DEFAULT 1
     )`,
     'CREATE INDEX IF NOT EXISTS players_score_idx ON players (score)',
+    // The Ledger order (leaderboard, #1 lookup, positions): an index walk instead of a full scan + sort.
+    'CREATE INDEX IF NOT EXISTS players_board_idx ON players (score DESC, created_at ASC, id ASC)',
     'CREATE INDEX IF NOT EXISTS players_last_active_idx ON players (last_active)',
     `CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY,
@@ -74,8 +77,25 @@ function schema(dialect) {
       kind TEXT NOT NULL,
       text TEXT NOT NULL
     )`,
-    'CREATE INDEX IF NOT EXISTS wire_created_idx ON wire (created_at)'
+    'CREATE INDEX IF NOT EXISTS wire_created_idx ON wire (created_at)',
+    'CREATE INDEX IF NOT EXISTS wire_player_idx ON wire (player_id)'
   ];
+}
+
+/**
+ * Upgrades an existing database in place. Runs after schema() on every start; every step is idempotent.
+ *   1. players.name_skel: look-alike key of the name (see identity.js), filled in for rows that predate it.
+ */
+async function migrate(api, { hasColumn }) {
+  if (api.dialect === 'pg') await api.exec('ALTER TABLE players ADD COLUMN IF NOT EXISTS name_skel TEXT');
+  else if (!(await hasColumn('players', 'name_skel'))) await api.exec('ALTER TABLE players ADD COLUMN name_skel TEXT');
+  await api.exec('CREATE INDEX IF NOT EXISTS players_skel_idx ON players (name_skel)');
+  const rows = await api.all('SELECT id, name FROM players WHERE name_skel IS NULL');
+  if (rows.length) {
+    await api.transaction(async (tx) => {
+      for (const r of rows) await tx.run('UPDATE players SET name_skel = ? WHERE id = ?', [nameSkeleton(r.name), r.id]);
+    });
+  }
 }
 
 // ───────────────────────────── SQLite ─────────────────────────────
@@ -177,6 +197,9 @@ async function openSqlite(file) {
     }
   };
   for (const sql of schema('sqlite')) conn.exec(sql);
+  await migrate(api, {
+    hasColumn: async (table, col) => conn.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)
+  });
   return api;
 }
 
@@ -238,6 +261,7 @@ async function openPg(url) {
     }
   };
   for (const sql of schema('pg')) await pool.query(sql);
+  await migrate(api, { hasColumn: async () => true });
   return api;
 }
 

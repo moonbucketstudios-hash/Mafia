@@ -1,6 +1,6 @@
 // Operation report: the outcome modal with a rubber-stamp landing (CLEAN JOB / SIDEWAYS / BUSTED / RAIDED).
 import { OPS_BY_ID, CATEGORIES_BY_ID, bailCost } from '/shared/formulas.js';
-import { formatMoney, formatDuration } from '/shared/format.js';
+import { formatMoney, formatDuration, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from './util.js';
 import { icon, medal, openModal } from './ui.js';
 import { store, serverNow, economyAt } from './store.js';
@@ -32,8 +32,10 @@ export function showOutcome(o, { index = 0, total = 1 } = {}) {
   const bad = type === 'busted' || type === 'raid';
   const rows = [];
   if (type === 'success' || type === 'botched') rows.push(`<div class="ostat ostat--pay"><span>Take</span><b data-count="${o.payout}">${esc(formatMoney(o.payout, { sign: true }))}</b></div>`);
-  if (o.seized) rows.push(`<div class="ostat ostat--bad"><span>Seized</span><b>${esc(formatMoney(-o.seized))}</b></div>`);
-  if (o.respect) rows.push(`<div class="ostat"><span>Respect</span><b>+${o.respect}</b></div>`);
+  // A raid also freezes part of the clean money in your accounts (engine: GAME.raidCleanSeize); seized covers both.
+  if (o.seized) rows.push(`<div class="ostat ostat--bad"><span>${type === 'raid' ? 'Seized &amp; frozen' : 'Seized'}</span><b>${esc(formatMoney(-o.seized))}</b></div>`);
+  // A bust costs respect (negative), floored at the start of your current rank.
+  if (o.respect) rows.push(`<div class="${cls('ostat', o.respect < 0 && 'ostat--bad')}"><span>Respect</span><b>${o.respect > 0 ? '+' : '−'}${esc(formatNumber(Math.abs(o.respect)))}</b></div>`);
   if (o.heatDelta) rows.push(`<div class="${cls('ostat', o.heatDelta > 0 && 'ostat--warn')}"><span>Heat</span><b>${o.heatDelta > 0 ? '+' : ''}${Math.round(o.heatDelta)}</b></div>`);
   if (o.jailSeconds) rows.push(`<div class="ostat ostat--bad"><span>Jail</span><b>${esc(formatDuration(o.jailSeconds))}</b></div>`);
 

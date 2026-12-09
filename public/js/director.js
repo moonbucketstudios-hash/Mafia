@@ -9,6 +9,8 @@ import { onResult } from './actions.js';
 const outcomes = [];
 let busy = false;
 let enabled = false;
+let wired = false;
+let gen = 0; // bumped on stop: a pump still awaiting a dialogue from an old session must not act afterwards
 let tutorialPlayed = false;
 let snoozedEventKey = '';
 let changeCb = () => {};
@@ -24,23 +26,30 @@ export const onDirectorChange = (fn) => { changeCb = fn; };
 
 export function startDirector() {
   enabled = true;
-  onModalClosed(() => setTimeout(pump, 60));
-  onResult((result) => {
-    if (!result) return;
-    if (result.outcome) outcomes.push({ o: result.outcome, index: 0, total: 1 });
-    if (Array.isArray(result.outcomes) && result.outcomes.length) {
-      result.outcomes.forEach((o, i) => outcomes.push({ o, index: i, total: result.outcomes.length }));
-    }
-    pump();
-  });
+  if (!wired) {
+    // Registered once per page load; startDirector runs again after every sign-in.
+    wired = true;
+    onModalClosed(() => setTimeout(pump, 60));
+    onResult((result) => {
+      if (!enabled || !result) return;
+      if (result.outcome) outcomes.push({ o: result.outcome, index: 0, total: 1 });
+      if (Array.isArray(result.outcomes) && result.outcomes.length) {
+        result.outcomes.forEach((o, i) => outcomes.push({ o, index: i, total: result.outcomes.length }));
+      }
+      pump();
+    });
+  }
   pump();
 }
 
 export function stopDirector() {
   enabled = false;
+  gen += 1;
+  busy = false;
   outcomes.length = 0;
   tutorialPlayed = false;
   snoozedEventKey = '';
+  document.documentElement.classList.remove('event-snoozed');
 }
 
 /** Re-opens a postponed event. */
@@ -54,10 +63,12 @@ export function openSnoozedEvent() {
 export async function pump() {
   if (!enabled || busy) return;
   busy = true;
+  const my = gen;
+  const live = () => enabled && my === gen;
   try {
     for (let guard = 0; guard < 50; guard++) {
       const v = store.view;
-      if (!v || !enabled) break;
+      if (!v || !live()) break;
       if (modalOpen()) break;
       if (!v.state.flags?.tutorialDone && !tutorialPlayed) {
         tutorialPlayed = true;
@@ -71,6 +82,7 @@ export async function pump() {
       }
       if (v.event && eventKey(v.event) !== snoozedEventKey) {
         const res = await playEvent(v.event);
+        if (!live()) break;
         if (res === 'later') {
           snoozedEventKey = eventKey(v.event);
           document.documentElement.classList.add('event-snoozed');
@@ -87,6 +99,7 @@ export async function pump() {
       break;
     }
   } finally {
-    busy = false;
+    // Only the pump of the current session releases the lock; a stale one (stopDirector ran) leaves it alone.
+    if (my === gen) busy = false;
   }
 }

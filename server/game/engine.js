@@ -5,13 +5,14 @@ import { GAME, ROLES, ROLE_ORDER, UPGRADES, PAYROLL } from '../../shared/data.js
 import {
   OPS_BY_ID, FRONTS_BY_ID, clamp, rankForRespect, rankTitle, rankScale, bribeCost, rerollCost,
   crewStatus, crewDisplayName, hireCost, trainCost, bonusCost, xpForNext, hideoutInfo, upgradeCost, frontUpgradeCost,
-  empireModifiers, empireValue, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME
+  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME
 } from '../../shared/formulas.js';
 import { formatMoney, formatDuration } from '../../shared/format.js';
-import { OUTCOME_LINES } from '../../shared/content.js';
+import { OUTCOME_LINES } from './story.js';
 import { cryptoRandom, randInt, pick, weightedPick } from './rng.js';
 import { generateName } from './names.js';
 import { spawnEvent, applyChoice, getEventDef } from './events.js';
+import { imposeJail } from './jail.js';
 
 const { MIN, HOUR } = TIME;
 const STEP_MS = 10 * MIN;
@@ -28,7 +29,8 @@ export class GameError extends Error {
 
 // ───────────────────────────── small helpers ─────────────────────────────
 
-const round2 = (n) => Math.round(n * 100) / 100;
+/** Rounds to cents; huge values (cents are meaningless past 1e15) are only clamped to the finite range. */
+const round2 = (n) => (Math.abs(n) < 1e15 ? Math.round(n * 100) / 100 : clamp(n, -Number.MAX_VALUE, Number.MAX_VALUE));
 /** Safe lookup in a data table: ignores inherited keys like "constructor". */
 const own = (table, key) => (typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : null);
 const firstName = (m) => m.nick || m.name.split(' ')[0];
@@ -41,8 +43,10 @@ function nextId(s, prefix) {
   return id;
 }
 
-function addLog(s, kind, text, now) {
-  s.log.unshift({ t: now, kind, text });
+/** Adds a log line, keeping the log newest first even when the line is back-dated (e.g. a jail release). */
+function addLog(s, kind, text, t) {
+  const i = s.log.findIndex((l) => !(l.t > t));
+  s.log.splice(i < 0 ? s.log.length : i, 0, { t, kind, text });
   if (s.log.length > GAME.maxLog) s.log.length = GAME.maxLog;
 }
 
@@ -85,6 +89,10 @@ export function normalizeState(s) {
   s.respect = Number.isFinite(s.respect) ? s.respect : 0;
   s.heat = Number.isFinite(s.heat) ? clamp(s.heat, 0, 100) : 0;
   s.layLowUntil = s.layLowUntil || 0;
+  // Part of the lay-low that was imposed by an event (cannot be ended early), and the extra heat shed while
+  // laying low by choice (given back if the player ends it early).
+  s.layLowLockedUntil = s.layLowLockedUntil || 0;
+  s.layLowBonus = Number.isFinite(s.layLowBonus) ? Math.max(0, s.layLowBonus) : 0;
   s.jail = s.jail || null;
   s.hideout = s.hideout || 1;
   s.upgrades = s.upgrades || {};
@@ -202,9 +210,12 @@ function tickInPlace(s, now, rng, ctx) {
     // Past the offline cap only heat changes: stop once it is cold, and take bigger steps meanwhile.
     if (t >= capEnd && s.heat <= 0) break;
     let end = Math.min(now, t + (t >= capEnd ? 6 * STEP_MS : STEP_MS));
-    // Break steps where the rules change: the offline cap and the end of laying low.
+    // Break steps where the rules change: the offline cap, the end of laying low and the end of a forced lay-low.
     if (t < capEnd && end > capEnd) end = capEnd;
     if (s.layLowUntil > t && s.layLowUntil < end) end = s.layLowUntil;
+    if (s.layLowLockedUntil > t && s.layLowLockedUntil < end) end = s.layLowLockedUntil;
+    // Laying low only speeds up decay once every job is home (formulas.empireModifiers): split at each return.
+    if (s.layLowUntil > t) for (const r of s.active) if (r.endsAt > t && r.endsAt < end) end = r.endsAt;
     const h = (end - t) / HOUR;
     const mods = empireModifiers(s, t);
     if (t < capEnd) {
@@ -227,7 +238,9 @@ function tickInPlace(s, now, rng, ctx) {
           const unpaidShare = wages > 0 ? (wages - avail) / wages : 0;
           unpaidTotal += wages - avail;
           const loss = GAME.wageMissedLoyaltyPerHour * unpaidShare * h;
-          for (const m of s.crew) m.loyalty = Math.max(0, m.loyalty - loss);
+          // Missed pay alone never empties the crew while you are away: it drags loyalty down to 1, and the
+          // walkout / rat dialogues (and the next bust) decide who actually leaves once you are back.
+          for (const m of s.crew) m.loyalty = Math.max(Math.min(m.loyalty, 1), m.loyalty - loss);
         }
       }
       const fromStash = Math.min(s.stash, paid);
@@ -238,12 +251,20 @@ function tickInPlace(s, now, rng, ctx) {
       s.stash -= wash;
       s.clean += wash;
     }
-    s.heat = Math.max(0, s.heat - mods.heatDecayPerMin * ((end - t) / MIN));
+    const minutes = (end - t) / MIN;
+    const heatBefore = s.heat;
+    s.heat = Math.max(0, s.heat - mods.heatDecayPerMin * minutes);
+    // Laying low by choice: remember the heat shed beyond the normal rate (refunded if it is ended early).
+    if (s.layLowUntil > t && t >= s.layLowLockedUntil) {
+      const normal = Math.max(0, heatBefore - (mods.heatDecayPerMin / mods.layLowMult) * minutes);
+      s.layLowBonus += Math.max(0, normal - s.heat);
+    }
     t = end;
   }
   s.stash = round2(Math.max(0, s.stash));
   s.clean = round2(Math.max(0, s.clean));
   s.heat = Math.round(s.heat * 100) / 100;
+  s.layLowBonus = round2(s.layLowBonus);
   s.stats.wagesPaid = round2(s.stats.wagesPaid);
   for (const m of s.crew) m.loyalty = Math.round(m.loyalty * 100) / 100;
   if (payrollDropped) {
@@ -261,11 +282,18 @@ function housekeeping(s, now, rng, ctx) {
   if (s.event && !getEventDef(s.event.id)) s.event = null;
   // Forgotten patterns are dropped so the state stays small.
   for (const opId of Object.keys(s.pattern)) if (patternRuns(s, opId, now) <= 0) delete s.pattern[opId];
+  // Buffs past their expiresAt are gone (older saves have none and keep theirs).
+  s.buffs = s.buffs.filter((b) => buffActive(b, now));
   if (s.jail && s.jail.until <= now) {
     addLog(s, 'jail', 'Released from County. Time served, debt paid, lesson noted.', s.jail.until);
     s.jail = null;
   }
-  if (s.layLowUntil && s.layLowUntil <= now) s.layLowUntil = 0;
+  if (s.layLowLockedUntil && s.layLowLockedUntil <= now) s.layLowLockedUntil = 0;
+  if (!(s.layLowUntil > now)) {
+    s.layLowUntil = 0;
+    s.layLowLockedUntil = 0;
+    s.layLowBonus = 0;
+  }
   walkouts(s, now, ctx);
   if (now >= (s.recruits.refreshAt || 0)) {
     s.recruits = { list: generateCandidates(s, now, rng), refreshAt: now + GAME.recruitRefreshMinutes * MIN };
@@ -281,13 +309,17 @@ function walkouts(s, now, ctx) {
   }
 }
 
-/** Run any action: clone, tick, apply. */
+/**
+ * Run any action: clone, tick, apply. Actions count as activity (lastActive, which keeps passive income flowing
+ * for GAME.offlineCapHours) unless `active` is false or the action sets ctx.passive = true because it changed
+ * nothing that matters (so free no-op requests cannot keep the offline cap open forever).
+ */
 function mutate(state, now, rng, fn, { active = true } = {}) {
   const s = normalizeState(structuredClone(state));
-  const ctx = { now, rng, posts: [] };
+  const ctx = { now, rng, posts: [], passive: !active };
   tickInPlace(s, now, rng, ctx);
-  if (active) s.lastActive = Math.max(s.lastActive || 0, now);
   const result = fn(s, ctx) ?? null;
+  if (!ctx.passive) s.lastActive = Math.max(s.lastActive || 0, now);
   walkouts(s, now, ctx);
   s.stash = round2(Math.max(0, s.stash));
   s.clean = round2(Math.max(0, s.clean));
@@ -332,25 +364,27 @@ function bailFor(avgPay, rankIndex) {
   return Math.max(100, Math.round(0.25 * avgPay + 50 * rankScale(rankIndex) ** 0.85));
 }
 
-function jailPlayer(s, now, seconds, bail, reason) {
-  const existing = s.jail && s.jail.until > now ? s.jail.until : 0;
-  s.jail = { since: now, until: Math.max(existing, now + seconds * 1000), bail, reason };
-  s.stats.jailSeconds += seconds;
-}
+// Share of CLEAN money a federal raid freezes (asset forfeiture, GAME.raidCleanSeize). Fronts are the bulk of a big
+// empire's income, so without this a raid only ever touched pocket change.
+const RAID_CLEAN_SEIZE = GAME.raidCleanSeize;
 
 function raid(s, op, now, ctx) {
   const mods = empireModifiers(s, now);
   const rank = rankForRespect(s.respect);
   const frac = Math.min(0.9, GAME.raidSeize * mods.seizeMult);
-  const seized = Math.round(s.stash * (1 - mods.protect) * frac);
-  s.stash -= seized;
+  const fromStash = Math.round(s.stash * (1 - mods.protect) * frac);
+  s.stash -= fromStash;
+  const frozen = Math.min(s.clean, Math.round(s.clean * RAID_CLEAN_SEIZE * (1 - mods.protect)));
+  s.clean -= frozen;
+  const seized = fromStash + frozen;
   const jailSeconds = Math.round(GAME.raidJailSeconds * mods.jailMult);
-  jailPlayer(s, now, jailSeconds, bailFor((op.pay[0] + op.pay[1]) / 2, rank.index), 'Federal raid');
+  imposeJail(s, now, jailSeconds, bailFor((op.pay[0] + op.pay[1]) / 2, rank.index), 'Federal raid');
   const before = s.heat;
   s.heat = Math.max(0, s.heat - 30);
   s.stats.raids += 1;
   s.stats.seized += seized;
-  addLog(s, 'raid', `Federal raid at dawn. ${formatMoney(seized)} carried out in evidence boxes; ${formatDuration(jailSeconds)} in a federal holding cell.`, now);
+  const accounts = frozen > 0 ? ` and ${formatMoney(frozen)} frozen in your accounts` : '';
+  addLog(s, 'raid', `Federal raid at dawn. ${formatMoney(fromStash)} carried out in evidence boxes${accounts}; ${formatDuration(jailSeconds)} in a federal holding cell.`, now);
   ctx.posts.push({ kind: 'raid', text: pick(ctx.rng, [
     `FBI agents raided ${s.name}'s operation at dawn. Evidence boxes, no comment.`,
     `Windbreakers with yellow letters swarmed ${s.name}'s hideout this morning. The Feds are smiling for once.`,
@@ -448,9 +482,11 @@ function resolveRun(s, run, now, ctx) {
     out.seized = Math.round(s.stash * (1 - mods.protect) * run.seizeFrac);
     s.stash -= out.seized;
     out.jailSeconds = run.jailSeconds;
-    jailPlayer(s, now, run.jailSeconds, bailFor((run.payMin + run.payMax) / 2, rankBefore.index), op.name);
+    imposeJail(s, now, run.jailSeconds, bailFor((run.payMin + run.payMax) / 2, rankBefore.index), op.name);
     s.heat = Math.min(100, s.heat + GAME.bustHeat);
-    out.respect = Math.round(run.respect * 0.25);
+    // Getting cuffed costs face (a quarter of the job's respect), but never a rank: the floor is the current rank.
+    const floor = Math.min(s.respect, rankBefore.min);
+    out.respect = Math.max(floor, s.respect - Math.round(run.respect * 0.25)) - s.respect;
     xpGain = Math.round(run.respect * 0.25);
     for (const m of members) {
       if (rng() < run.arrestChance) {
@@ -466,7 +502,7 @@ function resolveRun(s, run, now, ctx) {
   }
   s.stash += out.payout;
   s.stats.earned += out.payout;
-  s.respect += out.respect;
+  s.respect = Math.max(0, s.respect + out.respect);
   out.heatDelta = Math.round((s.heat - heatBefore) * 100) / 100;
 
   for (const m of members) {
@@ -709,17 +745,35 @@ export function dropPayroll(state, now, rng = cryptoRandom, { payrollId } = {}) 
 
 // ───────────────────────────── heat & jail ─────────────────────────────
 
-/** POST /api/heat/laylow { on } */
+/**
+ * POST /api/heat/laylow { on }
+ * on: lay low for GAME.layLowMinutes (never shortens a longer lay-low already running).
+ * off: end it early. A lay-low imposed by a dialogue choice cannot be ended before it runs out; ending a chosen
+ * one early gives back the extra heat it shed (state.layLowBonus), so it only pays off if you sit it out.
+ */
 export function layLow(state, now, rng = cryptoRandom, { on } = {}) {
-  return mutate(state, now, rng, (s) => {
+  return mutate(state, now, rng, (s, ctx) => {
     if (typeof on !== 'boolean') throw new GameError('Lay low: on or off?');
     if (on) {
-      s.layLowUntil = now + GAME.layLowMinutes * MIN;
+      s.layLowUntil = Math.max(s.layLowUntil > now ? s.layLowUntil : 0, now + GAME.layLowMinutes * MIN);
       addLog(s, 'system', `Lights off, phones off. You lay low for ${GAME.layLowMinutes} minutes.`, now);
-    } else if (s.layLowUntil > now) {
-      s.layLowUntil = 0;
-      addLog(s, 'system', 'Back on the street.', now);
+      return null;
     }
+    if (!(s.layLowUntil > now)) {
+      ctx.passive = true; // nothing to end
+      return null;
+    }
+    if (s.layLowLockedUntil > now) {
+      throw new GameError(`You promised to stay dark. ${formatDuration((s.layLowLockedUntil - now) / 1000)} to go.`, 'laylow_locked');
+    }
+    const giveBack = Math.round(s.layLowBonus * 100) / 100;
+    s.heat = Math.min(100, s.heat + giveBack);
+    s.layLowUntil = 0;
+    s.layLowLockedUntil = 0;
+    s.layLowBonus = 0;
+    addLog(s, 'system', giveBack >= 1
+      ? `Back on the street early. The heat you were shaking off is still there: heat +${Math.round(giveBack)}.`
+      : 'Back on the street.', now);
     return null;
   });
 }
@@ -750,12 +804,12 @@ export function postBail(state, now, rng = cryptoRandom) {
   });
 }
 
-/** POST /api/tutorial/done */
+/** POST /api/tutorial/done (a UI flag, not player activity: it does not extend the offline cap) */
 export function tutorialDone(state, now, rng = cryptoRandom) {
   return mutate(state, now, rng, (s) => {
     s.flags.tutorialDone = true;
     return null;
-  });
+  }, { active: false });
 }
 
 // ───────────────────────────── events ─────────────────────────────

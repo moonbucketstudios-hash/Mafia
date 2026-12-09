@@ -1,25 +1,34 @@
 // Dossier (your own file: stats, log, credits, sign out) and public dossiers of other bosses (#/player/<id>).
 import { GAME, ROLES, ROLE_ORDER, FRONTS } from '/shared/data.js';
 import { rankIcon } from '/shared/formulas.js';
-import { formatMoney, formatDuration, timeAgo } from '/shared/format.js';
+import { formatMoney, formatNumber, formatDuration, timeAgo } from '/shared/format.js';
 import { esc, cls } from '../util.js';
 import { icon, medal, portrait, pageHead, sectionHead, empty, bar } from '../ui.js';
 import { store } from '../store.js';
 import { remote, remoteError, fetchRemote } from '../remote.js';
+import { registerActions } from '../actions.js';
 import { logItem } from './common.js';
 
 const FRONT_BY_ID = Object.fromEntries(FRONTS.map((f) => [f.id, f]));
 
-function breakdown(b, total) {
+/**
+ * Empire value split. Shares are of the base (cash + crew + fronts + property); the total on top also carries the
+ * crew multiplier (every member on the books adds GAME.crewScoreBonus to the whole empire), shown as its own row.
+ */
+function breakdown(b) {
   const parts = [
-    ['Cash', 'money-stack', b.cash],
-    ['Crew', 'meeple-group', b.crew],
-    ['Fronts', 'shop', b.fronts],
-    ['Property', 'family-house', b.property]
+    ['Cash', 'money-stack', b.cash || 0],
+    ['Crew', 'meeple-group', b.crew || 0],
+    ['Fronts', 'shop', b.fronts || 0],
+    ['Property', 'family-house', b.property || 0]
   ];
-  const t = Math.max(1, total || parts.reduce((s, p) => s + p[2], 0));
+  const t = Math.max(1, parts.reduce((s, p) => s + p[2], 0));
+  const mult = b.crewMult || 1;
+  const bonus = mult > 1
+    ? `<li class="split__mult">${icon('team-upgrade')}<span class="split__label">Crew bonus</span><span class="split__note">+${Math.round((mult - 1) * 100)}% on everything</span><b>×${mult.toFixed(2)}</b></li>`
+    : '';
   return `<ul class="split">${parts.map(([label, ic, val]) => `
-    <li>${icon(ic)}<span class="split__label">${label}</span>${bar(val / t, { tone: 'bone' })}<b>${esc(formatMoney(val))}</b></li>`).join('')}</ul>`;
+    <li>${icon(ic)}<span class="split__label">${label}</span>${bar(val / t, { tone: 'bone' })}<b>${esc(formatMoney(val))}</b></li>`).join('')}${bonus}</ul>`;
 }
 
 function statTile(label, value, ic, tone = '') {
@@ -49,12 +58,13 @@ export const dossierView = {
             <dl class="file__facts">
               <div><dt>Empire value</dt><dd data-live="empire">${esc(formatMoney(d.empire.total))}</dd></div>
               <div><dt>Ledger position</dt><dd>${d.position ? `#${d.position}` : '—'}</dd></div>
-              <div><dt>Respect</dt><dd>${Math.floor(s.respect).toLocaleString('en-US')}</dd></div>
+              <div><dt>Respect</dt><dd title="${esc(formatNumber(Math.floor(s.respect)))}">${esc(formatNumber(Math.floor(s.respect)))}</dd></div>
               <div><dt>Best empire</dt><dd>${esc(formatMoney(st.bestScore || 0))}</dd></div>
             </dl>
             <div class="file__actions">
               <a class="btn btn--ghost btn--sm" href="#/player/${encodeURIComponent(store.me?.playerId || '')}">${icon('id-card')}Public dossier</a>
               <button class="btn btn--quiet btn--sm" type="button" data-act="signout">${icon('exit-door')}Sign out</button>
+              <button class="btn btn--quiet btn--sm" type="button" data-act="signout-all">${icon('exit-door')}Sign out everywhere</button>
             </div>
           </div>
           <span class="file__stamp" aria-hidden="true">${st.busts ? 'KNOWN ASSOCIATE' : 'NO RECORD'}</span>
@@ -82,7 +92,7 @@ export const dossierView = {
           </section>
           <section class="panel">
             ${sectionHead('What the empire is worth', { ic: 'coins-pile' })}
-            ${breakdown(d.empire, d.empire.total)}
+            ${breakdown(d.empire)}
           </section>
         </div>
         <div class="col">
@@ -128,9 +138,13 @@ export const playerView = {
     const data = remote('player', id, 30_000);
     const err = remoteError('player', id);
     if (!data) {
-      return `<div class="view view--player">${err
+      if (!err) return '<div class="view view--player"><div class="loading">Pulling the file…</div></div>';
+      // Only a 404 means "nobody by that name"; anything else is the line, not the file.
+      const missing = err.status === 404 || err.status === 400;
+      return `<div class="view view--player">${missing
         ? empty('magnifying-glass', 'No file on that name', err.message || 'Nobody by that name in this city.', '<a class="btn btn--ghost" href="#/ledger">Back to The Ledger</a>')
-        : '<div class="loading">Pulling the file…</div>'}</div>`;
+        : empty('radio-tower', 'Could not pull the file', 'The line to the records room went dead. Try again in a moment.',
+          `<div class="empty__actions"><button class="btn btn--primary" type="button" data-act="player-retry" data-id="${esc(id)}">${icon('radio-tower')}Try again</button><a class="btn btn--ghost" href="#/ledger">Back to The Ledger</a></div>`)}</div>`;
     }
     const p = data.profile;
     const isMe = p.playerId === store.me?.playerId;
@@ -159,7 +173,7 @@ export const playerView = {
       </section>
       <div class="grid-2">
         <div class="col">
-          <section class="panel">${sectionHead('What the empire is worth', { ic: 'coins-pile' })}${breakdown(p.breakdown, p.score)}</section>
+          <section class="panel">${sectionHead('What the empire is worth', { ic: 'coins-pile' })}${breakdown(p.breakdown)}</section>
           <section class="panel">${sectionHead('The record', { ic: 'archive-research' })}
             <div class="tiles tiles--4">
               ${statTile('Clean jobs', p.stats.opsSuccess.toLocaleString('en-US'), 'checked-shield')}
@@ -180,3 +194,10 @@ export const playerView = {
     </div>`;
   }
 };
+
+registerActions({
+  'player-retry': (el) => {
+    el.classList.add('is-busy');
+    fetchRemote('player', el.dataset.id || '');
+  }
+});

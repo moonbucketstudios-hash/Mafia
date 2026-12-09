@@ -18,7 +18,8 @@ art, text or numbers with any of them.
    front, takes real time (8 seconds to 6 hours), needs certain crew, and pays out when you **collect** it.
 2. **Every job raises your heat.** Heat (0–100) multiplies your bust chance and cools down over time.
 3. When you collect, the job resolves: **Clean job** (full payout), **Sideways** (partial payout) or **Busted**
-   (no payout, part of your dirty stash seized, you go to jail for a while, crew on the job may be arrested).
+   (no payout, part of your dirty stash seized, you go to jail for a while, crew on the job may be arrested, and
+   you lose a little respect, never a rank).
 4. Spend money to grow: **hire crew**, **buy fronts**, **upgrade the hideout**, buy **equipment**, put cops,
    judges and senators **on the payroll**.
 5. **Respect** from jobs raises your **rank**, which unlocks bigger jobs, better crew roles and bigger fronts.
@@ -41,14 +42,18 @@ professionally" means: keep your stash laundered, keep heat low, vary your jobs,
 - Heat bands: **Cold** (0) · **Warm** (25) · **Hot** (50) · **Blazing** (75) · **Federal** (90).
 - Bust chance = base risk × heat factor (0.5× at 0 heat → 3× at 100) × pattern factor × crew factors × equipment
   & payroll factors, clamped between a floor and 90%.
-- **Patterns:** running the same job more than twice in a short window makes it riskier (+12% per repeat; one
-  repeat is forgotten every 3 minutes; burner phones soften this).
-- **Federal heat (90+):** starting any job may trigger a **federal raid**: 35% of the unprotected stash seized
-  and 5 minutes in jail.
+- **Patterns:** the cops allow two quick repeats of the same job; from the fourth quick run on, each repeat adds
+  +12% risk (one repeat is forgotten every 3 minutes; burner phones soften this).
+- **Federal heat (90+):** starting any job may trigger a **federal raid**: 35% of the unprotected stash seized,
+  5% of your clean money frozen, and 5 minutes in jail.
 - Cooling off: heat decays every minute (faster with lawyers, lookouts and payroll). **Lay low** for 10 minutes
-  to triple decay (no new jobs meanwhile), or **grease the precinct** for an instant −30 heat.
+  to triple decay once every job is back in (no new jobs meanwhile; a crew still out on a job keeps the city
+  watching, so laying low while every slot is busy buys nothing), or **grease the precinct** for an instant −30
+  heat. Ending a lay-low early gives back the extra heat it shed; a lay-low promised in a dialogue cannot be ended
+  early.
 - **Jail:** no new jobs until released. Collecting finished jobs, managing crew and fronts still work.
-  **Bail** gets you out immediately; it gets cheaper the longer you sit.
+  **Bail** gets you out immediately; it gets cheaper the longer you sit. A second sentence while inside runs
+  concurrently (the later release wins) and its bail is added to what you still owe.
 
 ## 4. Crew
 
@@ -71,16 +76,18 @@ Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100)
   more as your crew grows. Crew capacity comes from the **hideout** level.
 - **Growth:** crew gain XP on jobs and level up automatically; you can also pay to **train** them a level.
   Higher level = stronger effects and higher wages.
-- **Loyalty:** rises with successful jobs and bonuses, falls when arrested or when wages go unpaid. Disloyal
-  crew walk out, or worse, a rat appears in the ranks (dialogue event).
+- **Loyalty:** rises with successful jobs and bonuses, falls when arrested or when wages go unpaid (unpaid wages
+  alone never push anyone below 1, so a dry spell while you sleep cannot empty the hideout). Disloyal crew walk
+  out, or worse, a rat appears in the ranks (dialogue event).
 
 ## 5. Fronts, hideout, equipment, payroll
 
 - **Fronts** (Laundromat → Pizzeria → Car Wash → Pawn Shop → Jazz Club → Construction Co. → Shipping Line →
   Grand Hotel → Casino → Private Bank → Media Empire): clean income + laundering capacity per hour, upgradable
-  forever (+35% output per level).
+  forever (+25% output per level; each upgrade costs 1.6× the last). Fronts are the idle backbone and the
+  laundry: they keep the money coming while you are away, but an active boss earns most of it from operations.
 - **Hideout** (Back Alley → … → Island Estate → Fortress I, II, …): +3 crew capacity per level, an extra
-  operation slot every 2 levels.
+  operation slot every 2 levels. Each level costs 2.3× the previous one.
 - **Equipment** (5 levels each): Burner Phones, Police Scanner, Fake IDs, Hidden Vault, Armored Cars.
 - **Payroll** (up-front bribe + hourly upkeep): Beat Cop, Detective, Precinct Captain, Judge, Senator.
 
@@ -89,12 +96,21 @@ Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100)
 Encounters with recurring characters interrupt the routine: a detective leaning on your car, a fence with a
 "fell off a truck" deal, a reporter asking questions, a rival Don demanding tribute, a crew member asking for a
 raise, a rat in the ranks, the Feds parked outside. Each offers 2–4 choices with costs, requirements (e.g.
-needs Muscle) and uncertain outcomes. Amounts scale with your rank so events matter at every level.
+needs Muscle) and uncertain outcomes. The odds stay on the server: the player sees labels, hints and costs, never
+the dice. Money amounts scale with your rank up to Kingpin (×2 per rank), respect much more gently (full base
+value for the first ranks, then a quarter of the money scale), so dialogues season the climb but never carry it:
+operations are how you rise.
+
+- **Payout buffs** from dialogues (a tip-off, a discount, a blind eye) last 24 hours. All buffs on one job add up
+  to at most +100%; buffs that do not fit under that cap wait for the next job. A buff for "any job" ignores jobs
+  that are small change at your rank (under 5% of the best job you have unlocked).
 
 ## 7. The Ledger (leaderboard) & The Wire
 
-- **Empire value** = dirty cash + clean money + crew value (what you paid to hire & train them) + fronts value
-  (what you paid for them) + property (hideout & equipment spending). Payroll bribes are spent, not owned.
+- **Empire value** = (dirty cash + clean money + crew value (what you paid to hire & train them) + fronts value
+  (what you paid for them) + property (hideout & equipment spending)) × **crew bonus**. Payroll bribes are spent,
+  not owned. The crew bonus is +2% per crew member on the books (10 crew ×1.2, 60 crew ×2.2): the city measures a
+  boss by cash *and* by the people who answer to them, and the hideout's crew capacity keeps it honest.
 - The Ledger ranks every boss in the city by empire value. Click a name to see their public dossier.
 - **The Wire** is a city-wide news ticker: new arrivals, rank promotions, big heists, busts, raids, new #1s.
 - Passive income keeps accruing for up to 12 hours after your last action, so the board stays alive.
@@ -102,8 +118,10 @@ needs Muscle) and uncertain outcomes. Amounts scale with your rank so events mat
 ## 8. Ranks
 
 Street Rat → Runner → Hustler → Associate → Soldier → Enforcer → Capo → Underboss → Boss → Don → Godfather →
-Kingpin → Legend I → Legend II → … (each Legend tier needs twice the respect of the previous). Every rank adds
-+4% to all operation payouts.
+Kingpin → Legend I → Legend II → … (each Legend tier needs 1.5× the respect of the previous). Every rank adds
++10% to all operation payouts, compounding (Kingpin ×2.85, Legend V ×4.6). Crew and buff payout bonuses multiply
+on top, so a "+12%" Dealer is worth +12% at every rank. Bribes, bail and dialogue stakes grow with rank up to
+Kingpin and then stay put; Legend tiers are about income, not inflation.
 
 ---
 

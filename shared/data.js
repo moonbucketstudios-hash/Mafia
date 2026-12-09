@@ -10,17 +10,18 @@ export const GAME = {
   offlineCapHours: 12, // passive income/wages only accrue this long after the player's last action
   recruitPoolSize: 4,
   recruitRefreshMinutes: 10,
-  recruitRerollBase: 150, // × rankScale
+  recruitRerollBase: 150, // × rankScale^0.8
   maxLog: 60,
   eventChanceOnCollect: 0.2, // chance to trigger a dialogue event when collecting an operation
   eventCooldownMinutes: 5,
-  rankPayoutBonus: 0.04, // +4% operation payouts per rank index (Legend ranks keep stacking)
+  rankPayoutBonus: 0.1, // operation payouts × (1 + this)^rankIndex: +10% per rank, compounding (Legend ranks keep stacking)
+  eventRespectMult: 0.25, // dialogue respect = base × max(1, rankScale × this) (see formulas.eventRespectScale)
   patternGraceRuns: 2, // repeats of the same operation before the cops notice a pattern
   patternStep: 0.12, // +12% risk per repeat beyond the grace runs
   patternDecayMinutes: 3, // one repeat "forgotten" every N minutes
   baseHeatDecayPerMin: 1.2,
   layLowMinutes: 10,
-  layLowDecayMult: 3,
+  layLowDecayMult: 3, // heat decay multiplier while laying low with no job still running
   riskFloor: 0.02, // absolute minimum bust chance
   riskFloorOfBase: 0.2, // bust chance never drops below 20% of the operation's base risk
   riskCap: 0.9,
@@ -29,6 +30,7 @@ export const GAME = {
   raidHeat: 90, // at or above this heat, starting an operation can trigger a federal raid
   raidChance: 0.2,
   raidSeize: 0.35,
+  raidCleanSeize: 0.05, // share of CLEAN money a raid freezes (× (1 − protect)); fronts are most of a big empire
   raidJailSeconds: 300,
   baseSeize: 0.15, // share of the dirty stash seized on a bust, plus heatSeize × heat/100
   heatSeize: 0.15,
@@ -43,7 +45,14 @@ export const GAME = {
   startLoyaltyMax: 80,
   bonusLoyalty: 15, // loyalty gained from a cash bonus
   bonusWageHours: 8, // a bonus costs this many hours of the member's wage
-  bribeHeatDrop: 30
+  bribeHeatDrop: 30,
+  // Payout buffs (from dialogue events): all buffs on one job add up to at most maxBuffBonus (+100%); a buff
+  // lasts buffHours; buffs without a category skip jobs paying under buffMinPayShare of your best unlocked job.
+  maxBuffBonus: 1,
+  buffHours: 24,
+  buffMinPayShare: 0.05,
+  // The Ledger: empire value × (1 + crewScoreBonus × crew members on the books).
+  crewScoreBonus: 0.02
 };
 
 // Heat bands. A player's heat is 0..100.
@@ -70,7 +79,7 @@ export const RANKS = [
   { title: 'Godfather', respect: 360000, icon: 'laurel-crown' },
   { title: 'Kingpin', respect: 800000, icon: 'throne-king' }
 ];
-export const LEGEND = { title: 'Legend', icon: 'crowned-skull', growth: 2 }; // each Legend tier needs 2× the previous
+export const LEGEND = { title: 'Legend', icon: 'crowned-skull', growth: 1.5 }; // each Legend tier needs 1.5× the previous
 
 // Operation categories, in menu order.
 export const CATEGORIES = [
@@ -216,38 +225,39 @@ export const OPS = [
 
 // Fronts: legitimate businesses. Bought with cash, level 1 on purchase, upgradable forever.
 // income = clean money per hour at level 1, launder = dirty→clean capacity per hour at level 1.
+// Fronts are the idle backbone and the laundering tool; operations stay the main income for an active boss.
 export const FRONTS = [
-  { id: 'laundromat', name: 'Laundromat', icon: 'washing-machine', rank: 1, cost: 3000, income: 350, launder: 1500,
+  { id: 'laundromat', name: 'Laundromat', icon: 'washing-machine', rank: 1, cost: 3000, income: 122, launder: 1500,
     desc: 'Suds & Sons. Coin machines that somehow take in hundreds a day.' },
-  { id: 'pizzeria', name: 'Pizzeria', icon: 'full-pizza', rank: 2, cost: 12000, income: 1300, launder: 4000,
+  { id: 'pizzeria', name: 'Pizzeria', icon: 'full-pizza', rank: 2, cost: 12000, income: 455, launder: 4000,
     desc: 'Best slice in Little Palermo. The back room is for family only.' },
-  { id: 'car_wash', name: 'Car Wash', icon: 'city-car', rank: 3, cost: 40000, income: 4200, launder: 12000,
+  { id: 'car_wash', name: 'Car Wash', icon: 'city-car', rank: 3, cost: 40000, income: 1470, launder: 12000,
     desc: 'Every car comes out clean. So does the money.' },
-  { id: 'pawn_shop', name: 'Pawn Shop', icon: 'pocket-watch', rank: 4, cost: 110000, income: 11000, launder: 30000,
+  { id: 'pawn_shop', name: 'Pawn Shop', icon: 'pocket-watch', rank: 4, cost: 110000, income: 3850, launder: 30000,
     desc: 'Nobody asks where the watches come from. Nobody asks where they go.' },
-  { id: 'jazz_club', name: 'Jazz Club', icon: 'saxophone', rank: 5, cost: 350000, income: 32000, launder: 90000,
+  { id: 'jazz_club', name: 'Jazz Club', icon: 'saxophone', rank: 5, cost: 350000, income: 11200, launder: 90000,
     desc: 'The Velvet Room. Smoke, brass, and a cover charge that pays the band twice.' },
-  { id: 'construction', name: 'Construction Co.', icon: 'crane', rank: 6, cost: 1200000, income: 100000, launder: 300000,
+  { id: 'construction', name: 'Construction Co.', icon: 'crane', rank: 6, cost: 1200000, income: 35000, launder: 300000,
     desc: 'City contracts, concrete foundations, and things buried in them.' },
-  { id: 'shipping', name: 'Shipping Line', icon: 'cargo-ship', rank: 7, cost: 4500000, income: 360000, launder: 1000000,
+  { id: 'shipping', name: 'Shipping Line', icon: 'cargo-ship', rank: 7, cost: 4500000, income: 126000, launder: 1000000,
     desc: 'Twelve freighters, and only nine of them carry what the manifest says.' },
-  { id: 'hotel', name: 'Grand Hotel', icon: 'hanging-sign', rank: 8, cost: 15000000, income: 1150000, launder: 3200000,
+  { id: 'hotel', name: 'Grand Hotel', icon: 'hanging-sign', rank: 8, cost: 15000000, income: 402500, launder: 3200000,
     desc: 'The Carmine Grand. Senators sleep here. So do their secrets.' },
-  { id: 'casino', name: 'Casino', icon: 'rolling-dice-cup', rank: 9, cost: 60000000, income: 4400000, launder: 12000000,
+  { id: 'casino', name: 'Casino', icon: 'rolling-dice-cup', rank: 9, cost: 60000000, income: 1540000, launder: 12000000,
     desc: 'The Golden Mile. The house always wins, and you are the house.' },
-  { id: 'private_bank', name: 'Private Bank', icon: 'bank', rank: 10, cost: 250000000, income: 17000000, launder: 50000000,
+  { id: 'private_bank', name: 'Private Bank', icon: 'bank', rank: 10, cost: 250000000, income: 5950000, launder: 50000000,
     desc: 'Offshore accounts, numbered vaults, and a board of directors who owe you everything.' },
-  { id: 'media', name: 'Media Empire', icon: 'newspaper', rank: 11, cost: 1000000000, income: 65000000, launder: 180000000, heatDecay: 3,
+  { id: 'media', name: 'Media Empire', icon: 'newspaper', rank: 11, cost: 1000000000, income: 22750000, launder: 180000000, heatDecay: 3,
     desc: 'You own the Herald now. The headlines say whatever you want them to say.' }
 ];
-export const FRONT_SCALING = { incomeGrowth: 1.35, upgradeBase: 1.2, upgradeGrowth: 1.5 };
+export const FRONT_SCALING = { incomeGrowth: 1.25, upgradeBase: 1.2, upgradeGrowth: 1.6 }; // +25% output per level
 
 // The hideout sets crew capacity and how many operations can run at once. Levels are unlimited.
 export const HIDEOUT = {
   names: ['Back Alley', 'Basement Room', 'Chop Garage', 'Warehouse', 'Social Club', 'Penthouse', 'Mansion', 'Compound', 'Island Estate'],
   icons: ['street-light', 'steel-door', 'car-key', 'warehouse', 'tavern-sign', 'modern-city', 'family-house', 'guarded-tower', 'locked-fortress'],
   baseCrew: 3, crewPerLevel: 3,
-  baseCost: 1500, costGrowth: 2.8
+  baseCost: 1500, costGrowth: 2.3
 };
 
 // One-off equipment, bought in levels up to max.

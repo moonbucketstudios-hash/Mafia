@@ -14,6 +14,11 @@ services:
       SESSION_DAYS: "30"
       # DATABASE_URL: postgres://redledger:change-me@db:5432/redledger
       # COOKIE_SECURE: "0"   # only for plain-HTTP testing without a TLS proxy
+      # TRUST_PROXY: number of reverse proxies in front of the game (e.g. "1"), or their addresses
+      # ("loopback, 10.0.0.0/8"). Set it ONLY if every request reaches the game through that proxy (then also
+      # publish the port on 127.0.0.1 only); otherwise anyone can fake their IP and dodge the rate limits.
+      # Leave it unset when players connect to this port directly.
+      # TRUST_PROXY: "1"
     volumes:
       - redledger-data:/app/data
 

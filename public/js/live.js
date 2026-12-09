@@ -4,6 +4,7 @@
 //
 //   data-live="stash|clean|cash|empire|heat"   rolling counter text
 //   data-heat-gauge                             heat gauge root (sets --h and band classes)
+//   data-heat-label                             heat band name ("Warm"), anywhere on the page
 //   data-cd="<server ms>"                       countdown text; data-cd-done="Ready"; data-cd-on="run|refresh"
 //                                               data-cd-fmt="clock" for 4:05 style
 //   data-prog="<startMs>:<endMs>"               progress bar (.bar) fill
@@ -17,9 +18,31 @@ import { prefersReducedMotion, clock } from './util.js';
 
 const shown = new WeakMap();
 const expireHandlers = new Map();
-let rafId = 0;
+let rafId = 0;     // pending animation frame
+let idleTimer = 0; // pending slow-tick timeout (while money/heat drift but nothing is rolling)
 let lastFrame = 0;
 let secondTimer = 0;
+const IDLE_MS = 250;
+
+/**
+ * Money as the live counters show it: whole dollars rounded down, so the HUD never shows a dollar the player
+ * cannot spend yet (a $3,600 price stays disabled at $3,599.70 instead of showing "$3,600").
+ */
+export const liveMoney = (n) => formatMoney(Math.floor(Math.max(0, Number(n) || 0)));
+
+/**
+ * One scheduler for the frame loop. At most one animation frame or one idle timeout is pending at any time, so
+ * repeated wake() calls (every render) can never start parallel loops.
+ */
+function schedule(delay = 0) {
+  if (rafId || document.hidden) return;
+  if (delay > 0) {
+    if (!idleTimer) idleTimer = setTimeout(() => { idleTimer = 0; schedule(0); }, delay);
+    return;
+  }
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
+  rafId = requestAnimationFrame(frame);
+}
 
 /** Registers what happens when a countdown with data-cd-on="<kind>" reaches zero. */
 export function onExpire(kind, fn) { expireHandlers.set(kind, fn); }
@@ -33,7 +56,8 @@ function liveTarget(kind, eco) {
     case 'heat': return eco.heat;
     case 'empire': {
       if (!v) return 0;
-      return v.derived.empire.total - (v.state.stash + v.state.clean) + eco.stash + eco.clean;
+      // The total carries the crew multiplier (empireValue), so live cash moves it by crewMult per dollar.
+      return v.derived.empire.total + (eco.stash + eco.clean - (v.state.stash + v.state.clean)) * (v.derived.empire.crewMult || 1);
     }
     default: return 0;
   }
@@ -41,7 +65,7 @@ function liveTarget(kind, eco) {
 
 function formatLive(kind, value) {
   if (kind === 'heat') return String(Math.round(value));
-  return formatMoney(value);
+  return liveMoney(value);
 }
 
 function frame(ts) {
@@ -70,23 +94,25 @@ function frame(ts) {
     el.classList.toggle('is-falling', dir < 0 && moving);
   }
   for (const g of document.querySelectorAll('[data-heat-gauge]')) paintHeat(g, eco.heat);
+  // The band name follows the same rounded number the counters show ("25" is Warm, never Cold).
+  const label = heatLevel(Math.round(Math.max(0, Math.min(100, eco.heat)))).label;
+  for (const el of document.querySelectorAll('[data-heat-label]')) if (el.textContent !== label) el.textContent = label;
   // Keep animating while counters roll or money/heat accrues; otherwise idle at ~4 fps.
   const m = store.view.derived.mods;
   const flowing = m.dirtyPerHour || m.cleanPerHour || m.wagesPerHour || m.upkeepPerHour || eco.heat > 0;
-  if (moving) rafId = requestAnimationFrame(frame);
-  else if (flowing) setTimeout(() => { if (!rafId) rafId = requestAnimationFrame(frame); }, 250);
+  if (moving) schedule(0);
+  else if (flowing) schedule(IDLE_MS);
 }
 
 export function paintHeat(g, heat) {
   const h = Math.max(0, Math.min(100, heat));
-  const lvl = heatLevel(h);
+  // Band from the displayed (rounded) value so colour, label and number always agree at the thresholds.
+  const lvl = heatLevel(Math.round(h));
   g.style.setProperty('--h', `${h.toFixed(2)}%`);
   g.setAttribute('aria-valuenow', String(Math.round(h)));
   if (g.dataset.band !== lvl.id) {
     g.dataset.band = lvl.id;
     for (const id of ['cold', 'warm', 'hot', 'blazing', 'federal']) g.classList.toggle(`heat--${id}`, id === lvl.id);
-    const lab = g.querySelector('[data-heat-label]');
-    if (lab) lab.textContent = lvl.label;
   }
 }
 
@@ -116,7 +142,8 @@ function second() {
     el.classList.toggle('is-done', p >= 1);
   }
   for (const el of document.querySelectorAll('[data-cost]')) {
-    const short = Number(el.getAttribute('data-cost')) > eco.cash + 0.5;
+    // Same comparison as the server (cost > stash + clean); no tolerance, or the server refuses a "fine" click.
+    const short = Number(el.getAttribute('data-cost')) > eco.cash + 1e-6;
     el.classList.toggle('is-short', short);
     if (el.tagName === 'BUTTON') el.disabled = short || el.getAttribute('data-block') === '1';
   }
@@ -134,7 +161,7 @@ function second() {
 
 /** Kick the frame loop (after a render or a new view). */
 export function wake() {
-  if (!rafId && !document.hidden) rafId = requestAnimationFrame(frame);
+  schedule(0);
 }
 
 /** Run the per-second pass right now (after a render, so fresh nodes never show stale text). */

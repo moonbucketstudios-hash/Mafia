@@ -1,6 +1,7 @@
 // Authentication helpers: password hashing (scrypt), session tokens, cookies, input validation, rate limits.
 import { scrypt as scryptCb, randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { singleScript, isReservedName } from './identity.js';
 
 const scrypt = promisify(scryptCb);
 
@@ -20,8 +21,12 @@ export function validateName(name) {
   const len = [...name].length;
   if (len < 3) return 'Names need at least 3 characters.';
   if (len > 20) return 'Names can be at most 20 characters.';
-  if (!/^[\p{L}\p{N} .'_-]+$/u.test(name)) return "Names may only use letters, digits, spaces and . ' _ -";
+  // Invisible "letters" (Hangul fillers and other default-ignorable code points) render as blank space.
+  if (/\p{Default_Ignorable_Code_Point}/u.test(name)) return "Names may only use letters, digits, spaces and . ' _ -";
+  if (!/^[\p{L}\p{Nd} .'_-]+$/u.test(name)) return "Names may only use letters, digits, spaces and . ' _ -";
   if (!/\p{L}/u.test(name)) return 'Names need at least one letter.';
+  if (!singleScript(name)) return 'Write your name in one alphabet (no mixing, no symbols dressed up as letters).';
+  if (isReservedName(name)) return 'That name belongs to one of the city\'s regulars. Pick your own.';
   return null;
 }
 
@@ -126,6 +131,19 @@ export class WindowLimiter {
     }
     e.n += 1;
     return e.n <= this.limit;
+  }
+  /** Hits recorded for `key` in the current window (does not record one). */
+  count(key) {
+    const e = this.hits.get(key);
+    return e && this.clock() - e.start < this.windowMs ? e.n : 0;
+  }
+  /** Milliseconds until the window for `key` resets (0 if it is not limited). */
+  retryAfter(key) {
+    const e = this.hits.get(key);
+    return e && e.n >= this.limit ? Math.max(0, e.start + this.windowMs - this.clock()) : 0;
+  }
+  clear(key) {
+    this.hits.delete(key);
   }
   prune() {
     const now = this.clock();

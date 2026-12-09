@@ -72,10 +72,11 @@ export function economyAt(t = serverNow()) {
   let heat = s.heat || 0;
   const dtMin = Math.max(0, t - v.now) / MIN;
   if (heat > 0 && dtMin > 0) {
+    // mods.heatDecayPerMin already includes the lay-low factor (mods.layLowMult: >1 only once every job is home).
     const rate = m.heatDecayPerMin;
     if (s.layLowUntil && s.layLowUntil > v.now) {
       const lowMin = Math.min(dtMin, (s.layLowUntil - v.now) / MIN);
-      heat -= rate * lowMin + (rate / GAME.layLowDecayMult) * (dtMin - lowMin);
+      heat -= rate * lowMin + (rate / (m.layLowMult || 1)) * (dtMin - lowMin);
     } else heat -= rate * dtMin;
     heat = Math.max(0, heat);
   }

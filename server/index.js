@@ -1,7 +1,7 @@
 // RED LEDGER server entry point: validates content, opens the database, serves the app, runs the sweep.
 import { pathToFileURL } from 'node:url';
 import { openDb } from './db.js';
-import { createApp } from './routes.js';
+import { createApp, runtimeFlags } from './routes.js';
 import { validateContent } from './game/events.js';
 
 export { createApp } from './routes.js';
@@ -12,12 +12,24 @@ export async function main() {
   // Fail fast on broken narrative content: better a crash at boot than a 500 in the middle of a dialogue.
   validateContent();
 
+  const flags = runtimeFlags();
+  if (flags.devBlocked) {
+    console.warn(`[red-ledger] !!! RL_DEV=1 IGNORED: ${flags.devBlocked}. Cheat endpoints stay OFF; RL_DEV is for local testing only. !!!`);
+  }
+  const secureCookies = process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE !== '0' : flags.production;
+  if (flags.production && secureCookies && !flags.trustProxy) {
+    console.warn('[red-ledger] Production cookies are Secure, and browsers only keep them over HTTPS. Serve the game through a TLS reverse proxy (and set TRUST_PROXY=1), or nobody can stay signed in.');
+  }
+  if (flags.trustProxy === true) {
+    console.warn('[red-ledger] TRUST_PROXY=true trusts every X-Forwarded-For hop, so clients can pick their own IP. Prefer a hop count (e.g. 1).');
+  }
   const db = await openDb();
-  const app = createApp({ db });
+  const app = createApp({ db, ...flags });
   const port = Number(process.env.PORT) || 3000;
   const server = app.listen(port, () => {
     const where = process.env.DATABASE_URL ? 'Postgres' : `SQLite (${process.env.DB_PATH || 'data/redledger.db'})`;
-    console.log(`[red-ledger] listening on http://localhost:${port} · ${where}${process.env.RL_DEV === '1' && process.env.NODE_ENV !== 'production' ? ' · dev endpoints ON' : ''}`);
+    const proxy = flags.trustProxy ? ` · trust proxy ${JSON.stringify(flags.trustProxy)}` : '';
+    console.log(`[red-ledger] listening on http://localhost:${port} · ${where}${proxy}${app.locals.dev ? ' · dev endpoints ON (cheats enabled)' : ''}`);
   });
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;

@@ -388,6 +388,7 @@ section > .section-head { margin-top: 6px; }
 .empty h3 { font: italic 700 22px/1.2 var(--f-display); color: var(--bone); }
 .empty p { font-family: var(--f-type); color: var(--parchment); max-width: 420px; font-size: 14px; }
 .empty .btn { margin-top: 6px; }
+.empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .loading { padding: 40px 0; text-align: center; font-family: var(--f-type); color: var(--dust); animation: blink 1.4s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .45; } }
 
@@ -404,6 +405,12 @@ section > .section-head { margin-top: 6px; }
 .banner--bad b { color: var(--ember); }
 .banner--pulse { animation: bannerpulse 2s ease-in-out infinite; }
 @keyframes bannerpulse { 50% { box-shadow: 0 0 26px -6px rgba(255, 59, 74, .55); } }
+/* Narrow phones: medal + text on the first row, the action full width underneath. */
+@media (max-width: 420px) {
+  .banner { flex-wrap: wrap; gap: 10px 12px; padding: 12px; }
+  .banner > div { flex: 1 1 0; }
+  .banner > .btn { flex: 1 0 100%; }
+}
 
 .note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); background: rgba(7, 6, 6, .5); font-size: 13px; color: var(--parchment); }
 .note .icon { width: 18px; height: 18px; color: var(--crimson); margin-top: 1px; }
@@ -478,6 +485,13 @@ section > .section-head { margin-top: 6px; }
 .boot__mark { width: 64px; height: 64px; border-radius: 50%; box-shadow: 0 0 0 1px var(--crimson), inset 0 0 0 4px var(--ink), inset 0 0 0 5px rgba(212, 20, 42, .35), 0 0 40px -6px rgba(255, 59, 74, .6); background: radial-gradient(circle at 50% 35%, #5a0710, #1b0204 72%); animation: pulse 1.6s ease-in-out infinite; }
 .boot__name { font: italic 900 34px/1 var(--f-display); color: var(--crimson); letter-spacing: .04em; }
 .boot__line { font-family: var(--f-type); color: var(--dust); font-size: 14px; }
+.boot--down { padding: 24px; text-align: center; }
+.boot--down .boot__mark { animation-duration: 2.6s; }
+.boot--down .boot__line { display: inline-flex; align-items: center; gap: 8px; color: var(--parchment); font-size: 16px; }
+.boot--down .boot__line .icon { width: 20px; height: 20px; color: var(--ember); }
+.boot__sub { font: 500 12px/1.4 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dust); }
+.boot__sub b { color: var(--bone); font-variant-numeric: tabular-nums; }
+.boot--down .btn { margin-top: 8px; }
 
 /* ───────────────────────────── shell ───────────────────────────── */
 .shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100dvh; }
@@ -521,7 +535,7 @@ section > .section-head { margin-top: 6px; }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .statusbar {
   position: sticky; top: 0; z-index: 50;
-  display: flex; align-items: center; gap: 10px; min-height: var(--status-h); padding: 10px 26px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: var(--status-h); padding: 10px 26px;
   background: linear-gradient(180deg, rgba(12, 9, 9, .94), rgba(12, 9, 9, .86));
   backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2);
   border-bottom: 1px solid var(--line);
@@ -539,7 +553,7 @@ section > .section-head { margin-top: 6px; }
 .sb__value.is-rising { color: var(--white-hot); text-shadow: 0 0 14px rgba(255, 59, 74, .55); }
 .sb__value.is-falling { color: var(--ember); }
 .sb__num { margin-left: auto; font: 600 14px/1 var(--f-ui); color: var(--bone); font-variant-numeric: tabular-nums; }
-.sb__sub { font: 400 11px/1 var(--f-ui); letter-spacing: .06em; color: var(--dust); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sb__sub { min-width: 0; font: 400 11px/1 var(--f-ui); letter-spacing: .06em; color: var(--dust); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb__bar { height: 5px; margin: 3px 0 2px; }
 .rate { font: 500 11px/1 var(--f-ui); letter-spacing: .05em; color: var(--parchment); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rate--neg { color: var(--ember); }
@@ -548,8 +562,24 @@ section > .section-head { margin-top: 6px; }
 .sb--heat { flex: 1 1 200px; max-width: 300px; }
 .sb--heat .heat { margin-top: 5px; }
 .sb--rank { flex: 1 1 200px; max-width: 280px; }
+.sb--rank .sb__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sb__value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sb--rank:hover .sb__label em { color: var(--ember); }
 .sb-chips { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.statusbar > .schip--pos { flex: none; margin-left: auto; }
+.sb-chips + .schip--pos { margin-left: 0; }
+/* Lost contact: a strip hanging under the status bar until a poll gets through again. */
+.netbar {
+  position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); z-index: 2;
+  display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 6px 6px 6px 14px; border-radius: 999px;
+  font: 500 11.5px/1.2 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--parchment);
+  background: linear-gradient(90deg, rgba(138, 11, 20, .92), rgba(40, 6, 9, .96)); border: 1px solid var(--ember);
+  box-shadow: 0 10px 30px -10px #000, 0 0 24px -8px rgba(255, 59, 74, .6); animation: bannerpulse 2s ease-in-out infinite;
+}
+.netbar > .icon { flex: none; width: 18px; height: 18px; color: var(--white-hot); }
+.netbar b { color: var(--bone); font-weight: 500; }
+.netbar em { font-style: normal; color: var(--dust); }
+.netbar .btn { flex: none; --h: 32px; padding: 0 12px; }
 .schip {
   display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 999px;
   font: 500 11.5px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--parchment);
@@ -603,7 +633,7 @@ section > .section-head { margin-top: 6px; }
   .shell { display: block; }
   .rail { display: none; }
   .statusbar {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: 'brand stash clean pos' 'heat heat rank rank' 'chips chips chips chips';
+    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: 'brand stash clean pos' 'heat heat rank rank';
     gap: 8px 10px; padding: calc(8px + env(safe-area-inset-top)) 12px 10px;
   }
   .status-brand { display: block; grid-area: brand; align-self: center; }
@@ -620,10 +650,17 @@ section > .section-head { margin-top: 6px; }
   .sb--heat .sb__label em, .sb--rank .sb__label em { display: inline; }
   .sb--rank .sb__label { overflow: hidden; text-overflow: ellipsis; }
   .rate { font-size: 10px; }
-  .sb-chips { display: contents; }
-  .schip { min-height: 36px; padding: 0 10px; }
-  .schip--pos { grid-area: pos; align-self: center; }
-  .schip--jail, .schip--low, .schip--event { grid-column: 1 / -1; justify-content: center; }
+  /* Jail / lay low / event chips share one row that scrolls sideways instead of stacking (keeps the bar short). */
+  .sb-chips {
+    grid-row: 3; grid-column: 1 / -1; margin: 0 -12px; padding: 0 12px; gap: 8px;
+    flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  }
+  .sb-chips::-webkit-scrollbar { display: none; }
+  .schip { min-height: 36px; padding: 0 12px; }
+  .sb-chips .schip { flex: 1 0 auto; justify-content: center; }
+  .statusbar > .schip--pos { grid-area: pos; align-self: center; margin: 0; min-width: 44px; justify-content: center; }
+  .netbar { top: calc(100% + 6px); white-space: nowrap; font-size: 10.5px; letter-spacing: .06em; }
+  .netbar em { display: none; }
   .content { padding: 16px 12px calc(96px + env(safe-area-inset-bottom)); }
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
@@ -652,6 +689,18 @@ section > .section-head { margin-top: 6px; }
   .page-head__right { margin-left: 0; width: 100%; }
   .panel { padding: 14px 12px 12px; }
   .section-head { flex-wrap: wrap; }
+}
+
+/* Touch screens: keep every control at least 44px tall (WCAG target size), without changing the look. */
+/* Touch screens: every control gets a hit area at least 44px tall (WCAG target size). An invisible ::after grows
+   the hit box without growing the layout, so the sticky status bar stays as short as it is. */
+@media (pointer: coarse) {
+  .status-brand, .sb--rank, .schip, a.pill, .section-head__right .link, .back { position: relative; }
+  .status-brand::after, .sb--rank::after, .schip::after, a.pill::after, .section-head__right .link::after, .back::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(44px, 100%); transform: translateY(-50%);
+  }
+  .status-brand::after { left: 50%; width: 44px; transform: translate(-50%, -50%); }
+  .section-head__right .link { padding-left: 6px; padding-right: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

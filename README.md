@@ -13,7 +13,7 @@ Blood red on black. No walking around. Just you, your crew, and the cops.
 
 ## Features
 
-- **25 operations** across Street, Narcotics, Arms, Rackets and Heists: real-time jobs from 8 seconds to 6 hours.
+- **26 operations** across Street, Narcotics, Arms, Rackets and Heists: real-time jobs from 8 seconds to 6 hours.
 - **Heat & busts:** every job raises your heat; collect a job and it can come back **CLEAN**, **SIDEWAYS** or
   **BUSTED** (seized cash, jail, arrested crew). Repeating the same job makes you predictable. At Federal heat the
   FBI can raid you.
@@ -47,8 +47,11 @@ Development helpers:
 ```bash
 npm run dev          # restart on file changes
 npm test             # engine + API tests
-RL_DEV=1 npm start   # enables /api/dev/* cheat endpoints for local testing (never in production)
+RL_DEV=1 npm start   # enables /api/dev/* cheat endpoints and /dev/* preview pages for local testing
 ```
+
+`RL_DEV=1` is ignored (with a loud warning) when `NODE_ENV` is anything but unset/`development`/`test`, on port
+80/443, or with `DATABASE_URL` set, so cheats cannot leak into a real deployment.
 
 ## Put it online
 
@@ -57,17 +60,53 @@ The game is a single Node.js server (API + static files) and a database. Any hos
 | Setting | Meaning |
 |---|---|
 | `PORT` | Port to listen on (default 3000) |
-| `NODE_ENV=production` | Secure cookies, proxy-aware |
+| `NODE_ENV=production` | Secure sign-in cookie + HSTS. **Needs HTTPS in front** (see below) |
+| `TRUST_PROXY` | Set to `1` when every request reaches the game through one reverse proxy you control (Option A). Leave unset when players connect to the game port directly. Render, Railway and Fly.io default to `1` |
+| `COOKIE_SECURE=0` | Local testing of a production build over plain `http://` **only**: it sends sign-in cookies unencrypted |
 | `DATABASE_URL` | Use PostgreSQL instead of SQLite (recommended for hosted deployments) |
 | `DB_PATH` | SQLite file location (default `data/redledger.db`) |
-| `SESSION_DAYS` | How long sign-ins last (default 30) |
+| `SESSION_DAYS` | How long an idle sign-in lasts (default 30; renewed while you play) |
+| `SESSION_MAX_DAYS` | Hard limit for any sign-in, however active (default 90). Each account keeps at most 5 |
 
-**Option A: Docker on any server/VPS**
+With `NODE_ENV=production` the sign-in cookie is `Secure`, and browsers only keep it over HTTPS (plain
+`http://localhost` is the one exception). Served over plain HTTP on a real address, nobody can stay signed in.
+So always put HTTPS in front of the game.
+
+**Option A: Docker on any server/VPS, with automatic HTTPS (Caddy)**
+
+Point a DNS name (e.g. `game.example.com`) at the server, then save this as `docker-compose.override.yml` next to
+`docker-compose.yml` (or merge it in):
+
+```yaml
+services:
+  redledger:
+    ports: !reset []            # no public port, only Caddy talks to the game (Compose 2.24+)
+    environment:
+      TRUST_PROXY: "1"          # every request comes through Caddy
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from game.example.com --to redledger:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data        # certificates
+volumes:
+  caddy-data:
+```
 
 ```bash
-docker build -t red-ledger .
-docker run -d -p 80:3000 -e NODE_ENV=production -v redledger-data:/app/data --name red-ledger red-ledger
+docker compose up -d --build
 ```
+
+Caddy gets and renews the TLS certificate by itself and forwards `https://game.example.com` to the game.
+`COOKIE_SECURE=0` is for local testing only; never use it to "fix" sign-ins on a public server.
+
+About `TRUST_PROXY`: the rate limits key on the client's IP address. If players can reach the game port directly
+(a plain `docker run -p 3000:3000`), leave `TRUST_PROXY` unset, or anyone could fake their address in an
+`X-Forwarded-For` header. Behind your own nginx/Caddy/Traefik, set `TRUST_PROXY=1` **and** publish the game port on
+`127.0.0.1` only (e.g. `127.0.0.1:3000:3000`), as the Caddy override above does by removing the public port.
 
 **Option B: Render / Railway / Fly.io** — create a web service from this repository (it has a Dockerfile).
 Either attach a persistent volume mounted at `/app/data` (for SQLite), or add a PostgreSQL database and set
@@ -75,9 +114,9 @@ Either attach a persistent volume mounted at `/app/data` (for SQLite), or add a 
 
 ## How it's built
 
-- `shared/` — game data, formulas and story content, used by both the server (authoritative) and the browser
-  (previews). **Balance lives in `shared/data.js`.**
-- `server/` — Express 5 API, game engine, SQLite/Postgres storage, sessions, leaderboard, The Wire.
+- `shared/` — game data, formulas and client-safe content (characters, tutorial, tips), used by both the server
+  (authoritative) and the browser (previews). Everything in it is public. **Balance lives in `shared/data.js`.**
+- `server/` — Express 5 API, game engine, dialogue events and their odds (`server/game/story.js`, never served), SQLite/Postgres storage, sessions, leaderboard, The Wire.
 - `public/` — the browser client: vanilla ES modules, no build step. Character portraits are generated in
   `public/js/portraits.js`.
 - `docs/DESIGN.md` — game and visual design. `docs/CONTRACT.md` — API, state and engine rules.

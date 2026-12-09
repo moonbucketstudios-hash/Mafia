@@ -46,7 +46,7 @@ export const ledgerView = {
       ${pageHead('The Ledger', {
         kicker: `Every boss in ${GAME.city}, by what their empire is worth`,
         ic: 'black-book',
-        sub: 'Empire value = dirty cash + clean money + what you paid for your crew, fronts, hideout and equipment.',
+        sub: `Empire value = dirty cash + clean money + what you paid for your crew, fronts, hideout and equipment, then +${Math.round(GAME.crewScoreBonus * 100)}% on the lot for every crew member on the books.`,
         right: you ? `<div class="mypos">${icon('laurels-trophy')}<span>Your seat</span><b>#${you.position}</b><em>of ${data.total.toLocaleString('en-US')}</em></div>` : ''
       })}
       <div class="ledger-head" aria-hidden="true"><span>#</span><span></span><span>Boss</span><span>Crew</span><span>Empire value</span></div>

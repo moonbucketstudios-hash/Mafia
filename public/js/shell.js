@@ -1,10 +1,12 @@
 // The signed-in app frame: desktop nav rail + top status bar, mobile compact status bar + bottom tab bar.
 // The status bar's numbers are live (rolling counters, heat gauge, countdown chips) via live.js.
-import { formatMoney } from '/shared/format.js';
+import { formatMoney, formatNumber } from '/shared/format.js';
+import { heatLevel } from '/shared/formulas.js';
 import { store, serverNow, economyAt } from './store.js';
 import { esc, cls } from './util.js';
 import { icon, medal, portrait, bar, heatGauge } from './ui.js';
 import { morph } from './morph.js';
+import { liveMoney } from './live.js';
 
 export const NAV = [
   { id: 'hideout', label: 'Hideout', icon: 'family-house', focus: 'hideout' },
@@ -20,6 +22,10 @@ const MORE_IDS = NAV.filter((n) => n.more).map((n) => n.id);
 
 let mounted = false;
 let current = 'hideout';
+let net = null; // null | 'offline'
+
+/** main.js reports whether the server is reachable; the status bar shows a strip while it is not. */
+export function setNetState(state) { net = state || null; }
 
 export function mountShell(app) {
   app.innerHTML = `
@@ -114,6 +120,7 @@ function renderStatus() {
   const eco = economyAt(now);
   const flow = hourlyFlow();
   const r = d.rank;
+  const heatLvl = heatLevel(Math.round(Math.max(0, Math.min(100, eco.heat))));
   const chips = [];
   if (s.jail && s.jail.until > now) {
     chips.push(`<button class="schip schip--jail" type="button" data-act="bail-prompt" data-key="chip-jail">
@@ -130,28 +137,29 @@ function renderStatus() {
     <a class="status-brand" href="#/hideout" aria-label="Hideout" data-key="sb-brand"><span class="brand-mark">${icon('gun-rose')}</span></a>
     <div class="sb sb--stash" data-focus="status-cash" data-key="sb-stash" title="Dirty cash: the police can seize part of it on a bust">
       ${medal('money-stack', { size: 'sm' })}
-      <div class="sb__text"><span class="sb__label">Stash <em>dirty</em></span><b class="sb__value" data-live="stash">${esc(formatMoney(eco.stash))}</b>${rate(flow.stash)}</div>
+      <div class="sb__text"><span class="sb__label">Stash <em>dirty</em></span><b class="sb__value" data-live="stash">${esc(liveMoney(eco.stash))}</b>${rate(flow.stash)}</div>
     </div>
     <div class="sb sb--clean" data-focus="status-cash" data-key="sb-clean" title="Clean money: untouchable">
       ${medal('bank', { size: 'sm', tone: 'bone' })}
-      <div class="sb__text"><span class="sb__label">Clean <em>safe</em></span><b class="sb__value" data-live="clean">${esc(formatMoney(eco.clean))}</b>${rate(flow.clean)}</div>
+      <div class="sb__text"><span class="sb__label">Clean <em>safe</em></span><b class="sb__value" data-live="clean">${esc(liveMoney(eco.clean))}</b>${rate(flow.clean)}</div>
     </div>
-    <div class="sb sb--heat" data-focus="status-heat" data-key="sb-heat" title="${esc(d.heat.level.desc)}">
+    <div class="sb sb--heat" data-focus="status-heat" data-key="sb-heat" title="${esc(heatLvl.desc)}">
       ${medal('flame', { size: 'sm', tone: 'ember' })}
       <div class="sb__text sb__text--grow">
-        <span class="sb__label">Heat <em data-heat-label>${esc(d.heat.level.label)}</em><b class="sb__num" data-live="heat">${Math.round(eco.heat)}</b></span>
+        <span class="sb__label">Heat <em data-heat-label>${esc(heatLvl.label)}</em><b class="sb__num" data-live="heat">${Math.round(eco.heat)}</b></span>
         ${heatGauge(eco.heat)}
       </div>
     </div>
-    <a class="sb sb--rank" href="#/dossier" data-key="sb-rank" title="Respect ${Math.floor(s.respect)} / ${Math.round(r.next)}">
+    <a class="sb sb--rank" href="#/dossier" data-key="sb-rank" title="Respect ${esc(formatNumber(Math.floor(s.respect)))} / ${esc(formatNumber(Math.round(r.next)))}">
       ${medal(r.icon, { size: 'sm' })}
       <div class="sb__text sb__text--grow">
         <span class="sb__label">Rank <em>${esc(r.title)}</em></span>
         ${bar(r.progress, { extra: 'sb__bar', label: 'Respect to next rank' })}
-        <span class="sb__sub">${Math.floor(s.respect).toLocaleString('en-US')} / ${Math.round(r.next).toLocaleString('en-US')} respect</span>
+        <span class="sb__sub">${esc(formatNumber(Math.floor(s.respect)))} / ${esc(formatNumber(Math.round(r.next)))} respect</span>
       </div>
     </a>
-    <div class="sb-chips" data-key="sb-chips">${chips.join('')}${pos}</div>`);
+    ${chips.length ? `<div class="sb-chips" data-key="sb-chips">${chips.join('')}</div>` : ''}${pos}
+    ${net === 'offline' ? `<div class="netbar" data-key="sb-net" role="status">${icon('radio-tower')}<span><b>Lost contact with the city.</b> <em>Retrying…</em></span><button class="btn btn--ghost btn--sm" type="button" data-act="net-retry">Retry now</button></div>` : ''}`);
 }
 
 export function renderShell() {

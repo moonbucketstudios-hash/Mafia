@@ -35,17 +35,48 @@ export function rankTitle(index) {
 export function rankIcon(index) {
   return index < RANKS.length ? RANKS[index].icon : LEGEND.icon;
 }
-/** @returns {{index:number,title:string,icon:string,min:number,next:number,progress:number}} */
+/**
+ * Rank for a respect total. Constant time at any respect (Legend tiers are solved with a logarithm), and safe for
+ * NaN (rank 0) and Infinity (treated as the largest finite number).
+ * @returns {{index:number,title:string,icon:string,min:number,next:number,progress:number}}
+ */
 export function rankForRespect(respect) {
+  respect = Number(respect);
+  if (Number.isNaN(respect)) respect = 0;
+  else if (respect > Number.MAX_VALUE) respect = Number.MAX_VALUE;
+  const lastIndex = RANKS.length - 1;
   let index = 0;
-  while (respect >= rankThreshold(index + 1)) index++;
+  if (respect >= RANKS[lastIndex].respect) {
+    index = lastIndex + Math.max(0, Math.floor(Math.log(respect / RANKS[lastIndex].respect) / Math.log(LEGEND.growth)));
+    // Correct the floating-point estimate so that threshold(index) <= respect < threshold(index + 1).
+    while (index > lastIndex && rankThreshold(index) > respect) index--;
+    while (respect >= rankThreshold(index + 1)) index++;
+  } else {
+    while (respect >= rankThreshold(index + 1)) index++;
+  }
   const min = rankThreshold(index);
   const next = rankThreshold(index + 1);
-  return { index, title: rankTitle(index), icon: rankIcon(index), min, next, progress: clamp((respect - min) / (next - min), 0, 1) };
+  const progress = Number.isFinite(next - min) ? clamp((respect - min) / (next - min), 0, 1) : 0;
+  return { index, title: rankTitle(index), icon: rankIcon(index), min, next, progress };
 }
-/** Multiplier used to scale event amounts, bribes and fees to the player's level. */
+/**
+ * Multiplier used to scale event amounts, bribes, bail and fees to the player's level: 2^rankIndex, capped at the
+ * last named rank (Kingpin, ×2048). Legend tiers do not keep doubling: their income grows, the fees do not.
+ */
 export function rankScale(index) {
-  return 2 ** index;
+  return 2 ** clamp(Math.floor(index) || 0, 0, RANKS.length - 1);
+}
+/**
+ * Multiplier for the respect a dialogue outcome grants or costs: base × max(1, rankScale × GAME.eventRespectMult).
+ * Full base value for the first ranks, then a quarter of rankScale, so events season the climb instead of
+ * carrying it (operations stay the main source of respect).
+ */
+export function eventRespectScale(index) {
+  return Math.max(1, rankScale(index) * GAME.eventRespectMult);
+}
+/** Operation payout multiplier from rank alone: (1 + GAME.rankPayoutBonus)^rankIndex (compounding). */
+export function rankPayoutMult(index) {
+  return (1 + GAME.rankPayoutBonus) ** Math.max(0, index || 0);
 }
 
 // ───────────────────────────── heat ─────────────────────────────
@@ -152,9 +183,14 @@ export function frontUpgradeCost(def, level) {
 }
 
 // ───────────────────────────── empire-wide modifiers & rates ─────────────────────────────
+/** True while at least one operation is still in progress at `now` (finished, uncollected jobs do not count). */
+export function jobsRunning(state, now) {
+  return (state.active || []).some((r) => r.endsAt > now);
+}
 /**
  * Aggregates every passive modifier from upgrades, payroll, fronts and IDLE crew.
  * Multipliers are 1 when nothing applies. Rates are per hour except heatDecayPerMin.
+ * layLowMult is the factor laying low applied to heatDecayPerMin right now (1 when it does not apply).
  */
 export function empireModifiers(state, now) {
   const up = state.upgrades || {};
@@ -208,7 +244,11 @@ export function empireModifiers(state, now) {
   mods.riskMult = Math.max(0.3, mods.riskMult);
   mods.timeMult = Math.max(0.5, mods.timeMult);
   mods.protect = clamp(mods.protect, 0, 0.9);
-  if (state.layLowUntil && state.layLowUntil > now) mods.heatDecayPerMin *= GAME.layLowDecayMult;
+  // Laying low only works once the crew is home: while any job is still running (endsAt > now) the extra decay
+  // waits, so lay low cannot be switched on for free while every slot is busy anyway.
+  mods.layLowMult = 1;
+  if (state.layLowUntil && state.layLowUntil > now && !jobsRunning(state, now)) mods.layLowMult = GAME.layLowDecayMult;
+  mods.heatDecayPerMin *= mods.layLowMult;
   mods.netPerHour = mods.dirtyPerHour + mods.cleanPerHour - mods.wagesPerHour - mods.upkeepPerHour;
   return mods;
 }
@@ -217,8 +257,49 @@ export function empireModifiers(state, now) {
 export function patternRuns(state, opId, now) {
   const p = state.pattern?.[opId];
   if (!p) return 0;
-  const forgotten = Math.floor((now - p.t) / (GAME.patternDecayMinutes * MIN));
+  // A clock that reads earlier than the last run (NTP step, instance skew, client offset) forgets nothing.
+  const forgotten = Math.floor(Math.max(0, now - p.t) / (GAME.patternDecayMinutes * MIN));
   return Math.max(0, p.n - forgotten);
+}
+// Best average payout among the operations unlocked at each rank index (index ≥ the last op rank: all ops).
+const BEST_PAY_BY_RANK = (() => {
+  const top = Math.max(...OPS.map((o) => o.rank));
+  const out = [];
+  for (let r = 0; r <= top; r++) out.push(Math.max(0, ...OPS.filter((o) => o.rank <= r).map((o) => (o.pay[0] + o.pay[1]) / 2)));
+  return out;
+})();
+export function bestUnlockedPay(rankIndex) {
+  return BEST_PAY_BY_RANK[clamp(Math.floor(rankIndex) || 0, 0, BEST_PAY_BY_RANK.length - 1)];
+}
+/** A buff is live until its expiresAt (buffs saved before expiry existed never expire). */
+export function buffActive(b, now) {
+  return !(b.expiresAt && b.expiresAt <= now);
+}
+/**
+ * Payout buffs a start of `op` would use, and their total bonus. Category buffs are used first (they fit nothing
+ * else), then general ones, oldest first; the total is capped at GAME.maxBuffBonus and buffs past the cap are
+ * left for later (only `ids` are consumed). General buffs skip trivial jobs: average pay under
+ * GAME.buffMinPayShare of the best job the player's rank has unlocked.
+ * @returns {{bonus:number, ids:string[]}}
+ */
+export function payoutBuffs(state, op, now) {
+  const rank = rankForRespect(state.respect || 0).index;
+  const trivial = (op.pay[0] + op.pay[1]) / 2 < GAME.buffMinPayShare * bestUnlockedPay(rank);
+  const fits = (b) => b && b.kind === 'payout' && b.value > 0 && buffActive(b, now) && (b.cat ? b.cat === op.cat : !trivial);
+  const list = (state.buffs || []).filter(fits);
+  const ordered = [...list.filter((b) => b.cat), ...list.filter((b) => !b.cat)];
+  let bonus = 0;
+  const ids = [];
+  for (const b of ordered) {
+    if (bonus >= GAME.maxBuffBonus) break;
+    bonus = Math.min(GAME.maxBuffBonus, bonus + b.value);
+    ids.push(b.id);
+  }
+  return { bonus, ids };
+}
+/** Bust-risk multiplier from heat: ×0.5 at heat 0, ×1 at 20, ×3 at 100 (the ops heat banner quotes it). */
+export function heatRiskMult(heat) {
+  return 0.5 + (heat || 0) / 40;
 }
 function effectFor(table, cat) {
   if (!table) return 0;
@@ -248,16 +329,16 @@ export function opPreview(state, op, crewIds, now) {
     const a = effectFor(ROLES[m.role].effects?.arrest, op.cat);
     if (a) crewArrest *= Math.max(0.5, 1 + a * crewQuality(m));
   }
-  const buffs = (state.buffs || []).filter((b) => b.kind === 'payout' && (!b.cat || b.cat === op.cat));
-  const buffBonus = buffs.reduce((s, b) => s + b.value, 0);
+  const { bonus: buffBonus, ids: buffIds } = payoutBuffs(state, op, now);
   const heat = state.heat || 0;
-  const heatMult = 0.5 + heat / 40;
+  const heatMult = heatRiskMult(heat);
   const runs = patternRuns(state, op.id, now);
   const patternMult = 1 + GAME.patternStep * Math.max(0, runs - GAME.patternGraceRuns) * mods.patternMult;
   const riskRaw = op.risk * heatMult * patternMult * crewRisk * mods.riskMult;
   const risk = clamp(riskRaw, Math.max(GAME.riskFloor, op.risk * GAME.riskFloorOfBase), GAME.riskCap);
   const botch = clamp(GAME.baseBotch * crewBotch, GAME.botchFloor, 0.5);
-  const payMult = 1 + rank.index * GAME.rankPayoutBonus + payBonus + buffBonus;
+  // Rank compounds; crew and buff bonuses add up and scale the rank's pay, so a "+12%" stays +12% at every rank.
+  const payMult = rankPayoutMult(rank.index) * (1 + payBonus + buffBonus);
   const time = Math.max(Math.round(op.time * 0.4), Math.round(op.time * crewTime * mods.timeMult));
   const jailSeconds = Math.round(clamp(GAME.jailBaseSeconds + op.time * GAME.jailPerOpSecond, GAME.jailBaseSeconds, GAME.jailMaxSeconds) * (1 + heat / 200) * mods.jailMult);
   const seizeFrac = clamp((GAME.baseSeize + GAME.heatSeize * (heat / 100)) * mods.seizeMult, 0, 0.9);
@@ -268,7 +349,7 @@ export function opPreview(state, op, crewIds, now) {
     payMult, payMin: Math.round(op.pay[0] * payMult), payMax: Math.round(op.pay[1] * payMult),
     respect: Math.round(op.respect * (1 + respectBonus)), heat: op.heat,
     patternRuns: runs, predictable: runs >= GAME.patternGraceRuns,
-    buffIds: buffs.map((b) => b.id)
+    buffBonus, buffIds
   };
 }
 /** Required + optional crew slots for an operation. */
@@ -310,18 +391,29 @@ export function validateOp(state, op, crewIds, now) {
 }
 
 // ───────────────────────────── empire value (leaderboard score) ─────────────────────────────
+/** Score multiplier for the crew on the books: 1 + GAME.crewScoreBonus per member (the brief: cash + employees). */
+export function crewScoreMult(crewCount) {
+  return 1 + GAME.crewScoreBonus * Math.max(0, crewCount || 0);
+}
+/**
+ * The Ledger score: (cash + crew + fronts + property) × crewMult. The four parts are what the player holds or
+ * paid; crewMult = crewScoreMult(crew members), so every employee makes the whole empire count for more.
+ */
 export function empireValue(state) {
   const cash = totalCash(state);
   const crew = (state.crew || []).reduce((s, m) => s + (m.invested || 0), 0);
   const fronts = Object.values(state.fronts || {}).reduce((s, f) => s + (f.invested || 0), 0);
   let property = hideoutInvested(state.hideout || 1);
   for (const [id, lvl] of Object.entries(state.upgrades || {})) property += upgradeInvested(id, lvl);
-  return { total: Math.round(cash + crew + fronts + property), cash, crew, fronts, property };
+  const crewMult = crewScoreMult((state.crew || []).length);
+  const total = Math.round(Math.min(Number.MAX_VALUE, (cash + crew + fronts + property) * crewMult));
+  return { total, cash, crew, fronts, property, crewMult };
 }
 
 export function bailCost(jail, now) {
   if (!jail || jail.until <= now) return 0;
-  const remaining = (jail.until - now) / Math.max(1, jail.until - jail.since);
+  // Never more than the full bail, even if the clock reads earlier than `since`.
+  const remaining = clamp((jail.until - now) / Math.max(1, jail.until - jail.since), 0, 1);
   return Math.max(10, Math.ceil(jail.bail * remaining));
 }
 
