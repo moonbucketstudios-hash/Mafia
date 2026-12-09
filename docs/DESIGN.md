@@ -1,0 +1,192 @@
+# RED LEDGER — Game & Visual Design
+
+> *Every empire starts with one dirty dollar.*
+
+RED LEDGER is an online, never-ending mafia empire builder set in the fictional noir city of **Port Carmine**.
+It is played entirely through icons, buttons and dialogue: no walking around, no maps to explore. You run
+operations, recruit and manage a crew of NPCs, buy legitimate fronts to wash your money, keep the law off your
+back, and climb **The Ledger**, the global leaderboard ranked by empire value.
+
+It is an original game. It shares a genre with other mafia/idle-management games but no names, characters,
+art, text or numbers with any of them.
+
+---
+
+## 1. Core loop
+
+1. **Run operations** (jobs) from five rackets: Street, Narcotics, Arms, Rackets, Heists. Each costs some cash up
+   front, takes real time (8 seconds to 6 hours), needs certain crew, and pays out when you **collect** it.
+2. **Every job raises your heat.** Heat (0–100) multiplies your bust chance and cools down over time.
+3. When you collect, the job resolves: **Clean job** (full payout), **Sideways** (partial payout) or **Busted**
+   (no payout, part of your dirty stash seized, you go to jail for a while, crew on the job may be arrested).
+4. Spend money to grow: **hire crew**, **buy fronts**, **upgrade the hideout**, buy **equipment**, put cops,
+   judges and senators **on the payroll**.
+5. **Respect** from jobs raises your **rank**, which unlocks bigger jobs, better crew roles and bigger fronts.
+6. The game never ends: ranks continue past Kingpin as *Legend I, II, III…*, hideout and front levels are
+   unlimited, crew level up forever. You compete on The Ledger.
+
+## 2. Money
+
+| | Dirty cash ("the Stash") | Clean money |
+|---|---|---|
+| Comes from | Operations, idle dealers & gunrunners, events | Fronts' income, laundering |
+| Risk | A bust seizes 15–30% of it (less with a Hidden Vault, lawyers, bookkeepers, a bribed captain) | Untouchable |
+| Spending | Spent first | Spent automatically when the stash runs out |
+
+Fronts and bookkeepers **launder** dirty cash into clean money automatically every hour. "Operating
+professionally" means: keep your stash laundered, keep heat low, vary your jobs, bring lookouts, pay your crew.
+
+## 3. Heat & getting busted
+
+- Heat bands: **Cold** (0) · **Warm** (25) · **Hot** (50) · **Blazing** (75) · **Federal** (90).
+- Bust chance = base risk × heat factor (0.5× at 0 heat → 3× at 100) × pattern factor × crew factors × equipment
+  & payroll factors, clamped between a floor and 90%.
+- **Patterns:** running the same job more than twice in a short window makes it riskier (+12% per repeat; one
+  repeat is forgotten every 3 minutes; burner phones soften this).
+- **Federal heat (90+):** starting any job may trigger a **federal raid**: 35% of the unprotected stash seized
+  and 5 minutes in jail.
+- Cooling off: heat decays every minute (faster with lawyers, lookouts and payroll). **Lay low** for 10 minutes
+  to triple decay (no new jobs meanwhile), or **grease the precinct** for an instant −30 heat.
+- **Jail:** no new jobs until released. Collecting finished jobs, managing crew and fronts still work.
+  **Bail** gets you out immediately; it gets cheaper the longer you sit.
+
+## 4. Crew
+
+Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100), loyalty (0–100) and an hourly wage.
+
+| Role | Unlocks at | What they do |
+|---|---|---|
+| Lookout | Street Rat | −risk on any job, a little heat decay |
+| Dealer | Street Rat | Needed for narcotics, +narcotics payout, earns dirty cash while idle |
+| Muscle | Runner | Needed for rackets/heists, +payout, fewer botched jobs |
+| Wheelman | Hustler | Faster jobs, −risk, fewer crew arrests |
+| Gunrunner | Hustler | Needed for arms deals, +arms payout, earns while idle |
+| Cook | Associate | Needed to manufacture product, big narcotics bonus |
+| Bookkeeper | Associate | Launders money while idle, smaller seizures |
+| Lawyer | Soldier | On retainer (never on jobs): shorter jail, smaller seizures, fewer arrests, cooler heat |
+| Hacker | Enforcer | Needed for vault jobs, much lower heist risk |
+| Triggerman | Capo | Big payouts on heavy jobs, more respect |
+
+- **Recruiting:** a pool of 4+ candidates refreshes every 10 minutes (or pay to "ask around"). Hiring costs
+  more as your crew grows. Crew capacity comes from the **hideout** level.
+- **Growth:** crew gain XP on jobs and level up automatically; you can also pay to **train** them a level.
+  Higher level = stronger effects and higher wages.
+- **Loyalty:** rises with successful jobs and bonuses, falls when arrested or when wages go unpaid. Disloyal
+  crew walk out, or worse, a rat appears in the ranks (dialogue event).
+
+## 5. Fronts, hideout, equipment, payroll
+
+- **Fronts** (Laundromat → Pizzeria → Car Wash → Pawn Shop → Jazz Club → Construction Co. → Shipping Line →
+  Grand Hotel → Casino → Private Bank → Media Empire): clean income + laundering capacity per hour, upgradable
+  forever (+35% output per level).
+- **Hideout** (Back Alley → … → Island Estate → Fortress I, II, …): +3 crew capacity per level, an extra
+  operation slot every 2 levels.
+- **Equipment** (5 levels each): Burner Phones, Police Scanner, Fake IDs, Hidden Vault, Armored Cars.
+- **Payroll** (up-front bribe + hourly upkeep): Beat Cop, Detective, Precinct Captain, Judge, Senator.
+
+## 6. Dialogue events
+
+Encounters with recurring characters interrupt the routine: a detective leaning on your car, a fence with a
+"fell off a truck" deal, a reporter asking questions, a rival Don demanding tribute, a crew member asking for a
+raise, a rat in the ranks, the Feds parked outside. Each offers 2–4 choices with costs, requirements (e.g.
+needs Muscle) and uncertain outcomes. Amounts scale with your rank so events matter at every level.
+
+## 7. The Ledger (leaderboard) & The Wire
+
+- **Empire value** = dirty cash + clean money + crew value (what you paid to hire & train them) + fronts value
+  (what you paid for them) + property (hideout & equipment spending). Payroll bribes are spent, not owned.
+- The Ledger ranks every boss in the city by empire value. Click a name to see their public dossier.
+- **The Wire** is a city-wide news ticker: new arrivals, rank promotions, big heists, busts, raids, new #1s.
+- Passive income keeps accruing for up to 12 hours after your last action, so the board stays alive.
+
+## 8. Ranks
+
+Street Rat → Runner → Hustler → Associate → Soldier → Enforcer → Capo → Underboss → Boss → Don → Godfather →
+Kingpin → Legend I → Legend II → … (each Legend tier needs twice the respect of the previous). Every rank adds
++4% to all operation payouts.
+
+---
+
+# Visual direction: "Blood Noir"
+
+Blood red on black, film-noir mood, the luxury of an old leather ledger. Graphic-novel contrast, never cartoony.
+
+## Palette (CSS custom properties, defined in `public/css/app.css`)
+
+| Token | Hex | Use |
+|---|---|---|
+| `--ink` | `#070606` | page background |
+| `--coal` | `#0f0c0c` | panels, nav rail |
+| `--ash` | `#171212` | cards |
+| `--smoke` | `#231b1b` | raised / hover surfaces |
+| `--line` | `rgba(193,18,31,.22)` | hairline borders |
+| `--blood-900` | `#3a0408` | deep fills, medallion cores |
+| `--blood-700` | `#6e0910` | button gradient end |
+| `--blood-600` | `#8a0b14` | brand red |
+| `--blood-500` | `#b0101c` | button gradient start |
+| `--crimson` | `#d4142a` | icons, accents, key numbers |
+| `--ember` | `#ff3b4a` | glows, live highlights, warnings |
+| `--white-hot` | `#ffd9d2` | the hottest end of the heat gauge |
+| `--bone` | `#ece3d3` | primary text |
+| `--parchment` | `#c9bba5` | secondary text |
+| `--dust` | `#8b7f76` | muted text |
+| `--steel` | `#5c5552` | disabled |
+
+No other hues. Success is shown in bone/ivory, danger in ember; the heat gauge runs blood → crimson → ember →
+white-hot.
+
+## Type
+
+- **Playfair Display** (700/900, italic for headlines): logo, page titles, big numbers in hero areas.
+- **Oswald** (400–600, uppercase, letter-spacing .08–.16em): navigation, buttons, labels, stat values
+  (`font-variant-numeric: tabular-nums`).
+- **Special Elite** (typewriter): dialogue, flavor text, dossiers, outcome stamps' captions.
+- **Inter** (400–600): small body copy and descriptions where readability matters.
+
+## Surfaces & atmosphere
+
+- Page: near-black with a soft red vignette, a very faint film-grain overlay (SVG noise, ~5% opacity) and,
+  in hero areas, diagonal venetian-blind light stripes.
+- Cards: dark gradient, hairline crimson border, a 1px inner top highlight; active/hover cards gain a crimson
+  top accent and a soft red glow.
+- Icons (game-icons.net) sit inside circular **medallions**: blood-dark radial core, thin crimson ring, crimson
+  icon that turns ember with a glow on hover.
+- Buttons: primary = blood gradient, bone uppercase Oswald text, inner highlight, red glow on hover; secondary =
+  outlined crimson; disabled = steel, no glow.
+- Outcome results land as a **rubber stamp** (CLEAN JOB / SIDEWAYS / BUSTED / RAIDED) with a thud animation.
+- Dialogue: a cinematic letterboxed panel: large character portrait on the left, name plate, typewriter text
+  that reveals quickly (click to skip), choices as stacked buttons with cost/requirement chips.
+- Motion is purposeful and subtle: rolling cash counters, progress bars with an ember leading edge, a pulsing
+  heat gauge at Blazing+, smoke drifting on the title screen. Honour `prefers-reduced-motion`.
+
+## Characters
+
+All characters are drawn procedurally as **noir silhouette portraits**: near-black figures lit from behind by a
+blood-red rim light, faces mostly in shadow with just enough planes (cheekbone, nose, jaw) and eye glints to feel
+alive. Hats, hair, clothing and accessories (cigarettes with glowing embers, sunglasses with a red glint, round
+glasses, scars, earrings, pearls) vary by seed, gender and role, so every crew member is unique. Story characters
+(the Consigliere, Detective Calloway, Nico the fence, Agent Hale…) are hand-tuned variants with signature
+features.
+
+## Layout
+
+- **Desktop (≥1024px):** left navigation rail (logo, sections, mini player card), top status bar (Stash, Clean,
+  Heat gauge, Respect/rank progress, Jail/Lay-low chip), content area with card grids.
+- **Mobile (<760px):** compact two-row status bar, bottom tab bar (Hideout, Ops, Crew, Fronts, More), modals as
+  bottom sheets. Every tap target ≥ 44px.
+
+## Screens
+
+1. **Title / Sign-in:** rain over a red-lit skyline silhouette, the RED LEDGER logo, "What do they call you?",
+   pick your boss portrait from six generated faces, set a password.
+2. **Hideout (dashboard):** boss portrait hero with rank & empire value, active operations with progress, idle
+   income per hour, crew summary, Consigliere tip, The Wire feed.
+3. **Operations:** category tabs; job cards (icon, name, flavor, cost, time, payout, heat, risk meter, required
+   crew chips) → crew assignment sheet with live risk/payout preview → running jobs with countdown → collect.
+4. **Crew:** roster cards (portrait, name, role, level, skill/loyalty bars, wage, status) with Train / Bonus /
+   Fire; **Recruit** tab with candidates.
+5. **Fronts:** business cards with level, income/h, laundering/h, upgrade.
+6. **Black Market:** hideout upgrade, equipment, payroll, heat tools (lay low, grease the precinct).
+7. **The Ledger:** leaderboard with portraits; your row highlighted; click for a public dossier.
+8. **The Wire:** city news.
+9. **Dossier:** your stats, log, credits, sign out.
