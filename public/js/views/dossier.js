@@ -1,0 +1,182 @@
+// Dossier (your own file: stats, log, credits, sign out) and public dossiers of other bosses (#/player/<id>).
+import { GAME, ROLES, ROLE_ORDER, FRONTS } from '/shared/data.js';
+import { rankIcon } from '/shared/formulas.js';
+import { formatMoney, formatDuration, timeAgo } from '/shared/format.js';
+import { esc, cls } from '../util.js';
+import { icon, medal, portrait, pageHead, sectionHead, empty, bar } from '../ui.js';
+import { store } from '../store.js';
+import { remote, remoteError, fetchRemote } from '../remote.js';
+import { logItem } from './common.js';
+
+const FRONT_BY_ID = Object.fromEntries(FRONTS.map((f) => [f.id, f]));
+
+function breakdown(b, total) {
+  const parts = [
+    ['Cash', 'money-stack', b.cash],
+    ['Crew', 'meeple-group', b.crew],
+    ['Fronts', 'shop', b.fronts],
+    ['Property', 'family-house', b.property]
+  ];
+  const t = Math.max(1, total || parts.reduce((s, p) => s + p[2], 0));
+  return `<ul class="split">${parts.map(([label, ic, val]) => `
+    <li>${icon(ic)}<span class="split__label">${label}</span>${bar(val / t, { tone: 'bone' })}<b>${esc(formatMoney(val))}</b></li>`).join('')}</ul>`;
+}
+
+function statTile(label, value, ic, tone = '') {
+  return `<div class="${cls('tile', tone && `tile--${tone}`)}">${icon(ic)}<span>${esc(label)}</span><b>${value}</b></div>`;
+}
+
+const date = (t) => new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+
+export const dossierView = {
+  id: 'dossier',
+  title: 'Dossier',
+  render({ view: v, now }) {
+    const s = v.state;
+    const d = v.derived;
+    const st = s.stats;
+    const ops = st.opsSuccess + st.opsBotched + st.busts;
+    const rate = ops ? Math.round((st.opsSuccess / ops) * 100) : 0;
+    return `<div class="view view--dossier">
+      <section class="file">
+        <div class="file__tab">${icon('open-folder')}Confidential · PCPD Organized Crime</div>
+        <div class="file__inner">
+          <div class="file__photo">${portrait({ ...s.avatar, role: 'boss' }, { size: 200, slot: 'dossier' })}<span class="file__clip" aria-hidden="true"></span></div>
+          <div class="file__body">
+            <span class="kicker">Subject</span>
+            <h1 class="file__name">${esc(s.name)}</h1>
+            <p class="file__type">${medal(d.rank.icon, { size: 'xs' })}${esc(d.rank.title)} · ${esc(d.hideout.name)} · On file since ${esc(date(s.createdAt))}</p>
+            <dl class="file__facts">
+              <div><dt>Empire value</dt><dd data-live="empire">${esc(formatMoney(d.empire.total))}</dd></div>
+              <div><dt>Ledger position</dt><dd>${d.position ? `#${d.position}` : '—'}</dd></div>
+              <div><dt>Respect</dt><dd>${Math.floor(s.respect).toLocaleString('en-US')}</dd></div>
+              <div><dt>Best empire</dt><dd>${esc(formatMoney(st.bestScore || 0))}</dd></div>
+            </dl>
+            <div class="file__actions">
+              <a class="btn btn--ghost btn--sm" href="#/player/${encodeURIComponent(store.me?.playerId || '')}">${icon('id-card')}Public dossier</a>
+              <button class="btn btn--quiet btn--sm" type="button" data-act="signout">${icon('exit-door')}Sign out</button>
+            </div>
+          </div>
+          <span class="file__stamp" aria-hidden="true">${st.busts ? 'KNOWN ASSOCIATE' : 'NO RECORD'}</span>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <div class="col">
+          <section class="panel">
+            ${sectionHead('The record', { ic: 'archive-research' })}
+            <div class="tiles">
+              ${statTile('Jobs started', st.opsStarted.toLocaleString('en-US'), 'pistol-gun')}
+              ${statTile('Clean jobs', `${st.opsSuccess.toLocaleString('en-US')} <small>${rate}%</small>`, 'checked-shield')}
+              ${statTile('Gone sideways', st.opsBotched.toLocaleString('en-US'), 'broken-skull')}
+              ${statTile('Busted', st.busts.toLocaleString('en-US'), 'handcuffs', st.busts ? 'bad' : '')}
+              ${statTile('Federal raids', st.raids.toLocaleString('en-US'), 'siren', st.raids ? 'bad' : '')}
+              ${statTile('Time inside', esc(formatDuration(st.jailSeconds)), 'imprisoned')}
+              ${statTile('Earned on jobs', esc(formatMoney(st.earned)), 'money-stack')}
+              ${statTile('Seized by police', esc(formatMoney(st.seized)), 'police-badge', st.seized ? 'bad' : '')}
+              ${statTile('Wages paid', esc(formatMoney(st.wagesPaid)), 'expense')}
+              ${statTile('Bribes paid', esc(formatMoney(st.bribesPaid)), 'envelope')}
+              ${statTile('Encounters', st.eventsSeen.toLocaleString('en-US'), 'candlestick-phone')}
+              ${statTile('Crew on the books', String(s.crew.length), 'meeple-group')}
+            </div>
+          </section>
+          <section class="panel">
+            ${sectionHead('What the empire is worth', { ic: 'coins-pile' })}
+            ${breakdown(d.empire, d.empire.total)}
+          </section>
+        </div>
+        <div class="col">
+          <section class="panel">
+            ${sectionHead('The log', { ic: 'quill-ink', sub: `Last ${s.log.length} entries` })}
+            <ul class="logs logs--long">${s.log.map((e) => logItem(e, now)).join('')}</ul>
+          </section>
+        </div>
+      </div>
+
+      <section class="panel credits" id="credits">
+        ${sectionHead('Credits', { ic: 'scroll-unfurled', sub: `${esc(GAME.name)} is an original game. These people made parts of it possible.` })}
+        <div class="credits__grid">
+          <div>
+            <h3>${icon('gun-rose')}Icons</h3>
+            <p>Game icons from <a href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a> by
+              <a href="https://lorcblog.blogspot.com" target="_blank" rel="noopener noreferrer">Lorc</a>,
+              <a href="https://delapouite.com" target="_blank" rel="noopener noreferrer">Delapouite</a> and
+              <a href="https://game-icons.net/about.html#authors" target="_blank" rel="noopener noreferrer">contributors</a>,
+              used under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>. Recoloured for this game.</p>
+          </div>
+          <div>
+            <h3>${icon('quill-ink')}Fonts</h3>
+            <p>Playfair Display (Claus Eggers Sørensen), Oswald (Vernon Adams, Kalapi Gajjar, Cyreal), Special Elite (Astigmatic) and Inter (Rasmus Andersson), self-hosted under the
+              <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a>.</p>
+          </div>
+          <div>
+            <h3>${icon('two-shadows')}Characters</h3>
+            <p>Every portrait in ${esc(GAME.city)} is drawn procedurally for this game. Names, story and characters are original.</p>
+          </div>
+        </div>
+      </section>
+    </div>`;
+  }
+};
+
+export const playerView = {
+  id: 'player',
+  title: 'Dossier',
+  enter(params) { if (params[0]) fetchRemote('player', params[0]); },
+  render({ params, now }) {
+    const id = params[0] || '';
+    const data = remote('player', id, 30_000);
+    const err = remoteError('player', id);
+    if (!data) {
+      return `<div class="view view--player">${err
+        ? empty('magnifying-glass', 'No file on that name', err.message || 'Nobody by that name in this city.', '<a class="btn btn--ghost" href="#/ledger">Back to The Ledger</a>')
+        : '<div class="loading">Pulling the file…</div>'}</div>`;
+    }
+    const p = data.profile;
+    const isMe = p.playerId === store.me?.playerId;
+    const roles = ROLE_ORDER.filter((r) => p.crewByRole?.[r]);
+    const fronts = (p.fronts || []).filter((f) => FRONT_BY_ID[f.id]);
+    const heat = p.heatLevel || { label: 'Cold', id: 'cold' };
+    return `<div class="view view--player">
+      <a class="back" href="#/ledger">${icon('direction-signs')}The Ledger</a>
+      <section class="file">
+        <div class="file__tab">${icon('open-folder')}Public dossier${isMe ? ' · You' : ''}</div>
+        <div class="file__inner">
+          <div class="file__photo">${portrait({ ...p.avatar, role: 'boss' }, { size: 200, slot: 'profile' })}<span class="file__clip" aria-hidden="true"></span></div>
+          <div class="file__body">
+            <span class="kicker">#${p.position || '—'} on The Ledger</span>
+            <h1 class="file__name">${esc(p.name)}</h1>
+            <p class="file__type">${medal(rankIcon(p.rankIndex || 0), { size: 'xs' })}${esc(p.rankTitle)} · ${p.hideout ? `${esc(p.hideout.name)} (Lv ${p.hideout.level})` : ''} · <span class="${cls('heatword', `heatword--${heat.id}`)}">${esc(heat.label)} heat</span></p>
+            <dl class="file__facts">
+              <div><dt>Empire value</dt><dd>${esc(formatMoney(p.score))}</dd></div>
+              <div><dt>Crew</dt><dd>${p.crewCount}</dd></div>
+              <div><dt>Joined</dt><dd>${esc(date(p.joinedAt))}</dd></div>
+              <div><dt>Last seen</dt><dd>${esc(timeAgo(p.lastActive, now))}</dd></div>
+            </dl>
+          </div>
+          <span class="file__stamp" aria-hidden="true">${p.stats.busts ? 'KNOWN ASSOCIATE' : 'NO RECORD'}</span>
+        </div>
+      </section>
+      <div class="grid-2">
+        <div class="col">
+          <section class="panel">${sectionHead('What the empire is worth', { ic: 'coins-pile' })}${breakdown(p.breakdown, p.score)}</section>
+          <section class="panel">${sectionHead('The record', { ic: 'archive-research' })}
+            <div class="tiles tiles--4">
+              ${statTile('Clean jobs', p.stats.opsSuccess.toLocaleString('en-US'), 'checked-shield')}
+              ${statTile('Busted', p.stats.busts.toLocaleString('en-US'), 'handcuffs', p.stats.busts ? 'bad' : '')}
+              ${statTile('Raids', p.stats.raids.toLocaleString('en-US'), 'siren', p.stats.raids ? 'bad' : '')}
+              ${statTile('Earned', esc(formatMoney(p.stats.earned)), 'money-stack')}
+            </div></section>
+        </div>
+        <div class="col">
+          <section class="panel">${sectionHead('Known associates', { ic: 'meeple-group', sub: `${p.crewCount} on the books` })}
+            ${roles.length ? `<ul class="roles">${roles.map((r) => `<li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${p.crewByRole[r]}</span><span class="roles__name">${esc(ROLES[r].name)}${p.crewByRole[r] > 1 ? 's' : ''}</span></li>`).join('')}</ul>` : '<p class="muted pad">Works alone. For now.</p>'}
+          </section>
+          <section class="panel">${sectionHead('Businesses', { ic: 'shop', sub: `${fronts.length} front${fronts.length === 1 ? '' : 's'}` })}
+            ${fronts.length ? `<ul class="biz">${fronts.map((f) => `<li>${medal(FRONT_BY_ID[f.id].icon, { size: 'sm' })}<span class="biz__name">${esc(FRONT_BY_ID[f.id].name)}</span><b>Lv ${f.level}</b></li>`).join('')}</ul>` : '<p class="muted pad">No legitimate business. Yet.</p>'}
+          </section>
+        </div>
+      </div>
+    </div>`;
+  }
+};

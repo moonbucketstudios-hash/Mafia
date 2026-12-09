@@ -1,0 +1,821 @@
+// RED LEDGER game engine. Pure functions over (state, now, rng): every action clones the state, ticks it,
+// validates, mutates the clone and returns { state, result, posts }. Invalid requests throw GameError (HTTP 400).
+// `posts` are Wire items ({ kind, text }) for the caller to persist. All numbers come from shared/formulas.js.
+import { GAME, ROLES, ROLE_ORDER, UPGRADES, PAYROLL } from '../../shared/data.js';
+import {
+  OPS_BY_ID, FRONTS_BY_ID, clamp, rankForRespect, rankTitle, rankScale, bribeCost, rerollCost,
+  crewStatus, crewDisplayName, hireCost, trainCost, bonusCost, xpForNext, hideoutInfo, upgradeCost, frontUpgradeCost,
+  empireModifiers, empireValue, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME
+} from '../../shared/formulas.js';
+import { formatMoney, formatDuration } from '../../shared/format.js';
+import { OUTCOME_LINES } from '../../shared/content.js';
+import { cryptoRandom, randInt, pick, weightedPick } from './rng.js';
+import { generateName } from './names.js';
+import { spawnEvent, applyChoice, getEventDef } from './events.js';
+
+const { MIN, HOUR } = TIME;
+const STEP_MS = 10 * MIN;
+const STATE_VERSION = 1;
+
+export class GameError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.name = 'GameError';
+    this.status = 400;
+    if (code) this.code = code;
+  }
+}
+
+// ───────────────────────────── small helpers ─────────────────────────────
+
+const round2 = (n) => Math.round(n * 100) / 100;
+/** Safe lookup in a data table: ignores inherited keys like "constructor". */
+const own = (table, key) => (typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : null);
+const firstName = (m) => m.nick || m.name.split(' ')[0];
+const roleName = (role) => ROLES[role]?.name || role;
+const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
+
+function nextId(s, prefix) {
+  const id = `${prefix}${s.seq}`;
+  s.seq += 1;
+  return id;
+}
+
+function addLog(s, kind, text, now) {
+  s.log.unshift({ t: now, kind, text });
+  if (s.log.length > GAME.maxLog) s.log.length = GAME.maxLog;
+}
+
+/** Pays `amount` from the stash first, then clean money. Throws if the player cannot afford it. */
+function spend(s, amount, what = 'that') {
+  amount = Math.max(0, Math.round(amount));
+  if (totalCash(s) + 1e-6 < amount) throw new GameError(`Not enough cash for ${what}. You need ${formatMoney(amount)}.`, 'cash');
+  const fromStash = Math.min(s.stash, amount);
+  s.stash = round2(s.stash - fromStash);
+  s.clean = round2(Math.max(0, s.clean - (amount - fromStash)));
+  return amount;
+}
+
+function findMember(s, crewId) {
+  const m = typeof crewId === 'string' ? s.crew.find((c) => c.id === crewId) : null;
+  if (!m) throw new GameError('No such crew member.');
+  return m;
+}
+
+function removeMember(s, id) {
+  s.crew = s.crew.filter((m) => m.id !== id);
+  for (const run of s.active) run.crew = run.crew.filter((c) => c !== id);
+}
+
+function fill(text, vars) {
+  return String(text).replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(vars, k) ? vars[k] : m));
+}
+
+// ───────────────────────────── state creation & migration ─────────────────────────────
+
+function emptyStats() {
+  return { opsStarted: 0, opsSuccess: 0, opsBotched: 0, busts: 0, raids: 0, earned: 0, seized: 0, wagesPaid: 0, bribesPaid: 0, eventsSeen: 0, jailSeconds: 0, bestScore: 0 };
+}
+
+/** Fills in anything missing from an older or partial state (forward compatible with new data ids). Mutates. */
+export function normalizeState(s) {
+  s.v = s.v || STATE_VERSION;
+  s.stash = Number.isFinite(s.stash) ? s.stash : 0;
+  s.clean = Number.isFinite(s.clean) ? s.clean : 0;
+  s.respect = Number.isFinite(s.respect) ? s.respect : 0;
+  s.heat = Number.isFinite(s.heat) ? clamp(s.heat, 0, 100) : 0;
+  s.layLowUntil = s.layLowUntil || 0;
+  s.jail = s.jail || null;
+  s.hideout = s.hideout || 1;
+  s.upgrades = s.upgrades || {};
+  for (const id of Object.keys(UPGRADES)) s.upgrades[id] = s.upgrades[id] || 0;
+  s.payroll = s.payroll || {};
+  for (const id of Object.keys(PAYROLL)) s.payroll[id] = !!s.payroll[id];
+  s.crew = s.crew || [];
+  for (const m of s.crew) {
+    m.xp = m.xp || 0;
+    m.runId = m.runId || null;
+    m.jailUntil = m.jailUntil || 0;
+    m.hurtUntil = m.hurtUntil || 0;
+    m.wageMult = m.wageMult || 1;
+    m.invested = m.invested || 0;
+  }
+  s.recruits = s.recruits || { list: [], refreshAt: 0 };
+  s.fronts = s.fronts || {};
+  s.active = s.active || [];
+  s.pattern = s.pattern || {};
+  s.buffs = s.buffs || [];
+  s.event = s.event || null;
+  s.nextEventAt = s.nextEventAt || 0;
+  s.log = s.log || [];
+  s.stats = { ...emptyStats(), ...(s.stats || {}) };
+  s.flags = { tutorialDone: false, ...(s.flags || {}) };
+  s.recentEvents = s.recentEvents || [];
+  s.seq = s.seq || 1;
+  // Crew assigned to runs that no longer exist are freed.
+  const runIds = new Set(s.active.map((r) => r.runId));
+  for (const m of s.crew) if (m.runId && !runIds.has(m.runId)) m.runId = null;
+  return s;
+}
+
+const JOIN_LINES = [
+  '{name} just stepped off the night bus with a cheap suit and expensive plans.',
+  'New face in {city}: {name}. Nobody is watching yet. That is the point.',
+  '{name} rented a back room on the waterfront. The neighbors already lock their doors.',
+  'The bartenders have a new name to forget: {name}.'
+];
+
+/** A brand-new player. Returns { state, posts }. */
+export function createPlayerState({ name, avatar, now, rng = cryptoRandom }) {
+  const s = normalizeState({
+    v: STATE_VERSION,
+    name,
+    avatar: { seed: avatar?.seed ?? 0, gender: avatar?.gender === 'f' ? 'f' : 'm' },
+    createdAt: now,
+    lastTick: now,
+    lastActive: now,
+    stash: GAME.startCash,
+    clean: 0,
+    respect: 0,
+    heat: 0,
+    hideout: 1,
+    nextEventAt: now + 3 * MIN
+  });
+  s.recruits = { list: generateCandidates(s, now, rng), refreshAt: now + GAME.recruitRefreshMinutes * MIN };
+  addLog(s, 'system', `You arrive in ${GAME.city} with ${formatMoney(GAME.startCash)} and a name nobody knows. Yet.`, now);
+  s.stats.bestScore = GAME.startCash;
+  const posts = [{ kind: 'join', text: fill(pick(rng, JOIN_LINES), { name, city: GAME.city }) }];
+  return { state: s, posts };
+}
+
+// ───────────────────────────── candidates ─────────────────────────────
+
+/** A fresh list of recruits for the player's current rank and hideout. */
+export function generateCandidates(s, now, rng) {
+  const rank = rankForRespect(s.respect || 0).index;
+  const size = Math.min(8, GAME.recruitPoolSize + Math.floor((s.hideout || 1) / 3));
+  const roles = ROLE_ORDER.filter((r) => ROLES[r].rank <= rank);
+  const list = [];
+  for (let i = 0; i < size; i++) {
+    let role;
+    if (rank === 0 && i === 0) role = 'lookout';
+    else if (rank === 0 && i === 1) role = 'dealer';
+    else role = weightedPick(rng, roles, (r) => (1 / ROLES[r].hire) ** 0.45);
+    list.push(makeCandidate(s, rng, role, rank));
+  }
+  return list;
+}
+
+function makeCandidate(s, rng, role, rank) {
+  const gender = rng() < 0.35 ? 'f' : 'm';
+  const { name, nick } = generateName(rng, gender, role);
+  const r = rng();
+  const level = 1 + Math.floor(r * r * (1 + Math.floor(rank / 2)));
+  const skill = rng() < 0.05 ? randInt(rng, 85, 99) : randInt(rng, 25, 85);
+  return {
+    id: nextId(s, 'm'),
+    name, nick, gender,
+    seed: Math.floor(rng() * 2147483647),
+    role, level, skill,
+    loyalty: randInt(rng, GAME.startLoyaltyMin, GAME.startLoyaltyMax)
+  };
+}
+
+// ───────────────────────────── tick ─────────────────────────────
+
+/**
+ * Advances passive income, wages, laundering, heat decay, timers and recruits from state.lastTick to now.
+ * Mutates `s`. Pushes Wire posts to ctx.posts.
+ */
+function tickInPlace(s, now, rng, ctx) {
+  const start = s.lastTick || now;
+  if (now <= start) {
+    s.lastTick = Math.max(start, now);
+    housekeeping(s, now, rng, ctx);
+    return;
+  }
+  const capEnd = Math.min(now, (s.lastActive || start) + GAME.offlineCapHours * HOUR);
+  let t = start;
+  let unpaidTotal = 0;
+  let payrollDropped = false;
+  while (t < now) {
+    // Past the offline cap only heat changes: stop once it is cold, and take bigger steps meanwhile.
+    if (t >= capEnd && s.heat <= 0) break;
+    let end = Math.min(now, t + (t >= capEnd ? 6 * STEP_MS : STEP_MS));
+    // Break steps where the rules change: the offline cap and the end of laying low.
+    if (t < capEnd && end > capEnd) end = capEnd;
+    if (s.layLowUntil > t && s.layLowUntil < end) end = s.layLowUntil;
+    const h = (end - t) / HOUR;
+    const mods = empireModifiers(s, t);
+    if (t < capEnd) {
+      s.stash += mods.dirtyPerHour * h;
+      s.clean += mods.cleanPerHour * h;
+      const wages = mods.wagesPerHour * h;
+      const upkeep = mods.upkeepPerHour * h;
+      const avail = s.stash + s.clean;
+      let paid = 0;
+      if (avail >= wages + upkeep) {
+        paid = wages + upkeep;
+      } else {
+        if (Object.values(s.payroll).some(Boolean)) {
+          for (const id of Object.keys(s.payroll)) s.payroll[id] = false;
+          payrollDropped = true;
+        }
+        if (avail >= wages) paid = wages;
+        else {
+          paid = avail;
+          const unpaidShare = wages > 0 ? (wages - avail) / wages : 0;
+          unpaidTotal += wages - avail;
+          const loss = GAME.wageMissedLoyaltyPerHour * unpaidShare * h;
+          for (const m of s.crew) m.loyalty = Math.max(0, m.loyalty - loss);
+        }
+      }
+      const fromStash = Math.min(s.stash, paid);
+      s.stash -= fromStash;
+      s.clean = Math.max(0, s.clean - (paid - fromStash));
+      s.stats.wagesPaid += paid;
+      const wash = Math.min(s.stash, mods.launderPerHour * h);
+      s.stash -= wash;
+      s.clean += wash;
+    }
+    s.heat = Math.max(0, s.heat - mods.heatDecayPerMin * ((end - t) / MIN));
+    t = end;
+  }
+  s.stash = round2(Math.max(0, s.stash));
+  s.clean = round2(Math.max(0, s.clean));
+  s.heat = Math.round(s.heat * 100) / 100;
+  s.stats.wagesPaid = round2(s.stats.wagesPaid);
+  for (const m of s.crew) m.loyalty = Math.round(m.loyalty * 100) / 100;
+  if (payrollDropped) {
+    addLog(s, 'wage', 'The envelopes stopped coming, so the badges stopped looking away. Your payroll is empty.', now);
+  }
+  if (unpaidTotal >= 1) {
+    addLog(s, 'wage', `Payday came up ${formatMoney(unpaidTotal)} short. The crew is counting what you owe them.`, now);
+  }
+  s.lastTick = now;
+  housekeeping(s, now, rng, ctx);
+}
+
+function housekeeping(s, now, rng, ctx) {
+  // A pending event whose definition was removed from the content would block events forever.
+  if (s.event && !getEventDef(s.event.id)) s.event = null;
+  // Forgotten patterns are dropped so the state stays small.
+  for (const opId of Object.keys(s.pattern)) if (patternRuns(s, opId, now) <= 0) delete s.pattern[opId];
+  if (s.jail && s.jail.until <= now) {
+    addLog(s, 'jail', 'Released from County. Time served, debt paid, lesson noted.', s.jail.until);
+    s.jail = null;
+  }
+  if (s.layLowUntil && s.layLowUntil <= now) s.layLowUntil = 0;
+  walkouts(s, now, ctx);
+  if (now >= (s.recruits.refreshAt || 0)) {
+    s.recruits = { list: generateCandidates(s, now, rng), refreshAt: now + GAME.recruitRefreshMinutes * MIN };
+  }
+}
+
+function walkouts(s, now, ctx) {
+  const gone = s.crew.filter((m) => m.loyalty <= 0);
+  for (const m of gone) {
+    removeMember(s, m.id);
+    addLog(s, 'crew', `${crewDisplayName(m)} walked out. No goodbye, just an empty chair and your spare keys.`, now);
+    ctx.posts.push({ kind: 'crew', text: `${crewDisplayName(m)} walked out on ${s.name}. In ${GAME.city}, unhappy crews talk.` });
+  }
+}
+
+/** Run any action: clone, tick, apply. */
+function mutate(state, now, rng, fn, { active = true } = {}) {
+  const s = normalizeState(structuredClone(state));
+  const ctx = { now, rng, posts: [] };
+  tickInPlace(s, now, rng, ctx);
+  if (active) s.lastActive = Math.max(s.lastActive || 0, now);
+  const result = fn(s, ctx) ?? null;
+  walkouts(s, now, ctx);
+  s.stash = round2(Math.max(0, s.stash));
+  s.clean = round2(Math.max(0, s.clean));
+  const score = empireValue(s).total;
+  if (score > (s.stats.bestScore || 0)) s.stats.bestScore = score;
+  return { state: s, result, posts: ctx.posts };
+}
+
+/** Read/sweep tick: brings state up to date without counting as player activity. Returns { state, result:null, posts }. */
+export function tick(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, () => null, { active: false });
+}
+
+// ───────────────────────────── ranks ─────────────────────────────
+
+/** Logs + posts a promotion if respect moved the player up a rank. Returns the rankUp object or null. */
+function checkRankUp(s, beforeRespect, now, ctx) {
+  const from = rankForRespect(beforeRespect);
+  const to = rankForRespect(s.respect);
+  if (to.index <= from.index) return null;
+  addLog(s, 'rank', `Promoted to ${to.title}. People lower their voices when you walk in.`, now);
+  if (to.index >= 3) {
+    ctx.posts.push({ kind: 'rank', text: pick(ctx.rng, [
+      `${s.name} has made ${to.title}. Somebody upstairs just moved a chair closer to the table.`,
+      `Word on the docks: ${s.name} is ${article(to.title)} ${to.title} now. Adjust your tribute accordingly.`,
+      `${s.name} climbs to ${to.title}. The old families pretend not to notice.`
+    ]) });
+  }
+  return { from: { index: from.index, title: from.title }, to: { index: to.index, title: to.title } };
+}
+
+// ───────────────────────────── operations ─────────────────────────────
+
+function outcomeLine(type, op, vars, rng) {
+  const table = OUTCOME_LINES?.[type] || {};
+  const lines = [...(table[op?.cat] || []), ...(table.all || [])];
+  if (!lines.length) return '';
+  return fill(pick(rng, lines), vars);
+}
+
+function bailFor(avgPay, rankIndex) {
+  return Math.max(100, Math.round(0.25 * avgPay + 50 * rankScale(rankIndex) ** 0.85));
+}
+
+function jailPlayer(s, now, seconds, bail, reason) {
+  const existing = s.jail && s.jail.until > now ? s.jail.until : 0;
+  s.jail = { since: now, until: Math.max(existing, now + seconds * 1000), bail, reason };
+  s.stats.jailSeconds += seconds;
+}
+
+function raid(s, op, now, ctx) {
+  const mods = empireModifiers(s, now);
+  const rank = rankForRespect(s.respect);
+  const frac = Math.min(0.9, GAME.raidSeize * mods.seizeMult);
+  const seized = Math.round(s.stash * (1 - mods.protect) * frac);
+  s.stash -= seized;
+  const jailSeconds = Math.round(GAME.raidJailSeconds * mods.jailMult);
+  jailPlayer(s, now, jailSeconds, bailFor((op.pay[0] + op.pay[1]) / 2, rank.index), 'Federal raid');
+  const before = s.heat;
+  s.heat = Math.max(0, s.heat - 30);
+  s.stats.raids += 1;
+  s.stats.seized += seized;
+  addLog(s, 'raid', `Federal raid at dawn. ${formatMoney(seized)} carried out in evidence boxes; ${formatDuration(jailSeconds)} in a federal holding cell.`, now);
+  ctx.posts.push({ kind: 'raid', text: pick(ctx.rng, [
+    `FBI agents raided ${s.name}'s operation at dawn. Evidence boxes, no comment.`,
+    `Windbreakers with yellow letters swarmed ${s.name}'s hideout this morning. The Feds are smiling for once.`,
+    `A federal task force kicked in ${s.name}'s door. The neighbors say they saw it coming.`
+  ]) });
+  return {
+    type: 'raid', opId: op.id, runId: null, title: 'RAIDED',
+    line: outcomeLine('raid', op, { op: op.name, payout: formatMoney(0), crew: 'your crew' }, ctx.rng),
+    payout: 0, respect: 0, heatDelta: Math.round(s.heat - before), seized, jailSeconds,
+    crewArrested: [], crewLevelUps: [], rankUp: null, event: false
+  };
+}
+
+/** POST /api/ops/start { opId, crewIds } */
+export function startOp(state, now, rng = cryptoRandom, { opId, crewIds } = {}) {
+  return mutate(state, now, rng, (s, ctx) => {
+    crewIds = crewIds ?? [];
+    if (!Array.isArray(crewIds) || crewIds.some((id) => typeof id !== 'string')) throw new GameError('Bad crew list.');
+    const op = own(OPS_BY_ID, opId);
+    const err = validateOp(s, op, crewIds, now);
+    if (err) throw new GameError(err);
+    if (s.heat >= GAME.raidHeat && rng() < GAME.raidChance) {
+      return { outcome: raid(s, op, now, ctx) };
+    }
+    spend(s, op.cost, op.name);
+    const p = opPreview(s, op, crewIds, now);
+    const run = {
+      runId: nextId(s, 'r'), opId: op.id, startedAt: now, endsAt: now + p.time * 1000, crew: [...crewIds], cost: op.cost,
+      risk: p.risk, botch: p.botch, payMin: p.payMin, payMax: p.payMax, respect: p.respect, heat: op.heat,
+      jailSeconds: p.jailSeconds, seizeFrac: p.seizeFrac, arrestChance: p.arrestChance
+    };
+    for (const id of p.buffIds) {
+      const b = s.buffs.find((x) => x.id === id);
+      if (b) b.uses -= 1;
+    }
+    s.buffs = s.buffs.filter((b) => b.uses > 0);
+    s.heat = Math.min(100, s.heat + op.heat);
+    s.pattern[op.id] = { n: patternRuns(s, op.id, now) + 1, t: now };
+    for (const id of crewIds) s.crew.find((m) => m.id === id).runId = run.runId;
+    s.stats.opsStarted += 1;
+    s.active.push(run);
+    return { run };
+  });
+}
+
+const HEIST_HEADLINES = {
+  jewelry: '{name}\'s crew emptied a jeweler\'s window on Carmine Avenue in ninety seconds flat.',
+  armored_truck: 'An armored truck lost its cargo on the Tuesday route. The street says {name} sends regards.',
+  bank_vault: 'First National\'s vault is empty this morning. Detectives won\'t say the name {name} out loud.',
+  casino_job: 'The Golden Mile counting room got counted out on fight night. Every finger points at {name}.',
+  federal_reserve: 'The job nobody could pull: {name} just walked out of the Federal Reserve.'
+};
+
+const BUST_HEADLINES = [
+  'The 5th Precinct booked {name} tonight. The charge sheet reads "{op}".',
+  '{name} took a ride downtown in the back of a cruiser. "{op}" went bad.',
+  'Flashbulbs outside County: {name}, cuffed, after "{op}" went wrong.'
+];
+
+/** Resolves one finished run. Mutates s; returns the outcome. */
+function resolveRun(s, run, now, ctx) {
+  const { rng } = ctx;
+  const op = own(OPS_BY_ID, run.opId) || { id: run.opId, name: 'Old business', cat: 'street', rank: 0, pay: [run.payMin, run.payMax] };
+  s.active = s.active.filter((r) => r.runId !== run.runId);
+  const members = run.crew.map((id) => s.crew.find((m) => m.id === id)).filter(Boolean);
+  const rankBefore = rankForRespect(s.respect);
+  const respectBefore = s.respect;
+  const heatBefore = s.heat;
+  const out = {
+    type: 'success', opId: run.opId, runId: run.runId, title: 'CLEAN JOB', line: '',
+    payout: 0, respect: 0, heatDelta: 0, seized: 0, jailSeconds: 0,
+    crewArrested: [], crewLevelUps: [], rankUp: null, event: false
+  };
+  const busted = rng() < run.risk;
+  const botched = !busted && rng() < run.botch;
+  let xpGain = 0;
+  if (!busted && !botched) {
+    out.payout = randInt(rng, run.payMin, run.payMax);
+    out.respect = run.respect;
+    xpGain = run.respect;
+    for (const m of members) m.loyalty = Math.min(100, m.loyalty + 1);
+    s.stats.opsSuccess += 1;
+  } else if (botched) {
+    out.type = 'botched';
+    out.title = 'SIDEWAYS';
+    out.payout = Math.round(randInt(rng, run.payMin, run.payMax) * (0.3 + rng() * 0.2));
+    out.respect = Math.round(run.respect / 2);
+    xpGain = Math.round(run.respect / 2);
+    s.heat = Math.min(100, s.heat + 3);
+    s.stats.opsBotched += 1;
+  } else {
+    out.type = 'busted';
+    out.title = 'BUSTED';
+    const mods = empireModifiers(s, now);
+    out.seized = Math.round(s.stash * (1 - mods.protect) * run.seizeFrac);
+    s.stash -= out.seized;
+    out.jailSeconds = run.jailSeconds;
+    jailPlayer(s, now, run.jailSeconds, bailFor((run.payMin + run.payMax) / 2, rankBefore.index), op.name);
+    s.heat = Math.min(100, s.heat + GAME.bustHeat);
+    out.respect = Math.round(run.respect * 0.25);
+    xpGain = Math.round(run.respect * 0.25);
+    for (const m of members) {
+      if (rng() < run.arrestChance) {
+        m.jailUntil = now + 2 * run.jailSeconds * 1000;
+        m.loyalty = Math.max(0, m.loyalty - 10);
+        out.crewArrested.push({ id: m.id, name: crewDisplayName(m) });
+      } else {
+        m.loyalty = Math.max(0, m.loyalty - 3);
+      }
+    }
+    s.stats.busts += 1;
+    s.stats.seized += out.seized;
+  }
+  s.stash += out.payout;
+  s.stats.earned += out.payout;
+  s.respect += out.respect;
+  out.heatDelta = Math.round((s.heat - heatBefore) * 100) / 100;
+
+  for (const m of members) {
+    m.runId = null;
+    m.xp += xpGain;
+    let leveled = false;
+    while (m.xp >= xpForNext(m.level)) {
+      m.xp -= xpForNext(m.level);
+      m.level += 1;
+      m.skill = Math.min(100, m.skill + randInt(rng, 2, 6));
+      leveled = true;
+    }
+    if (leveled) {
+      out.crewLevelUps.push({ id: m.id, name: crewDisplayName(m), level: m.level });
+      addLog(s, 'crew', `${crewDisplayName(m)} is level ${m.level} now. Sharper, and the wages will say so.`, now);
+    }
+  }
+
+  const crewName = members.length ? firstName(pick(rng, members)) : 'you';
+  out.line = outcomeLine(out.type, op, { op: op.name, payout: formatMoney(out.payout), crew: crewName }, rng);
+
+  if (out.type === 'success') {
+    addLog(s, 'op', `${op.name}: clean job. ${formatMoney(out.payout, { sign: true })}, respect +${out.respect}.`, now);
+    if (op.cat === 'heists') {
+      ctx.posts.push({ kind: 'heist', text: fill(HEIST_HEADLINES[op.id] || '{name} pulled off a heist and walked away clean: "{op}".', { name: s.name, op: op.name }) });
+    }
+  } else if (out.type === 'botched') {
+    addLog(s, 'op', `${op.name} went sideways. Salvaged ${formatMoney(out.payout)}.`, now);
+  } else {
+    const arrested = out.crewArrested.length ? ` Arrested: ${out.crewArrested.map((c) => c.name).join(', ')}.` : '';
+    addLog(s, 'bust', `Busted on ${op.name}. ${formatMoney(out.seized)} seized, ${formatDuration(out.jailSeconds)} in County.${arrested}`, now);
+    if ((op.rank || 0) >= 3) ctx.posts.push({ kind: 'bust', text: fill(pick(rng, BUST_HEADLINES), { name: s.name, op: op.name }) });
+  }
+  out.rankUp = checkRankUp(s, respectBefore, now, ctx);
+  return out;
+}
+
+function maybeTriggerEvent(s, now, rng) {
+  if (s.event || now < (s.nextEventAt || 0)) return false;
+  if (rng() >= GAME.eventChanceOnCollect) return false;
+  const inst = spawnEvent(s, now, rng);
+  if (!inst) return false;
+  s.nextEventAt = now + GAME.eventCooldownMinutes * MIN;
+  return true;
+}
+
+/** POST /api/ops/collect { runId } */
+export function collectOp(state, now, rng = cryptoRandom, { runId } = {}) {
+  return mutate(state, now, rng, (s, ctx) => {
+    const run = typeof runId === 'string' ? s.active.find((r) => r.runId === runId) : null;
+    if (!run) throw new GameError('That job is not on your books.');
+    if (run.endsAt > now + 1000) throw new GameError(`Not finished yet. ${formatDuration((run.endsAt - now) / 1000)} to go.`);
+    const outcome = resolveRun(s, run, now, ctx);
+    outcome.event = maybeTriggerEvent(s, now, rng);
+    return { outcome };
+  });
+}
+
+/** POST /api/ops/collect-all */
+export function collectAll(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s, ctx) => {
+    const ready = s.active.filter((r) => r.endsAt <= now + 1000).sort((a, b) => a.endsAt - b.endsAt);
+    if (!ready.length) throw new GameError('Nothing is ready to collect.');
+    const outcomes = ready.map((run) => resolveRun(s, run, now, ctx));
+    const ev = maybeTriggerEvent(s, now, rng);
+    if (ev) outcomes[outcomes.length - 1].event = true;
+    return { outcomes };
+  });
+}
+
+// ───────────────────────────── crew ─────────────────────────────
+
+/** POST /api/crew/hire { candidateId } */
+export function hireCrew(state, now, rng = cryptoRandom, { candidateId } = {}) {
+  return mutate(state, now, rng, (s, ctx) => {
+    const c = typeof candidateId === 'string' ? s.recruits.list.find((x) => x.id === candidateId) : null;
+    if (!c) throw new GameError('That recruit has moved on. Ask around again.');
+    const cap = hideoutInfo(s.hideout).crewCap;
+    if (s.crew.length >= cap) throw new GameError(`Your ${hideoutInfo(s.hideout).name} only sleeps ${cap}. Upgrade the hideout first.`);
+    const price = hireCost(c, s.crew.length);
+    spend(s, price, `${c.name}'s signing fee`);
+    const member = {
+      id: c.id, name: c.name, nick: c.nick, gender: c.gender, seed: c.seed, role: c.role,
+      level: c.level, xp: 0, skill: c.skill, loyalty: c.loyalty, invested: price, hiredAt: now,
+      runId: null, jailUntil: 0, hurtUntil: 0, wageMult: 1
+    };
+    s.crew.push(member);
+    s.recruits.list = s.recruits.list.filter((x) => x.id !== c.id);
+    addLog(s, 'crew', `${crewDisplayName(member)} joins as your ${roleName(member.role)} for ${formatMoney(price)}.`, now);
+    if (ROLES[member.role].rank >= 5) {
+      ctx.posts.push({ kind: 'crew', text: `${s.name} just signed ${article(roleName(member.role))} ${roleName(member.role).toLowerCase()}. Somebody in ${GAME.city} is planning something big.` });
+    }
+    return { member };
+  });
+}
+
+/** POST /api/crew/reroll */
+export function rerollRecruits(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s) => {
+    const cost = rerollCost(rankForRespect(s.respect).index);
+    spend(s, cost, 'asking around');
+    s.recruits = { list: generateCandidates(s, now, rng), refreshAt: now + GAME.recruitRefreshMinutes * MIN };
+    addLog(s, 'crew', `You bought a round and asked around. ${s.recruits.list.length} new faces want work.`, now);
+    return null;
+  });
+}
+
+/** POST /api/crew/fire { crewId } */
+export function fireCrew(state, now, rng = cryptoRandom, { crewId } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const m = findMember(s, crewId);
+    if (crewStatus(m, now) === 'busy') throw new GameError(`${firstName(m)} is out on a job. Wait until it is done.`);
+    removeMember(s, m.id);
+    for (const o of s.crew) o.loyalty = Math.max(0, o.loyalty - 2);
+    addLog(s, 'crew', `You cut ${crewDisplayName(m)} loose. The rest of the crew noticed.`, now);
+    return null;
+  });
+}
+
+/** POST /api/crew/train { crewId } */
+export function trainCrew(state, now, rng = cryptoRandom, { crewId } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const m = findMember(s, crewId);
+    if (crewStatus(m, now) === 'busy') throw new GameError(`${firstName(m)} is out on a job. Train them when they are back.`);
+    const cost = trainCost(m);
+    spend(s, cost, 'training');
+    m.level += 1;
+    m.skill = Math.min(100, m.skill + randInt(rng, 2, 5));
+    m.invested += cost;
+    addLog(s, 'crew', `${crewDisplayName(m)} trained up to level ${m.level} for ${formatMoney(cost)}.`, now);
+    return { member: m };
+  });
+}
+
+/** POST /api/crew/bonus { crewId } */
+export function bonusCrew(state, now, rng = cryptoRandom, { crewId } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const m = findMember(s, crewId);
+    if (m.loyalty >= 100) throw new GameError(`${firstName(m)} is already as loyal as they come.`);
+    const cost = bonusCost(m);
+    spend(s, cost, 'a bonus');
+    m.loyalty = Math.min(100, m.loyalty + GAME.bonusLoyalty);
+    addLog(s, 'crew', `You pressed ${formatMoney(cost)} into ${firstName(m)}'s hand. Loyalty is bought one envelope at a time.`, now);
+    return null;
+  });
+}
+
+// ───────────────────────────── fronts, hideout, equipment, payroll ─────────────────────────────
+
+function requireRank(s, rank) {
+  const r = rankForRespect(s.respect).index;
+  if (r < rank) throw new GameError(`Requires rank ${rankTitle(rank)}.`, 'rank');
+}
+
+/** POST /api/fronts/buy { frontId } */
+export function buyFront(state, now, rng = cryptoRandom, { frontId } = {}) {
+  return mutate(state, now, rng, (s, ctx) => {
+    const def = own(FRONTS_BY_ID, frontId);
+    if (!def) throw new GameError('No such business.');
+    if (s.fronts[def.id]?.level) throw new GameError(`You already own the ${def.name}.`);
+    requireRank(s, def.rank);
+    spend(s, def.cost, `the ${def.name}`);
+    s.fronts[def.id] = { level: 1, invested: def.cost };
+    addLog(s, 'front', `You bought the ${def.name} for ${formatMoney(def.cost)}. Clean books, dirty back room.`, now);
+    if (def.rank >= 5) {
+      ctx.posts.push({ kind: 'front', text: `${s.name} cut the ribbon on a new ${def.name}. Smiles for the cameras, cash in the back.` });
+    }
+    return null;
+  });
+}
+
+/** POST /api/fronts/upgrade { frontId } */
+export function upgradeFront(state, now, rng = cryptoRandom, { frontId } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const def = own(FRONTS_BY_ID, frontId);
+    const f = def ? s.fronts[def.id] : null;
+    if (!def || !f?.level) throw new GameError('You do not own that business.');
+    const cost = frontUpgradeCost(def, f.level);
+    spend(s, cost, 'the renovation');
+    f.level += 1;
+    f.invested += cost;
+    addLog(s, 'front', `The ${def.name} is now level ${f.level}. More customers, more paperwork, more places to hide money.`, now);
+    return null;
+  });
+}
+
+/** POST /api/hideout/upgrade */
+export function upgradeHideout(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s) => {
+    const cost = hideoutInfo(s.hideout).nextCost;
+    spend(s, cost, 'the move');
+    s.hideout += 1;
+    const info = hideoutInfo(s.hideout);
+    addLog(s, 'upgrade', `You moved into the ${info.name}. Room for ${info.crewCap} crew and ${info.opSlots} job${info.opSlots > 1 ? 's' : ''} at once.`, now);
+    return null;
+  });
+}
+
+/** POST /api/upgrades/buy { upgradeId } */
+export function buyUpgrade(state, now, rng = cryptoRandom, { upgradeId } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const def = own(UPGRADES, upgradeId);
+    if (!def) throw new GameError('No such equipment.');
+    requireRank(s, def.rank);
+    const level = s.upgrades[upgradeId] || 0;
+    const cost = upgradeCost(upgradeId, level);
+    if (cost === null) throw new GameError(`${def.name} are already maxed out.`);
+    spend(s, cost, def.name);
+    s.upgrades[upgradeId] = level + 1;
+    addLog(s, 'upgrade', `${def.name} upgraded to level ${level + 1} for ${formatMoney(cost)}.`, now);
+    return null;
+  });
+}
+
+/** POST /api/payroll/hire { payrollId } */
+export function hirePayroll(state, now, rng = cryptoRandom, { payrollId } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const def = own(PAYROLL, payrollId);
+    if (!def) throw new GameError('Nobody by that title takes envelopes.');
+    if (s.payroll[payrollId]) throw new GameError(`The ${def.name} is already on your payroll.`);
+    requireRank(s, def.rank);
+    spend(s, def.upfront, 'the first envelope');
+    s.payroll[payrollId] = true;
+    s.stats.bribesPaid += def.upfront;
+    addLog(s, 'upgrade', `The ${def.name} is on the payroll: ${formatMoney(def.upfront)} up front, ${formatMoney(def.upkeep)} an hour to stay friendly.`, now);
+    return null;
+  });
+}
+
+/** POST /api/payroll/drop { payrollId } */
+export function dropPayroll(state, now, rng = cryptoRandom, { payrollId } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const def = own(PAYROLL, payrollId);
+    if (!def || !s.payroll[payrollId]) throw new GameError('They are not on your payroll.');
+    s.payroll[payrollId] = false;
+    addLog(s, 'upgrade', `You stopped paying the ${def.name}. Expect them to remember your name for the wrong reasons.`, now);
+    return null;
+  });
+}
+
+// ───────────────────────────── heat & jail ─────────────────────────────
+
+/** POST /api/heat/laylow { on } */
+export function layLow(state, now, rng = cryptoRandom, { on } = {}) {
+  return mutate(state, now, rng, (s) => {
+    if (typeof on !== 'boolean') throw new GameError('Lay low: on or off?');
+    if (on) {
+      s.layLowUntil = now + GAME.layLowMinutes * MIN;
+      addLog(s, 'system', `Lights off, phones off. You lay low for ${GAME.layLowMinutes} minutes.`, now);
+    } else if (s.layLowUntil > now) {
+      s.layLowUntil = 0;
+      addLog(s, 'system', 'Back on the street.', now);
+    }
+    return null;
+  });
+}
+
+/** POST /api/heat/bribe */
+export function bribe(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s) => {
+    if (s.heat < 5) throw new GameError('Nobody downtown is looking at you. Save your money.');
+    const cost = bribeCost(s.heat, rankForRespect(s.respect).index);
+    spend(s, cost, 'the bribe');
+    const before = s.heat;
+    s.heat = Math.max(0, s.heat - GAME.bribeHeatDrop);
+    s.stats.bribesPaid += cost;
+    addLog(s, 'system', `${formatMoney(cost)} in a folded newspaper at the precinct. Heat ${Math.round(before)} → ${Math.round(s.heat)}.`, now);
+    return null;
+  });
+}
+
+/** POST /api/jail/bail */
+export function postBail(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s) => {
+    if (!s.jail || s.jail.until <= now) throw new GameError('You are not in jail.');
+    const cost = bailCost(s.jail, now);
+    spend(s, cost, 'bail');
+    s.jail = null;
+    addLog(s, 'jail', `Bail posted: ${formatMoney(cost)}. Your lawyer is already complaining about the paperwork.`, now);
+    return null;
+  });
+}
+
+/** POST /api/tutorial/done */
+export function tutorialDone(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s) => {
+    s.flags.tutorialDone = true;
+    return null;
+  });
+}
+
+// ───────────────────────────── events ─────────────────────────────
+
+/** POST /api/events/choose { optionId } */
+export function chooseEvent(state, now, rng = cryptoRandom, { optionId } = {}) {
+  return mutate(state, now, rng, (s, ctx) => applyChoice(s, now, rng, optionId, {
+    gameError: (msg) => new GameError(msg),
+    spend: (amount) => spend(s, amount, 'that'),
+    addLog: (kind, text) => addLog(s, kind, text, now),
+    post: (kind, text) => ctx.posts.push({ kind, text }),
+    nextId: (prefix) => nextId(s, prefix),
+    removeMember: (id) => removeMember(s, id),
+    onRespectChange: (before, effects) => {
+      const up = checkRankUp(s, before, now, ctx);
+      if (up) effects.push(`Promoted to ${up.to.title}`);
+    }
+  }));
+}
+
+// ───────────────────────────── dev tools (RL_DEV only) ─────────────────────────────
+
+export function devGrant(state, now, rng = cryptoRandom, { cash, clean, respect, heat } = {}) {
+  return mutate(state, now, rng, (s, ctx) => {
+    const num = (v) => (Number.isFinite(v) ? v : 0);
+    s.stash = Math.max(0, s.stash + num(cash));
+    s.clean = Math.max(0, s.clean + num(clean));
+    const before = s.respect;
+    s.respect = Math.max(0, s.respect + num(respect));
+    if (Number.isFinite(heat)) s.heat = clamp(heat, 0, 100);
+    checkRankUp(s, before, now, ctx);
+    return null;
+  });
+}
+
+export function devFinish(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s) => {
+    for (const r of s.active) r.endsAt = Math.min(r.endsAt, now);
+    s.jail = null;
+    return null;
+  });
+}
+
+export function devEvent(state, now, rng = cryptoRandom, { eventId } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const prev = s.event;
+    s.event = null;
+    const inst = spawnEvent(s, now, rng, typeof eventId === 'string' && eventId ? eventId : null);
+    if (!inst) {
+      s.event = prev;
+      throw new GameError(eventId ? 'That event cannot happen right now (unknown id or no crew to involve).' : 'No event is eligible right now.');
+    }
+    return null;
+  });
+}
+
+// ───────────────────────────── registry ─────────────────────────────
+
+export const ACTIONS = {
+  startOp, collectOp, collectAll, hireCrew, rerollRecruits, fireCrew, trainCrew, bonusCrew,
+  buyFront, upgradeFront, upgradeHideout, buyUpgrade, hirePayroll, dropPayroll, layLow, bribe, postBail,
+  tutorialDone, chooseEvent, devGrant, devFinish, devEvent
+};

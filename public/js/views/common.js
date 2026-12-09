@@ -1,0 +1,89 @@
+// Building blocks shared by several views: crew status, role badges, running-op rows, log and Wire entries.
+import { ROLES } from '/shared/data.js';
+import { OPS_BY_ID, crewStatus, crewDisplayName } from '/shared/formulas.js';
+import { formatDuration, timeAgo } from '/shared/format.js';
+import { esc, cls, clock } from '../util.js';
+import { icon, medal, portrait, bar } from '../ui.js';
+
+export const ROLE_TONE = { lookout: '', dealer: '', muscle: '', driver: '', gunrunner: '', cook: '', accountant: '', lawyer: 'bone', hacker: '', triggerman: 'ember' };
+
+export function roleBadge(role, { short = false } = {}) {
+  const r = ROLES[role];
+  if (!r) return '';
+  return `<span class="role">${icon(r.icon)}<span>${esc(short ? r.name.slice(0, 4) : r.name)}</span></span>`;
+}
+
+/** Status chip for a crew member (idle / busy / jailed / hurt) with a live countdown where it applies. */
+export function statusChip(m, view, now) {
+  const st = crewStatus(m, now);
+  if (st === 'jailed') return `<span class="cstat cstat--jailed">${icon('handcuffs')}Jailed <span data-cd="${m.jailUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="…">${clock((m.jailUntil - now) / 1000)}</span></span>`;
+  if (st === 'busy') {
+    const run = view.state.active.find((r) => r.runId === m.runId);
+    const op = run && OPS_BY_ID[run.opId];
+    if (run && run.endsAt > now) return `<span class="cstat cstat--busy" title="${esc(op?.name || 'On a job')}">${icon('stopwatch')}On a job <span data-cd="${run.endsAt}" data-cd-fmt="clock" data-cd-done="done">${clock((run.endsAt - now) / 1000)}</span></span>`;
+    return `<span class="cstat cstat--busy">${icon('stopwatch')}Job done</span>`;
+  }
+  if (st === 'hurt') return `<span class="cstat cstat--hurt">${icon('bandage-roll')}Laid up <span data-cd="${m.hurtUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="…">${clock((m.hurtUntil - now) / 1000)}</span></span>`;
+  if (ROLES[m.role]?.onRetainer) return `<span class="cstat cstat--idle">${icon('scales')}On retainer</span>`;
+  return `<span class="cstat cstat--idle">${icon('hand-ok')}Idle</span>`;
+}
+
+export function moodFor(m, now) {
+  const st = crewStatus(m, now);
+  if (st === 'jailed') return 'jailed';
+  if (st === 'hurt') return 'hurt';
+  return undefined;
+}
+
+export function nameHtml(m) {
+  const first = esc(m.name.split(' ')[0]);
+  const last = esc(m.name.split(' ').slice(1).join(' '));
+  return m.nick ? `${first} <q>${esc(m.nick)}</q> ${last}` : esc(m.name);
+}
+
+/** A running operation row (hideout + ops page). */
+export function runRow(run, view, now, { compact = false } = {}) {
+  const op = OPS_BY_ID[run.opId] || { name: 'Old business', icon: 'briefcase', cat: 'street' };
+  const done = run.endsAt <= now + 500;
+  const crew = run.crew.map((id) => view.state.crew.find((m) => m.id === id)).filter(Boolean);
+  const faces = crew.slice(0, 4).map((m) => portrait({ seed: m.seed, gender: m.gender, role: m.role }, { size: 40, slot: 'run', extra: 'run__face', label: crewDisplayName(m) })).join('');
+  const more = crew.length > 4 ? `<span class="run__more">+${crew.length - 4}</span>` : '';
+  const p = done ? 1 : Math.max(0, Math.min(1, (now - run.startedAt) / Math.max(1, run.endsAt - run.startedAt)));
+  return `<div class="${cls('run', done && 'is-done', compact && 'run--compact')}" data-key="run-${esc(run.runId)}">
+    ${medal(op.icon, { size: compact ? 'sm' : 'md', tone: done ? 'ember' : '' })}
+    <div class="run__body">
+      <div class="run__top"><b class="run__name">${esc(op.name)}</b>
+        <span class="run__time">${done ? '<span class="run__ready">Ready</span>' : `${icon('stopwatch')}<span data-cd="${run.endsAt}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">${clock((run.endsAt - now) / 1000)}</span>`}</span></div>
+      <span class="${cls('bar', 'bar--run', done && 'is-done')}" ${done ? '' : `data-prog="${run.startedAt}:${run.endsAt}"`} role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p * 100)}"><i style="width:${(p * 100).toFixed(2)}%"></i></span>
+      ${crew.length && !compact ? `<div class="run__crew">${faces}${more}</div>` : ''}
+    </div>
+    ${done
+      ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect" data-run="${esc(run.runId)}">${icon('receive-money')}Collect</button>`
+      : `<span class="run__eta">${esc(formatDuration(run.time || (run.endsAt - run.startedAt) / 1000))} job</span>`}
+  </div>`;
+}
+
+const LOG_ICONS = { op: 'money-stack', bust: 'handcuffs', raid: 'siren', crew: 'two-shadows', front: 'shop', upgrade: 'gears', event: 'envelope', rank: 'star-medal', wage: 'expense', jail: 'imprisoned', system: 'quill-ink' };
+export function logItem(e, now) {
+  const bad = e.kind === 'bust' || e.kind === 'raid' || e.kind === 'wage';
+  return `<li class="${cls('log', bad && 'log--bad')}">${icon(LOG_ICONS[e.kind] || 'quill-ink')}<span class="log__text">${esc(e.text)}</span><time data-ago="${e.t}">${esc(timeAgo(e.t, now))}</time></li>`;
+}
+
+const WIRE_ICONS = { join: 'suitcase', rank: 'star-medal', heist: 'robber-mask', bust: 'handcuffs', raid: 'siren', front: 'shop', event: 'newspaper', leader: 'crown', crew: 'two-shadows' };
+const WIRE_LABEL = { join: 'New face', rank: 'Promotion', heist: 'Heist', bust: 'Busted', raid: 'Raid', front: 'Business', event: 'Word on the street', leader: 'New #1', crew: 'Crew' };
+export function wireItem(it, now, { meId = '' } = {}) {
+  const hot = it.kind === 'raid' || it.kind === 'bust' || it.kind === 'leader';
+  const inner = `${medal(WIRE_ICONS[it.kind] || 'newspaper', { size: 'sm', tone: hot ? 'ember' : '' })}
+    <span class="wire__body"><span class="wire__kicker">${esc(WIRE_LABEL[it.kind] || 'The Wire')}${it.playerId && it.playerId === meId ? ' · <em>you</em>' : ''}</span>
+    <span class="wire__text">${esc(it.text)}</span></span>
+    <time class="wire__time" data-ago="${it.t}">${esc(timeAgo(it.t, now))}</time>`;
+  return it.playerId
+    ? `<li data-key="w${esc(it.id)}"><a class="${cls('wire', hot && 'wire--hot')}" href="#/player/${encodeURIComponent(it.playerId)}">${inner}</a></li>`
+    : `<li data-key="w${esc(it.id)}"><div class="${cls('wire', hot && 'wire--hot')}">${inner}</div></li>`;
+}
+
+export function crewMini(m, now) {
+  return portrait({ seed: m.seed, gender: m.gender, role: m.role }, { size: 48, slot: 'mini', mood: moodFor(m, now), label: crewDisplayName(m) });
+}
+
+export { bar };

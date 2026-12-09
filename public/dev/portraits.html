@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RED LEDGER · portrait lab</title>
+<style>
+  :root { --ink: #070606; --blood: #8a0b14; --crimson: #d4142a; --bone: #ece3d3; --dust: #8b7f76; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--bone); font: 13px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    padding: 12px 20px; background: rgba(7, 6, 6, .94); border-bottom: 1px solid rgba(212, 20, 42, .35); }
+  h1 { margin: 0 12px 0 0; font-size: 16px; letter-spacing: .18em; text-transform: uppercase; color: var(--crimson); }
+  h2 { margin: 28px 20px 10px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--dust); font-weight: 600; }
+  button, select, input { font: inherit; color: var(--bone); background: #140c0c; border: 1px solid rgba(212, 20, 42, .5);
+    border-radius: 4px; padding: 6px 12px; }
+  button { cursor: pointer; text-transform: uppercase; letter-spacing: .1em; }
+  button:hover { background: var(--blood); }
+  label { display: inline-flex; gap: 6px; align-items: center; color: var(--dust); }
+  input[type=number] { width: 120px; }
+  .stats { margin-left: auto; color: var(--dust); font-variant-numeric: tabular-nums; }
+  .grid { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 20px; }
+  figure { margin: 0; }
+  .frame { border-radius: 6px; overflow: hidden; border: 1px solid rgba(212, 20, 42, .25); line-height: 0; }
+  .frame.round { border-radius: 50%; }
+  .frame svg { display: block; }
+  figcaption { margin-top: 4px; max-width: 160px; color: var(--dust); font-size: 11px; }
+  figcaption b { color: var(--bone); font-weight: 600; }
+  .over { outline: 2px solid #ffb000; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Portrait lab</h1>
+  <button id="reroll" type="button">Reroll</button>
+  <label>seed <input id="seed" type="number" min="0"></label>
+  <label>mood
+    <select id="mood"><option value="">none</option><option>hot</option><option>cold</option><option>jailed</option><option>hurt</option></select>
+  </label>
+  <span class="stats" id="stats"></span>
+</header>
+
+<h2>Crew — every role, both genders</h2>
+<div class="grid" id="crew"></div>
+<h2>Bosses (player avatars)</h2>
+<div class="grid" id="bosses"></div>
+<h2>Cast (NPCs)</h2>
+<div class="grid" id="npcs"></div>
+<h2>Moods</h2>
+<div class="grid" id="moods"></div>
+<h2>Sizes — 48 / 64 round (close framing) · 120 · 320 (bust)</h2>
+<div class="grid" id="sizes"></div>
+
+<script type="module">
+  import { portraitSVG, npcPortraitSVG, portraitTraits, NPC_PORTRAIT_IDS, PORTRAIT_VERSION } from '/js/portraits.js';
+
+  const ROLES = ['lookout', 'dealer', 'muscle', 'driver', 'gunrunner', 'cook', 'accountant', 'lawyer', 'hacker', 'triggerman'];
+  const $ = (id) => document.getElementById(id);
+  const sizes = [];
+  const MAX_BYTES = 12 * 1024;
+
+  function cell(svg, caption, px, round = false) {
+    sizes.push(svg.length);
+    const over = svg.length > MAX_BYTES ? ' over' : '';
+    return `<figure><div class="frame${round ? ' round' : ''}${over}" style="width:${px}px;height:${px}px">${svg}</div>` +
+      (caption ? `<figcaption>${caption}<br>${(svg.length / 1024).toFixed(1)} KB</figcaption>` : '') + '</figure>';
+  }
+  const describe = (t) => [t.hair, t.hat !== 'none' && t.hat, t.facial !== 'none' && t.facial, t.outfit, ...t.acc].filter(Boolean).join(' · ');
+
+  function render() {
+    const base = Number($('seed').value) >>> 0;
+    const mood = $('mood').value || undefined;
+    sizes.length = 0;
+    const t0 = performance.now();
+
+    let html = '';
+    for (let i = 0; i < 40; i++) {
+      const role = ROLES[i % ROLES.length], gender = i % 4 === 1 || i % 4 === 2 && i % 3 === 0 ? 'f' : 'm';
+      const seed = (base + i * 7919) >>> 0, who = { seed, gender, role };
+      html += cell(portraitSVG(who, { size: 150, mood }), `<b>${role}</b> ${gender} #${seed}<br>${describe(portraitTraits(who))}`, 150);
+    }
+    $('crew').innerHTML = html;
+
+    html = '';
+    for (let i = 0; i < 6; i++) {
+      const seed = (base * 3 + i * 104729) >>> 0, who = { seed, gender: i % 3 === 2 ? 'f' : 'm', role: 'boss' };
+      html += cell(portraitSVG(who, { size: 180, mood }), `<b>boss</b> ${who.gender} #${seed}<br>${describe(portraitTraits(who))}`, 180);
+    }
+    $('bosses').innerHTML = html;
+
+    $('npcs').innerHTML = NPC_PORTRAIT_IDS.map((id) => cell(npcPortraitSVG(id, { size: 180, mood }), `<b>${id}</b>`, 180)).join('');
+
+    $('moods').innerHTML = ['hot', 'cold', 'jailed', 'hurt'].map((m, i) =>
+      cell(portraitSVG({ seed: base + i * 31, gender: i % 2 ? 'f' : 'm', role: ROLES[(base + i) % 10] }, { size: 180, mood: m }), `<b>${m}</b>`, 180)).join('');
+
+    html = '';
+    for (let i = 0; i < 8; i++) html += cell(portraitSVG({ seed: base + 500 + i * 31, gender: i % 3 ? 'm' : 'f', role: ROLES[i % 10] }, { size: 48, mood }), '', 48, true);
+    for (let i = 0; i < 8; i++) html += cell(portraitSVG({ seed: base + 900 + i * 31, gender: i % 3 ? 'm' : 'f', role: ROLES[(i + 3) % 10] }, { size: 64, mood }), '', 64, true);
+    for (let i = 0; i < 4; i++) html += cell(portraitSVG({ seed: base + 1300 + i * 31, gender: i % 2 ? 'f' : 'm', role: ROLES[(i + 5) % 10] }, { size: 120, mood }), '120', 120);
+    for (let i = 0; i < 3; i++) html += cell(portraitSVG({ seed: base + 1700 + i * 77, gender: i % 2 ? 'f' : 'm', role: ['boss', 'triggerman', 'lawyer'][i] }, { size: 320, mood }), '320', 320);
+    $('sizes').innerHTML = html;
+
+    const ms = performance.now() - t0, avg = sizes.reduce((a, b) => a + b, 0) / sizes.length;
+    $('stats').textContent = `v${PORTRAIT_VERSION} · ${sizes.length} portraits in ${ms.toFixed(0)} ms · avg ${(avg / 1024).toFixed(1)} KB · max ${(Math.max(...sizes) / 1024).toFixed(1)} KB`;
+    history.replaceState(null, '', `?seed=${base}${mood ? `&mood=${mood}` : ''}`);
+  }
+
+  const q = new URLSearchParams(location.search);
+  $('seed').value = q.get('seed') ?? 1000;
+  $('mood').value = q.get('mood') ?? '';
+  $('reroll').addEventListener('click', () => { $('seed').value = Math.floor(Math.random() * 2 ** 31); render(); });
+  $('seed').addEventListener('change', render);
+  $('mood').addEventListener('change', render);
+  render();
+</script>
+</body>
+</html>

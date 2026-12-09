@@ -9,7 +9,7 @@ leaderboard ranked by the value of your empire (cash + crew + businesses + prope
 
 Blood red on black. No walking around. Just you, your crew, and the cops.
 
-![Hideout](docs/screenshots/desktop-hideout.png)
+![Hideout](docs/screenshots/desktop-hideout.jpg)
 
 ## Features
 

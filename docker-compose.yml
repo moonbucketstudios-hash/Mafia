@@ -1,0 +1,21 @@
+# RED LEDGER — single-node deployment. SQLite lives in the named volume.
+# Put a TLS-terminating reverse proxy in front (cookies are Secure in production).
+# To use Postgres instead, set DATABASE_URL (e.g. postgres://user:pass@host:5432/redledger).
+services:
+  redledger:
+    build: .
+    image: redledger:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      SESSION_DAYS: "30"
+      # DATABASE_URL: postgres://redledger:change-me@db:5432/redledger
+      # COOKIE_SECURE: "0"   # only for plain-HTTP testing without a TLS proxy
+    volumes:
+      - redledger-data:/app/data
+
+volumes:
+  redledger-data:

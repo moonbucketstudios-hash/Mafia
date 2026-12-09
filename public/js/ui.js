@@ -1,0 +1,268 @@
+// Reusable UI building blocks: icons, medallions, portraits, money, bars, chips, toasts, modals / bottom sheets,
+// confirm dialogs. Builders return HTML strings; every dynamic text goes through esc().
+import { formatMoney, formatPercent } from '/shared/format.js';
+import { heatLevel } from '/shared/formulas.js';
+import { portraitSVG, npcPortraitSVG } from './portraits.js';
+import { esc, cls, prefersReducedMotion } from './util.js';
+
+// ───────────────────────────── icons & medallions ─────────────────────────────
+const SPRITE = '/assets/icons.svg';
+
+/** game-icons.net sprite icon (see /assets/icons.json for names). */
+export const icon = (name, extra = '') =>
+  `<svg class="${cls('icon', extra)}" aria-hidden="true" focusable="false"><use href="${SPRITE}#gi-${esc(name)}"></use></svg>`;
+
+/** Circular medallion around an icon. size: xs | sm | md | lg | xl */
+export const medal = (name, { size = 'md', tone = '', extra = '', label = '' } = {}) =>
+  `<span class="${cls('medal', `medal--${size}`, tone && `medal--${tone}`, extra)}"${label ? ` role="img" aria-label="${esc(label)}"` : ''}>${icon(name)}</span>`;
+
+// ───────────────────────────── portraits ─────────────────────────────
+const pcache = new Map();
+function portraitMarkup(key, make) {
+  let svg = pcache.get(key);
+  if (!svg) {
+    svg = make();
+    pcache.set(key, svg);
+    if (pcache.size > 500) pcache.delete(pcache.keys().next().value);
+  }
+  return svg;
+}
+
+function personKey(who, size, mood, slot) {
+  return `${Number(who.seed) || 0}.${who.gender === 'f' ? 'f' : 'm'}.${who.role || ''}.${size}.${mood || ''}.${slot}`;
+}
+
+/**
+ * Procedural portrait of a crew member or boss, wrapped for layout. who = { seed, gender, role }.
+ * opts.lazy defers drawing until it scrolls into view (long lists).
+ */
+export function portrait(who, { size = 120, mood, slot = '', extra = '', lazy = false, label = '' } = {}) {
+  const w = { seed: Number(who?.seed) || 0, gender: who?.gender === 'f' ? 'f' : 'm', role: who?.role || undefined };
+  const key = personKey(w, size, mood, slot);
+  const aria = label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"';
+  if (lazy) {
+    return `<span class="${cls('portrait', extra)}" data-pk="${key}" data-lazy="${esc(JSON.stringify({ ...w, size, mood: mood || '' }))}"${aria}></span>`;
+  }
+  const svg = portraitMarkup(key, () => portraitSVG(w, { size, mood }));
+  return `<span class="${cls('portrait', extra)}" data-pk="${key}"${aria}>${svg}</span>`;
+}
+
+export function npcPortrait(npcId, { size = 200, mood, extra = '', label = '' } = {}) {
+  const key = `npc.${npcId}.${size}.${mood || ''}`;
+  const svg = portraitMarkup(key, () => npcPortraitSVG(npcId, { size, mood }));
+  const aria = label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"';
+  return `<span class="${cls('portrait', extra)}" data-pk="${esc(key)}"${aria}>${svg}</span>`;
+}
+
+let lazyObserver = null;
+/** Draws lazy portraits inside `root` when they approach the viewport. */
+export function hydrateLazy(root = document) {
+  if (!lazyObserver) {
+    lazyObserver = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const el = e.target;
+        lazyObserver.unobserve(el);
+        fillLazy(el);
+      }
+    }, { rootMargin: '300px 0px' });
+  }
+  for (const el of root.querySelectorAll('.portrait[data-lazy]')) {
+    if (el.firstChild) continue;
+    lazyObserver.observe(el);
+  }
+}
+function fillLazy(el) {
+  if (el.firstChild) return;
+  try {
+    const d = JSON.parse(el.getAttribute('data-lazy'));
+    const key = el.getAttribute('data-pk');
+    el.innerHTML = portraitMarkup(key, () => portraitSVG({ seed: d.seed, gender: d.gender, role: d.role }, { size: d.size, mood: d.mood || undefined }));
+  } catch { /* ignore */ }
+}
+
+// ───────────────────────────── numbers ─────────────────────────────
+export const fmt = (n, opts) => formatMoney(n, opts);
+export const money = (n, opts = {}) => `<span class="${cls('money', opts.cls)}">${esc(formatMoney(n, opts))}</span>`;
+export const pct = (p, d = 0) => formatPercent(p, d);
+
+/** Plain progress bar, value 0..1. */
+export function bar(p, { tone = '', extra = '', label = '', live = '' } = {}) {
+  const v = Math.max(0, Math.min(1, Number(p) || 0));
+  return `<span class="${cls('bar', tone && `bar--${tone}`, extra)}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v * 100)}"${label ? ` aria-label="${esc(label)}"` : ''}${live}><i style="width:${(v * 100).toFixed(2)}%"></i></span>`;
+}
+
+/** Risk presentation: label + tone for a bust chance. */
+export function riskBand(r) {
+  if (r < 0.06) return { label: 'Low', tone: 'low' };
+  if (r < 0.14) return { label: 'Moderate', tone: 'mid' };
+  if (r < 0.3) return { label: 'High', tone: 'high' };
+  return { label: 'Reckless', tone: 'extreme' };
+}
+
+/** 10-segment risk meter. */
+export function riskMeter(r, { compact = false } = {}) {
+  const band = riskBand(r);
+  const lit = Math.max(1, Math.min(10, Math.ceil(r * 100 / 4))); // 4% per segment, 40%+ fills it
+  let segs = '';
+  for (let i = 0; i < 10; i++) segs += `<i class="${i < lit ? 'on' : ''}"></i>`;
+  return `<span class="${cls('risk', `risk--${band.tone}`, compact && 'risk--compact')}" title="Bust chance ${pct(r, 1)}">
+    <span class="risk__segs" aria-hidden="true">${segs}</span>
+    <span class="risk__val"><b>${pct(r, r < 0.1 ? 1 : 0)}</b> ${compact ? '' : `<em>${band.label}</em>`}</span>
+  </span>`;
+}
+
+/** Heat gauge (blood → crimson → ember → white-hot). live.js repaints it every frame. */
+export function heatGauge(heat, { extra = '' } = {}) {
+  const h = Math.max(0, Math.min(100, Number(heat) || 0));
+  const lvl = heatLevel(h);
+  return `<span class="${cls('heat', `heat--${lvl.id}`, extra)}" data-heat-gauge data-band="${lvl.id}" style="--h:${h.toFixed(2)}%" role="meter" aria-label="Heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(h)}">
+    <span class="heat__track"></span><span class="heat__mask"></span><span class="heat__edge"></span>
+    <span class="heat__ticks" aria-hidden="true"><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:90%"></i></span></span>`;
+}
+
+export const chip = (text, { icon: ic = '', tone = '', extra = '', title = '' } = {}) =>
+  `<span class="${cls('chip', tone && `chip--${tone}`, extra)}"${title ? ` title="${esc(title)}"` : ''}>${ic ? icon(ic) : ''}<span>${esc(text)}</span></span>`;
+
+/** Stat cell: small caps label over a value. valueHtml must already be escaped. */
+export const stat = (label, valueHtml, { extra = '', sub = '' } = {}) =>
+  `<div class="${cls('stat', extra)}"><span class="stat__label">${esc(label)}</span><span class="stat__value">${valueHtml}</span>${sub ? `<span class="stat__sub">${sub}</span>` : ''}</div>`;
+
+export const sectionHead = (title, { sub = '', right = '', ic = '' } = {}) =>
+  `<div class="section-head">${ic ? medal(ic, { size: 'sm' }) : ''}<div class="section-head__text"><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${right ? `<div class="section-head__right">${right}</div>` : ''}</div>`;
+
+export const pageHead = (title, { kicker = '', sub = '', right = '', ic = '' } = {}) =>
+  `<header class="page-head">${ic ? medal(ic, { size: 'lg', extra: 'page-head__medal' }) : ''}<div class="page-head__text">${kicker ? `<span class="kicker">${esc(kicker)}</span>` : ''}<h1>${esc(title)}</h1>${sub ? `<p class="page-head__sub">${sub}</p>` : ''}</div>${right ? `<div class="page-head__right">${right}</div>` : ''}</header>`;
+
+export const empty = (ic, title, text, action = '') =>
+  `<div class="empty">${medal(ic, { size: 'lg' })}<h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`;
+
+// ───────────────────────────── toasts ─────────────────────────────
+const TOAST_ICONS = { error: 'hazard-sign', success: 'checked-shield', info: 'quill-ink', money: 'money-stack' };
+export function toast(message, kind = 'info', { ic, ms = 3800 } = {}) {
+  const host = document.getElementById('toasts');
+  if (!host) return;
+  const el = document.createElement('div');
+  el.className = `toast toast--${kind}`;
+  el.innerHTML = `${medal(ic || TOAST_ICONS[kind] || 'quill-ink', { size: 'xs' })}<span class="toast__text">${esc(message)}</span>`;
+  host.appendChild(el);
+  while (host.children.length > 4) host.firstChild.remove();
+  requestAnimationFrame(() => el.classList.add('is-in'));
+  const kill = () => {
+    el.classList.remove('is-in');
+    el.classList.add('is-out');
+    setTimeout(() => el.remove(), 260);
+  };
+  const t = setTimeout(kill, ms);
+  el.addEventListener('click', () => { clearTimeout(t); kill(); });
+}
+
+// ───────────────────────────── modals & bottom sheets ─────────────────────────────
+const stack = [];
+const closeListeners = new Set();
+export const modalOpen = () => stack.length > 0;
+/** Called whenever a modal closes (the director uses it to show queued dialogue). */
+export const onModalClosed = (fn) => closeListeners.add(fn);
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+document.addEventListener('keydown', (e) => {
+  const top = stack[stack.length - 1];
+  if (!top) return;
+  if (e.key === 'Escape' && top.dismissible) {
+    e.preventDefault();
+    top.close();
+  } else if (e.key === 'Tab') {
+    const items = [...top.panel.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!top.panel.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  }
+});
+
+/**
+ * Opens a modal (a bottom sheet on phones). Returns a controller { root, panel, close(value), closed: Promise }.
+ * opts: html, label, extra (class), dismissible, kind: 'modal' | 'sheet' (sheet = bottom sheet on mobile),
+ *       onClose(value), focus (selector to focus first)
+ */
+export function openModal({ html, label = '', extra = '', dismissible = true, kind = 'sheet', onClose, focus } = {}) {
+  const root = document.createElement('div');
+  root.className = cls('modal', `modal--${kind}`, extra);
+  root.style.zIndex = String(400 + stack.length * 10);
+  root.innerHTML = `<div class="modal__scrim"${dismissible ? ' data-modal-close' : ''}></div>
+    <div class="modal__panel" role="dialog" aria-modal="true"${label ? ` aria-label="${esc(label)}"` : ''} tabindex="-1">
+      ${kind === 'sheet' ? '<span class="modal__grip" aria-hidden="true"></span>' : ''}
+      ${dismissible ? `<button class="modal__x" type="button" data-modal-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>` : ''}
+      ${html}
+    </div>`;
+  const panel = root.querySelector('.modal__panel');
+  const prevFocus = document.activeElement;
+  let resolve;
+  const closed = new Promise((r) => { resolve = r; });
+  const ctl = {
+    root, panel, dismissible, closed, open: true,
+    close(value) {
+      if (!ctl.open) return;
+      ctl.open = false;
+      const i = stack.indexOf(ctl);
+      if (i >= 0) stack.splice(i, 1);
+      root.classList.remove('is-open');
+      root.classList.add('is-closing');
+      const done = () => {
+        root.remove();
+        if (!stack.length) document.documentElement.classList.remove('has-modal');
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus({ preventScroll: true });
+        onClose?.(value);
+        resolve(value);
+        for (const fn of closeListeners) fn();
+      };
+      if (prefersReducedMotion()) done();
+      else setTimeout(done, 220);
+    }
+  };
+  root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-modal-close]') && ctl.dismissible) ctl.close();
+  });
+  stack.push(ctl);
+  document.body.appendChild(root);
+  document.documentElement.classList.add('has-modal');
+  requestAnimationFrame(() => {
+    root.classList.add('is-open');
+    const f = (focus && panel.querySelector(focus)) || panel;
+    f.focus({ preventScroll: true });
+  });
+  return ctl;
+}
+
+/** Closes every open modal (sign-out, auth loss). */
+export function closeAllModals() {
+  for (const m of [...stack].reverse()) { m.dismissible = true; m.close(); }
+}
+
+/**
+ * Confirm dialog. Resolves true/false.
+ * opts: title, text, confirm (label), cancel (label), danger, ic
+ */
+export function confirmDialog({ title, text = '', confirm = 'Confirm', cancel = 'Never mind', danger = false, ic = 'hazard-sign' } = {}) {
+  let answer = false;
+  const m = openModal({
+    kind: 'modal',
+    extra: 'modal--confirm',
+    label: title,
+    focus: '[data-confirm-no]',
+    html: `<div class="confirm">
+      ${medal(ic, { size: 'lg', tone: danger ? 'ember' : '' })}
+      <h2 class="confirm__title">${esc(title)}</h2>
+      ${text ? `<p class="confirm__text">${esc(text)}</p>` : ''}
+      <div class="confirm__actions">
+        <button class="btn btn--ghost" type="button" data-confirm-no>${esc(cancel)}</button>
+        <button class="${cls('btn', danger ? 'btn--danger' : 'btn--primary')}" type="button" data-confirm-yes>${esc(confirm)}</button>
+      </div>
+    </div>`
+  });
+  m.panel.querySelector('[data-confirm-yes]').addEventListener('click', () => { answer = true; m.close(); });
+  m.panel.querySelector('[data-confirm-no]').addEventListener('click', () => m.close());
+  return m.closed.then(() => answer);
+}

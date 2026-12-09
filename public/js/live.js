@@ -1,0 +1,158 @@
+// The live layer: rolling money counters (every animation frame), countdowns, progress bars and affordability
+// (every second). Views only render markup with data attributes; this module keeps those nodes fresh in place,
+// so nothing re-renders whole pages every second.
+//
+//   data-live="stash|clean|cash|empire|heat"   rolling counter text
+//   data-heat-gauge                             heat gauge root (sets --h and band classes)
+//   data-cd="<server ms>"                       countdown text; data-cd-done="Ready"; data-cd-on="run|refresh"
+//                                               data-cd-fmt="clock" for 4:05 style
+//   data-prog="<startMs>:<endMs>"               progress bar (.bar) fill
+//   data-cost="<dollars>"                       button disabled while live cash < cost (data-block="1" = keep disabled)
+//   data-ago="<server ms>"                      "3m ago" text
+//   data-bail                                   current bail cost text
+import { formatMoney, formatDuration, timeAgo } from '/shared/format.js';
+import { heatLevel, bailCost } from '/shared/formulas.js';
+import { store, serverNow, economyAt } from './store.js';
+import { prefersReducedMotion, clock } from './util.js';
+
+const shown = new WeakMap();
+const expireHandlers = new Map();
+let rafId = 0;
+let lastFrame = 0;
+let secondTimer = 0;
+
+/** Registers what happens when a countdown with data-cd-on="<kind>" reaches zero. */
+export function onExpire(kind, fn) { expireHandlers.set(kind, fn); }
+
+function liveTarget(kind, eco) {
+  const v = store.view;
+  switch (kind) {
+    case 'stash': return eco.stash;
+    case 'clean': return eco.clean;
+    case 'cash': return eco.cash;
+    case 'heat': return eco.heat;
+    case 'empire': {
+      if (!v) return 0;
+      return v.derived.empire.total - (v.state.stash + v.state.clean) + eco.stash + eco.clean;
+    }
+    default: return 0;
+  }
+}
+
+function formatLive(kind, value) {
+  if (kind === 'heat') return String(Math.round(value));
+  return formatMoney(value);
+}
+
+function frame(ts) {
+  rafId = 0;
+  if (document.hidden || !store.view) return;
+  const dt = lastFrame ? Math.min(0.25, (ts - lastFrame) / 1000) : 0.016;
+  lastFrame = ts;
+  const eco = economyAt(serverNow());
+  const reduce = prefersReducedMotion();
+  let moving = false;
+  for (const el of document.querySelectorAll('[data-live]')) {
+    const kind = el.getAttribute('data-live');
+    const target = liveTarget(kind, eco);
+    let cur = shown.get(el);
+    if (cur === undefined || reduce) cur = target;
+    else {
+      const diff = target - cur;
+      if (Math.abs(diff) < 0.5) cur = target;
+      else { cur += diff * Math.min(1, dt * 7); moving = true; }
+    }
+    shown.set(el, cur);
+    const text = formatLive(kind, cur);
+    if (el.textContent !== text) el.textContent = text;
+    const dir = kind === 'heat' ? 0 : Math.sign(target - cur);
+    el.classList.toggle('is-rising', dir > 0 && moving);
+    el.classList.toggle('is-falling', dir < 0 && moving);
+  }
+  for (const g of document.querySelectorAll('[data-heat-gauge]')) paintHeat(g, eco.heat);
+  // Keep animating while counters roll or money/heat accrues; otherwise idle at ~4 fps.
+  const m = store.view.derived.mods;
+  const flowing = m.dirtyPerHour || m.cleanPerHour || m.wagesPerHour || m.upkeepPerHour || eco.heat > 0;
+  if (moving) rafId = requestAnimationFrame(frame);
+  else if (flowing) setTimeout(() => { if (!rafId) rafId = requestAnimationFrame(frame); }, 250);
+}
+
+export function paintHeat(g, heat) {
+  const h = Math.max(0, Math.min(100, heat));
+  const lvl = heatLevel(h);
+  g.style.setProperty('--h', `${h.toFixed(2)}%`);
+  g.setAttribute('aria-valuenow', String(Math.round(h)));
+  if (g.dataset.band !== lvl.id) {
+    g.dataset.band = lvl.id;
+    for (const id of ['cold', 'warm', 'hot', 'blazing', 'federal']) g.classList.toggle(`heat--${id}`, id === lvl.id);
+    const lab = g.querySelector('[data-heat-label]');
+    if (lab) lab.textContent = lvl.label;
+  }
+}
+
+function second() {
+  if (!store.view) return;
+  const now = serverNow();
+  const eco = economyAt(now);
+  const fired = new Set();
+  for (const el of document.querySelectorAll('[data-cd]')) {
+    const end = Number(el.getAttribute('data-cd'));
+    const left = (end - now) / 1000;
+    let text;
+    if (left > 0) text = el.getAttribute('data-cd-fmt') === 'clock' ? clock(left) : formatDuration(left);
+    else text = el.getAttribute('data-cd-done') || '0s';
+    if (el.textContent !== text) el.textContent = text;
+    if (left <= 0 && el.getAttribute('data-cd-fired') !== String(end)) {
+      el.setAttribute('data-cd-fired', String(end));
+      const kind = el.getAttribute('data-cd-on');
+      if (kind) fired.add(kind);
+    }
+  }
+  for (const el of document.querySelectorAll('[data-prog]')) {
+    const [s, e] = el.getAttribute('data-prog').split(':').map(Number);
+    const p = e > s ? Math.max(0, Math.min(1, (now - s) / (e - s))) : 1;
+    const i = el.firstElementChild;
+    if (i) i.style.width = `${(p * 100).toFixed(2)}%`;
+    el.classList.toggle('is-done', p >= 1);
+  }
+  for (const el of document.querySelectorAll('[data-cost]')) {
+    const short = Number(el.getAttribute('data-cost')) > eco.cash + 0.5;
+    el.classList.toggle('is-short', short);
+    if (el.tagName === 'BUTTON') el.disabled = short || el.getAttribute('data-block') === '1';
+  }
+  const jail = store.view.state.jail;
+  if (jail) {
+    const text = formatMoney(bailCost(jail, now));
+    for (const el of document.querySelectorAll('[data-bail]')) if (el.textContent !== text) el.textContent = text;
+  }
+  for (const el of document.querySelectorAll('[data-ago]')) {
+    const text = timeAgo(Number(el.getAttribute('data-ago')), now);
+    if (el.textContent !== text) el.textContent = text;
+  }
+  for (const kind of fired) expireHandlers.get(kind)?.();
+}
+
+/** Kick the frame loop (after a render or a new view). */
+export function wake() {
+  if (!rafId && !document.hidden) rafId = requestAnimationFrame(frame);
+}
+
+/** Run the per-second pass right now (after a render, so fresh nodes never show stale text). */
+export function refreshNow() {
+  second();
+  wake();
+}
+
+export function startLive() {
+  if (secondTimer) return;
+  // Align to the wall-clock second so countdowns tick together.
+  const tickAligned = () => {
+    second();
+    secondTimer = setTimeout(tickAligned, 1000 - (Date.now() % 1000) + 5);
+  };
+  tickAligned();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { lastFrame = 0; refreshNow(); }
+  });
+  wake();
+}
