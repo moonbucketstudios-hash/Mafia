@@ -7,6 +7,7 @@ import { esc, cls } from './util.js';
 import { icon, medal, portrait, bar, heatGauge } from './ui.js';
 import { morph } from './morph.js';
 import { liveMoney } from './live.js';
+import { musicToggle } from './music.js';
 
 export const NAV = [
   { id: 'hideout', label: 'Hideout', icon: 'family-house', focus: 'hideout' },
@@ -159,6 +160,7 @@ function renderStatus() {
       </div>
     </a>
     ${chips.length ? `<div class="sb-chips" data-key="sb-chips">${chips.join('')}</div>` : ''}${pos}
+    ${musicToggle({ extra: 'music-btn--round sb-music', key: 'sb-music' })}
     ${net === 'offline' ? `<div class="netbar" data-key="sb-net" role="status">${icon('radio-tower')}<span><b>Lost contact with the city.</b> <em>Retrying…</em></span><button class="btn btn--ghost btn--sm" type="button" data-act="net-retry">Retry now</button></div>` : ''}`);
 }
 

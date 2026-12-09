@@ -8,6 +8,7 @@ import { esc, cls, randomSeed } from './util.js';
 import { icon, portrait } from './ui.js';
 import { api, get } from './api.js';
 import { skylineSVG } from './skyline.js';
+import { musicToggle } from './music.js';
 
 let state = null;
 
@@ -32,6 +33,7 @@ export function renderTitle(app, { onSignedIn, tab = 'register' } = {}) {
         <div class="rain rain--far"></div><div class="rain rain--near"></div>
         <div class="title__blinds"></div>
       </div>
+      ${musicToggle({ extra: 'music-btn--round title__music' })}
       <div class="title__layout">
         <section class="title__hero">
           <div class="logo">

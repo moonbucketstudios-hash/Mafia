@@ -583,6 +583,8 @@ export function createApp({
     const ext = extname(filePath).toLowerCase();
     if (ext === '.woff2' || ext === '.woff') res.set('Cache-Control', 'public, max-age=31536000, immutable');
     else if (['.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico'].includes(ext)) res.set('Cache-Control', 'public, max-age=86400');
+    // The background music (3 MB): cached for a week. express.static answers Range requests (206) for streaming.
+    else if (ext === '.mp3') res.set('Cache-Control', 'public, max-age=604800');
     else res.set('Cache-Control', 'no-cache');
   };
   // Developer preview pages (public/dev) exist only for local work: outside dev mode they are not served.

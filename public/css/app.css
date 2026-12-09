@@ -220,6 +220,63 @@ a:hover .medal:not(.medal--locked) .icon, .job:hover .medal:not(.medal--locked) 
 }
 @media (max-width: 759px) { .btn--sm { --h: 44px; } }
 
+/* Range slider (music volume). --p is the filled share, kept in step by music.js. 44px tall for touch; the
+   visible track is thin, the thumb is a small bone bead with a crimson ring (ember when hovered or focused). */
+.range {
+  --p: 50%;
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; padding: 0;
+  background: transparent; cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 6px;
+  background: linear-gradient(90deg, var(--blood-700), var(--crimson)) 0 0 / var(--p) 100% no-repeat, rgba(7, 6, 6, .9);
+  box-shadow: inset 0 0 0 1px rgba(193, 18, 31, .25), inset 0 1px 3px rgba(0, 0, 0, .8);
+}
+.range::-moz-range-track { height: 6px; border-radius: 6px; background: rgba(7, 6, 6, .9); box-shadow: inset 0 0 0 1px rgba(193, 18, 31, .25), inset 0 1px 3px rgba(0, 0, 0, .8); }
+.range::-moz-range-progress { height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--blood-700), var(--crimson)); }
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin-top: -7px; border: 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, var(--white-hot), var(--bone) 45%, #9c8f7e);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--crimson), 0 2px 8px rgba(0, 0, 0, .8);
+  transition: box-shadow .2s;
+}
+.range::-moz-range-thumb {
+  width: 20px; height: 20px; border: 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, var(--white-hot), var(--bone) 45%, #9c8f7e);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--crimson), 0 2px 8px rgba(0, 0, 0, .8);
+}
+.range:hover::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--ember), 0 0 14px rgba(255, 59, 74, .6); }
+.range:hover::-moz-range-thumb { box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--ember), 0 0 14px rgba(255, 59, 74, .6); }
+.range:focus-visible { outline: none; }
+.range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--ember), 0 0 18px rgba(255, 59, 74, .85); }
+.range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--ember), 0 0 18px rgba(255, 59, 74, .85); }
+.range:disabled { cursor: not-allowed; opacity: .4; }
+@media (forced-colors: active) { .range:focus-visible { outline: 2px solid CanvasText; outline-offset: 2px; } }
+
+/* Music toggle (music.js). The state class follows what you hear: .is-on = playing (ember, glowing; aria-pressed),
+   .is-paused = on but silent (before the first click, blocked, or paused by the OS: a quiet parchment speaker that
+   starts the music when pressed), .is-off = switched off (dusty, crossed out, dashed ring). */
+.music-btn { position: relative; }
+.music-btn .icon { transition: color .2s, filter .2s; }
+.music-btn--round {
+  display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  color: var(--parchment); border: 1px solid var(--line); background: rgba(7, 6, 6, .6);
+  transition: border-color .2s, color .2s, box-shadow .3s;
+}
+.music-btn--round .icon { width: 19px; height: 19px; }
+.music-btn--round:hover { color: var(--ember); border-color: var(--line-strong); }
+.music-btn--round.is-on { color: var(--ember); border-color: rgba(255, 59, 74, .55); box-shadow: 0 0 16px -4px rgba(255, 59, 74, .6); }
+.music-btn--round.is-on .icon { filter: drop-shadow(0 0 5px rgba(255, 59, 74, .7)); }
+.music-btn--round.is-off { color: var(--dust); border-style: dashed; border-color: rgba(139, 127, 118, .38); }
+.music-btn--round.is-off:hover { color: var(--bone); border-color: rgba(236, 227, 211, .45); }
+.music-btn--wide { min-width: 156px; justify-content: flex-start; }
+.music-btn--wide.is-paused { color: var(--parchment); border-color: rgba(201, 187, 165, .38); background: rgba(236, 227, 211, .03); }
+.music-btn--wide.is-off { color: var(--dust); border-color: rgba(139, 127, 118, .38); background: transparent; }
+.music-btn--wide.is-off:hover, .music-btn--wide.is-paused:hover { color: var(--bone); border-color: rgba(236, 227, 211, .45); background: rgba(236, 227, 211, .05); box-shadow: none; }
+.music-btn.is-unavailable, .music-btn.is-unavailable:hover {
+  color: var(--steel); border-style: dashed; border-color: rgba(92, 85, 82, .4); background: transparent; box-shadow: none; cursor: not-allowed;
+}
+
 @keyframes glow {
   0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 217, 210, .28), 0 0 0 0 rgba(255, 59, 74, 0), 0 6px 18px -8px rgba(212, 20, 42, .6); }
   50% { box-shadow: inset 0 1px 0 rgba(255, 217, 210, .28), 0 0 0 4px rgba(255, 59, 74, .14), 0 6px 26px -4px rgba(255, 59, 74, .7); }
@@ -568,6 +625,8 @@ section > .section-head { margin-top: 6px; }
 .sb-chips { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 .statusbar > .schip--pos { flex: none; margin-left: auto; }
 .sb-chips + .schip--pos { margin-left: 0; }
+.statusbar > .sb-music { margin-left: auto; }
+.sb-chips + .sb-music, .schip--pos + .sb-music { margin-left: 0; }
 /* Lost contact: a strip hanging under the status bar until a poll gets through again. */
 .netbar {
   position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); z-index: 2;
@@ -633,7 +692,7 @@ section > .section-head { margin-top: 6px; }
   .shell { display: block; }
   .rail { display: none; }
   .statusbar {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: 'brand stash clean pos' 'heat heat rank rank';
+    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto; grid-template-areas: 'brand stash clean pos pos' 'heat heat rank rank music';
     gap: 8px 10px; padding: calc(8px + env(safe-area-inset-top)) 12px 10px;
   }
   .status-brand { display: block; grid-area: brand; align-self: center; }
@@ -658,7 +717,10 @@ section > .section-head { margin-top: 6px; }
   .sb-chips::-webkit-scrollbar { display: none; }
   .schip { min-height: 36px; padding: 0 12px; }
   .sb-chips .schip { flex: 1 0 auto; justify-content: center; }
-  .statusbar > .schip--pos { grid-area: pos; align-self: center; margin: 0; min-width: 44px; justify-content: center; }
+  .statusbar > .schip--pos { grid-area: pos; align-self: center; justify-self: end; margin: 0; min-width: 44px; justify-content: center; }
+  /* The music toggle: under the Ledger chip, no taller than the heat/rank row (its touch area is grown below). */
+  .statusbar > .sb-music { grid-area: music; align-self: center; justify-self: end; width: 32px; height: 32px; margin: -5px 0; }
+  .sb-music .icon { width: 17px; height: 17px; }
   .netbar { top: calc(100% + 6px); white-space: nowrap; font-size: 10.5px; letter-spacing: .06em; }
   .netbar em { display: none; }
   .content { padding: 16px 12px calc(96px + env(safe-area-inset-bottom)); }
@@ -700,6 +762,7 @@ section > .section-head { margin-top: 6px; }
     content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(44px, 100%); transform: translateY(-50%);
   }
   .status-brand::after { left: 50%; width: 44px; transform: translate(-50%, -50%); }
+  .sb-music::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(44px, 100%); height: max(44px, 100%); transform: translate(-50%, -50%); }
   .section-head__right .link { padding-left: 6px; padding-right: 6px; }
 }
 

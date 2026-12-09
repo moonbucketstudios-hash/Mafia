@@ -7,6 +7,7 @@ import { icon, medal, portrait, pageHead, sectionHead, empty, bar } from '../ui.
 import { store } from '../store.js';
 import { remote, remoteError, fetchRemote } from '../remote.js';
 import { registerActions } from '../actions.js';
+import { musicControls } from '../music.js';
 import { logItem } from './common.js';
 
 const FRONT_BY_ID = Object.fromEntries(FRONTS.map((f) => [f.id, f]));
@@ -103,6 +104,11 @@ export const dossierView = {
         </div>
       </div>
 
+      <section class="panel sound-panel" id="sound">
+        ${sectionHead('Sound', { ic: 'saxophone', sub: 'An original jazz track, “Smooth Criminals”, plays on a loop.<span class="kbd-hint"> Shortcut: <kbd>M</kbd>.</span>' })}
+        ${musicControls()}
+      </section>
+
       <section class="panel credits" id="credits">
         ${sectionHead('Credits', { ic: 'scroll-unfurled', sub: `${esc(GAME.name)} is an original game. These people made parts of it possible.` })}
         <div class="credits__grid">
@@ -118,6 +124,10 @@ export const dossierView = {
             <h3>${icon('quill-ink')}Fonts</h3>
             <p>Playfair Display (Claus Eggers Sørensen), Oswald (Vernon Adams, Kalapi Gajjar, Cyreal), Special Elite (Astigmatic) and Inter (Rasmus Andersson), self-hosted under the
               <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a>.</p>
+          </div>
+          <div>
+            <h3>${icon('saxophone')}Music</h3>
+            <p>“Smooth Criminals”, an original track supplied by the game's owner and made with Suno. All rights reserved by the owner.</p>
           </div>
           <div>
             <h3>${icon('two-shadows')}Characters</h3>

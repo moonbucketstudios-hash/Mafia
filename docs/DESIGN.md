@@ -177,6 +177,28 @@ white-hot.
 - Motion is purposeful and subtle: rolling cash counters, progress bars with an ember leading edge, a pulsing
   heat gauge at Blazing+, smoke drifting on the title screen. Honour `prefers-reduced-motion`.
 
+## Audio
+
+- One piece of music: **“Smooth Criminals”**, an original slow jazz instrumental (the owner's own track), looping
+  under everything, title screen included. It is the room tone of a smoky club, not a soundtrack: on by default at
+  a modest volume (35%), fading in over ~2.5 s on the first click or key press (browsers allow no sound before a
+  gesture) and fading out over ~0.5 s when switched off or when the tab is hidden. No sound effects.
+- It never interrupts: route changes, dialogues, outcome stamps, sign-in and sign-out all play over it. A file that
+  fails to load turns it off quietly for the visit.
+- It never fights the player's own audio. If the OS pauses it (a call, another app's music or podcast, headphones
+  unplugged), it stays paused: stray taps in the game do not take the sound back, only the speaker button, **M**,
+  the OS media controls or leaving and coming back to the tab resume it. On iPhone/iPad (Safari 16.4+) the page's
+  audio session is *ambient*: the music mixes with other apps' audio and is silent when the Ring/Silent switch is on
+  silent, as background music in a game should be.
+- Controls: a round speaker button (game-icons `sound-on` / `sound-off`) at the end of the status bar (under the
+  Ledger chip on phones) and in the title screen's top corner; a **Sound** panel (toggle + volume slider) in the
+  Dossier and the phone **More** sheet; the **M** key. The button shows what you hear, in three states:
+  **on** (playing) = ember speaker with a soft glow, `aria-pressed="true"`, "Music on"; **paused** (on, but silent:
+  before the first click, after the browser blocked it, or paused by the OS) = a quiet parchment speaker,
+  "Music paused", and pressing it starts the music rather than switching it off; **off** = dusty crossed speaker on
+  a dashed ring, "Music off". Unavailable (the file failed) = steel, dashed, disabled. The slider is a thin blood
+  track with a bone bead.
+
 ## Characters
 
 All characters are drawn procedurally as **noir silhouette portraits**: near-black figures lit from behind by a

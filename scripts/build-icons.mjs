@@ -59,7 +59,9 @@ export const ICONS = [
   'skull-crossed-bones', 'death-skull', 'broken-skull', 'cracked-mask', 'coffin', 'tombstone',
   'chalk-outline-murder', 'bloody-stash', 'blood', 'drop', 'heart-drop', 'bleeding-heart', 'broken-heart',
   'chained-heart', 'hazard-sign', 'stop-sign', 'heart-plus', 'first-aid-kit', 'bandage-roll', 'dust-cloud',
-  'eye-shield', 'checked-shield', 'shield', 'black-hand-shield', 'radar-sweep', 'radio-tower'
+  'eye-shield', 'checked-shield', 'shield', 'black-hand-shield', 'radar-sweep', 'radio-tower',
+  // sound
+  'sound-on', 'sound-off'
 ];
 
 const set = JSON.parse(fs.readFileSync(require.resolve('@iconify-json/game-icons/icons.json'), 'utf8'));

@@ -21,6 +21,13 @@ Self-hosted from [Fontsource](https://fontsource.org), all under the
 - **Special Elite** by Astigmatic
 - **Inter** by Rasmus Andersson
 
+## Music
+
+**“Smooth Criminals”** (`public/assets/audio/smooth-criminals.mp3`), the jazz instrumental that loops in the
+background, is an original track supplied by the game's owner and made with [Suno](https://suno.com). It is not
+under a Creative Commons or other open license: all rights are reserved by the owner, and it is included here only
+for use in RED LEDGER.
+
 ## Characters
 
 All character portraits are generated procedurally by `public/js/portraits.js`, written for this game.

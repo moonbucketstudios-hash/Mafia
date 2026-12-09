@@ -30,6 +30,9 @@ Blood red on black. No walking around. Just you, your crew, and the cops.
 - **Endless progression:** ranks from Street Rat to Kingpin, then Legend I, II, III… Front and hideout levels
   never cap.
 - **Online:** accounts, a global leaderboard, public dossiers, and **The Wire**, a live city news feed.
+- **Music:** an original jazz track, “Smooth Criminals”, loops quietly under the whole game. On by default; the
+  speaker button in the status bar (or on the title screen) and the **M** key switch it off and on, and
+  Dossier → Sound sets the volume. The choice is remembered, and with the music off the track is never downloaded.
 
 ## Run it locally
 
@@ -118,10 +121,12 @@ Either attach a persistent volume mounted at `/app/data` (for SQLite), or add a 
   (authoritative) and the browser (previews). Everything in it is public. **Balance lives in `shared/data.js`.**
 - `server/` — Express 5 API, game engine, dialogue events and their odds (`server/game/story.js`, never served), SQLite/Postgres storage, sessions, leaderboard, The Wire.
 - `public/` — the browser client: vanilla ES modules, no build step. Character portraits are generated in
-  `public/js/portraits.js`.
+  `public/js/portraits.js`; the background music player is `public/js/music.js`. Self-hosted assets live in
+  `public/assets/` (icon sprite, fonts, and the music in `public/assets/audio/`).
 - `docs/DESIGN.md` — game and visual design. `docs/CONTRACT.md` — API, state and engine rules.
 
 ## Credits
 
 Icons by [game-icons.net](https://game-icons.net) (Lorc, Delapouite & contributors), CC BY 3.0. Fonts under the
-SIL Open Font License. See [CREDITS.md](CREDITS.md).
+SIL Open Font License. Music: “Smooth Criminals”, an original track supplied by the game's owner (made with Suno,
+all rights reserved). See [CREDITS.md](CREDITS.md).

@@ -11,6 +11,7 @@ import { mountShell, renderShell, setActiveNav, viewRoot, NAV, setNetState } fro
 import { startDirector, stopDirector, pump, openSnoozedEvent, onDirectorChange } from './director.js';
 import { renderTitle } from './title.js';
 import { onRemote, clearRemote } from './remote.js';
+import { initMusic, musicControls } from './music.js';
 import { esc, cls } from './util.js';
 
 import hideout from './views/hideout.js';
@@ -229,6 +230,10 @@ function openMore() {
     html: `<div class="more">
       <h2 class="more__title">${icon('settings-knobs')}More</h2>
       <nav class="more__grid">${items.map((n) => `<a class="${cls('more__item', active?.name === n.id && 'is-active')}" href="#/${n.id}" data-modal-close data-focus="${n.focus}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</nav>
+      <section class="more__sound">
+        <h3 class="more__sub">${icon('saxophone')}Sound</h3>
+        ${musicControls()}
+      </section>
       <button class="btn btn--quiet btn--block" type="button" data-act="signout" data-modal-close>${icon('exit-door')}Sign out</button>
     </div>`
   });
@@ -263,6 +268,7 @@ registerActions({
 
 // ───────────────────────────── wiring ─────────────────────────────
 installDelegation(document);
+initMusic();
 setRefresher(() => refresh());
 window.addEventListener('hashchange', route);
 subscribe(() => {

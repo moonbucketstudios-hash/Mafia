@@ -24,7 +24,7 @@ If this document and the code disagree, fix the code (or, if the contract is wro
 |---|---|
 | Foundation (already written) | `shared/data.js`, `shared/formulas.js`, `shared/format.js`, `scripts/*`, `public/assets/*`, `public/css/fonts.css`, `docs/*` |
 | Server | `server/**`, `test/**`, `Dockerfile`, `.dockerignore`, deploy files |
-| Client | `public/index.html`, `public/css/app.css` (and other new css files), `public/js/**` **except** `public/js/portraits.js` |
+| Client | `public/index.html`, `public/css/app.css` (and other new css files), `public/js/**` **except** `public/js/portraits.js` (this includes the music player `public/js/music.js`) |
 | Portraits | `public/js/portraits.js`, `public/dev/portraits.html` + `public/dev/portraits.js` (dev preview page, served only in dev mode) |
 | Writing | `shared/content.js` (characters, tutorial, tips, title quotes), `server/game/story.js` (`EVENTS`, `OUTCOME_LINES`) |
 
@@ -39,8 +39,14 @@ the change in your report.
   Icons use `fill="currentColor"`, so color them with CSS `color`. To add icons: append to `ICONS` and run
   `npm run build:icons`.
 - **Fonts:** `/css/fonts.css` declares `Oswald`, `Playfair Display` (normal+italic), `Special Elite`, `Inter`.
+- **Music:** `public/assets/audio/smooth-criminals.mp3` (“Smooth Criminals”, 128 kbps stereo MP3, 3:28, tags
+  stripped, a soft fade at the end so the loop point is smooth). It is the owner's own track (made with Suno, all
+  rights reserved), not an open-licensed asset: do not re-encode, rename or redistribute it separately. The server
+  serves `.mp3` with `Cache-Control: public, max-age=604800` and answers byte-range requests (206) so it streams.
+  Only `public/js/music.js` loads it (see §6).
 - Credits: icons are CC BY 3.0 (Lorc, Delapouite & contributors, game-icons.net) and must stay credited in
-  `CREDITS.md` and in-game (Dossier → Credits). Fonts are SIL OFL.
+  `CREDITS.md` and in-game (Dossier → Credits). Fonts are SIL OFL. The music is credited in `CREDITS.md` and in-game
+  (Dossier → Credits).
 
 ## 2. HTTP API
 
@@ -311,6 +317,16 @@ line, a Wire `join` post.
     `role` may be any ROLES id, `'boss'`, or undefined.
   - `npcPortraitSVG(npcId, { size } = {}) → string` for every key of `NPCS` in `shared/content.js`.
   - `PORTRAIT_VERSION` (string).
+- `public/js/music.js` (Client owner) is the background music player: `initMusic()` (once, at startup),
+  `musicToggle({ extra, key, text })` and `musicControls()` (HTML builders for the toggle button and the
+  Sound panel; the markup always reflects the current state, so `morph()` re-renders stay correct),
+  `setMusic(on)`, `toggleMusic()`, `setMusicVolume(v)`, `musicStatus()` → `'off' | 'waiting' | 'playing' |
+  'unavailable'` (also mirrored on `<html data-music>`). The preference is `localStorage['rl.music'] = { on, vol }`
+  (default `{ on: true, vol: 0.35 }`). Nothing is created or downloaded before the first user gesture, or ever while
+  the music is off. Controls use the delegated action `data-act="music"`; the key **M** toggles (not while typing,
+  not with modifier keys). The toggle is pressed only while the music plays; in `'waiting'` (on but silent) it reads
+  "Music paused" and a press starts the music instead of switching it off. After the OS pauses the element, only the
+  toggle, **M**, the Media Session or a hidden-to-visible cycle resume it (not any other gesture).
 - Everything else in `public/js/` belongs to the Client owner. Routes are hash based: `#/hideout`, `#/ops`,
   `#/ops/<category>`, `#/crew`, `#/crew/recruit`, `#/fronts`, `#/market`, `#/ledger`, `#/wire`, `#/dossier`,
   `#/player/<id>`.

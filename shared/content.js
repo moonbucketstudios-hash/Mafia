@@ -102,6 +102,6 @@ export const TITLE_QUOTES = [
   'Every king was a street rat once. Most of them still are.',
   'The night is long, the stash is short, and somebody is always watching.',
   'Heat rises. So can you, if you are careful.',
-  'Every empire starts with one dirty dollar. Most end with one, too.',
+  'Nobody remembers their first dirty dollar. The police do.',
   'The harbor lights in Port Carmine are red for a reason.'
 ];
