@@ -17,7 +17,7 @@
 //   data-bail                                   current bail cost text
 import { formatMoney, formatDuration, timeAgo } from '/shared/format.js';
 import { heatLevel, bailCost } from '/shared/formulas.js';
-import { store, serverNow, economyAt, markHideoutSeen } from './store.js';
+import { store, serverNow, economyAt, markHideoutSeen, hideoutSeenLevel } from './store.js';
 import { prefersReducedMotion, clock } from './util.js';
 
 const shown = new WeakMap();
@@ -79,9 +79,10 @@ function formatLive(kind, value) {
  * locally by economyAt and ticks in place in its resting colour, so a stash that launders all day stays money-green
  * instead of sitting in the red "falling" flash.
  *
- * A jump is measured, not guessed: when a new view arrives, the old view and the new one are both projected to the
- * same moment, and only their difference counts. Drift that built up while the tab was hidden, a clock-offset
- * re-sync or a slow response therefore never flash; a plain 10 s refresh differs by rounding only.
+ * A jump is measured, not guessed: when a new view arrives, the old view is projected to the moment the new one was
+ * taken and only their difference counts (less whatever a change in the hourly rates over that gap could explain).
+ * Drift that built up while the tab was hidden, a clock-offset re-sync, a slow response or a free rate change
+ * therefore never flash; a plain 10 s refresh differs by rounding only.
  *
  * Per element: cur (shown), dir and until (the flash).
  */
@@ -94,17 +95,29 @@ function frame(ts) {
   const dt = lastFrame ? Math.min(0.25, (ts - lastFrame) / 1000) : 0.016;
   lastFrame = ts;
   const view = store.view;
-  const prevView = lastView !== view ? lastView : null;
+  const changed = lastView !== view;
+  // Another boss's snapshot (the shared cookie signed in elsewhere) is not a change of fortune: land quietly.
+  const otherBoss = changed && lastView && lastView.state?.name !== view.state?.name;
+  const prevView = changed && !otherBoss ? lastView : null;
   lastView = view;
-  const now = serverNow();
-  const eco = economyAt(now, view);
-  // Both views projected to one moment (never before the new snapshot, which already contains that span).
+  const eco = economyAt(serverNow(), view);
+  // The old view projected to the moment the new snapshot was taken (where the new one is exact). Projecting both
+  // further would read a free rate change (dropping a payroll contact, firing a bookkeeper) as money arriving.
   let ecoNew = null;
   let ecoOld = null;
+  let slack = null;
   if (prevView) {
-    const at = Math.max(now, view.now || 0, prevView.now || 0);
+    const at = Math.max(view.now || 0, prevView.now || 0);
     ecoNew = economyAt(at, view);
     ecoOld = economyAt(at, prevView);
+    // The server re-reads its rates every 10-minute step (a crew member out of jail starts laundering again); the
+    // old view assumed its rates held for the whole gap. Whatever a rate change could explain is not a jump.
+    const a = prevView.derived.mods;
+    const b = view.derived.mods;
+    const hours = Math.max(0, at - (prevView.now || at)) / 3_600_000;
+    const d = (k) => Math.abs((b[k] || 0) - (a[k] || 0));
+    const money = hours * (d('dirtyPerHour') + d('cleanPerHour') + d('launderPerHour') + d('wagesPerHour') + d('upkeepPerHour'));
+    slack = { money, empire: money * Math.max(1, view.derived.empire?.crewMult || 1), heat: (hours * 60) * d('heatDecayPerMin') };
   }
   const reduce = prefersReducedMotion();
   let moving = false;
@@ -112,15 +125,17 @@ function frame(ts) {
     const kind = el.getAttribute('data-live');
     const target = liveTarget(kind, eco, view);
     let s = shown.get(el);
-    if (!s || reduce) {
+    if (!s || reduce || otherBoss) {
       s = { cur: target, dir: 0, until: 0 };
       shown.set(el, s);
     } else {
       let fresh = false;
       if (prevView) {
         const change = liveTarget(kind, ecoNew, view) - liveTarget(kind, ecoOld, prevView);
-        // $1 (or a millionth of a huge sum) absorbs rounding between the server's tick and our projection.
-        if (Math.abs(change) >= Math.max(1, Math.abs(target) * 1e-6)) {
+        // $1 (or a millionth of a huge sum) absorbs rounding between the server's tick and our projection; the empire
+        // total is rounded to whole dollars on both sides, so it gets $2.
+        const extra = kind === 'heat' ? slack.heat : kind === 'empire' ? slack.empire : slack.money;
+        if (Math.abs(change) >= Math.max(kind === 'empire' ? 2 : 1, Math.abs(target) * 1e-6) + extra) {
           s.dir = Math.sign(change);
           s.until = ts + FLASH_MS;
           fresh = true;
@@ -167,10 +182,15 @@ export function paintHeat(g, heat) {
   }
 }
 
-/** At least a third of the element (or 120px of it) is inside the viewport. */
+/** At least a third of the element (or 120px of it) shows between the sticky status bar and the phone tab bar. */
 function onScreen(el) {
   const r = el.getBoundingClientRect();
-  const visible = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+  const sb = document.getElementById('statusbar')?.getBoundingClientRect();
+  const tb = document.getElementById('tabbar')?.getBoundingClientRect(); // fixed, so offsetParent can't tell
+  const tbTop = tb && tb.height > 0 ? tb.top : window.innerHeight;
+  const top = Math.max(0, sb ? sb.bottom : 0);
+  const bottom = Math.min(window.innerHeight, tbTop);
+  const visible = Math.min(r.bottom, bottom) - Math.max(r.top, top);
   return visible > 0 && visible >= Math.min(120, r.height / 3);
 }
 
@@ -207,7 +227,8 @@ function second() {
   }
   // The hideout panel is on screen and the next move is affordable: the Hideout nav dot has done its job.
   const hq = document.querySelector('[data-hq-next]');
-  if (hq && !document.hidden && !hq.classList.contains('is-short') && onScreen(hq) && markHideoutSeen(Number(hq.getAttribute('data-hq-next')))) {
+  const hqNext = hq ? Number(hq.getAttribute('data-hq-next')) : 0;
+  if (hq && !document.hidden && !hq.classList.contains('is-short') && hideoutSeenLevel() < hqNext && onScreen(hq) && markHideoutSeen(hqNext)) {
     for (const dot of document.querySelectorAll('.navdot')) dot.remove();
     hq.classList.add('is-news'); // it became affordable on screen: give it its moment
   }

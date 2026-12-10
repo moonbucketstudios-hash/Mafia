@@ -83,12 +83,12 @@ export function markHideoutSeen(level) {
 
 /**
  * Interpolates the passive economy (same order of operations as the server tick) from a view (the current one by
- * default) to `t`. `washed` is what the laundry moved from stash to clean over that span.
- * @returns {{ stash:number, clean:number, heat:number, cash:number, washed:number }}
+ * default) to `t`.
+ * @returns {{ stash:number, clean:number, heat:number, cash:number }}
  */
 export function economyAt(t = serverNow(), view = store.view) {
   const v = view;
-  if (!v) return { stash: 0, clean: 0, heat: 0, cash: 0, washed: 0 };
+  if (!v) return { stash: 0, clean: 0, heat: 0, cash: 0 };
   const s = v.state;
   const m = v.derived.mods;
   const capEnd = (s.lastActive || v.now) + GAME.offlineCapHours * HOUR;
@@ -117,7 +117,7 @@ export function economyAt(t = serverNow(), view = store.view) {
     } else heat -= rate * dtMin;
     heat = Math.max(0, heat);
   }
-  return { stash: Math.max(0, stash), clean: Math.max(0, clean), heat, cash: Math.max(0, stash) + Math.max(0, clean), washed: wash };
+  return { stash: Math.max(0, stash), clean: Math.max(0, clean), heat, cash: Math.max(0, stash) + Math.max(0, clean) };
 }
 
 /** A copy of the state with stash/clean/heat brought up to `t` (for previews that depend on them). */
