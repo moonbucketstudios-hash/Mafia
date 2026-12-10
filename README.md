@@ -35,21 +35,25 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   then an endless line of Fortresses. Every place has its own noir illustration (lit by police lights when the
   heat is on), right on the Hideout screen with the next place, your savings toward it and **Move in**. Each move
   adds beds for your crew and, every other level, another job slot.
-- **Equipment and payroll** (Business → Black Market): buy burner phones, scanners, fake IDs, a hidden vault,
-  armored cars; put a beat cop, a detective, a captain, a judge or a senator on the payroll.
+- **Equipment and payroll** (the phone's Black Market and Contacts): more burners, scanners, fake IDs, a hidden
+  vault, armored cars; put a beat cop, a detective, a captain, a judge or a senator on the payroll.
 - **Dialogue events** with recurring characters: Detective Calloway, Nico the fence, reporter Lena Price,
   Don Vescari, Agent Hale of the FBI, Cousin Tony, and Odette Marchand, madam of the Lantern House, whose story
   remembers what you chose. Ruthless and decent choices both pay, in heat, respect, loyalty and money: a dead woman
   in room fourteen of your motel, a judge caught in a Saltmarket doorway, a woman who wants out, a hit gone loud.
 - **Endless progression:** ranks from Street Rat to Kingpin, then Legend I, II, III… Front and hideout levels
   never cap.
-- **Five sections, nothing hidden:** Hideout, Ops, Crew, Business (Fronts, Black Market) and The Ledger (Rankings,
-  The Wire), the same on desktop and phone; your portrait opens your Dossier.
+- **The phone is the hub:** you start as a noob on the street with no phone; save $600 at Two-Tone's pawn counter
+  for a burner and it boots up (CARMINE TEL) into a home screen with live widgets (stash, a heat ring, jobs on the
+  clock with Collect, the Wire) and apps: Jobs, Crew, Black Market, Fronts, Contacts, The Ledger, The Wire,
+  Messages (the Consigliere texts you as you climb) and Settings. Apps unlock with your rank. Three tabs, Hideout ·
+  Phone · Street, the same on desktop (where the phone stands on a noir desk) and on a phone; your portrait opens
+  your Dossier. See [docs/PHONE.md](docs/PHONE.md).
 - **Online:** accounts, a global leaderboard, public dossiers (with a surveillance photo of each boss's hideout),
   and **The Wire**, a live city news feed.
 - **Music:** an original jazz track, “Smooth Criminals”, loops quietly under the whole game. On by default; the
   speaker button in the status bar (or on the title screen) and the **M** key switch it off and on, and
-  Dossier → Settings sets the volume. The choice is remembered, and with the music off the track is never downloaded.
+  Dossier → Settings (or the phone's Settings app) sets the volume. The choice is remembered, and with the music off the track is never downloaded.
 
 Every hideout, from the Back Alley to the Fortress tiers, has its own scene:
 

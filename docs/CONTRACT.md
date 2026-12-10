@@ -72,7 +72,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `GET /api/state` | | `{ view }` |
 | `POST /api/ops/start` | `{ opId, crewIds: [] }` | `{ view, result: { run } }` or, if a raid fired, `{ view, result: { outcome } }` |
 | `POST /api/ops/collect` | `{ runId }` | `{ view, result: { outcome } }` |
-| `POST /api/ops/collect-all` | | `{ view, result: { outcomes: [] } }` |
+| `POST /api/ops/collect-all` | `{ cats?: [categoryId] }` (only those rackets: the Street tab sends `['street']`) | `{ view, result: { outcomes: [] } }` |
 | `POST /api/crew/hire` | `{ candidateId }` | `{ view, result: { member } }` |
 | `POST /api/crew/reroll` | | `{ view }` |
 | `POST /api/crew/fire` | `{ crewId }` | `{ view }` |
@@ -162,7 +162,7 @@ All return `{ view }`.
   storyFlags: [flag],                      // choices dialogues remember (e.g. 'madam_partner'); server-only, like recentEvents
   log: [{ t, kind, text }],                // newest first, max GAME.maxLog; kinds: op bust raid crew front upgrade event rank wage jail system
   stats: { opsStarted, opsSuccess, opsBotched, busts, raids, earned, seized, wagesPaid, bribesPaid, eventsSeen, jailSeconds, bestScore },
-  flags: { tutorialDone: false },
+  flags: { tutorialDone: false, phoneChecked: true, phoneGrandfathered?: true },  // the phone migration (docs/PHONE.md)
   seq: 1                                   // id counter for crew/runs/buffs/candidates
 }
 Member    = { id, name, nick, gender, seed, role, level, xp, skill, loyalty, invested, hiredAt, runId: null, jailUntil: 0, hurtUntil: 0, wageMult: 1 }
