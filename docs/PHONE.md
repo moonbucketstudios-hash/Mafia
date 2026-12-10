@@ -407,7 +407,7 @@ The apps:
 | The Ledger | Your seat (place and empire value), then one row per boss: place, face, name and rank, a green empire value; a row opens the dossier. |
 | The Wire | One row per headline: a glyph for the kind (ember when hot), the headline, the kind and how long ago. Refresh in the navigation bar. |
 | Messages | The thread list and the threads (7.1). |
-| Settings | Your profile row (opens the dossier), Sound (a Music switch, a Volume row), Account (Sign out, Sign out everywhere). |
+| Settings | Your profile row (opens the dossier), Sound (a Music switch, a Volume row, a Sound effects switch, its Volume row), Account (Sign out, Sign out everywhere). |
 
 ### 3.7.2 Motion
 
@@ -631,7 +631,7 @@ whole content area on mobile and the device screen on desktop.
 | 0.90–1.60 | "NO SIM" cross-fades to **"CARMINE TEL"** in bone, with four signal bars that fill one by one (150ms apart). The strip's bars light too, then the battery appears. |
 | 1.70–2.40 | The wallpaper fades in behind (500ms) while the boot screen fades out (from 1.85s). The clock appears. |
 | 1.95–2.50 | Widgets rise 12px and fade in, staggered 60ms, under the fading boot screen (the skyline never sits there alone). App tiles pop in (scale .6 → 1, fade, staggered 35ms, `--ease-out`). The dock comes last. |
-| 3.20 | The **first text** drops in as a notification banner (section 7.2), with a 60ms vibration (where the browser allows it after a tap) and a soft two-note tone when the music is on (the game's one sound setting). The Messages badge counts up. |
+| 3.20 | The **first text** drops in as a notification banner (section 7.2), with a 60ms vibration (where the browser allows it after a tap) and the two-note `text` ping of the sound effects (`sfx.js`, when they are on; docs/DESIGN.md "Sound"). The Messages badge counts up. |
 
 - **Skip**: a "Skip" text button (bottom right, 44px target). Any click, tap or key also jumps to the final frame.
 - **Reduced motion**: there is no sequence. The home screen renders immediately, with the banner shown statically.

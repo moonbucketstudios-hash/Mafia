@@ -9,38 +9,43 @@ import { icon, npcPortrait, portrait, openModal } from './ui.js';
 import { post } from './api.js';
 import { setView, subscribe, economyAt } from './store.js';
 import { refreshAfterError } from './actions.js';
+import { typingSound, sfxEvent, sfxEffects } from './sfx.js';
 
 // ───────────────────────────── typewriter ─────────────────────────────
-/** Types `text` into `el`. Returns { skip(), done: Promise }. Honours prefers-reduced-motion. */
+/** Types `text` into `el` (with quiet key sounds). Returns { skip(), done: Promise }. Honours prefers-reduced-motion. */
 export function typewriter(el, text, { cps = 75 } = {}) {
   let finished = false;
   let resolve;
   const done = new Promise((r) => { resolve = r; });
   el.setAttribute('aria-label', text);
+  el.classList.remove('is-typed'); // a new line is not typed yet (the tutorial's Continue completes it first)
   const textNode = document.createElement('span');
   const caret = document.createElement('span');
   caret.className = 'tw-caret';
   caret.setAttribute('aria-hidden', 'true');
   el.replaceChildren(textNode, caret);
-  const finish = () => {
+  const keys = typingSound(el);
+  const finish = (complete = false) => {
     if (finished) return;
     finished = true;
+    keys.end(complete);
     textNode.textContent = text;
     caret.remove();
     el.classList.add('is-typed');
     resolve();
   };
-  if (prefersReducedMotion() || !text) { finish(); return { skip: finish, done }; }
+  if (prefersReducedMotion() || !text) { finish(); return { skip: () => finish(), done }; }
   const start = performance.now();
   const step = (t) => {
     if (finished) return;
     const n = Math.min(text.length, Math.floor(((t - start) / 1000) * cps));
     textNode.textContent = text.slice(0, n);
-    if (n >= text.length) finish();
+    keys.at(n, text);
+    if (n >= text.length) finish(true);
     else requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
-  return { skip: finish, done };
+  return { skip: () => finish(), done };
 }
 
 // ───────────────────────────── panel ─────────────────────────────
@@ -250,6 +255,7 @@ export function playEvent(ev) {
   });
   const textEl = m.panel.querySelector('[data-dlg-text]');
   const opts = m.panel.querySelector('[data-dlg-options]');
+  sfxEvent(ev);
   const tw = typewriter(textEl, ev.text);
   const cash0 = economyAt().cash;
   opts.innerHTML = `<div class="dlg__choices">${ev.options.map((o, i) => optionButton(o, i, cash0)).join('')}</div>
@@ -335,6 +341,7 @@ export function playEvent(ev) {
       t2.done.then(() => {
         const fx = opts.querySelector('.dlg__fx');
         if (fx && fx.children.length) { fx.hidden = false; fx.classList.add('is-in'); }
+        sfxEffects(res.effects);
         if (!opts.contains(document.activeElement)) focusIn(m, opts.querySelector('[data-continue]'));
       });
       m.panel.addEventListener('click', (ev2) => {

@@ -368,6 +368,16 @@ line, a Wire `join` post.
   not with modifier keys). The toggle is pressed only while the music plays; in `'waiting'` (on but silent) it reads
   "Music paused" and a press starts the music instead of switching it off. After the OS pauses the element, only the
   toggle, **M**, the Media Session or a hidden-to-visible cycle resume it (not any other gesture).
+- `public/js/sfx.js` (Client owner) plays the sound effects (docs/DESIGN.md "Sound"): `initSfx()` (once, at
+  startup), `sfx(name, { delay })`, and the game's hooks `sfxOutcome(o, { violent })` (outcome.js), `sfxEffects(effects)`,
+  `sfxEvent(ev)` and `typingSound(el)` (dialogue.js), `sfxTexts(fresh)` (main.js), and the controls: `sfxControls()`
+  (the Dossier's Settings panel), `sfxToggle({ extra, key, text })` and `sfxVolume()` (the phone's Settings app rows):
+  toggle `data-act="sfx"` + `input[data-sfx-vol]`, kept in step on every change (morph()-safe). Clicks are one delegated capture listener: a control plays `tap`,
+  `press` for a primary class (`--primary`, `--accent`, `--danger`, `--cta`), `deny` when disabled/`aria-disabled`/busy;
+  `data-sfx="off"` silences one, `data-sfx="tap|press|deny|open|close"` names its sound. The sounds are rendered by
+  `public/js/sfx-synth.js` (pure, no imports, also used by `scripts/render-sfx.mjs` and the tests) and chosen by
+  `public/js/sfx-rules.js` (pure). Its own AudioContext, created at the first gesture; it never touches the music.
+  The preference is `localStorage['rl.sfx'] = { on, vol }` (default `{ on: true, vol: 0.6 }`).
 - Everything else in `public/js/` belongs to the Client owner. Routes are hash based: `#/hideout`,
   `#/hideout/move` (scrolls to and focuses the hideout panel, `#hq`), `#/ops`, `#/ops/<category>`, `#/crew`,
   `#/crew/recruit`, `#/fronts`, `#/market`, `#/ledger`, `#/wire`, `#/dossier`, `#/player/<id>`; `#/business` is an

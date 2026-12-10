@@ -13,6 +13,7 @@ import { renderTitle } from './title.js';
 import { requireAge } from './agegate.js';
 import { onRemote, clearRemote } from './remote.js';
 import { initMusic } from './music.js';
+import { initSfx, sfxTexts } from './sfx.js';
 import { esc } from './util.js';
 
 import { deliverTexts } from './phonebook.js';
@@ -310,6 +311,7 @@ document.addEventListener('keydown', (e) => {
 // ───────────────────────────── wiring ─────────────────────────────
 installDelegation(document);
 initMusic();
+initSfx();
 setRefresher(() => refresh());
 window.addEventListener('hashchange', route);
 subscribe(() => {
@@ -319,6 +321,7 @@ subscribe(() => {
   renderShell();
   renderView();
   phoneNotify(fresh);
+  sfxTexts(fresh);
   pump();
 });
 setPhoneRerender(() => { if (inGame) { renderShell(); renderView(); } });

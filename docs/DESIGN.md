@@ -311,7 +311,8 @@ audit samples the real pixels behind each text run.
 - One piece of music: **“Smooth Criminals”**, an original slow jazz instrumental (the owner's own track), looping
   under everything, title screen included. It is the room tone of a smoky club, not a soundtrack: on by default at
   a modest volume (35%), fading in over ~2.5 s on the first click or key press (browsers allow no sound before a
-  gesture) and fading out over ~0.5 s when switched off or when the tab is hidden. No sound effects.
+  gesture) and fading out over ~0.5 s when switched off or when the tab is hidden. Sound effects are separate
+  (see Sound).
 - It never interrupts: route changes, dialogues, outcome stamps, sign-in and sign-out all play over it. A file that
   fails to load turns it off quietly for the visit.
 - It never fights the player's own audio. If the OS pauses it (a call, another app's music or podcast, headphones
@@ -328,6 +329,47 @@ audit samples the real pixels behind each text run.
   "Music paused", and pressing it starts the music rather than switching it off; **off** = dusty crossed speaker on
   a dashed ring, "Music off". Unavailable (the file failed) = steel, dashed, disabled. The slider is a thin blood
   track with a bone bead.
+
+## Sound
+
+Short, dry, close-miked effects, the foley of a noir film: felt and brass, glass and steel, nothing chirpy and no
+game-show chimes. Every one is original, synthesized in code by `public/js/sfx-synth.js` (modal resonators, filtered
+noise, a small plate reverb; a seeded generator, so a render is the same every time) and rendered once per page,
+in a worker where the browser allows. `public/js/sfx.js` plays them; `public/js/sfx-rules.js` decides what plays
+when. `node scripts/render-sfx.mjs [dir]` writes them all as WAV files and prints their levels.
+
+| Sound | When | Length | Peak |
+|---|---|---|---|
+| `tap` | any button, chip or `[data-act]` control | 0.05 s | -20 dBFS |
+| `press` | the red primary action (`btn--primary`, `--accent`, `--danger`, `--cta`): Continue, Plan, Start the job | 0.10 s | -17.5 |
+| `deny` | a disabled, refused or busy control: a dull double tick | 0.14 s | -21 |
+| `open` / `close` | a phone app opens / back to the home screen: glassy ticks | 0.18 / 0.16 s | -22 / -23 |
+| `key` | the typewriter (dialogue, tutorial): six varied clacks, the space bar on spaces | 0.08 s | -24 |
+| `carriage` | a line that typed to the end (not a skipped one): the margin bell, the carriage thrown back | 0.75 s | -21 |
+| `text` | texts arriving while the phone is open, and the burner's first text: a two-note ping | 0.72 s | -15 |
+| `buzz` | texts arriving anywhere else: the phone vibrating on a desk | 0.60 s | -16 |
+| `knock` | a dialogue event opens (once per event; the typing waits for it) | 0.72 s | -11 |
+| `coins` | a small clean payout (a job report, a dialogue result) | 0.50 s | -10 |
+| `cash` | a payout worth the register (≥ $500 and ≥ 10% of your stash): latch, drawer, the bell struck twice | 1.20 s | -4 |
+| `sting` | a botched job, bad news in a dialogue result, heat climbing into Hot or worse: low piano, timpani, strings | 1.70 s | -6 |
+| `rankup` | a promotion: a swell, a hit and a major chord | 2.00 s | -3 |
+| `shot` | a violent job that went clean: one distant shot, before the payout | 1.40 s | -9 |
+| `busted` | busted, a raid, or a dialogue that ends in jail: siren whoop, cuffs ratchet, cell door slam | 2.30 s | -1.2 |
+
+- **Levels:** every peak at or under -1 dBFS (BUSTED is the loudest at -1.2), UI ticks 15+ dB under the register
+  and 20+ dB under BUSTED, keys under taps. Each sound is faded in and out (no clicks) and high-passed (no DC). Each play
+  varies a little: a few cents of pitch, a dB or two quieter, and for most a different take.
+- **One sound per moment:** one delegated capture-phase click listener (`button, [data-act], [role=button]`) picks
+  tap, press or deny; Collect stays silent so the report speaks, its sound landing with the stamp. BUSTED wins over
+  everything: nothing else of the story plays while it does. Each sound has a minimum gap, so it never stacks on
+  itself.
+- **The typewriter** clacks every 2-3 characters and never closer than ~45 ms (about 15 a second at the usual
+  speed), quietly, and stops the instant the line is skipped or done.
+- **Never in the way:** nothing plays before the first click or key press (browsers allow none, and nothing plays on
+  page load), or while the tab is hidden. The effects have their own Web Audio context (iOS: an *ambient* session,
+  so the Silent switch mutes them) and never duck, pause or restart the music.
+- **Settings:** "Effects on/off" and its own volume slider in the Dossier's Settings panel (and the phone's Settings
+  app), under the music controls. On by default at 60%; remembered in `localStorage['rl.sfx'] = { on, vol }`.
 
 ## Characters
 
@@ -397,7 +439,7 @@ level and mood.
 - **Your portrait is the way to your Dossier:** the rail's profile card (desktop) and, on phones, a small round
   portrait with a thin bone ring at the left of the status bar ("Your dossier"); both gain an ember outer ring while
   the Dossier is open. The rank block in the status bar also leads there. The Dossier's **Settings** panel (also the
-  phone's Settings app) holds the music controls, Sign out and Sign out everywhere.
+  phone's Settings app) holds the music and sound-effect controls, Sign out and Sign out everywhere.
 - **Badges:** Street shows how many street jobs are ready to collect (ember), or grey how many are running. Phone
   shows ready jobs from the other rackets plus unread texts; a text that arrives while you are elsewhere buzzes the
   Phone tab. Hideout shows a small pulsing ember dot (no number) when the next hideout becomes affordable; screen
@@ -484,9 +526,9 @@ level and mood.
      tier). They teach the apps (a text can carry a button that opens one); read and unread are kept per boss in
      localStorage `rl.phone` and on the server (`state.phone`, so every device agrees), unread ones badge the Messages app and the Phone tab. A burner only receives: dialogue
      events stay face to face, as modals.
-   - **Settings:** your profile (to the Dossier), a music switch and volume, sign out.
+   - **Settings:** your profile (to the Dossier), a music switch and volume, a sound-effects switch and volume, sign out.
 6. **Tutorial:** the Consigliere points at the stash, the Street tab, the heat gauge and, last, the Phone tab ("get
    yourself a burner"); crew, fronts and the Ledger are taught later by text.
 7. **Dossier** (from your portrait): the confidential file (polaroid, facts, a taped-in "Known residence" print of
-   your hideout), your stats, **Settings** (music, sign out, sign out everywhere), log, credits. Public dossiers of other bosses
+   your hideout), your stats, **Settings** (music, sound effects, sign out, sign out everywhere), log, credits. Public dossiers of other bosses
    carry the same residence print (with police lights at Blazing heat or worse).

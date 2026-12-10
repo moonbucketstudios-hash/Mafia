@@ -28,6 +28,11 @@ background, is an original track supplied by the game's owner and made with [Sun
 under a Creative Commons or other open license: all rights are reserved by the owner, and it is included here only
 for use in RED LEDGER.
 
+## Sound effects
+
+The sound effects are original, synthesized for the game in code by `public/js/sfx-synth.js` (written for RED
+LEDGER). They use no recordings, samples or sound libraries.
+
 ## Characters
 
 All character portraits are generated procedurally by `public/js/portraits.js`, written for this game.

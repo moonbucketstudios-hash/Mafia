@@ -10,6 +10,7 @@ import { store } from '../store.js';
 import { remote, remoteError, fetchRemote } from '../remote.js';
 import { registerActions } from '../actions.js';
 import { musicControls } from '../music.js';
+import { sfxControls } from '../sfx.js';
 import { logItem, sceneMood } from './common.js';
 
 const FRONT_BY_ID = Object.fromEntries(FRONTS.map((f) => [f.id, f]));
@@ -59,6 +60,7 @@ export function settingsPanel({ id = 'settings', head = true } = {}) {
               <h3 class="settings__title">${icon('saxophone')}Sound</h3>
               <p class="settings__note">An original jazz track, “Smooth Criminals”, plays on a loop.<span class="kbd-hint"> Shortcut: <kbd>M</kbd>.</span></p>
               ${musicControls()}
+              ${sfxControls()}
             </div>
             <div class="settings__group">
               <h3 class="settings__title">${icon('exit-door')}Account</h3>
@@ -155,6 +157,7 @@ export const dossierView = {
           <div>
             <h3>${icon('saxophone')}Music</h3>
             <p>“Smooth Criminals”, an original track supplied by the game's owner and made with Suno. All rights reserved by the owner.</p>
+            <p>The sound effects are original, synthesized in code for this game.</p>
           </div>
           <div>
             <h3>${icon('two-shadows')}Characters</h3>
