@@ -27,8 +27,8 @@ The reference art code for the wallpaper and the burner is in Appendix B, so not
 | **Arrival** ($300, Street Rat) | Tabs: Hideout · **Phone** (locked, padlock) · Street. The Consigliere's short tutorial: the stash, the Street, heat, "get a burner". | A noob throwing weed on a corner. One clear goal. |
 | **Street hustle** (1–3 min) | Street jobs only (Lift Some Wallets, Sell Dime Bags). The Street page and the Hideout show a savings bar to $600. Tapping Phone shows the "No phone" screen: a dead burner on Two-Tone's counter and one button. | The first purchase is a real goal, not a tax. |
 | **Buy a burner** ($600) | About 3 s boot: black glass, logo, "NO SIM", then "SIM found · CARMINE TEL", then the apps pop in and the first text from the Consigliere arrives. | The "unlock the phone" moment the owner asked for. |
-| **The hub** (Street Rat) | Home screen: wallpaper, live widgets (Stash, Heat, Jobs, Wire), app grid, dock. Crew, Black Market, The Ledger, The Wire, Messages and Settings are open. Jobs and Fronts are locked: "Unlocks at Runner". Contacts: "Unlocks at Hustler". | The phone shows what is coming. Locked tiles are the progression map. |
-| **Runner** (60 respect) | Jobs and Fronts unlock. Two texts arrive, each with an "Open …" button. | Each new system is introduced by a text, in the Consigliere's voice. |
+| **The hub** (Street Rat) | Home screen: wallpaper, live widgets (Stash, Heat, Jobs, Wire), app grid, dock. Jobs, Crew, Black Market, The Ledger, The Wire, Messages and Settings are open; Jobs holds one errand from Two-Tone ("Carry a Package for Two-Tone", Narcotics, rank 0, no crew) and shows the other rackets locked by rank. Fronts: "Unlocks at Runner". Contacts: "Unlocks at Hustler". | The phone shows what is coming. Locked tiles are the progression map. |
+| **Runner** (60 respect) | Fronts unlock and the first jobs of Narcotics, Arms and Vice open. Two texts arrive, each with an "Open …" button. | Each new system is introduced by a text, in the Consigliere's voice. |
 | **Hustler and up** | Contacts (payroll) unlocks. Every rank sends a short congratulation that names what just opened. | Rank-ups get a beat on the phone too. |
 
 The **server stays permissive**. The phone is a client-side gate (`hasPhone(state)`), so a direct API call never breaks
@@ -117,7 +117,7 @@ requested app opens, so a deep link such as `#/crew/recruit` survives the whole 
 
 | App (label) | id | Icon | Tile accent `--acc` | Place | Reuses | Unlocks at |
 |---|---|---|---|---|---|---|
-| **Jobs** | `jobs` | `pistol-gun` | `--ember` | Dock 1 | `views/ops.js`, scope `jobs` (5 rackets, no street) | **Runner**: lowest `rank` of any non-street op |
+| **Jobs** | `jobs` | `pistol-gun` | `--ember` | Dock 1 | `views/ops.js`, scope `jobs` (5 rackets, no street) | **Street Rat** (with the burner): lowest `rank` of any non-street op, the package errand |
 | **Crew** | `crew` | `meeple-group` | `--bone` | Dock 2 | `views/crew.js` | Street Rat |
 | **Black Market** (dock label "Market") | `market` | `swap-bag` | `#e8dccb` | Dock 3 | `views/market.js`: jail card, heat tools, equipment. The payroll moves out. | Street Rat |
 | **Messages** | `msgs` | `chat-bubble` (new in the sprite) | `--bone` | Dock 4 | new `views/messages.js` | Street Rat |
@@ -703,7 +703,7 @@ Nico "Two-Tone" Bellandi (optional, Black Market news). His voice is quick and s
 
 | id | when | Text | CTA |
 |---|---|---|---|
-| `nico.1` | boot | Two-Tone. Burner's clean, prepaid, no name. You need anything else, you know where the counter is. | Open Black Market |
+| `nico.1` | boot | Two-Tone. Burner's clean, prepaid, no name. First favor: a package needs to cross town tonight, no questions, cash when it lands. It's in your Jobs. | Open Jobs |
 | `nico.2` | rank:1 | Police scanner and some IDs that'll pass a squint. Fell off a truck. You're big enough to buy now. | Open Black Market |
 | `nico.3` | rank:2 | Hidden vault, goes behind a bookcase. Cops never move the books. | Open Black Market |
 | `nico.4` | rank:4 | Armored cars. Steel's cheaper than lawyers. Thursday. | Open Black Market |
@@ -939,8 +939,10 @@ if (!s.flags.phoneChecked) {
    burner there is no phone OS to carry the wallet line, and the only question on screen is cash against $600.
 2. **The payroll became its own Contacts app** (Hustler), which the brief allowed. The Black Market keeps heat tools
    and equipment, and stays useful from Street Rat on.
-3. **Jobs and Fronts are locked until Runner** under the "lowest rank of its content" rule. Before Runner, Street is
-   the only racket anyway. `#/ops` resolves to Street until Jobs opens.
+3. **Fronts are locked until Runner** under the "lowest rank of its content" rule. **Jobs opens with the burner**: the
+   phone's first errand ("Carry a Package for Two-Tone", Narcotics, rank 0, no crew, announced by Two-Tone's first
+   text) gives the unlock something to do on day one, so the dock never leads with a padlock. The other rackets
+   still open by rank inside the app. Before the burner, `#/ops` resolves to Street.
 4. **The Wire widget lives in the app grid** (3 columns next to Settings), not in the widget stack. This way the home
    fits 390×844 without scrolling, and Settings is not left alone on a row.
 5. **The desktop device screen is a fixed 390px wide** (height fits the window), not a scaled-down page. App views

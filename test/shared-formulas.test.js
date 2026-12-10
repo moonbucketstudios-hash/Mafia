@@ -350,12 +350,23 @@ describe('the phone (burner gate)', () => {
   test('phoneAppRank: the lowest rank that opens anything inside the app', () => {
     const lowest = (list) => Math.min(...list.map((x) => x.rank || 0));
     assert.equal(phoneAppRank('jobs'), lowest(OPS.filter((o) => o.cat !== 'street')));
-    assert.equal(phoneAppRank('jobs'), 1);
+    assert.equal(phoneAppRank('jobs'), 0, 'Jobs opens with the burner');
     assert.equal(phoneAppRank('fronts'), lowest(FRONTS));
     assert.equal(phoneAppRank('fronts'), 1);
     assert.equal(phoneAppRank('contacts'), lowest(Object.values(PAYROLL)));
     assert.equal(phoneAppRank('contacts'), 2);
     for (const id of ['crew', 'market', 'msgs', 'ledger', 'wire', 'settings', 'nope']) assert.equal(phoneAppRank(id), 0, id);
+  });
+
+  test('the phone hands out work the day it boots: a job outside the street that a Street Rat can run alone', () => {
+    const first = OPS.filter((o) => o.cat !== 'street' && o.rank === 0);
+    assert.ok(first.length >= 1, 'a rank-0 phone job');
+    for (const o of first) {
+      assert.deepEqual(o.crew, {}, `${o.id} needs no crew`);
+      assert.ok(o.cost <= GAME.startCash, `${o.id} is affordable`);
+    }
+    // the other rackets still open by rank
+    for (const cat of JOB_CATS) if (!first.some((o) => o.cat === cat)) assert.ok(Math.min(...OPS.filter((o) => o.cat === cat).map((o) => o.rank)) >= 1, cat);
   });
 
   test('hasProgress: crew, a front, anybody on the payroll, or Runner and up', () => {

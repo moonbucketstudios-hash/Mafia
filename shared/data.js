@@ -175,6 +175,9 @@ export const OPS = [
     desc: 'A Saltmarket bookie pays a third of whatever you collect. The deadbeat stopped answering his door, so your Muscle brings a bat.' },
 
   // NARCOTICS
+  // The phone's first errand: open from the day the burner boots, so the Jobs app never opens empty.
+  { id: 'package', cat: 'drugs', name: 'Carry a Package for Two-Tone', icon: 'cardboard-box-closed', rank: 0, cost: 0, time: 40, pay: [230, 330], respect: 5, heat: 3, risk: 0.05, crew: {}, support: 1,
+    desc: 'Two-Tone texts an address. A shoebox taped shut, two buses across town, and you never once look inside.' },
   { id: 'corner', cat: 'drugs', name: 'Work a Corner', icon: 'hemp', rank: 1, cost: 300, time: 60, pay: [650, 900], respect: 10, heat: 5, risk: 0.06, crew: { dealer: 1 }, support: 2,
     desc: 'Claim a corner on the Southside and keep the line moving.' },
   { id: 'club_pills', cat: 'drugs', name: 'Push Pills at the Club', icon: 'medicine-pills', rank: 2, cost: 1200, time: 120, pay: [2600, 3600], respect: 20, heat: 7, risk: 0.08, crew: { dealer: 1 }, support: 2,
