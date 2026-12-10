@@ -40,7 +40,7 @@ describe('icons', () => {
 
   test('every icon the client names is in the sprite (app tiles, widgets, the dock and every other glyph)', () => {
     const named = new Map();
-    const re = /\b(?:icon|medal|empty)\(\s*'([a-z0-9-]+)'|\b(?:ic|icon):\s*'([a-z0-9-]+)'/g;
+    const re = /\b(?:icon|medal|empty|glyph)\(\s*'([a-z0-9-]+)'|\b(?:ic|icon):\s*'([a-z0-9-]+)'/g;
     for (const f of files) for (const m of read(f).matchAll(re)) named.set(m[1] || m[2], f);
     assert.ok(named.size > 100, `found ${named.size} icon names`);
     for (const [name, f] of named) assert.ok(ids.has(name), `${f} names "${name}", which is not in the sprite`);

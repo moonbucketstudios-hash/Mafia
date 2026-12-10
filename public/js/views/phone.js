@@ -17,15 +17,16 @@ import { hourlyFlow, statusChips, isOffline, announce, buzzPhone } from '../shel
 import { installWallpaper, installWideWallpaper } from '../wallpaper.js';
 import { isBooted, markBooted, deliverTexts, unreadCount, appSeen, markAppSeen, seedApps, needsAppSeed } from '../phonebook.js';
 import { burnerSVG } from './phone-art.js';
-import { textTone } from '../music.js';
+import { textTone, musicToggle, musicVolume } from '../music.js';
 import { jobsView, isStreetRun, workRoute } from './ops.js';
 import crewView from './crew.js';
 import marketView, { payrollSection } from './market.js';
 import frontsView from './fronts.js';
 import { ledgerView, wireView } from './ledger.js';
-import { playerView, settingsPanel } from './dossier.js';
+import { playerView } from './dossier.js';
 import { messagesApp, contactOf, threadIds, onMessagesChange } from './messages.js';
-import { WIRE_KIND_LABEL } from './common.js';
+import { WIRE_KIND_LABEL, wireHot } from './common.js';
+import { row, group, glyph, face, chevron as rowChevron, pill } from './phone-kit.js';
 
 // ───────────────────────────── the apps ─────────────────────────────
 /** Every app: label (the dock uses `short`), glyph, and for apps that open later a line for the locked preview. */
@@ -41,7 +42,7 @@ export const APPS = {
   settings: { label: 'Settings', ic: 'settings-knobs' }
 };
 const DOCK = ['jobs', 'crew', 'market', 'msgs'];
-const GRID = ['fronts', 'contacts', 'ledger', 'wire'];
+const GRID = ['fronts', 'contacts', 'ledger', 'settings'];
 const isApp = (id) => Object.hasOwn(APPS, id);
 
 /** The rank an app opens at: the lowest rank of anything inside it (shared/formulas.js phoneAppRank). */
@@ -52,13 +53,13 @@ const contactsView = {
   render({ view: v }) {
     const rows = threadIds().map((id) => {
       const c = contactOf(id);
-      return `<li data-key="ct-${id}"><a class="crow" href="#/phone/msgs/${id}">
-        <span class="crow__face">${npcPortrait(c.npc, { size: 96 })}</span>
-        <span class="crow__text"><b>${esc(c.name)}</b><em>${esc(c.title)}</em></span>
-        <span class="crow__go">${icon('chat-bubble')}<span>Texts</span></span>
-      </a></li>`;
-    }).join('');
-    return `<div class="view view--contacts"><ul class="contacts">${rows}</ul>${payrollSection(v)}</div>`;
+      return row({
+        key: `ct-${id}`, href: `#/phone/msgs/${id}`,
+        lead: face(npcPortrait(c.npc, { size: 96 })),
+        title: esc(c.name), sub: esc(c.title), value: `<span class="prow__hint">${icon('chat-bubble')}Texts</span>`
+      });
+    });
+    return `<div class="view view--contacts">${group(rows, { head: 'Your people', key: 'g-people' })}${payrollSection(v)}</div>`;
   }
 };
 
@@ -66,13 +67,24 @@ const settingsView = {
   render({ view: v }) {
     const s = v.state;
     const r = v.derived.rank;
+    const profile = row({
+      key: 'ph-profile', href: '#/dossier', extra: 'prow--profile',
+      lead: face(portrait({ ...s.avatar, role: 'boss' }, { size: 112, slot: 'ph-profile' }), 'pface--lg'),
+      title: esc(s.name), sub: `${icon(r.icon)}${esc(r.title)} · Open your dossier`
+    });
+    const sound = [
+      `<li class="prow has-lead" data-key="set-music"><div class="prow__main">${glyph('saxophone')}<span class="prow__text"><span class="prow__title">Music</span><span class="prow__sub">"Smooth Criminals", on a loop<span class="kbd-hint"> · <kbd>M</kbd></span></span></span></div>
+        <div class="prow__trail">${musicToggle({ extra: 'pswitch', key: 'set-music-sw' })}</div></li>`,
+      `<li class="prow has-lead prow--vol" data-key="set-vol"><div class="prow__main">${glyph('sound-on')}${musicVolume()}</div></li>`
+    ];
+    const account = [
+      row({ key: 'set-out', act: 'signout', chev: false, lead: glyph('exit-door'), title: 'Sign out' }),
+      row({ key: 'set-out-all', act: 'signout-all', chev: false, lead: glyph('padlock', 'ember'), title: 'Sign out everywhere', sub: 'Every phone and browser on this boss', extra: 'prow--danger' })
+    ];
     return `<div class="view view--settings">
-      <a class="profile" href="#/dossier" data-key="ph-profile">
-        ${portrait({ ...s.avatar, role: 'boss' }, { size: 112, slot: 'ph-profile', extra: 'profile__face' })}
-        <span class="profile__text"><b>${esc(s.name)}</b><span class="profile__rank">${icon(r.icon)}${esc(r.title)}</span><em>Open your dossier</em></span>
-        <svg class="profile__go" viewBox="0 0 13 22" aria-hidden="true"><path d="M2 2l9 9-9 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-      ${settingsPanel({ id: 'ph-settings', head: false })}
+      ${group(profile, { key: 'g-profile' })}
+      ${group(sound, { head: 'Sound', key: 'g-sound' })}
+      ${group(account, { head: 'Account', key: 'g-account' })}
     </div>`;
   }
 };
@@ -95,9 +107,9 @@ function bodyFor(app, sub) {
 
 /** Where Back (and Esc) goes from a page: a nested page goes to its app, an app to the home screen. */
 function parentOf(app, sub) {
-  if (app === 'ledger' && sub[0]) return { href: '#/phone/ledger', label: 'Back to The Ledger' };
-  if (app === 'msgs' && sub[0]) return { href: '#/phone/msgs', label: 'Back to Messages' };
-  return { href: '#/phone', label: 'Back to the home screen' };
+  if (app === 'ledger' && sub[0]) return { href: '#/phone/ledger', label: 'Back to The Ledger', short: 'Ledger' };
+  if (app === 'msgs' && sub[0]) return { href: '#/phone/msgs', label: 'Back to Messages', short: 'Messages' };
+  return { href: '#/phone', label: 'Back to the home screen', short: 'Home' };
 }
 
 function parse(params = []) {
@@ -125,7 +137,7 @@ const glowUntil = {}; // appId → ms: an app that just unlocked glows once
 // ───────────────────────────── small pieces ─────────────────────────────
 const signal = (bars = 3) => `<svg class="sig" width="17" height="11" viewBox="0 0 17 11" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<rect class="sig__bar" x="${(i * 4.4).toFixed(1)}" y="${(8 - i * 2.6).toFixed(1)}" width="3" height="${(3 + i * 2.6).toFixed(1)}" rx=".8" fill="currentColor" fill-opacity="${i < bars ? 1 : 0.28}"/>`).join('')}</svg>`;
 const battery = () => '<svg class="batt" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><rect x=".6" y=".6" width="21.8" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.4" y="2.4" width="13.8" height="7.2" rx="1.8" fill="currentColor"/><path d="M24 4.2v3.6c.9-.3 1.4-1 1.4-1.8s-.5-1.5-1.4-1.8z" fill="currentColor" fill-opacity=".5"/></svg>';
-const chevron = () => '<svg viewBox="0 0 13 22" aria-hidden="true"><path d="M11 2 2 11l9 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const chevron = () => '<svg viewBox="0 0 12 21" aria-hidden="true"><path d="M10 1.8 1.8 10.5l8.2 8.7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function rate(n, { wash = false } = {}) {
   if (Math.abs(n) < 0.5) return '<span class="rate rate--flat">steady</span>';
@@ -151,15 +163,15 @@ function chips(v, now) {
 function appIcon(id, v, { dock = false, badge = 0 } = {}) {
   const a = APPS[id];
   const open = isOpen(id, v);
-  const label = dock && a.short ? a.short : a.label;
   const unlockAt = rankTitle(appUnlockRank(id));
   // An app that opened since the last look gets its moment once: the padlock pops, the tile glows.
   if (open && appUnlockRank(id) > 0 && !appSeen(id) && markAppSeen(id)) glowUntil[id] = Date.now() + 1400;
   const glowing = (glowUntil[id] || 0) > Date.now() && !prefersReducedMotion();
-  const aria = `${a.label}${badge ? `, ${badge} new` : ''}${open ? '' : `, locked until ${unlockAt}`}`;
-  return `<a class="${cls('app-ic', `app--${id}`, !open && 'is-locked', glowing && 'is-unlocking')}" href="#/phone/${id}" data-key="app-${id}" aria-label="${esc(aria)}">
-    <span class="app-ic__tile">${icon(a.ic)}</span><span class="app-ic__label">${esc(label)}</span>
-    ${badge && open ? `<span class="badge">${badge}</span>` : ''}${!open || glowing ? `<span class="app-ic__lock" aria-hidden="true">${icon('padlock')}</span>` : ''}
+  const aria = `${a.label}${badge && open ? `, ${badge} new` : ''}${open ? '' : `, locked until ${unlockAt}`}`;
+  // The dock is a phone's dock: icons only (the name is still read out).
+  return `<a class="${cls('app-ic', `app--${id}`, !open && 'is-locked', glowing && 'is-unlocking')}" href="#/phone/${id}" data-key="app-${id}" data-app="${id}" aria-label="${esc(aria)}">
+    <span class="app-ic__tile">${icon(a.ic)}</span>${dock ? '' : `<span class="app-ic__label" aria-hidden="true">${esc(a.short || a.label)}</span>`}
+    ${badge && open ? `<span class="badge" aria-hidden="true">${badge > 99 ? '99+' : badge}</span>` : ''}${!open || glowing ? `<span class="app-ic__lock" aria-hidden="true">${icon('padlock')}</span>` : ''}
   </a>`;
 }
 
@@ -174,15 +186,15 @@ function stashWidget(v, now) {
   const where = owned.length === 1 ? owned[0].name.replace(/^The /, '') : owned.length ? `${owned.length} fronts` : 'Your bookkeeper';
   const flowLine = m.launderPerHour >= 0.5
     ? `${icon('washing-machine')}<span class="wstash__where">${esc(where)}</span><span class="flowline" aria-hidden="true"></span><b>${esc(formatMoney(m.launderPerHour))}</b><span>/h washed</span>`
-    : `${icon('washing-machine')}<span class="wstash__none">No front: every dollar stays dirty</span>`;
+    : `${icon('washing-machine')}<span class="wstash__none">No front yet: every dollar stays dirty</span>`;
   const inner = `<div class="wstash">
-      <div class="wstash__col"><span class="wdg__head">${icon('money-stack')}Stash <em>dirty</em></span><b class="${cls('wstash__big', isZeroMoney(eco.stash) && 'is-zero')}" data-live="stash">${esc(liveMoney(eco.stash))}</b>${rate(flow.stash, { wash: washing })}</div>
-      <div class="wstash__col"><span class="wdg__head">${icon('bank')}Clean <em>safe</em></span><b class="${cls('wstash__mid', isZeroMoney(eco.clean) && 'is-zero')}" data-live="clean">${esc(liveMoney(eco.clean))}</b>${rate(flow.clean)}</div>
+      <div class="wstash__col"><span class="wdg__head">${icon('money-stack')}Stash<em>dirty</em></span><b class="${cls('wstash__big', isZeroMoney(eco.stash) && 'is-zero')}" data-live="stash">${esc(liveMoney(eco.stash))}</b>${rate(flow.stash, { wash: washing })}</div>
+      <div class="wstash__col"><span class="wdg__head">${icon('bank')}Clean<em>safe</em></span><b class="${cls('wstash__mid', isZeroMoney(eco.clean) && 'is-zero')}" data-live="clean">${esc(liveMoney(eco.clean))}</b>${rate(flow.clean)}</div>
     </div>
     <div class="wstash__flow">${flowLine}</div>`;
   return isOpen('fronts', v)
-    ? `<a class="wdg wdg--wide wdg--stash" href="#/phone/fronts" data-key="w-stash" aria-label="Your money: open Fronts">${inner}</a>`
-    : `<section class="wdg wdg--wide wdg--stash" data-key="w-stash" aria-label="Your money">${inner}</section>`;
+    ? `<a class="wdg w-4x2 wdg--stash" href="#/phone/fronts" data-key="w-stash" aria-label="Your money: open Fronts">${inner}</a>`
+    : `<section class="wdg w-4x2 wdg--stash" data-key="w-stash" aria-label="Your money">${inner}</section>`;
 }
 
 function heatWidget(v, now) {
@@ -194,10 +206,10 @@ function heatWidget(v, now) {
   let sub;
   if (low) sub = `Laying low · <span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="done">…</span>`;
   else if (lvl.id === 'federal') sub = 'The Bureau is watching';
-  else if (heat >= 0.5) sub = `Cooling ${esc(decay >= 10 ? Math.round(decay) : decay.toFixed(1))} a minute`;
+  else if (heat >= 0.5) sub = `Cooling ${esc(decay >= 10 ? Math.round(decay) : decay.toFixed(1))}/min`;
   else sub = 'Nobody is looking';
   const ticks = [25, 50, 75, 90].map((t) => `<i class="ring__tick" style="transform:rotate(${(-135 + t * 2.7).toFixed(1)}deg)"></i>`).join('');
-  return `<a class="wdg wdg--heat" href="#/phone/market" data-key="w-heat" aria-label="${esc(`Heat ${Math.round(heat)}, ${lvl.label}: open the Black Market`)}">
+  return `<a class="wdg w-2x2 wdg--heat" href="#/phone/market" data-key="w-heat" aria-label="${esc(`Heat ${Math.round(heat)}, ${lvl.label}: open the Black Market`)}">
     <span class="wdg__head">${icon('flame')}Heat</span>
     <span class="${cls('ring', `heat--${lvl.id}`)}" data-heat-gauge data-band="${lvl.id}" style="--h:${heat.toFixed(2)}%;--hn:${heat.toFixed(2)}" role="meter" aria-label="Heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(heat)}">
       <span class="ring__arc"></span><span class="ring__lit"></span>${ticks}<span class="ring__edge"></span>
@@ -219,40 +231,45 @@ function jobsWidget(v, now) {
   const rows = runs.slice(0, 2).map((r) => {
     const done = r.endsAt <= now + 500;
     const op = OPS_BY_ID[r.opId] || { name: 'Old business', icon: 'briefcase' };
-    return `<li class="${cls('wjob', done && 'is-ready')}" data-key="wj-${esc(r.runId)}">${medal(op.icon, { size: 'xs', tone: done ? 'ember' : '' })}
+    return `<li class="${cls('wjob', done && 'is-ready')}" data-key="wj-${esc(r.runId)}">${glyph(op.icon, done ? 'ember' : '')}
       <span class="wjob__name">${esc(op.name)}</span>
-      <span class="wjob__time">${done ? 'Ready' : `${icon('stopwatch')}<span data-cd="${r.endsAt}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">…</span>`}</span></li>`;
+      <span class="wjob__time">${done ? 'Ready' : `<span data-cd="${r.endsAt}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">…</span>`}</span></li>`;
   }).join('');
   const more = runs.length > 2 ? `<li class="wjob__more">+${runs.length - 2} more</li>` : '';
   const action = ready
-    ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all">${icon('coins-pile')}${ready > 1 ? `Collect all (${ready})` : 'Collect'}</button>`
-    : `<a class="btn btn--ghost btn--sm" href="${workRoute(v)}">${icon('pistol-gun')}Find work</a>`;
-  return `<section class="wdg wdg--jobs" data-key="w-jobs" aria-label="Jobs on the clock">
+    ? `<button class="pbtn pbtn--primary pbtn--block" type="button" data-act="collect-all"><span class="pbtn__t">${ready > 1 ? `Collect all (${ready})` : 'Collect'}</span></button>`
+    : `<a class="pbtn pbtn--ghost pbtn--block" href="${workRoute(v)}"><span class="pbtn__t">Find work</span></a>`;
+  return `<section class="wdg w-2x2 wdg--jobs" data-key="w-jobs" aria-label="Jobs on the clock">
     <span class="wdg__head">${icon('stopwatch')}On the clock<b>${state.active.length}/${slots}</b></span>
-    ${runs.length ? `<ul class="wjobs">${rows}${more}</ul>` : '<p class="wjobs__empty">Nothing on the clock.</p>'}
+    ${runs.length ? `<ul class="wjobs">${rows}${more}</ul>` : '<p class="wjobs__empty">Nothing on the clock. The street is waiting.</p>'}
     ${action}
   </section>`;
 }
 
-function wireWidget(now) {
-  const it = remote('wire')?.items?.[0];
-  if (!it) return '';
-  return `<a class="wdg wdg--wire" href="#/phone/wire" data-key="w-wire" aria-label="${esc(`The Wire: ${it.text}`)}">
+/** The Wire: the newest headline, a whole row wide; it is how the Wire app opens from the home screen. */
+function wireWidget() {
+  const data = remote('wire');
+  const it = data?.items?.[0];
+  const text = it ? it.text : data ? 'Quiet night. Nothing on The Wire yet.' : 'Tuning in…';
+  const kick = it ? `<em class="${cls(wireHot(it.kind) && 'is-hot')}">${esc(WIRE_KIND_LABEL(it.kind))}</em> · <span data-ago="${it.t}">…</span>` : '';
+  return `<a class="wdg w-4x1 wdg--wire" href="#/phone/wire" data-key="w-wire" data-app="wire" aria-label="${esc(`The Wire${it ? `: ${it.text}` : ''}`)}">
     <span class="wwire__mast" aria-hidden="true">${icon('newspaper')}</span>
-    <span class="wwire__body"><span class="wwire__kick">${esc(WIRE_KIND_LABEL(it.kind))} <time>· <span data-ago="${it.t}">…</span></time></span><span class="wwire__text">${esc(it.text)}</span></span>
+    <span class="wwire__body"><span class="wwire__kick">The Wire${kick ? ` · ${kick}` : ''}</span><span class="wwire__text">${esc(text)}</span></span>
   </a>`;
 }
 
 function home(v, now) {
   const jobsReady = v.state.active.filter((r) => !isStreetRun(r) && r.endsAt <= now + 500).length;
   const unread = unreadCount(v);
-  return `<section class="phome" aria-label="Phone" data-key="ph-home">
-    <div class="widgets">${stashWidget(v, now)}${heatWidget(v, now)}${jobsWidget(v, now)}</div>
-    <nav class="appgrid" aria-label="Apps">
-      ${GRID.map((id) => appIcon(id, v)).join('')}
-      ${wireWidget(now)}
-      ${appIcon('settings', v)}
-    </nav>
+  // One page, a strict four-column grid: widgets snap to it (Stash 4×2, Heat and Jobs 2×2, The Wire 4×1), the
+  // wallpaper shows between them, the dock sits on the bottom.
+  return `<section class="phome" aria-label="Home screen" data-key="ph-home">
+    <div class="hgrid">
+      ${stashWidget(v, now)}${heatWidget(v, now)}${jobsWidget(v, now)}
+      <nav class="hgrid__apps" aria-label="Apps">${GRID.map((id) => appIcon(id, v)).join('')}</nav>
+      ${wireWidget()}
+    </div>
+    <div class="hdots" aria-hidden="true"><i class="on"></i></div>
     <nav class="dock" aria-label="Dock">
       ${DOCK.map((id) => appIcon(id, v, { dock: true, badge: id === 'jobs' ? jobsReady : id === 'msgs' ? unread : 0 })).join('')}
     </nav>
@@ -277,15 +294,20 @@ function lockedBody(id, v) {
   const progress = need > 0 ? Math.min(1, have / need) : 1;
   return `<div class="view view--applock">
     <div class="applock">
-      ${medal('padlock', { size: 'xl', extra: 'applock__medal' })}
-      <span class="applock__when">Unlocks at <b>${esc(rankTitle(at))}</b></span>
+      <span class="applock__icon" aria-hidden="true">${icon(a.ic)}<i>${icon('padlock')}</i></span>
+      <h2 class="applock__when">Opens at ${esc(rankTitle(at))}</h2>
       <p class="applock__desc">${esc(a.desc || 'Not yet.')}</p>
       <div class="applock__bar">${bar(progress, { label: `Respect toward ${rankTitle(at)}` })}
-        <span>${esc(formatNumber(Math.floor(have)))} / ${esc(formatNumber(need))} respect</span></div>
-      <a class="btn btn--ghost" href="#/street">${icon('street-light')}Work the street</a>
+        <span>${esc(formatNumber(Math.floor(have)))} of ${esc(formatNumber(need))} respect</span></div>
+      ${pill('Work the street', { href: '#/street', tone: 'ghost', ic: 'street-light' })}
     </div>
   </div>`;
 }
+
+/** The app's action in the navigation bar, if it has one (The Wire: refresh). */
+const NAV_END = {
+  wire: () => `<button class="navbar__btn" type="button" data-act="wire-refresh" aria-label="Refresh The Wire" title="Refresh">${icon('radio-tower')}</button>`
+};
 
 function appFrame(app, sub, v, now) {
   const a = APPS[app];
@@ -297,10 +319,15 @@ function appFrame(app, sub, v, now) {
     body = b.view.render({ view: v, now, params: b.params, frame: 'phone' });
   }
   const key = `${app}${sub[0] ? `-${sub[0]}` : ''}`;
+  const nested = back.href !== '#/phone';
+  const title = nested && app === 'msgs' ? contactOf(sub[0]).name : nested && app === 'ledger' ? 'Dossier' : a.label;
   return `<section class="app app--${app}" aria-labelledby="ph-title" data-key="ph-app-${esc(key)}">
-    <header class="app__head" data-key="ph-head-${app}">
-      <a class="app__back" href="${back.href}" aria-label="${esc(back.label)}">${chevron()}</a>
-      <h1 class="app__title" id="ph-title" tabindex="-1">${icon(a.ic)}<span>${esc(a.label)}</span></h1>
+    <header class="navbar" data-key="ph-head-${app}">
+      <div class="navbar__row">
+        <a class="navbar__back" href="${back.href}" aria-label="${esc(back.label)}">${chevron()}<span>${esc(back.short)}</span></a>
+        <h1 class="navbar__title" id="ph-title" tabindex="-1">${esc(title)}</h1>
+        <div class="navbar__end">${!nested && isOpen(app, v) && NAV_END[app] ? NAV_END[app]() : ''}</div>
+      </div>
       ${wallet(v, now)}
     </header>
     <div class="app__body" data-key="ph-body-${esc(key)}">${body}</div>
@@ -546,7 +573,7 @@ export default {
     const { app, sub } = parse(params);
     const b = app && !boot && !holdHome && store.view && hasPhone(store.view.state) && isOpen(app, store.view) ? bodyFor(app, sub) : null;
     try { b?.view.afterRender?.(root, { params: b.params }); } catch (e) { console.warn('[phone] app afterRender failed', e); }
-    const title = root.querySelector('.app__title');
+    const title = root.querySelector('.navbar__title');
     if (focusTitle && title) {
       focusTitle = false;
       title.focus({ preventScroll: true });
