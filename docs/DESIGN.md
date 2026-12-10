@@ -278,8 +278,8 @@ night (scene version 1.3.0); the scenes' **raid** mood adds red and blue police 
 - Icons (game-icons.net) sit inside circular **medallions**: a blood-dark radial core, a thin crimson ring, and a
   crimson icon that turns ember with a glow on hover. Neutral info icons (chips, stats, books, logs) are dust.
 - Navigation: crimson icons on the rail and the tab bar; the active section is bone with an ember icon and an ember
-  bar (rail) or top line (tab bar). The sub-page bar (Fronts | Black Market, Rankings | The Wire) has crimson icons and
-  an ember underline under the active page. Racket tiles on Operations are red tiles with a medallion; the active
+  bar (rail) or top line (tab bar). The sub-page bar (Roster | Recruit, Fronts | Black Market, Rankings | The Wire)
+  has crimson icons and an ember underline under the active page. Racket tiles on Operations are red tiles with a medallion; the active
   one is lit ember. Job figures (cost, time, payout, heat) sit in small boxed cells.
 - Buttons: primary = blood gradient, bone uppercase Oswald text, inner highlight, a red glow on hover; secondary /
   ghost = outlined crimson; disabled = steel text on a faint fill, no glow. A button you cannot afford yet is just a
@@ -319,8 +319,8 @@ night (scene version 1.3.0); the scenes' **raid** mood adds red and blue police 
   the OS media controls or leaving and coming back to the tab resume it. On iPhone/iPad (Safari 16.4+) the page's
   audio session is *ambient*: the music mixes with other apps' audio and is silent when the Ring/Silent switch is on
   silent, as background music in a game should be.
-- Controls: a round speaker button (game-icons `sound-on` / `sound-off`) at the end of the status bar, after the
-  phone button (under it on phones), and in the title screen's top corner; the Dossier's **Settings** panel (music
+- Controls: a round speaker button (game-icons `sound-on` / `sound-off`) at the end of the status bar (beside the
+  Ledger chip on phones), and in the title screen's top corner; the Dossier's **Settings** panel (music
   toggle + volume slider, next to Sign out and Sign out everywhere; the first panel under the file on phones, top of
   the right column on desktop) and the phone's Settings app; the **M** key. The button shows what you hear, in three states:
   **on** (playing) = ember speaker with a soft glow, `aria-pressed="true"`, "Music on"; **paused** (on, but silent:
@@ -342,11 +342,11 @@ when. `node scripts/render-sfx.mjs [dir]` writes them all as WAV files and print
 | `tap` | any button, chip or `[data-act]` control | 0.05 s | -20 dBFS |
 | `press` | the red primary action (`btn--primary`, `--accent`, `--danger`, `--cta`): Continue, Plan, Start the job | 0.10 s | -17.5 |
 | `deny` | a disabled, refused or busy control: a dull double tick | 0.14 s | -21 |
-| `open` / `close` | the phone opens (its button, an app) / closes (back to the home screen, put away): glassy ticks | 0.18 / 0.16 s | -22 / -23 |
+| `open` / `close` | the phone opens (the handset in your pocket, its text bubble, an app) / closes (back to the home screen, put away): glassy ticks | 0.18 / 0.16 s | -22 / -23 |
 | `key` | the typewriter (dialogue, tutorial): six varied clacks, the space bar on spaces | 0.08 s | -24 |
 | `carriage` | a line that typed to the end (not a skipped one): the margin bell, the carriage thrown back | 0.75 s | -21 |
 | `text` | texts arriving while the phone is open, and the burner's first text: a two-note ping | 0.72 s | -15 |
-| `buzz` | texts arriving anywhere else: the phone vibrating on a desk | 0.60 s | -16 |
+| `buzz` | texts arriving anywhere else: the phone vibrating on a desk (the handset in your pocket shakes in time with its two pulses) | 0.60 s | -16 |
 | `knock` | a dialogue event opens (once per event; the typing waits for it) | 0.72 s | -11 |
 | `coins` | a small clean payout (a job report, a dialogue result) | 0.50 s | -10 |
 | `cash` | a payout worth the register (≥ $500 and ≥ 10% of your stash): latch, drawer, the bell struck twice | 1.20 s | -4 |
@@ -424,45 +424,62 @@ level and mood.
 - **Five sections**, the same on the desktop rail and the phone tab bar, nothing hidden behind a "More" button:
   **Hideout** (`family-house`) · **Operations**/Ops (`pistol-gun`) · **Crew** (`fedora-crew`) · **Business**
   (`briefcase`: Fronts, Black Market) · **The Ledger**/Ledger (`black-book`: Rankings, The Wire).
-- **Sub-pages:** Business and The Ledger show a segmented bar right under the status bar ("Fronts | Black Market",
-  "Rankings | The Wire"): Oswald caps, icon + label, the active page in bone with an ember icon and a glowing ember
+- **Sub-pages:** Crew, Business and The Ledger show a segmented bar right under the status bar ("Roster | Recruit",
+  "Fronts | Black Market", "Rankings | The Wire"): Oswald caps, icon + label, the active page in bone with an ember icon and a glowing ember
   underline; on desktop a dim section label leads it. It sticks under the status bar (it scrolls away on phones
   shorter than 640px), its links are real links with `aria-current="page"`, and it stays put when you switch between
-  the two pages (only the page below animates in).
-- **The phone is a button, not a section** ([docs/PHONE.md](PHONE.md)): a round red-ringed `smartphone` button in
-  the status bar, between the Ledger chip and the music button, and a "Phone" entry under the sections on the
-  desktop rail. It opens the burner over the page you were on: a home screen with live widgets and five apps,
+  the two pages (only the page below animates in). A sub-page can carry a count: the Recruit tab shows how many
+  candidates are looking for work (a small red pill, crimson while the tab is active).
+- **Crew: Roster | Recruit.** The Roster is your people (`#/crew`). The Recruit tab (`#/crew/recruit`) is calling
+  around for new faces: the refresh timer and **Ask around**, the candidate cards with a red **Hire**, the roles that
+  will not work for you yet. The phone's Recruits app is the same list, drawn by the same code, sized for the
+  handset. Links outside the phone lead to the tab, links inside the phone to the app. Before the burner the tab is
+  the way to one (the savings banner, and how many faces are waiting for your call).
+- **The phone is not a section: it is the handset in your pocket** ([docs/PHONE.md](PHONE.md) 3.6). A burner
+  sticks out of a jacket pocket at the right end of the tab bar on phones (a 76px slot; the handset, 58px wide, rises
+  about 48px above the bar) and out of a stitched patch pocket in the bottom-right corner on a desk (84px wide). Its
+  screen is lit red with a red rim glow and shows the unread texts as a big white-hot number (a chat glyph when
+  there are none), with PHONE under it. A text that lands while the phone is away makes it shake in time with the
+  `buzz` sound, jump out of the pocket, and slide a bubble out beside it for 4 seconds (the sender's face and first
+  words; tapping it opens the thread). Before the burner it is a dead grey handset with a padlock on the glass and
+  Two-Tone's $600 pawn ticket on a string. It sits over the tab bar and under every modal, sheet, dialogue and
+  toast; every page keeps its last card clear of it. While the phone is open its slot reads **Put away** on phones
+  (hidden on a desk). The desktop rail keeps a "Phone" entry under the sections. There is no phone icon in the
+  status bar (the owner: a tiny icon at the top right read as a settings button). The handset opens the burner over
+  the page you were on: a home screen with live widgets and five apps,
   Messages, Recruits, The Wire, Contacts (the payroll) and Settings. "Put it away" (and **Esc** on the home screen)
   goes back to that page; in the phone **Esc** goes back one level (a thread to Messages, an app to home).
 - **The burner gate:** the business works once you own a burner (Burner Phones level 1, $600, a new boss starts with
   $300; `hasPhone(state)` in `shared/formulas.js`, the server stays permissive). Until then every page still opens and
-  says what it waits for: Operations runs the Street racket only (the other rackets' tiles read "Burner"), Crew,
-  Fronts and the Black Market carry a savings banner, deals read "Burner first", and the phone button carries a small
-  padlock and opens the **No phone** screen. The Black Market's Burner Phones card sells the burner itself. Bosses
+  says what it waits for: Operations runs the Street racket only (the other rackets' tiles read "Burner"), Crew's
+  Recruit tab, Fronts and the Black Market carry a savings banner, deals read "Burner first", and the handset in
+  your pocket is dead, with its $600 ticket, and opens the **No phone** screen. The Black Market's Burner Phones card sells the burner itself. Bosses
   who were already in business when the phone arrived (any crew, front or payroll, or rank Runner and up) were given
   a burner once by a server migration (`flags.phoneChecked`, `flags.phoneGrandfathered`) and get one "welcome back"
   text instead of the lessons. The Black Market still sells burner levels 2 to 5.
 - **Old addresses keep working** (`public/js/routes.js`): `#/street` → `#/ops/street`, `#/business` → `#/fronts`,
-  `#/crew/recruit` → `#/phone/recruits`, and the phone's old app addresses (`#/phone/jobs`, `/crew`, `/fronts`,
-  `/market`, `/ledger[/<id>]`) → their pages.
+  `#/recruit(s)` and `#/crew/recruits` → `#/crew/recruit`, and the phone's old app addresses (`#/phone/jobs`,
+  `/crew`, `/fronts`, `/market`, `/ledger[/<id>]`) → their pages (`#/phone/crew/recruit` → the Recruits app).
 - **Your portrait is the way to your Dossier:** the rail's profile card (desktop) and, on phones, a small round
   portrait with a thin crimson ring at the left of the status bar ("Your dossier"); both gain an ember outer ring
   while the Dossier is open. The rank block in the status bar also leads there. The Dossier's **Settings** panel
   (also the phone's Settings app) holds the music and sound-effect controls, Sign out and Sign out everywhere.
 - **Badges:** Operations shows how many jobs are ready to collect (ember), or grey how many are on the clock. The
-  phone button shows unread texts (ember), and a text that arrives while the phone is away buzzes it (a shake, an
-  ember ring and the `buzz` sound). Hideout shows a small pulsing ember dot (no number) when the next hideout
+  handset's screen shows unread texts (and the rail's Phone entry an ember badge), and a text that arrives while the
+  phone is away buzzes it (the shake, the bubble and the `buzz` sound; a bright rim glow instead of the shake under
+  reduced motion). Crew's Recruit tab counts the candidates. Hideout shows a small pulsing ember dot (no number) when the next hideout
   becomes affordable; screen readers hear "you can afford a bigger hideout". The dot is news, not a permanent light:
   it goes out once the Your hideout panel has been on screen while you could afford that level (remembered per boss
   in localStorage `rl.hqSeen`), and comes back only for the next level. The panel's ember glow pulses for half a
   minute after that first sight, then sits lit without pulsing.
 - **Desktop (≥1024px):** left navigation rail (logo, the five sections, the Phone entry, profile card), top status
-  bar (Stash, Clean, Heat gauge, Respect/rank progress, Jail/Lay-low chip, Ledger chip, phone button, music), the
-  sub-page bar when the section has one, content area with card grids. 760–1023px: the rail shrinks to icons. The
+  bar (Stash, Clean, Heat gauge, Respect/rank progress, Jail/Lay-low chip, Ledger chip, music), the sub-page bar when
+  the section has one, content area with card grids, and the handset in its pocket in the bottom-right corner. 760–1023px: the rail shrinks to icons. The
   phone is a handset (a 390px screen with 46px corners, a metal bezel, a punch-hole camera, side buttons and a glare)
   standing on a dimmed noir desk, its apps scrolling inside it, with an "Esc · Back to …" hint beside it.
-- **Mobile (<760px):** compact two-row status bar (your portrait, Stash, Clean, Ledger chip, phone button / Heat,
-  Rank, music), bottom tab bar (Hideout, Ops, Crew, Business, Ledger), modals as bottom sheets. Every tap target
+- **Mobile (<760px):** compact two-row status bar (your portrait, Stash, Clean, Ledger chip, music / Heat, Rank),
+  bottom tab bar (Hideout, Ops, Crew, Business, Ledger) with the handset in its pocket at the right end, modals as
+  bottom sheets. Every tap target
   ≥ 44px. With a burner the phone route is the phone itself: the status bar steps aside and the phone fills the
   screen above the tab bar, with its own status strip (local time ticking each minute, CARMINE TEL, signal, battery)
   and the chips the status bar would have shown (jail, laying low, an event waiting, lost contact). Cash and heat
@@ -505,17 +522,18 @@ level and mood.
    crew chips, a red **Plan the job**) → crew assignment sheet with live risk/payout preview → the run on the clock
    → collect. The Street racket ends with **Pell Avenue**. Before the burner a banner counts the cash still missing
    for one. With every slot busy a job card says "Your hands are full · free in 0:18" in dust, not red.
-4. **Crew:** roster cards (portrait, name, role, level, skill/loyalty bars, wage, status) with Train / Bonus / Fire;
-   Delia has her own card (no level or Train, Bonus in red, "Part ways"). The beds meter sits by the title, and a red
-   **Find recruits** call ("New faces in 4:12") opens the phone's Recruits app. Before the burner: "Nobody hires a
-   stranger they cannot call."
+4. **Crew → Roster:** roster cards (portrait, name, role, level, skill/loyalty bars, wage, status) with Train /
+   Bonus / Fire; Delia has her own card (no level or Train, Bonus in red, "Part ways"). The beds meter sits by the
+   title. An empty roster links to the Recruit tab ("Meet the candidates"). **Crew → Recruit:** "New faces in 4:12"
+   with Ask around, the candidate cards with a red **Hire**, the roles that will not work for you yet; the same as the
+   phone's Recruits app. Before the burner: the savings banner, "Nobody hires a stranger they cannot call."
 5. **Business → Fronts:** business cards with level, income/h, laundering/h, upgrade.
 6. **Business → Black Market:** bail when jailed, heat tools (lay low, grease the precinct), equipment with level
    pips, and a card for the payroll that opens the phone's Contacts. (The hideout upgrade lives on the Hideout screen
    only.)
 7. **The Ledger → Rankings:** leaderboard with portraits; your row highlighted; a row opens that boss's public
    dossier. **The Ledger → The Wire:** city news.
-8. **No phone** (the phone button before the burner): a dead burner on Two-Tone's pawn counter (a tagged $600
+8. **No phone** (the dead handset before the burner): a dead burner on Two-Tone's pawn counter (a tagged $600
    handset next to a smoking match), "Nobody can reach you. You can't reach anybody.", one button **Buy a burner ·
    $600** (disabled, with a green bar of your cash toward it, until you can afford it), and the six things it opens,
    dimmed. Buying it (here or on the Black Market) plays a ~3 s boot (black glass, the mark and "No SIM", "SIM found
@@ -535,17 +553,17 @@ level and mood.
      from your progress (`PHONE_TEXTS` in `shared/content.js`: the boot, crew, heat, jail, each rank, each Legend
      tier). They teach the game (a text can carry a button that opens a page, a racket or an app); read and unread are
      kept per boss in localStorage `rl.phone` and on the server (`state.phone`, so every device agrees), unread ones
-     badge the Messages app and the phone button. A burner only receives: dialogue events stay face to face, as
+     badge the Messages app and light the handset's screen. A burner only receives: dialogue events stay face to face, as
      modals.
    - **Recruits:** the call ("New faces in 4:12", Ask around), the candidates with a red **Hire**, the roles that will
-     not work for you yet.
+     not work for you yet (the Crew page's Recruit tab, phone-sized).
    - **The Wire:** city news, one headline per row.
    - **Contacts:** the Consigliere and Two-Tone (to their threads) and the payroll: the cop, detective, captain,
      judge and senator you can put on it.
    - **Settings:** your profile (to the Dossier), a music switch and volume, a sound-effects switch and volume, sign
      out.
-10. **Tutorial:** the Consigliere points at the stash, Operations, the heat gauge and, last, the phone button ("get
-    yourself a burner"), then sends you to the Street racket; crew, fronts and the Ledger are taught later by text.
+10. **Tutorial:** the Consigliere points at the stash, Operations, the heat gauge and, last, the handset in your
+    pocket ("get yourself a burner"), then sends you to the Street racket; crew, fronts and the Ledger are taught later by text.
 11. **Dossier** (from your portrait): the confidential file (polaroid, facts, a taped-in "Known residence" print of
     your hideout), your stats, **Settings** (music, sound effects, sign out, sign out everywhere), log, credits.
     Public dossiers of other bosses carry the same residence print (with police lights at Blazing heat or worse).

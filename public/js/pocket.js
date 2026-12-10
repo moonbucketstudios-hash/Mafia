@@ -1,4 +1,4 @@
-// The phone in your pocket (docs/PHONE.md 2.4): the burner drawn as a handset sticking out of a pocket, at the right
+// The phone in your pocket (docs/PHONE.md 3.6): the burner drawn as a handset sticking out of a pocket, at the right
 // end of the tab bar on phones and in the bottom-right corner on a desk. Its lit screen counts the unread texts (a
 // chat glyph when there are none). A text that lands while the phone is away buzzes it (a shake in time with the
 // buzz sound), lifts it out of the pocket and slides a bubble out beside it for 4 s: the sender's face and the first

@@ -50,13 +50,14 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   seconds under her coat, for the price of a cheap street job (see the owner notes below).
 - **Endless progression:** ranks from Street Rat to Kingpin, then Legend I, II, III… Front and hideout levels
   never cap.
-- **Five sections:** Hideout · Ops · Crew · Business (Fronts, Black Market) · Ledger (Rankings, The Wire), the same
+- **Five sections:** Hideout · Ops · Crew (Roster, Recruit) · Business (Fronts, Black Market) · Ledger (Rankings, The Wire), the same
   on the desktop rail and the phone tab bar. Operations opens with what is **on the clock** (timers, crew, a red
   Collect), then the six rackets and their jobs. Your portrait opens your Dossier.
 - **A burner in your pocket:** you start as a noob on the street with no phone. Save $600 at Two-Tone's pawn counter
   for a burner and the rest of the business opens up: the rackets past the street, recruits, the Black Market and
-  fronts. The burner boots up (CARMINE TEL) and lives behind a button in the status bar: live widgets (who is looking
-  for work, jobs on the clock, the newest text, the Wire) and five apps: Messages (the Consigliere texts you as you
+  fronts. The burner boots up (CARMINE TEL) and lives in your pocket: a lit handset at the end of the tab bar (the
+  bottom-right corner on a desk) that counts your unread texts and buzzes when one lands. Inside: live widgets (who
+  is looking for work, jobs on the clock, the newest text, the Wire) and five apps: Messages (the Consigliere texts you as you
   climb), Recruits, The Wire, Contacts (the payroll) and Settings. On desktop it stands on a noir desk. See
   [docs/PHONE.md](docs/PHONE.md).
 - **Online:** accounts, a global leaderboard, public dossiers (with a surveillance photo of each boss's hideout),
@@ -70,7 +71,7 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
 
 You start on the street with empty pockets. Save $600 for Two-Tone's burner and the business opens up; the phone
 itself stays a phone: your texts, the people looking for work, the news and the envelopes on your payroll, one tap
-away in the status bar.
+away in your pocket.
 
 <p align="center">
   <img src="docs/screenshots/mobile-no-phone.jpg" width="240" alt="No phone yet: the burner behind Two-Tone's pawn counter">
