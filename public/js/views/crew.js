@@ -98,7 +98,7 @@ export default {
       ? `<span class="capacity__pips">${Array.from({ length: h.crewCap }, (_, i) => `<i class="${i < s.crew.length ? 'on' : ''}"></i>`).join('')}</span>`
       : `<span class="capacity__meter" aria-hidden="true"><i style="width:${Math.min(100, (s.crew.length / Math.max(1, h.crewCap)) * 100).toFixed(1)}%"></i></span>`;
     const tabs = `<nav class="tabs" aria-label="Crew" data-focus="crew">
-      <a class="${cls('tabs__tab', tab === 'roster' && 'is-active')}" href="#/phone/crew"${tab === 'roster' ? ' aria-current="page"' : ''}>${icon('meeple-group')}Roster <span class="tabs__n">${s.crew.length}</span></a>
+      <a class="${cls('tabs__tab', tab === 'roster' && 'is-active')}" href="#/phone/crew"${tab === 'roster' ? ' aria-current="page"' : ''}>${icon('fedora-crew')}Roster <span class="tabs__n">${s.crew.length}</span></a>
       <a class="${cls('tabs__tab', tab === 'recruit' && 'is-active')}" href="#/phone/crew/recruit"${tab === 'recruit' ? ' aria-current="page"' : ''}>${icon('team-upgrade')}Recruit <span class="tabs__n">${s.recruits.list.length}</span></a>
     </nav>`;
     const cap = `<div class="capacity" title="Crew capacity comes from your hideout">
@@ -117,7 +117,7 @@ export default {
             <span>${icon('handcuffs')}<b>${s.crew.filter((m) => crewStatus(m, now) === 'jailed').length}</b> jailed</span>
           </div>
           <div class="members">${sorted.map((m) => memberCard(m, v, now)).join('')}</div>`
-        : empty('meeple-group', 'No crew yet', 'Every boss needs people. A lookout keeps you out of jail; a dealer earns while you sleep.', '<a class="btn btn--primary" href="#/phone/crew/recruit">Meet the candidates</a>');
+        : empty('fedora-crew', 'No crew yet', 'Every boss needs people. A lookout keeps you out of jail; a dealer earns while you sleep.', '<a class="btn btn--primary" href="#/phone/crew/recruit">Meet the candidates</a>');
     } else {
       const locked = ROLE_ORDER.filter((r) => ROLES[r].rank > rankIndex);
       const cost = v.derived.rerollCost;
@@ -136,7 +136,7 @@ export default {
     return `<div class="view view--crew">
       ${pageHead(tab === 'roster' ? 'The Crew' : 'Recruit', {
         kicker: tab === 'roster' ? 'Loyalty is bought one envelope at a time' : 'Fresh faces looking for work',
-        ic: tab === 'roster' ? 'meeple-group' : 'team-upgrade',
+        ic: tab === 'roster' ? 'fedora-crew' : 'team-upgrade',
         right: cap,
         bare: frame === 'phone'
       })}

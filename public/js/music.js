@@ -16,7 +16,7 @@
 //   page do not take the audio back: only the toggle, M, the OS media controls or coming back to the tab resume it.
 // - On iOS the page's audio session is 'ambient': the music mixes with other apps' audio and follows the silent switch.
 import { esc, cls } from './util.js';
-import { icon, toast } from './ui.js';
+import { icon, toast, SPRITE } from './ui.js';
 import { registerActions } from './actions.js';
 
 const SRC = '/assets/audio/smooth-criminals.mp3';
@@ -388,7 +388,7 @@ function syncToggles() {
     else b.removeAttribute('aria-disabled');
     b.classList.remove('is-on', 'is-paused', 'is-off', 'is-unavailable');
     b.classList.add(t.state);
-    b.querySelector('use')?.setAttribute('href', `/assets/icons.svg#gi-${t.ic}`);
+    b.querySelector('use')?.setAttribute('href', `${SPRITE}#gi-${t.ic}`);
     const txt = b.querySelector('.music-btn__text');
     if (txt) txt.textContent = t.label;
   }

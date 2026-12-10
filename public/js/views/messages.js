@@ -11,7 +11,7 @@ import { phoneTime } from '../live.js';
 /** Where a text's button leads, with the app's glyph. */
 const CTA = {
   jobs: ['pistol-gun', 'Open Jobs'],
-  crew: ['meeple-group', 'Open Crew'],
+  crew: ['fedora-crew', 'Open Crew'],
   market: ['swap-bag', 'Open Black Market'],
   fronts: ['shop', 'Open Fronts'],
   contacts: ['id-card', 'Open Contacts'],

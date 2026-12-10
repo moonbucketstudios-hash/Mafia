@@ -31,7 +31,7 @@ import { WIRE_KIND_LABEL } from './common.js';
 /** Every app: label (the dock uses `short`), glyph, and for apps that open later a line for the locked preview. */
 export const APPS = {
   jobs: { label: 'Jobs', ic: 'pistol-gun', desc: 'Product, iron, the avenue: the real work comes in by phone.' },
-  crew: { label: 'Crew', ic: 'meeple-group' },
+  crew: { label: 'Crew', ic: 'fedora-crew' },
   market: { label: 'Black Market', short: 'Market', ic: 'swap-bag' },
   msgs: { label: 'Messages', ic: 'chat-bubble' },
   fronts: { label: 'Fronts', ic: 'shop', desc: 'Buy a laundromat and wash your dirty money clean.' },

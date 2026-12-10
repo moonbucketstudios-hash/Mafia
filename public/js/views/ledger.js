@@ -19,7 +19,7 @@ function row(r) {
       ${portrait({ ...r.avatar, role: 'boss' }, { size: 56, slot: 'ledger', lazy: r.position > 12, extra: 'lrow__face' })}
       <span class="lrow__who"><b class="lrow__name">${esc(r.name)}${r.isYou ? ' <em class="you">You</em>' : ''}</b>
         <span class="lrow__rank">${icon(rankIcon(r.rankIndex || 0))}${esc(r.rankTitle)}</span></span>
-      <span class="lrow__crew" title="Crew">${icon('meeple-group')}<b>${r.crew}</b></span>
+      <span class="lrow__crew" title="Crew">${icon('fedora-crew')}<b>${r.crew}</b></span>
       <span class="lrow__score"><small>Empire</small><b>${esc(formatMoney(r.score))}</b></span>
     </a>
   </li>`;

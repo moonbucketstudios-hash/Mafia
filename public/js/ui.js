@@ -4,9 +4,11 @@ import { formatMoney, formatPercent } from '/shared/format.js';
 import { heatLevel } from '/shared/formulas.js';
 import { portraitSVG, npcPortraitSVG } from './portraits.js';
 import { esc, cls, prefersReducedMotion } from './util.js';
+import { SPRITE } from './sprite.js';
 
 // ───────────────────────────── icons & medallions ─────────────────────────────
-const SPRITE = '/assets/icons.svg';
+// SPRITE carries a content hash (sprite.js, written by npm run build:icons), so a new icon never meets an old cached sprite.
+export { SPRITE };
 
 /** game-icons.net sprite icon (see /assets/icons.json for names). */
 export const icon = (name, extra = '') =>

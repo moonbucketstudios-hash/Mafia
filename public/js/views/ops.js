@@ -451,7 +451,7 @@ function openPlanner(opId) {
       </header>
       <div class="plan__body">
         <section class="plan__crew">
-          <div class="plan__crewhead"><span class="pv__label">${icon('meeple-group')}Who goes</span><button class="link" type="button" data-auto>${icon('rolling-dices')}Best crew</button></div>
+          <div class="plan__crewhead"><span class="pv__label">${icon('fedora-crew')}Who goes</span><button class="link" type="button" data-auto>${icon('rolling-dices')}Best crew</button></div>
           <div data-crew></div>
         </section>
         <aside class="plan__preview" data-preview></aside>

@@ -118,7 +118,7 @@ requested app opens, so a deep link such as `#/crew/recruit` survives the whole 
 | App (label) | id | Icon | Tile accent `--acc` | Place | Reuses | Unlocks at |
 |---|---|---|---|---|---|---|
 | **Jobs** | `jobs` | `pistol-gun` | `--ember` | Dock 1 | `views/ops.js`, scope `jobs` (5 rackets, no street) | **Street Rat** (with the burner): lowest `rank` of any non-street op, the package errand |
-| **Crew** | `crew` | `meeple-group` | `--bone` | Dock 2 | `views/crew.js` | Street Rat |
+| **Crew** | `crew` | `fedora-crew` (the game's own glyph) | `--bone` | Dock 2 | `views/crew.js` | Street Rat |
 | **Black Market** (dock label "Market") | `market` | `swap-bag` | `#e8dccb` | Dock 3 | `views/market.js`: jail card, heat tools, equipment. The payroll moves out. | Street Rat |
 | **Messages** | `msgs` | `chat-bubble` (new in the sprite) | `--bone` | Dock 4 | new `views/messages.js` | Street Rat |
 | **Fronts** | `fronts` | `shop` | `--cash` (fronts are money) | Grid r1c1 | `views/fronts.js` | **Runner**: lowest `FRONTS` rank |
