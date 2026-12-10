@@ -4,7 +4,7 @@
 import { GAME, OPS, ROLES, CATEGORIES } from '/shared/data.js';
 import {
   OPS_BY_ID, CATEGORIES_BY_ID, opPreview, validateOp, opCrewSlots, crewStatus, crewQuality, crewPassive, rankTitle, heatRiskMult,
-  hasPhone, STREET_CATS, JOB_CATS, phoneAppRank, upgradeCost
+  hasPhone, STREET_CATS, JOB_CATS, phoneAppRank, upgradeCost, worksJobs
 } from '/shared/formulas.js';
 import { formatMoney, formatDuration, formatPercent } from '/shared/format.js';
 import { esc, cls, clock, prefersReducedMotion } from '../util.js';
@@ -24,7 +24,8 @@ export const isStreetRun = (r) => STREET_CATS.includes(runCat(r));
 export const workRoute = (v) => (v && hasPhone(v.state) && v.derived.rank.index >= phoneAppRank('jobs') ? '#/phone/jobs' : '#/street');
 
 // ───────────────────────────── crew suggestion ─────────────────────────────
-const idleWorkers = (state, now) => state.crew.filter((m) => crewStatus(m, now) === 'idle' && !ROLES[m.role]?.onRetainer);
+// Lawyers on retainer and story crew (Delia works for herself) never go on jobs, so the planner never offers them.
+const idleWorkers = (state, now) => state.crew.filter((m) => crewStatus(m, now) === 'idle' && worksJobs(m));
 
 function score(state, op, ids, now) {
   const p = opPreview(state, op, ids, now);
@@ -364,7 +365,7 @@ function crewRow(m, picked, required, state, op, now) {
   if (r.effects?.botch && op) fx.push('<span class="fxs">steadier</span>');
   return `<li data-key="cr-${esc(m.id)}">
     <button class="${cls('pick', on && 'is-on', need && 'is-need')}" type="button" data-pick="${esc(m.id)}" aria-pressed="${on}">
-      ${portrait({ seed: m.seed, gender: m.gender, role: m.role }, { size: 56, slot: 'pick' })}
+      ${portrait(m, { size: 56, slot: 'pick' })}
       <span class="pick__body">
         <span class="pick__name">${nameHtml(m)}</span>
         <span class="pick__meta">${icon(r.icon)}${esc(r.name)} · Lv ${m.level} · Skill ${Math.round(m.skill)}${need ? ' · <b>Required</b>' : ''}</span>
@@ -473,14 +474,14 @@ function openPlanner(opId) {
       const nb = (op.crew[b.role] || 0) > 0 ? 1 : 0;
       return nb - na || crewQuality(b) - crewQuality(a);
     });
-    const away = state.crew.filter((x) => !idle.includes(x) && !ROLES[x.role]?.onRetainer);
+    const away = state.crew.filter((x) => !idle.includes(x) && worksJobs(x));
     const required = Object.entries(op.crew);
     const reqLine = required.length
       ? `<p class="plan__req">Needs: ${required.map(([r, n]) => `<span class="${cls('need', idle.filter((x) => x.role === r && picked.includes(x.id)).length >= n ? 'need--ok' : 'need--miss')}">${icon(ROLES[r].icon)}<span>${n > 1 ? `${n}× ` : ''}${esc(ROLES[r].name)}</span></span>`).join('')}</p>`
       : '';
     morph(crewHost, `${reqLine}
       ${idle.length ? `<ul class="picks">${idle.map((x) => crewRow(x, picked, required, state, op, now)).join('')}</ul>`
-        : `<p class="muted pad">${state.crew.length ? 'Nobody is free right now.' : 'You work alone for now. Hire a crew to lower the risk and raise the take.'} ${hasPhone(state)
+        : `<p class="muted pad">${state.crew.some(worksJobs) ? 'Nobody is free right now.' : 'You work alone for now. Hire a crew to lower the risk and raise the take.'} ${hasPhone(state)
           ? '<a class="link" href="#/phone/crew/recruit" data-modal-close>Recruit</a>'
           : '<a class="link" href="#/phone" data-modal-close>Get a burner to recruit</a>'}</p>`}
       ${away.length ? `<p class="plan__away">${icon('stopwatch')}${away.length} busy, jailed or laid up</p>` : ''}`);

@@ -560,6 +560,18 @@ function render(T, size, mood, framing) {
       fp('collar', dd, rad('vv', cx + 30, nb + 62, 58, st(0, '#4a1418', 0.42) + st(0.55, '#2a0b0e', 0.18) + st(1, '#2a0b0e', 0)));
       furCollar(true);
     },
+    camel() {
+      // (hand-tuned faces only) a camel-hair coat, the one warm colour in the frame, over a dark silk blouse, with a
+      // fox collar turned up around the throat
+      shape('body', 'tor', torsoD, linB('cm', 0.85, 0, 0.25, 1, st(0, '#5e4129') + st(0.5, '#38261a') + st(1, '#160f0a')));
+      armCrease(0.6);
+      shoulderSheen(0.3);
+      vOpen(VB, '#0d0909');
+      skinV(nb + 20, 8);
+      lapels(linB('cl', 0.8, 0, 0.2, 1, st(0, '#4a3321') + st(1, '#1c130c')), 'collar', 5);
+      for (let i = 0; i < 2; i++) add('collar', `<circle cx="${n(cx + 23)}" cy="${n(nb + 46 + i * 16)}" r="1.7" fill="#120b07"/>`);
+      furCollar(true);
+    },
     robe() {
       shape('body', 'tor', torsoD, '#0a0707');
       vOpen(nb + 26, shirtFill);
@@ -936,6 +948,54 @@ function render(T, size, mood, framing) {
       gloss(cx + hw * 0.42, top + 3, hw * 0.36, 4.2, 24, 0.5);
       break;
     }
+    case 'fingerwaves': {
+      // (hand-tuned faces only) sculpted finger waves, 1930s: close to the head, a deep side part, a sweep across
+      // the brow, and chin-length sides that ripple out and in, three crests a side, turning under in a pin curl.
+      shape('back', 'hb', sym(cx, 0, chin - 22, [[hw + 3, chin - 22], [hw + 4, chin + 1]]), hairFill);
+      const y0w = templeY - 2, D = (chin - y0w) / 3.2, waves = [];
+      for (let j = 0; j < 3; j++) {
+        const yb = y0w + D * (j + 0.5), yp = y0w + D * (j + 1), xb = hw + 6.6 - j * 0.3, xp = hw + 3.7, xs = j ? hw + 3.7 : hw + 4.2, ys = y0w + D * j;
+        waves.push([xs + 1, ys + D * 0.2, xb, yb - D * 0.28, xb, yb]);
+        if (j < 2) waves.push([xb, yb + D * 0.28, xp + 1, yp - D * 0.2, xp, yp]);
+      }
+      const yl = y0w + D * 2.5;
+      hairShape(sym(cx, 0, top - 3.4, [
+        [hw * 0.72, top - 3.4, hw + 4, top + 6, hw + 4.2, y0w],
+        ...waves,
+        [hw + 6.4, yl + D * 0.45, hw + 5.6, chin + 4.4, hw + 2.2, chin + 4],
+        [hw - 0.6, chin + 3.6, jawW + 1.2, chin + 1.6, jawW + 1, chin - 3],
+        [cheekW - 0.4, cheekY + 3, hw - 1.4, eyeY + 2, hw - 2.4, templeY],
+        [hw * 0.62, hl + 1.5, hw * 0.3, hl - 1.2, 0, hl - 1.8]
+      ], kR, kL));
+      const px = cx - hw * 0.42 * kL, X = (x) => cx + x * kR;
+      // the sweep from the part across the brow, dipping toward the lit-side brow and back up to the temple
+      shape('hair', 'hwr', P`M${px - 1} ${hl - 2.4}C${px + hw * 0.22} ${hl + 2} ${cx + hw * 0.02} ${browY - 2.4} ${X(hw * 0.36)} ${browY - 3.6}C${X(hw * 0.62)} ${browY - 4.6} ${X(hw * 0.8)} ${hl + 4.6} ${X(hw - 2.4)} ${templeY + 1}L${X(hw * 0.5)} ${top + 3}L${px + 2} ${top + 2}Z`, hairGrad);
+      ln('hair', P`M${px - 1} ${hl - 2.4}C${px - 0.4} ${hl - 8} ${px + 0.6} ${top + 3} ${px + 2.4} ${top - 2.8}`, C.black, 1.1, 0.9);
+      if (T.hat === 'none' && !lite) {
+        // wave crests (lit) over dark troughs: arcs off the part over the crown, then one ridge per ripple down each
+        // side, and the pin curl at the ends
+        const ls = [];
+        for (let i = 0; i < 3; i++) {
+          const ya = top - 1.6 + i * 6.2, yz = templeY - 5 + i * 7.4;
+          ls.push([P`M${px + 2 + i * 1.6} ${ya + 0.6}C${cx + hw * (0.08 + i * 0.05)} ${ya - 2.4 + i * 1.6} ${X(hw * 0.72)} ${yz - 7} ${X(hw + 3.6 - i * 0.6)} ${yz}`, 0.55 + i * 0.2]);
+          ls.push([P`M${px + 3 + i * 1.6} ${ya + 3.6}C${cx + hw * (0.12 + i * 0.05)} ${ya + 1.6 + i * 1.6} ${X(hw * 0.7)} ${yz - 3.4} ${X(hw + 2.6 - i * 0.6)} ${yz + 3.8}`, 0]);
+        }
+        sheenLines(ls, 0.75, 0.9);
+        ls.length = 0;
+        for (const s2 of [-1, 1]) {
+          const k = s2 > 0 ? kR : kL, Xs = (x) => cx + s2 * x * k;
+          for (let j = 0; j < 3; j++) {
+            const yb = y0w + D * (j + 0.5), xb = hw + 6.2 - j * 0.3;
+            ls.push([P`M${Xs(hw - 1.6)} ${yb - D * 0.42}C${Xs(hw + 1)} ${yb - D * 0.36} ${Xs(xb - 2)} ${yb - D * 0.2} ${Xs(xb)} ${yb + D * 0.02}`, s2 > 0 ? 0.6 + j * 0.15 : 0]);
+            ls.push([P`M${Xs(hw - 1.2)} ${yb + D * 0.08}C${Xs(hw + 1.4)} ${yb + D * 0.12} ${Xs(xb - 2.4)} ${yb + D * 0.26} ${Xs(xb - 1.2)} ${yb + D * 0.48}`, 0]);
+          }
+          ls.push([P`M${Xs(hw + 4.8)} ${chin + 1.6}C${Xs(hw + 4.6)} ${chin - 2.4} ${Xs(hw + 0.6)} ${chin - 2.8} ${Xs(hw + 0.2)} ${chin + 0.6}C${Xs(hw + 0.2)} ${chin + 2.2} ${Xs(hw + 2)} ${chin + 2.6} ${Xs(hw + 2.6)} ${chin + 1}`, s2 > 0 ? 0.9 : 0]);
+        }
+        sheenLines(ls, 0.85, 1.25);
+        gloss(X(hw * 0.5), top + 5, hw * 0.3, 3.4, 28, 0.45);
+      }
+      break;
+    }
     case 'waves': case 'bob': case 'pony': case 'bun': case 'updo': case 'short': {
       if (hair === 'waves') {
         shape('back', 'hb', sym(cx, 0, top - 5, [[hw * 0.7, top - 5, hw + 8, top + 8, hw + 9, templeY + 8], [hw + 10, eyeY + 16, hw + 6, chin - 4, hw + 12, chin + 12], [hw + 16, nb, hw + 14, nb + 18, hw + 20, nb + 32], [hw + 8, nb + 36, hw - 2, nb + 30, 0, nb + 28]], kR, kL), hairFill);
@@ -1135,6 +1195,13 @@ function render(T, size, mood, framing) {
       fp('acc', P`M${x} ${y + 5.2}C${x + 2.3} ${y + 8} ${x + 2.4} ${y + 11.2} ${x} ${y + 11.4}C${x - 2.4} ${y + 11.2} ${x - 2.3} ${y + 8} ${x} ${y + 5.2}Z`, gem, lit ? 1 : 0.7);
       if (lit) add('acc', `<circle cx="${n(x + 0.8)}" cy="${n(y + 8.6)}" r=".55" fill="${hexA(C.hot, 0.9)}"/>`);
     }
+  } else if (A.pearlStud) {
+    // (hand-tuned faces only) small pearl studs: a pale bead with a hot catchlight on the lit side
+    for (const s of [-1, 1]) {
+      const [x0, y0] = lobe(s), x = x0 - s * 0.9, y = y0 + 1, lit = s > 0;
+      add('acc', `<circle cx="${n(x)}" cy="${n(y)}" r="1.8" fill="${lit ? bbr('prl', st(0, '#f4ece0') + st(0.55, C.parch) + st(1, '#6a5f58')) : hexA(C.dust, 0.45)}"/>`);
+      if (lit) add('acc', `<circle cx="${n(x + 0.5)}" cy="${n(y - 0.6)}" r=".55" fill="${hexA('#ffffff', 0.9)}"/>`);
+    }
   } else if (A.earring) for (const s of [-1, 1]) { const [x, y] = lobe(s); add('acc', `<circle cx="${n(x - s)}" cy="${n(y + 0.8)}" r="${f ? 1.3 : 1}" fill="${hexA(s > 0 ? C.parch : C.dust, s > 0 ? 0.75 : 0.35)}"/>`); }
   if (A.pearls) {
     for (let i = -7; i <= 7; i++) {
@@ -1260,6 +1327,9 @@ const NPC_LOOKS = {
   madam: { seed: 1815, g: 'f', face: { age: 0.6, hw: 28.2, jawK: 0.66, turn: -0.2, smile: 0.35, smirk: 1.2, browTilt: 0.6, lipDark: true }, hair: 'chignon', hairColor: 'dark', streak: 'l', hat: 'none', out: { kind: 'velvet' }, acc: { holder: true, lipstick: true, drops: true }, light: 'r', bg: { haze: true, bokeh: true, blinds: false, rain: false } },
   // Roxie: mid-thirties, a sleek black bob with a blunt fringe, red lipstick and hoop earrings, a trench coat with the
   // collar up against the rain on Pell Avenue, and a grin that has heard every line twice.
+  // Delia Ashe: early thirties, dark auburn hair set in close finger waves with a deep side part, red lipstick, small
+  // pearl studs, a camel-hair coat with a fox collar turned up, and a guarded half-smile that is not an invitation.
+  delia: { seed: 2017, g: 'f', face: { age: 0.3, hw: 27.4, jawK: 0.64, turn: 0.12, smile: 0.15, smirk: 0.6, browTilt: 0.3 }, hair: 'fingerwaves', hairColor: 'auburn', hat: 'none', out: { kind: 'camel' }, acc: { lipstick: true, pearlStud: true }, light: 'r', bg: { haze: true, bokeh: true, blinds: true, rain: false } },
   roxie: { seed: 1916, g: 'f', face: { age: 0.36, hw: 27.6, jawK: 0.7, turn: 0.16, smile: 0.8, smirk: 0.9, browTilt: 0.5 }, hair: 'bob', hairColor: 'dark', hat: 'none', out: { kind: 'trench', tie: null }, acc: { lipstick: true, hoops: true }, light: 'l', bg: { rain: true, haze: true, blinds: false, bokeh: true } }
 };
 

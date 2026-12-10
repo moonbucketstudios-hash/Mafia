@@ -1,8 +1,10 @@
 // Crew (a phone app): roster cards (portrait, role, level, XP, skill, loyalty, wage, status) with Train / Bonus / Fire, and the
-// Recruit tab (candidates, refresh timer, ask around, capacity, locked roles).
-import { ROLES, ROLE_ORDER, GAME } from '/shared/data.js';
+// Recruit tab (candidates, refresh timer, ask around, capacity, locked roles). A story member (Delia: ROLES[role].story)
+// shows on the roster with her own card (no level, XP or Train; her cut instead of a wage) and never on the Recruit tab.
+import { ROLES, ROLE_ORDER, HIRE_ROLES, GAME } from '/shared/data.js';
 import {
-  crewStatus, crewWage, hireCost, trainCost, bonusCost, xpForNext, crewDisplayName, rankTitle, crewPassive, theHideout
+  crewStatus, crewWage, hireCost, trainCost, bonusCost, xpForNext, crewDisplayName, rankTitle, crewPassive, theHideout,
+  isStoryMember, bedsUsed
 } from '/shared/formulas.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, clock } from '../util.js';
@@ -33,13 +35,14 @@ function memberCard(m, v, now) {
   const need = xpForNext(m.level);
   const loyTone = m.loyalty < 30 ? 'ember' : m.loyalty < 55 ? 'crimson' : 'bone';
   const p = crewPassive(m);
+  const story = isStoryMember(m);
   const perks = [];
-  if (p.dirty) perks.push(`${icon('money-stack')}${esc(formatMoney(p.dirty))}/h while idle`);
+  if (p.dirty) perks.push(`${icon('money-stack')}${esc(formatMoney(p.dirty))}/h ${story ? 'from her book' : 'while idle'}`);
   if (p.launder) perks.push(`${icon('washing-machine')}Launders ${esc(formatMoney(p.launder))}/h`);
   if (p.heatDecay) perks.push(`${icon('thermometer-hot')}−${p.heatDecay.toFixed(2)} heat/min`);
   return `<article class="${cls('member', `is-${st}`, m.loyalty < 30 && 'is-disloyal')}" data-key="mem-${esc(m.id)}">
-    <div class="member__face">${portrait({ seed: m.seed, gender: m.gender, role: m.role }, { size: 152, slot: 'roster', mood: moodFor(m, now), label: crewDisplayName(m) })}
-      <span class="member__lv" title="Level">${m.level}</span></div>
+    <div class="member__face">${portrait(m, { size: 152, slot: 'roster', mood: moodFor(m, now), label: crewDisplayName(m) })}
+      ${story ? '' : `<span class="member__lv" title="Level">${m.level}</span>`}</div>
     <div class="member__body">
       <span class="role-tag">${icon(r.icon)}${esc(r.name)}</span>
       <h3 class="member__name">${nameHtml(m)}</h3>
@@ -47,22 +50,22 @@ function memberCard(m, v, now) {
       <div class="member__meters">
         ${meter('Skill', m.skill, { tone: 'bone' })}
         ${meter('Loyalty', m.loyalty, { tone: loyTone })}
-        ${meter('XP', Math.min(m.xp, need), { max: need, text: `${xpNum(Math.floor(m.xp))}/${xpNum(need)}`, tone: 'xp' })}
+        ${story ? '' : meter('XP', Math.min(m.xp, need), { max: need, text: `${xpNum(Math.floor(m.xp))}/${xpNum(need)}`, tone: 'xp' })}
       </div>
       <p class="member__perk">${perks.length ? perks.join('<span class="dot">·</span>') : esc(r.desc)}</p>
-      <div class="member__wage">${icon('expense')}<span>Wage</span><b>${esc(formatMoney(crewWage(m)))}/h</b></div>
+      <div class="member__wage">${icon('expense')}<span>${story ? 'Her cut' : 'Wage'}</span><b>${esc(formatMoney(crewWage(m)))}/h</b></div>
     </div>
     <footer class="member__actions">
-      <button class="btn btn--ghost btn--sm" type="button" data-act="train" data-id="${esc(m.id)}" data-cost="${tc}" ${busy ? 'data-block="1" disabled' : ''} title="Train to level ${m.level + 1}">${icon('team-upgrade')}<span>Train</span><em>${esc(formatMoney(tc))}</em></button>
+      ${story ? '' : `<button class="btn btn--ghost btn--sm" type="button" data-act="train" data-id="${esc(m.id)}" data-cost="${tc}" ${busy ? 'data-block="1" disabled' : ''} title="Train to level ${m.level + 1}">${icon('team-upgrade')}<span>Train</span><em>${esc(formatMoney(tc))}</em></button>`}
       <button class="btn btn--ghost btn--sm" type="button" data-act="bonus" data-id="${esc(m.id)}" data-cost="${bc}" ${m.loyalty >= 100 ? 'data-block="1" disabled' : ''} title="+${GAME.bonusLoyalty} loyalty">${icon('pay-money')}<span>Bonus</span><em>${esc(formatMoney(bc))}</em></button>
-      <button class="btn btn--quiet btn--sm member__fire" type="button" data-act="fire" data-id="${esc(m.id)}" ${busy ? 'disabled' : ''} aria-label="Fire ${esc(crewDisplayName(m))}" title="Fire ${esc(crewDisplayName(m))}">${icon('exit-door')}<span class="member__fire-label">Fire</span></button>
+      <button class="btn btn--quiet btn--sm member__fire" type="button" data-act="fire" data-id="${esc(m.id)}" ${busy ? 'disabled' : ''} aria-label="${story ? 'Part ways with' : 'Fire'} ${esc(crewDisplayName(m))}" title="${story ? 'Part ways with' : 'Fire'} ${esc(crewDisplayName(m))}">${icon('exit-door')}<span class="member__fire-label">${story ? 'Part ways' : 'Fire'}</span></button>
     </footer>
   </article>`;
 }
 
 function candidateCard(c, v, now, full) {
   const r = ROLES[c.role];
-  const price = hireCost(c, v.state.crew.length);
+  const price = hireCost(c, bedsUsed(v.state));
   const wage = crewWage({ ...c, wageMult: 1 });
   return `<article class="member member--cand" data-key="cand-${esc(c.id)}">
     <div class="member__face">${portrait({ seed: c.seed, gender: c.gender, role: c.role }, { size: 152, slot: 'cand', label: crewDisplayName(c) })}
@@ -91,18 +94,19 @@ export default {
     const tab = params[0] === 'recruit' ? 'recruit' : 'roster';
     const s = v.state;
     const h = v.derived.hideout;
-    const full = s.crew.length >= h.crewCap;
+    const beds = bedsUsed(s); // story members keep their own rooms
+    const full = beds >= h.crewCap;
     const rankIndex = v.derived.rank.index;
     // One pip per bed while that stays readable; bigger hideouts get a gauge (the numbers say the rest).
     const capPips = h.crewCap <= 12
-      ? `<span class="capacity__pips">${Array.from({ length: h.crewCap }, (_, i) => `<i class="${i < s.crew.length ? 'on' : ''}"></i>`).join('')}</span>`
-      : `<span class="capacity__meter" aria-hidden="true"><i style="width:${Math.min(100, (s.crew.length / Math.max(1, h.crewCap)) * 100).toFixed(1)}%"></i></span>`;
+      ? `<span class="capacity__pips">${Array.from({ length: h.crewCap }, (_, i) => `<i class="${i < beds ? 'on' : ''}"></i>`).join('')}</span>`
+      : `<span class="capacity__meter" aria-hidden="true"><i style="width:${Math.min(100, (beds / Math.max(1, h.crewCap)) * 100).toFixed(1)}%"></i></span>`;
     const tabs = `<nav class="tabs" aria-label="Crew" data-focus="crew">
       <a class="${cls('tabs__tab', tab === 'roster' && 'is-active')}" href="#/phone/crew"${tab === 'roster' ? ' aria-current="page"' : ''}>${icon('meeple-group')}Roster <span class="tabs__n">${s.crew.length}</span></a>
       <a class="${cls('tabs__tab', tab === 'recruit' && 'is-active')}" href="#/phone/crew/recruit"${tab === 'recruit' ? ' aria-current="page"' : ''}>${icon('team-upgrade')}Recruit <span class="tabs__n">${s.recruits.list.length}</span></a>
     </nav>`;
     const cap = `<div class="capacity" title="Crew capacity comes from your hideout">
-      ${icon(h.icon)}<span><b>${s.crew.length}</b> / ${h.crewCap} beds</span>${capPips}
+      ${icon(h.icon)}<span><b>${beds}</b> / ${h.crewCap} beds</span>${capPips}
       ${full ? `<a class="link" href="#/hideout/move">Upgrade hideout</a>` : ''}</div>`;
 
     let body;
@@ -112,14 +116,14 @@ export default {
       body = s.crew.length
         ? `<div class="crew-sum">
             <span>${icon('expense')}Payday <b>${esc(formatMoney(wages))}</b>/h</span>
-            <span>${icon('hand-ok')}<b>${s.crew.filter((m) => crewStatus(m, now) === 'idle').length}</b> idle</span>
+            <span>${icon('hand-ok')}<b>${s.crew.filter((m) => !isStoryMember(m) && crewStatus(m, now) === 'idle').length}</b> idle</span>
             <span>${icon('stopwatch')}<b>${s.crew.filter((m) => crewStatus(m, now) === 'busy').length}</b> on jobs</span>
             <span>${icon('handcuffs')}<b>${s.crew.filter((m) => crewStatus(m, now) === 'jailed').length}</b> jailed</span>
           </div>
           <div class="members">${sorted.map((m) => memberCard(m, v, now)).join('')}</div>`
         : empty('meeple-group', 'No crew yet', 'Every boss needs people. A lookout keeps you out of jail; a dealer earns while you sleep.', '<a class="btn btn--primary" href="#/phone/crew/recruit">Meet the candidates</a>');
     } else {
-      const locked = ROLE_ORDER.filter((r) => ROLES[r].rank > rankIndex);
+      const locked = HIRE_ROLES.filter((r) => ROLES[r].rank > rankIndex);
       const cost = v.derived.rerollCost;
       body = `
         <div class="recruit-bar">
@@ -167,19 +171,29 @@ registerActions({
   fire: async (el) => {
     const m = member(el.dataset.id);
     if (!m) return;
-    const ok = await confirmDialog({
-      title: `Cut ${crewDisplayName(m)} loose?`,
-      text: `You will not get the ${formatMoney(m.invested || 0)} you put into them back, and the rest of the crew will remember it (−2 loyalty each).`,
-      confirm: 'Fire',
-      danger: true,
-      ic: 'exit-door'
-    });
-    if (ok) act('/crew/fire', { crewId: m.id }, { success: `${m.name} is out.`, successKind: 'info', successIcon: 'exit-door' });
+    const story = isStoryMember(m);
+    const first = m.name.split(' ')[0];
+    const ok = await confirmDialog(story
+      ? {
+        title: `End the arrangement with ${m.name}?`,
+        text: `${first} pays her last cut and goes back to working for herself, without your name on her door. She will not come back, and the rest of the crew will remember it (−2 loyalty each).`,
+        confirm: 'Part ways',
+        danger: true,
+        ic: 'exit-door'
+      }
+      : {
+        title: `Cut ${crewDisplayName(m)} loose?`,
+        text: `You will not get the ${formatMoney(m.invested || 0)} you put into them back, and the rest of the crew will remember it (−2 loyalty each).`,
+        confirm: 'Fire',
+        danger: true,
+        ic: 'exit-door'
+      });
+    if (ok) act('/crew/fire', { crewId: m.id }, { success: story ? `${first} works for herself again.` : `${m.name} is out.`, successKind: 'info', successIcon: 'exit-door' });
   },
   hire: async (el) => {
     const c = store.view?.state.recruits.list.find((x) => x.id === el.dataset.id);
     if (!c) return;
-    const price = hireCost(c, store.view.state.crew.length);
+    const price = hireCost(c, bedsUsed(store.view.state));
     if (price > economyAt(serverNow()).cash) return;
     act('/crew/hire', { candidateId: c.id }, { btn: el, success: `${crewDisplayName(c)} is on the crew.`, successIcon: ROLES[c.role].icon });
   },

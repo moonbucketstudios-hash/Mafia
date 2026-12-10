@@ -19,7 +19,8 @@ export const NPCS = {
   judge: { name: 'Judge Harlan Pike', title: 'Superior Court', blurb: 'Believes in second chances. Especially paid ones.' },
   doctor: { name: 'Doc Amsel', title: 'Back-room Surgeon', blurb: `Lost his license in '09. Never lost a patient who paid.` },
   madam: { name: 'Odette Marchand', title: 'Madam of the Lantern House', blurb: 'Silver at the temples, never raises her voice. Keeps a ledger thicker than yours.' },
-  roxie: { name: 'Roxie', title: 'Works Pell Avenue', blurb: 'Fifteen years on the Avenue, a laugh you can hear from the docks, and the last word in every argument.' }
+  roxie: { name: 'Roxie', title: 'Works Pell Avenue', blurb: 'Fifteen years on the Avenue, a laugh you can hear from the docks, and the last word in every argument.' },
+  delia: { name: 'Delia Ashe', title: 'Works for Herself, Saltmarket Street', blurb: 'Thirty-two. Left a cannery town up the coast at nineteen with one suitcase. Keeps her own book, her own rooms and her own counsel.' }
 };
 
 // First-login walkthrough, spoken by the consigliere. `focus` names a UI area the client may highlight

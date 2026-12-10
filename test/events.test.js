@@ -250,7 +250,8 @@ describe('every shipped event can be spawned and every option chosen', () => {
     EV.useEvents();
     const w = def.when || {};
     const crew = Object.keys(ROLES).map((r) => member(r, { loyalty: 70 }));
-    if (w.lowLoyalty) crew[0].loyalty = 10;
+    // The disloyal one is a member of when.role if the event names a role (story crew only star in their own events).
+    if (w.lowLoyalty) (crew.find((m) => m.role === w.role) || crew[0]).loyalty = 10;
     for (let i = crew.length; i < (w.minCrew || 0); i++) crew.push(member('muscle'));
     const heat = Math.min(w.heatMax ?? 100, Math.max(w.heatMin ?? 0, 40));
     const fronts = w.front ? { [w.front]: { level: 1, invested: 0 } } : {};
