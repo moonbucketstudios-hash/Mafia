@@ -106,7 +106,7 @@ describe('portraitSVG', () => {
 
 // NPCs written before their portrait: they render the generic fallback face until portraits.js gets a hand-made look.
 // Remove an id from here when its look lands (the test below then insists on it).
-const AWAITING_LOOK = new Set(['madam']);
+const AWAITING_LOOK = new Set([]);
 
 describe('npcPortraitSVG', () => {
   test('has a hand-made look for every NPC in shared/content.js', () => {
