@@ -163,18 +163,25 @@ Under reduced motion there is no animation.
 ### 2.4 The Street and Jobs split
 
 - **Street** (`#/street`) shows street-category ops only.
-  - Page head: "The Street", medal `street-light`, sub-line `CATEGORIES.street.desc`, the slots meter on the right.
+  - Page head: "The Street", medal `street-light`, sub-line `CATEGORIES.street.desc`, the slots meter on the right
+    (a small pill on a phone).
   - The job cards.
   - The **On the clock** panel lists street runs only. Its "Collect all (n)" collects street runs only, using the
     `cats` filter (section 10).
-  - If runs in other rackets are on the clock, a footer line under the panel reads "2 more jobs on the clock in
-    Jobs →" (`#/phone/jobs`).
+  - If runs in other rackets are on the clock, a footer line under the panel reads "2 more jobs running in Jobs →"
+    (`#/phone/jobs`); the Jobs app says "… running on the Street →".
   - Before the burner, a banner sits at the top: "A burner is $600 · <b data-goal-left=600>$188</b> to go", with a
     cash savings bar and a link to `#/phone`.
 - **Jobs** (`#/phone/jobs[/<cat>]`) is today's Operations page without the Street category.
   - Its category tab strip, cards, planner modal and runs panel stay. The runs panel lists only non-street runs, and
     its Collect all collects only those (`cats` filter).
 - **Op slots stay global.** Both pages show the same "2 / 3 slots" meter, so a full house is visible from either side.
+  In the Jobs app it is a small pill at the end of the "Five rackets. One phone." line (the app has no page head).
+- **Full hands are not an error.** When every slot is busy and nothing else blocks a job, its card shows a calm dust
+  line, "Your hands are full · free in 0:18" (a live countdown to the first run that ends; "collect first" once one is
+  ready), instead of a red reason. A link to a bigger hideout appears under it only when the player can afford one.
+  Red stays for real blocks (rank, jail, laying low). After a start, the new row in "On the clock" lights up once,
+  and when that start took the last slot the panel is scrolled into view.
 - **The home screen's Jobs widget is global.** It lists all runs, and its Collect button collects every ready run,
   whatever the racket.
 
@@ -380,7 +387,7 @@ ember top line when active. On the rail, the Phone link is an ordinary `.rail__l
 | Back | A 44×44 link to the parent route (`#/phone`, or the app root for nested pages), never `history.back()`, so deep links behave. A 13×22 chevron SVG with stroke 2.6 and round caps. `aria-label="Back to home screen"` (or "Back to The Ledger"). |
 | Title | An `<h1>`: Oswald 600 17px, letter-spacing .14em, uppercase, bone, with a 19px **ember** app glyph. It ellipsizes. |
 | **Wallet** | Oswald 600 13.5px, tabular, gap 10px. `money-stack` + **stash** (`data-live="stash"`, `--cash`). `bank` + **clean** (`data-live="clean"`, `--cash`). An ember `flame` + **heat** (`data-live="heat"`, bone). Icons are 13px and dust. Under 380px the clean item is dropped. |
-| Body | Padding `14px 12px`, plus a bottom allowance of `--tb-h + 44px + safe-area`. The view's own page head loses its text and medal (the header carries them); its right-hand slot (slots meter, Collect all, capacity) goes full width. |
+| Body | Padding `14px 12px`, plus a bottom allowance of `--tb-h + 44px + safe-area`. The view's own page head loses its text and medal (the header carries them); its right-hand slot (Collect all, capacity) goes full width. |
 | **Home indicator** | A fixed band, 62px tall, ending 2px above the tab bar. `linear-gradient(180deg, rgba(10,10,10,0), rgba(10,10,10,.96) 34%)`. At padding-top 12px it holds a 134×5 bar, radius 3, bone at .62 opacity. Content fades into it rather than being cut off by a hard line. It is a link to `#/phone` (`aria-label="Home screen"`). |
 
 **Keyboard.** `Esc` goes to the parent route, from an app to home. It is ignored while a modal or dialogue is open or

@@ -7,7 +7,7 @@ import {
   OPS_BY_ID, rankForRespect, rankThreshold, rankScale, eventRespectScale, rankPayoutMult, bribeCost, rerollCost,
   patternRuns, bailCost, empireModifiers, jobsRunning, opPreview, payoutBuffs, bestUnlockedPay, buffActive,
   empireValue, crewScoreMult, frontIncome, hideoutInfo, hasPhone, hasProgress, phoneAppRank, STREET_CATS, JOB_CATS,
-  upgradeCost
+  upgradeCost, validateOp
 } from '../shared/formulas.js';
 import { formatMoney, formatNumber } from '../shared/format.js';
 
@@ -367,6 +367,18 @@ describe('the phone (burner gate)', () => {
     }
     // the other rackets still open by rank
     for (const cat of JOB_CATS) if (!first.some((o) => o.cat === cat)) assert.ok(Math.min(...OPS.filter((o) => o.cat === cat).map((o) => o.rank)) >= 1, cat);
+  });
+
+  test('validateOp: full slots have their own reason, after rank, jail and laying low (the cards show it calmly)', () => {
+    // public/js/views/ops.js matches this text to draw "Your hands are full · free in 0:18" instead of a red reason.
+    const op = OPS_BY_ID.pickpocket;
+    const run = { runId: 'r1', opId: 'pickpocket', startedAt: T, endsAt: T + MIN, crew: [] };
+    const busy = st({ stash: 1000, active: [run] });
+    assert.match(validateOp(busy, op, [], T), /^All operation slots are busy/);
+    assert.equal(validateOp(st({ stash: 1000 }), op, [], T), null);
+    assert.equal(validateOp({ ...busy, jail: { until: T + MIN } }, op, [], T), 'You are in jail.');
+    assert.equal(validateOp({ ...busy, layLowUntil: T + MIN }, op, [], T), 'You are laying low.');
+    assert.match(validateOp(busy, OPS.find((o) => o.rank > 0), [], T), /^Requires rank/);
   });
 
   test('hasProgress: crew, a front, anybody on the payroll, or Runner and up', () => {

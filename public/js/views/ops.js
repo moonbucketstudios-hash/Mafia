@@ -7,9 +7,9 @@ import {
   hasPhone, STREET_CATS, JOB_CATS, phoneAppRank, upgradeCost
 } from '/shared/formulas.js';
 import { formatMoney, formatDuration, formatPercent } from '/shared/format.js';
-import { esc, cls } from '../util.js';
+import { esc, cls, clock, prefersReducedMotion } from '../util.js';
 import { icon, medal, portrait, riskMeter, riskBand, pageHead, sectionHead, openModal, chip, toast } from '../ui.js';
-import { store, serverNow, liveState, subscribe } from '../store.js';
+import { store, serverNow, liveState, subscribe, economyAt } from '../store.js';
 import { act, registerActions } from '../actions.js';
 import { morph } from '../morph.js';
 import { runRow, nameHtml } from './common.js';
@@ -120,6 +120,21 @@ function crewChips(op, state, now) {
   return out.join('');
 }
 
+/**
+ * Every slot is busy and nothing else stands in the way: not an error, just hands that are full. A calm line that
+ * counts down to the first slot coming free (or says one is ready to collect); the hideout only comes up once the
+ * player can afford a bigger one.
+ */
+function handsFull(v, state, now) {
+  const next = Math.min(...state.active.map((r) => r.endsAt));
+  const ready = next <= now + 500;
+  const when = ready ? 'collect first'
+    : `free in <span data-cd="${next}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">${clock((next - now) / 1000)}</span>`;
+  const h = v.derived.hideout;
+  const bigger = economyAt(now).cash >= h.nextCost
+    ? `<p class="job__why job__why--calm"><a class="link" href="#/hideout/move">${icon('family-house')}A bigger hideout runs more at once</a></p>` : '';
+  return `<p class="job__full">${icon('stopwatch')}<span>Your hands are full · ${when}</span></p>${bigger}`;
+}
 function jobCard(op, v, state, now, rankIndex) {
   const locked = rankIndex < op.rank;
   const cat = CATEGORIES_BY_ID[op.cat];
@@ -141,13 +156,16 @@ function jobCard(op, v, state, now, rankIndex) {
   const missing = err && err.startsWith('Missing crew');
   // Rank, jail, lay low and full slots block every job; otherwise the crew comes before the money.
   const general = err && !cashOnly && !missing;
+  const full = general && err.startsWith('All operation slots are busy') && state.active.length > 0;
   const sf = general ? null : crewShortfall(op, state, now);
   const runs = p.patternRuns;
   const hot = runs > GAME.patternGraceRuns;
   const warn = runs >= GAME.patternGraceRuns;
   const buffs = p.buffIds.length ? state.buffs.filter((b) => p.buffIds.includes(b.id)) : [];
   let action;
-  if (general) {
+  if (full) {
+    action = handsFull(v, state, now);
+  } else if (general) {
     action = `<button class="btn btn--ghost btn--accent btn--block" type="button" disabled>${icon('padlock')}Plan the job</button><p class="job__why">${esc(err)}</p>`;
   } else if (sf) {
     action = shortfallAction(sf, hasPhone(state));
@@ -263,7 +281,7 @@ function makeOps(scope) {
       const c = CATEGORIES_BY_ID[cat];
       const jobs = OPS.filter((o) => o.cat === cat).map((op) => jobCard(op, v, state, now, rankIndex)).join('');
       const elsewhere = others
-        ? `<p class="runs-elsewhere">${icon('stopwatch')}<a class="link" href="${street ? '#/phone/jobs' : '#/street'}">${others} more job${others > 1 ? 's' : ''} on the clock ${street ? 'in Jobs' : 'on the Street'} →</a></p>`
+        ? `<p class="runs-elsewhere">${icon('stopwatch')}<a class="link" href="${street ? '#/phone/jobs' : '#/street'}">${others} more job${others > 1 ? 's' : ''} running ${street ? 'in Jobs' : 'on the Street'} →</a></p>`
         : '';
 
       const running = mine.length ? `
@@ -283,18 +301,21 @@ function makeOps(scope) {
       const slotPips = slots <= 12
         ? `<span class="slots__pips">${Array.from({ length: slots }, (_, i) => `<i class="${i < state.active.length ? 'on' : ''}"></i>`).join('')}</span>`
         : `<span class="slots__meter" aria-hidden="true"><i style="width:${Math.min(100, (state.active.length / slots) * 100).toFixed(1)}%"></i></span>`;
-      const slotsMeter = `<div class="slots" title="Job slots (shared by the Street and Jobs)">${icon('stopwatch')}<span>Slots</span>${slotPips}<b>${state.active.length}/${slots}</b></div>`;
-      // In the phone the app header carries the title, so the line moves down to label the racket tabs.
+      const slotsMeter = `<div class="slots" title="Job slots (shared by the Street and Jobs)">${icon('stopwatch')}<span class="slots__word">Slots</span>${slotPips}<b>${state.active.length}/${slots}</b></div>`;
+      // In the phone the app header carries the title, so the line moves down to label the racket tabs, with the
+      // slots as a small pill at its end.
+      const inPhone = frame === 'phone';
       const jobsKicker = `${COUNT_WORDS[JOB_CATS.length] || JOB_CATS.length} rackets. One phone.`;
       const head = street
-        ? pageHead('The Street', { kicker: 'Your own two hands', ic: 'street-light', sub: esc(c.desc), right: slotsMeter, bare: frame === 'phone' })
-        : pageHead('Jobs', { kicker: jobsKicker, ic: 'pistol-gun', sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.', right: slotsMeter, bare: frame === 'phone' });
+        ? pageHead('The Street', { kicker: 'Your own two hands', ic: 'street-light', sub: esc(c.desc), right: slotsMeter, bare: inPhone })
+        : inPhone ? ''
+          : pageHead('Jobs', { kicker: jobsKicker, ic: 'pistol-gun', sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.', right: slotsMeter });
       return `<div class="${cls('view', street ? 'view--ops view--street' : 'view--ops view--jobs')}">
         ${head}
         ${street && !phone ? burnerBanner() : ''}
         ${blockers(v, state, now)}
         ${running}
-        ${street ? '' : `${frame === 'phone' ? `<p class="kicker cats__kicker">${esc(jobsKicker)}</p>` : ''}<nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
+        ${street ? '' : `${inPhone ? `<div class="cats__top"><p class="kicker cats__kicker">${esc(jobsKicker)}</p>${slotsMeter}</div>` : ''}<nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
         <p class="cat-desc">${medal(c.icon, { size: 'xs' })}<span>${esc(c.desc)}</span></p>`}
         <div class="jobs">${jobs}</div>
       </div>`;
@@ -482,6 +503,7 @@ function openPlanner(opId) {
         m.close();
         if (res.result?.run) {
           toast(`${op.name}: underway. Back in ${formatDuration((res.result.run.endsAt - res.result.run.startedAt) / 1000)}.`, 'success', { ic: op.icon });
+          showNewRun(res.result.run.runId, res.view);
         }
       }
     }
@@ -489,6 +511,29 @@ function openPlanner(opId) {
   const unsub = subscribe(() => { if (m.open) draw(); });
   m.closed.then(unsub);
   draw();
+}
+
+/**
+ * A job just started: its row in "On the clock" lights up once. When that took the last free slot (every card now
+ * says "hands full"), the panel is brought into view, since it is where the next thing happens.
+ */
+function showNewRun(runId, view) {
+  requestAnimationFrame(() => {
+    const row = document.querySelector(`[data-key="run-${CSS.escape(runId)}"]`);
+    if (!row) return;
+    const panel = row.closest('.panel--runs');
+    const full = view && view.state.active.length >= view.derived.hideout.opSlots;
+    if (full && panel) {
+      // The phone scrolls inside the handset on desktop and with the page on a phone.
+      const box = row.closest('.device__screen')?.getBoundingClientRect() || { top: 0, bottom: window.innerHeight };
+      const r = row.getBoundingClientRect();
+      if (r.top < box.top + 100 || r.bottom > box.bottom) panel.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    }
+    row.classList.remove('is-fresh');
+    void row.offsetWidth;
+    row.classList.add('is-fresh');
+    setTimeout(() => row.classList.remove('is-fresh'), 1800);
+  });
 }
 
 // ───────────────────────────── actions ─────────────────────────────

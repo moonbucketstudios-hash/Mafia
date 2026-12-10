@@ -181,7 +181,7 @@ a.wdg:active { transform: scale(.985); }
 .wjobs { display: grid; gap: 8px; align-content: start; }
 .wjob { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; row-gap: 3px; align-items: center; }
 .wjob .medal { grid-row: 1 / 3; }
-.wjob__name { font: 500 12px/1.1 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wjob__name { font: 500 12px/1.1 var(--f-ui); letter-spacing: .03em; text-transform: uppercase; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wjob__time { display: flex; align-items: center; gap: 5px; font: 500 11.5px/1 var(--f-ui); letter-spacing: .06em; color: var(--parchment); font-variant-numeric: tabular-nums; }
 .wjob__time .icon { width: 12px; height: 12px; color: var(--dust); }
 .wjob.is-ready .wjob__time { color: var(--ember); letter-spacing: .14em; text-transform: uppercase; }
@@ -283,8 +283,17 @@ a.wdg:active { transform: scale(.985); }
 /* inside an app the page head keeps only its right-hand slot (the app header carries title and glyph) */
 .page-head--bare { margin: 0; gap: 8px; }
 .page-head--bare .page-head__right { width: 100%; margin: 0; }
-.page-head--bare .slots, .page-head--bare .capacity, .page-head--bare .wash, .page-head--bare .mypos { width: 100%; }
-.page-head--bare .slots, .page-head--bare .mypos { justify-content: center; }
+.page-head--bare .capacity, .page-head--bare .wash, .page-head--bare .mypos { width: 100%; }
+.page-head--bare .mypos { justify-content: center; }
+/* Jobs: the slots ride as a small pill at the end of the line above the racket tabs */
+.cats__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; margin-bottom: -4px; }
+.cats__top .cats__kicker { margin: 0; min-width: 0; }
+.cats__top .slots { flex: none; padding: 5px 10px; gap: 7px; border-radius: 999px; font-size: 10.5px; letter-spacing: .12em; }
+.cats__top .slots .icon { width: 13px; height: 13px; }
+.cats__top .slots b { font-size: 12.5px; }
+.cats__top .slots__pips i { width: 8px; height: 8px; }
+.phone .panel--runs { scroll-margin-top: calc(var(--ph-strip-h) + env(safe-area-inset-top) + var(--ph-head-h) + 10px); }
+.device__screen .panel--runs { scroll-margin-top: calc(50px + var(--ph-head-h) + 10px); }
 .page-head--bare .btn { width: 100%; }
 
 .homebar {
@@ -603,7 +612,7 @@ a.wdg:active { transform: scale(.985); }
   .job { padding: 14px; gap: 12px; }
   .job__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .job__title h3 { font-size: 19px; }
-  .page-head .slots { width: 100%; justify-content: center; }
+  .page-head .slots { padding: 7px 12px; gap: 8px; border-radius: 999px; font-size: 11px; }
   /* Crew */
   .member { grid-template-columns: 108px minmax(0, 1fr); gap: 0 12px; }
   .member__face { min-height: 150px; }

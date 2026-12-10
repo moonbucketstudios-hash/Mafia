@@ -430,8 +430,12 @@
 }
 .run__body { flex: 1; min-width: 0; display: grid; gap: 7px; }
 .run__top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-.run__name { font: 500 14px/1.2 var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.run__time { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font: 500 14px/1 var(--f-ui); color: var(--parchment); font-variant-numeric: tabular-nums; }
+/* the name is the line that matters: it may take two lines rather than lose its end next to READY or the timer */
+.run__name {
+  min-width: 0; font: 500 14px/1.2 var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--bone);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+.run__time { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font: 500 14px/1 var(--f-ui); color: var(--parchment); font-variant-numeric: tabular-nums; }
 .run__time .icon { width: 14px; height: 14px; color: var(--dust); }
 .run__ready { color: var(--ember); letter-spacing: .14em; text-transform: uppercase; font-size: 12px; text-shadow: 0 0 8px rgba(255, 59, 74, .4); }
 .run__crew { display: flex; align-items: center; }
@@ -440,7 +444,10 @@
 .run__more { margin-left: 6px; font: 500 11px/1 var(--f-ui); color: var(--dust); }
 .run__eta { flex: none; font: 500 10.5px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dust); white-space: nowrap; }
 .run.is-done { border-color: rgba(236, 227, 211, .2); box-shadow: inset 3px 0 0 var(--ember); background: rgba(7, 7, 7, .6); }
-@media (max-width: 759px) { .run__eta { display: none; } }
+/* a job that just started lights up once in "On the clock" */
+.run.is-fresh { animation: runfresh 1.6s var(--ease); }
+@keyframes runfresh { 0% { border-color: rgba(236, 227, 211, .6); box-shadow: 0 0 0 3px rgba(236, 227, 211, .14); } 100% { border-color: var(--line); box-shadow: none; } }
+@media (max-width: 759px) { .run__eta { display: none; } .run__name { letter-spacing: .05em; } }
 /* Several jobs ready at once: "Collect all" is the one red button; each row's Collect steps back to an outline. */
 .panel:has([data-act="collect-all"]) .run.is-done .btn--primary:not(:hover) { color: var(--bone); background: rgba(236, 227, 211, .04); border-color: rgba(255, 59, 74, .5); box-shadow: none; text-shadow: none; animation: none; }
 
@@ -485,7 +492,7 @@ a.wire:hover { background: rgba(236, 227, 211, .04); border-color: var(--line); 
 .slots__meter i, .capacity__meter i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #6d6660, var(--bone)); }
 .capacity__meter { width: 120px; height: 12px; border-radius: 3px; }
 .capacity__meter i { background: var(--parchment); box-shadow: none; }
-.panel--runs { background: linear-gradient(180deg, #191817, #111010); }
+.panel--runs { background: linear-gradient(180deg, #191817, #111010); scroll-margin-top: calc(var(--sb-h, 76px) + 16px); }
 
 /* Racket tabs (the phone's Jobs app): one column per racket, however many there are, never a scrolling strip */
 .cats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
@@ -541,6 +548,17 @@ a.wire:hover { background: rgba(236, 227, 211, .04); border-color: var(--line); 
 .job__crew, .job__buffs { display: flex; flex-wrap: wrap; gap: 6px; }
 .job__foot { margin-top: auto; display: grid; gap: 6px; }
 .job__why { font-size: 12.5px; color: var(--ember); text-align: center; }
+/* every slot busy is not an error: a calm line that counts down to the next free pair of hands */
+.job__full {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: 8px;
+  border: 1px dashed rgba(236, 227, 211, .18); color: var(--dust); font: 500 12px/1.3 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; text-align: center;
+}
+.job__full .icon { flex: none; width: 15px; height: 15px; }
+.job__full [data-cd] { color: var(--bone); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.job__why--calm { color: var(--dust); }
+.job__why--calm .link { display: inline-flex; align-items: center; gap: 6px; color: var(--parchment); }
+.job__why--calm .link:hover { color: var(--bone); }
+.job__why--calm .icon { width: 14px; height: 14px; }
 .job__lock { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px dashed rgba(141, 133, 127, .4); color: var(--dust); font: 500 12px/1.2 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; }
 .job__lock .icon { width: 16px; height: 16px; }
 .job__lock b { color: var(--parchment); font-weight: 500; }
@@ -552,7 +570,9 @@ a.wire:hover { background: rgba(236, 227, 211, .04); border-color: var(--line); 
   .job { padding: 14px; gap: 12px; }
   .job__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .job__title h3 { font-size: 19px; }
-  .page-head .slots { width: 100%; justify-content: center; }
+  .page-head .slots { padding: 7px 12px; gap: 8px; border-radius: 999px; font-size: 11px; }
+  .page-head .slots .icon { width: 15px; height: 15px; }
+  .page-head .slots b { font-size: 13px; }
 }
 
 /* assignment sheet */
