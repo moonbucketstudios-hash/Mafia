@@ -3,6 +3,8 @@ import { pathToFileURL } from 'node:url';
 import { openDb } from './db.js';
 import { createApp, runtimeFlags } from './routes.js';
 import { validateContent } from './game/events.js';
+import { createStore } from './store.js';
+import { resetPassword } from './admin.js';
 
 export { createApp } from './routes.js';
 
@@ -24,6 +26,11 @@ export async function main() {
     console.warn('[red-ledger] TRUST_PROXY=true trusts every X-Forwarded-For hop, so clients can pick their own IP. Prefer a hop count (e.g. 1).');
   }
   const db = await openDb();
+  if (process.env.RESET_PASSWORD) {
+    const r = await resetPassword(createStore(db), process.env.RESET_PASSWORD);
+    if (r.ok) console.warn(`[red-ledger] RESET_PASSWORD: new password set for "${r.name}" (${r.sessions} sign-in(s) ended). Remove RESET_PASSWORD from the environment now, or every restart resets it again.`);
+    else console.error(`[red-ledger] RESET_PASSWORD ignored: ${r.error}`);
+  }
   const app = createApp({ db, ...flags });
   const port = Number(process.env.PORT) || 3000;
   const server = app.listen(port, () => {

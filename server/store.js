@@ -41,6 +41,11 @@ export function createStore(db) {
     async getPlayerByName(name) {
       return db.get('SELECT * FROM players WHERE name_lower = ?', [nameKey(name)]);
     },
+    /** Replaces a player's password hash (operator password reset). */
+    async setPassword(id, passHash) {
+      const r = await db.run('UPDATE players SET pass_hash = ? WHERE id = ?', [passHash, id]);
+      return r.changes;
+    },
     /** Optimistic write. Returns false if someone else saved first (version moved). */
     async savePlayer(id, version, state) {
       const c = scoreColumns(state);

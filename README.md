@@ -70,6 +70,7 @@ The game is a single Node.js server (API + static files) and a database. Any hos
 | `DB_PATH` | SQLite file location (default `data/redledger.db`) |
 | `SESSION_DAYS` | How long an idle sign-in lasts (default 30; renewed while you play) |
 | `SESSION_MAX_DAYS` | Hard limit for any sign-in, however active (default 90). Each account keeps at most 5 |
+| `RESET_PASSWORD` | Forgot a password? Set `Player Name:new password`, restart, sign in, then **delete this setting** (it re-applies on every restart). It also signs that player out everywhere. A restart also clears the 15-minute wrong-password lock |
 
 With `NODE_ENV=production` the sign-in cookie is `Secure`, and browsers only keep it over HTTPS (plain
 `http://localhost` is the one exception). Served over plain HTTP on a real address, nobody can stay signed in.
