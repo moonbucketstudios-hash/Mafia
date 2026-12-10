@@ -41,6 +41,7 @@ export const TUTORIAL = [
 //   'rank:N'    rank index >= N                                 'crew:N'   N or more crew on the books
 //   'heat:N'    heat >= N                                       'jail'     in a cell
 //   'legend'    one text per Legend tier reached (id legend.<tier>)
+//   'roxie'     Roxie will talk business: VICE_RESPECT and the Vice racket not open yet (formulas.roxieReady)
 // `from` is a thread: 'ferro' (the Consigliere) or 'nico' (Two-Tone). `app` + `label` make a button that opens that
 // place: a page (ops, crew, fronts, market, ledger; `cat` picks a racket on Operations) or a phone app (recruits,
 // contacts, wire); public/js/routes.js textHref. A grandfathered boss gets the 'legacy' text and finds everything
@@ -54,11 +55,12 @@ export const PHONE_TEXTS = [
   { id: 'ledger.1', from: 'ferro', when: 'crew:1', app: 'ledger', label: 'Open The Ledger', text: 'The Ledger ranks every boss in this city by what their empire is worth: cash, crew, fronts, property. Today your name is somewhere near the bottom. I am an old man. Do not make me wait.' },
   { id: 'market.1', from: 'ferro', when: 'heat:35', app: 'market', label: 'Open the Black Market', text: 'You are getting warm. Two ways to cool a room: lay low and let the city forget you, or put a folded newspaper on the right desk at the precinct. Both are in the Black Market.' },
   { id: 'jail.1', from: 'ferro', when: 'jail', app: 'market', label: 'Open the Black Market', text: 'They let you keep the phone? Good. A cell stops new jobs, not business. Collect what is finished, pay your people, and decide what your time is worth.' },
-  { id: 'rank.1a', from: 'ferro', when: 'rank:1', app: 'ops', label: 'Open Operations', text: 'Runner. They say your name on the corners now. People will call with real work: product, iron, the avenue. It is all in Operations. Bring the right crew.' },
+  { id: 'rank.1a', from: 'ferro', when: 'rank:1', app: 'ops', label: 'Open Operations', text: 'Runner. They say your name on the corners now. People will call with real work: product and iron. It is all in Operations. Bring the right crew.' },
   { id: 'rank.1b', from: 'ferro', when: 'rank:1', app: 'fronts', label: 'Open Fronts', text: 'Dirty money is borrowed money. The police can take every dollar under your mattress. A laundromat is cheaper than a lawyer. Buy one, and wash.' },
   { id: 'nico.2', from: 'nico', when: 'rank:1', app: 'market', label: 'Open the Black Market', text: 'Police scanner and some IDs that\'ll pass a squint. Fell off a truck. You\'re big enough to buy now.' },
   { id: 'rank.2a', from: 'ferro', when: 'rank:2', app: 'contacts', label: 'Open Contacts', text: 'Hustler. Some of the police already know your face, which means some of them can be bought. Officer Kowalski has three kids and two mortgages. I put his number in your Contacts.' },
   { id: 'rank.2b', from: 'ferro', when: 'rank:2', app: 'ops', cat: 'rackets', label: 'Open Rackets', text: 'Protection, cards and loans: the rackets are open to you. Steadier money, fewer sirens. Some jobs now want a Muscle. Hire one before you need one.' },
+  { id: 'roxie.1', from: 'ferro', when: 'roxie', app: 'ops', cat: 'vice', label: 'Find Roxie', text: 'A woman called Roxie has been asking about you on Pell Avenue. The women there choose who keeps their corners safe, and you are big enough now to be asked. Go and hear her out. Politely.' },
   { id: 'nico.3', from: 'nico', when: 'rank:2', app: 'market', label: 'Open the Black Market', text: 'Hidden vault, goes behind a bookcase. Cops never move the books.' },
   { id: 'rank.3', from: 'ferro', when: 'rank:3', app: 'ops', cat: 'heists', label: 'Open Heists', text: 'Associate. The families have started to notice. There are vaults in this city that open for the right Hacker. Look under Heists.' },
   { id: 'rank.4', from: 'ferro', when: 'rank:4', app: 'contacts', label: 'Open Contacts', text: 'Soldier. Detective Calloway buys her own coffee. Mostly. For the right envelope, files get lost. Her number is in your Contacts.' },
@@ -138,6 +140,7 @@ export const CONSIGLIERE_TIPS = [
   { when: 'any', text: 'The ranks do not stop at Kingpin. Legends are made, and then made again.' },
   { when: 'any', text: 'Vice is quiet money until it is not. Muscle on the door and a Bookkeeper on the books make every house pay better.' },
   { when: 'any', text: 'In the vice trade the women set the rates and you keep the door. A boss who forgets that ends up in the harbor, or in the Herald.' },
+  { when: 'any', text: 'Pell Avenue picks its own protection, and Roxie does the picking. She talks business with nobody small, and she remembers every promise.' },
   { when: 'any', text: 'Blood buys respect faster than money does, and the heat comes with it. Break legs when you must, not because you can.' },
   { when: 'any', text: 'A body in the harbor comes back with the tide. Plan for the morning before you plan for the night.' },
   { when: 'heat', text: 'A shooting makes the evening news; a skimmed door never does. When you are this hot, run the quiet rackets.' }

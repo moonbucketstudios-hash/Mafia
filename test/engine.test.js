@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { GAME, OPS, FRONTS, UPGRADES, PAYROLL, ROLES } from '../shared/data.js';
 import {
   OPS_BY_ID, FRONTS_BY_ID, empireModifiers, opPreview, crewWage, hireCost, trainCost, bonusCost, bribeCost, bailCost,
-  rerollCost, frontUpgradeCost, upgradeCost, xpForNext, hideoutInfo, rankThreshold, crewStatus, hasPhone, STREET_CATS, JOB_CATS
+  rerollCost, frontUpgradeCost, upgradeCost, xpForNext, hideoutInfo, rankThreshold, crewStatus, hasPhone, STREET_CATS, JOB_CATS, VICE_FLAG
 } from '../shared/formulas.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
@@ -602,7 +602,8 @@ describe('economy actions', () => {
     for (const op of OPS) {
       const crew = [];
       for (const [role, n] of Object.entries(op.crew)) for (let i = 0; i < n; i++) crew.push(member(role));
-      const s = newState({ respect: rankThreshold(op.rank), stash: op.cost + 10, crew });
+      // Vice jobs need Roxie's word (the story flag); every other job only its rank.
+      const s = newState({ respect: rankThreshold(op.rank), stash: op.cost + 10, crew, ...(op.cat === 'vice' ? { storyFlags: [VICE_FLAG] } : {}) });
       const { state, result } = E.startOp(s, T0, seededRandom(1), { opId: op.id, crewIds: crew.map((m) => m.id) });
       for (const seed of [1, 2, 3]) {
         const o = E.collectOp(state, result.run.endsAt, seededRandom(seed), { runId: result.run.runId }).result.outcome;

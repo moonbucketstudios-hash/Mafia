@@ -1,19 +1,19 @@
 // RED LEDGER game engine. Pure functions over (state, now, rng): every action clones the state, ticks it,
 // validates, mutates the clone and returns { state, result, posts }. Invalid requests throw GameError (HTTP 400).
 // `posts` are Wire items ({ kind, text }) for the caller to persist. All numbers come from shared/formulas.js.
-import { GAME, ROLES, HIRE_ROLES, UPGRADES, PAYROLL } from '../../shared/data.js';
+import { GAME, ROLES, HIRE_ROLES, UPGRADES, PAYROLL, OPS, VICE_RESPECT } from '../../shared/data.js';
 import {
   OPS_BY_ID, FRONTS_BY_ID, clamp, rankForRespect, rankTitle, rankScale, bribeCost, rerollCost,
   crewStatus, crewDisplayName, hireCost, trainCost, bonusCost, xpForNext, hideoutInfo, upgradeCost, frontUpgradeCost,
   empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME, theHideout, hasProgress, hasPhone,
-  isStoryMember, bedsUsed
+  isStoryMember, bedsUsed, viceOpen, VICE_FLAG
 } from '../../shared/formulas.js';
-import { formatMoney, formatDuration, endSentence } from '../../shared/format.js';
+import { formatMoney, formatDuration, formatNumber, endSentence } from '../../shared/format.js';
 import { PHONE_TEXTS } from '../../shared/content.js';
 import { OUTCOME_LINES, STORY_CREW } from './story.js';
 import { cryptoRandom, randInt, pick, weightedPick } from './rng.js';
 import { generateName } from './names.js';
-import { spawnEvent, applyChoice, getEventDef, isEligible } from './events.js';
+import { spawnEvent, applyChoice, getEventDef, isEligible, activeEvents } from './events.js';
 import { imposeJail } from './jail.js';
 
 const { MIN, HOUR } = TIME;
@@ -138,11 +138,35 @@ export function normalizeState(s) {
   // When each repeatable event with a cooldown may come back (event id → ms); server-only like recentEvents.
   const cds = s.eventCooldowns && typeof s.eventCooldowns === 'object' && !Array.isArray(s.eventCooldowns) ? s.eventCooldowns : {};
   s.eventCooldowns = Object.fromEntries(Object.entries(cds).filter(([, t]) => Number.isFinite(t)));
+  // The Vice racket opens on Roxie's word (story flag vice_open). Bosses who were already in the trade when that rule
+  // arrived keep it: looked at once (flags.viceChecked; a new boss is checked at creation), a boss with the respect who
+  // had met Roxie or worked a vice job gets her word silently. Everyone else goes through her, and their old meeting
+  // (the street encounter she used to be) is forgotten so her offer comes when they are ready. A vice job already
+  // running finishes either way: collecting is never gated.
+  if (!s.flags.viceChecked) {
+    s.flags.viceChecked = true;
+    if (!viceOpen(s) && s.respect >= VICE_RESPECT && (s.flags.metRoxie || workedVice(s))) {
+      s.storyFlags.push(VICE_FLAG);
+      s.flags.viceGrandfathered = true;
+    } else if (s.flags.metRoxie && !viceOpen(s)) s.flags.metRoxie = false;
+  }
   s.seq = s.seq || 1;
   // Crew assigned to runs that no longer exist are freed.
   const runIds = new Set(s.active.map((r) => r.runId));
   for (const m of s.crew) if (m.runId && !runIds.has(m.runId)) m.runId = null;
   return s;
+}
+
+const VICE_OPS = OPS.filter((o) => o.cat === 'vice');
+const VICE_OP_IDS = new Set(VICE_OPS.map((o) => o.id));
+/**
+ * Signs that a boss has worked the Vice racket: a vice job on the clock, one the police still remember (pattern), or
+ * one in the Log (op and bust lines name the job). Used once, to grandfather Roxie's word (normalizeState).
+ */
+function workedVice(s) {
+  return s.active.some((r) => VICE_OP_IDS.has(r.opId))
+    || Object.keys(s.pattern).some((id) => VICE_OP_IDS.has(id))
+    || s.log.some((l) => (l.kind === 'op' || l.kind === 'bust') && VICE_OPS.some((o) => String(l.text).includes(o.name)));
 }
 
 // ───────────────────────────── the phone's memory ─────────────────────────────
@@ -221,8 +245,9 @@ export function createPlayerState({ name, avatar, now, rng = cryptoRandom }) {
     heat: 0,
     hideout: 1,
     nextEventAt: now + 3 * MIN,
-    // Looked at for the phone migration already: a new boss buys a burner like everyone else (normalizeState).
-    flags: { tutorialDone: false, phoneChecked: true }
+    // Looked at for the phone and Vice migrations already: a new boss buys a burner and earns Roxie's word like
+    // everyone else (normalizeState).
+    flags: { tutorialDone: false, phoneChecked: true, viceChecked: true }
   });
   s.recruits = { list: generateCandidates(s, now, rng), refreshAt: now + GAME.recruitRefreshMinutes * MIN };
   addLog(s, 'system', `You arrive in ${GAME.city} with ${formatMoney(GAME.startCash)} and a name nobody knows. Yet.`, now);
@@ -643,16 +668,32 @@ function resolveRun(s, run, now, ctx) {
   return out;
 }
 
-// Roxie (Pell Avenue) introduces herself on the first collect once a boss is eligible for her (Runner and up); after
-// that she is an ordinary random event with a long cooldown. flags.metRoxie remembers the introduction for good.
-// From Runner a boss can also go and find her (the Street's Pell Avenue card, visitRoxie): she is back on the avenue
-// ROXIE_VISIT_MINUTES after each visit, however it came about.
-const FIRST_MEETING = 'pell_avenue_flash';
+// Roxie (Pell Avenue) is the way into the Vice racket (server/game/story.js). Her offer comes on the first collect once
+// a boss has the respect (VICE_RESPECT) and the racket is not open; flags.metRoxie remembers that she made it. A boss
+// with the respect can also go and find her (the Street's Pell Avenue card, visitRoxie): her offer until they take it,
+// then one of her visits. She is back on the avenue ROXIE_VISIT_MINUTES after each time she turns up, however it came
+// about. Taking the offer (story flag vice_open) opens the racket (openVice).
+const ROXIE_OFFER = 'roxie_offer';
 export const ROXIE_VISIT_MINUTES = 30;
 function firstMeeting(s, now) {
-  if (s.flags.metRoxie) return null;
-  const def = getEventDef(FIRST_MEETING);
-  return def && isEligible(def, s, now) ? FIRST_MEETING : null;
+  if (s.flags.metRoxie || viceOpen(s)) return null;
+  const def = getEventDef(ROXIE_OFFER);
+  return def && isEligible(def, s, now) ? ROXIE_OFFER : null;
+}
+
+/** Roxie turned up: she has made her offer (if it was the offer), and she is back on the avenue in half an hour. */
+function sawRoxie(s, inst, now) {
+  if (inst.id === ROXIE_OFFER) s.flags.metRoxie = true;
+  s.roxieAt = now + ROXIE_VISIT_MINUTES * MIN;
+}
+
+/** One of Roxie's visits (every Roxie event but the offer) for a boss on the avenue: never the same one twice running. */
+function roxieVisit(s, now, rng) {
+  const pool = activeEvents().filter((d) => d.npc === 'roxie' && d.id !== ROXIE_OFFER && isEligible(d, s, now, { cooldown: false }));
+  const last = s.recentEvents.find((id) => pool.some((d) => d.id === id));
+  const fresh = pool.filter((d) => d.id !== last);
+  const def = weightedPick(rng, fresh.length ? fresh : pool, (d) => d.weight);
+  return def ? def.id : null;
 }
 
 function maybeTriggerEvent(s, now, rng) {
@@ -661,27 +702,48 @@ function maybeTriggerEvent(s, now, rng) {
   if (!first && rng() >= GAME.eventChanceOnCollect) return false;
   const inst = spawnEvent(s, now, rng, first);
   if (!inst) return false;
-  if (inst.id === FIRST_MEETING) {
-    s.flags.metRoxie = true;
-    s.roxieAt = now + ROXIE_VISIT_MINUTES * MIN;
-  }
+  if (inst.npc === 'roxie') sawRoxie(s, inst, now);
   s.nextEventAt = now + GAME.eventCooldownMinutes * MIN;
   return true;
 }
 
-/** POST /api/roxie/visit: go and find Roxie on Pell Avenue (Runner and up), instead of waiting for her to turn up. */
+/**
+ * POST /api/roxie/visit: go and find Roxie on Pell Avenue instead of waiting for her to turn up. She talks business
+ * with a boss who has VICE_RESPECT (her offer), and once the Vice racket is open she is its contact (a visit).
+ */
 export function visitRoxie(state, now, rng = cryptoRandom) {
   return mutate(state, now, rng, (s) => {
-    if (rankForRespect(s.respect || 0).index < 1) throw new GameError('Pell Avenue does not know your face yet. Come back a Runner.');
+    const open = viceOpen(s);
+    if (!open && s.respect < VICE_RESPECT) {
+      throw new GameError(`Roxie does not talk business with a nobody. Come back with ${formatNumber(VICE_RESPECT)} respect.`, 'respect');
+    }
     if (s.jail && s.jail.until > now) throw new GameError('Roxie does not do visiting hours at County.');
     if (s.event) throw new GameError('Somebody is already waiting on you. Deal with them first.');
     if (now < s.roxieAt) throw new GameError(`Roxie is off the avenue. Back in ${formatDuration((s.roxieAt - now) / 1000)}.`);
-    const inst = spawnEvent(s, now, rng, FIRST_MEETING);
+    const id = open ? roxieVisit(s, now, rng) : ROXIE_OFFER;
+    const inst = id ? spawnEvent(s, now, rng, id) : null;
     if (!inst) throw new GameError('Roxie is nowhere on Pell Avenue tonight.');
-    s.flags.metRoxie = true;
-    s.roxieAt = now + ROXIE_VISIT_MINUTES * MIN;
+    sawRoxie(s, inst, now);
     return { visit: 'roxie' };
   });
+}
+
+// Wire lines for the night Roxie gives a boss her word (openVice).
+const VICE_OPEN_LINES = [
+  'Pell Avenue has a new name to say when a man gets rough: {name}. Roxie shook on it under the Hotel Marlowe sign.',
+  'The women of Pell Avenue picked who keeps the creeps and the vice squad off their corners. Roxie says it is {name}.',
+  '{name} is the new name on Pell Avenue. Roxie said so on the corner of Fourth, and on the avenue her word settles it.'
+];
+
+/**
+ * Roxie gave her word (a choice set vice_open): the Vice racket opens, and it lands like a promotion. The result
+ * carries `unlock: 'vice'` (the dialogue shows the promotion card), the Log and The Wire hear about it.
+ */
+function openVice(s, now, ctx, result) {
+  result.effects.push('Vice racket open', 'Made The Wire');
+  result.unlock = 'vice';
+  addLog(s, 'rank', 'Roxie gave you her word. Pell Avenue says your name now, and the Vice racket is open.', now);
+  ctx.posts.push({ kind: 'vice', text: fill(pick(ctx.rng, VICE_OPEN_LINES), { name: s.name }) });
 }
 
 /** POST /api/ops/collect { runId } */
@@ -977,18 +1039,23 @@ export function tutorialDone(state, now, rng = cryptoRandom) {
 
 /** POST /api/events/choose { optionId } */
 export function chooseEvent(state, now, rng = cryptoRandom, { optionId } = {}) {
-  return mutate(state, now, rng, (s, ctx) => applyChoice(s, now, rng, optionId, {
-    gameError: (msg) => new GameError(msg),
-    spend: (amount) => spend(s, amount, 'that'),
-    addLog: (kind, text) => addLog(s, kind, text, now),
-    post: (kind, text) => ctx.posts.push({ kind, text }),
-    nextId: (prefix) => nextId(s, prefix),
-    removeMember: (id) => removeMember(s, id),
-    onRespectChange: (before, effects) => {
-      const up = checkRankUp(s, before, now, ctx);
-      if (up) effects.push(`Promoted to ${up.to.title}`);
-    }
-  }));
+  return mutate(state, now, rng, (s, ctx) => {
+    const wasOpen = viceOpen(s);
+    const result = applyChoice(s, now, rng, optionId, {
+      gameError: (msg) => new GameError(msg),
+      spend: (amount) => spend(s, amount, 'that'),
+      addLog: (kind, text) => addLog(s, kind, text, now),
+      post: (kind, text) => ctx.posts.push({ kind, text }),
+      nextId: (prefix) => nextId(s, prefix),
+      removeMember: (id) => removeMember(s, id),
+      onRespectChange: (before, effects) => {
+        const up = checkRankUp(s, before, now, ctx);
+        if (up) effects.push(`Promoted to ${up.to.title}`);
+      }
+    });
+    if (!wasOpen && viceOpen(s)) openVice(s, now, ctx, result);
+    return result;
+  });
 }
 
 // ───────────────────────────── dev tools (RL_DEV only) ─────────────────────────────
@@ -1010,6 +1077,7 @@ export function devFinish(state, now, rng = cryptoRandom) {
   return mutate(state, now, rng, (s) => {
     for (const r of s.active) r.endsAt = Math.min(r.endsAt, now);
     s.jail = null;
+    s.roxieAt = Math.min(s.roxieAt, now); // Roxie is back on the avenue
     return null;
   });
 }

@@ -81,6 +81,10 @@ export const RANKS = [
 ];
 export const LEGEND = { title: 'Legend', icon: 'crowned-skull', growth: 1.5 }; // each Legend tier needs 1.5× the previous
 
+// The Vice racket opens on Roxie's word (server/game/story.js roxie_offer): she only talks business with a boss who has
+// this much respect (250 = Hustler). Below it the racket stays locked and Pell Avenue shows the way there. Change it here.
+export const VICE_RESPECT = 250;
+
 // Operation categories, in menu order.
 export const CATEGORIES = [
   { id: 'street', name: 'Street', icon: 'street-light', desc: 'Small, fast, sloppy money. Everyone starts here.' },

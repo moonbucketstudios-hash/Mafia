@@ -2,7 +2,7 @@
 // No I/O, no randomness, no Date.now(): every function takes what it needs as arguments.
 // "state" is the persisted player state described in docs/CONTRACT.md §State.
 import {
-  GAME, RANKS, LEGEND, HEAT_LEVELS, ROLES, OPS, FRONTS, FRONT_SCALING, HIDEOUT, UPGRADES, PAYROLL, CATEGORIES
+  GAME, RANKS, LEGEND, HEAT_LEVELS, ROLES, OPS, FRONTS, FRONT_SCALING, HIDEOUT, UPGRADES, PAYROLL, CATEGORIES, VICE_RESPECT
 } from './data.js';
 
 export const OPS_BY_ID = Object.fromEntries(OPS.map((o) => [o.id, o]));
@@ -202,6 +202,22 @@ export function phoneAppRank(appId) {
   if (appId === 'contacts') return lowestRank(Object.values(PAYROLL));
   return 0;
 }
+// ───────────────────────────── Roxie's word (the Vice racket) ─────────────────────────────
+/** The story flag Roxie's offer sets when the boss takes it (server/game/story.js roxie_offer): the Vice racket is open. */
+export const VICE_FLAG = 'vice_open';
+/**
+ * True once Roxie has given her word and the Vice racket is open. The server reads its story flags; the browser's state
+ * (the view, which never carries story flags) has the answer as flags.viceOpen (server/game/view.js).
+ */
+export function viceOpen(state) {
+  if (Array.isArray(state?.storyFlags)) return state.storyFlags.includes(VICE_FLAG);
+  return state?.flags?.viceOpen === true;
+}
+/** Roxie will talk business: enough respect (VICE_RESPECT) and the racket not open yet. */
+export const roxieReady = (state) => !viceOpen(state) && (state?.respect || 0) >= VICE_RESPECT;
+/** Why a vice job is refused before Roxie's word (validateOp; the client shows the same lock). */
+export const VICE_LOCKED = `The Vice racket runs on Roxie's word. Find her on Pell Avenue once you have ${VICE_RESPECT.toLocaleString('en-US')} respect.`;
+
 /**
  * A boss who was already in business before the phone existed: any crew, a front, someone on the payroll, or rank 1+.
  * The server grandfathers them once (engine.normalizeState) so nobody who had the whole game is locked out of it.
@@ -421,6 +437,7 @@ export function validateOp(state, op, crewIds, now) {
   if (!op) return 'Unknown operation.';
   const rank = rankForRespect(state.respect || 0);
   if (rank.index < op.rank) return `Requires rank ${rankTitle(op.rank)}.`;
+  if (op.cat === 'vice' && !viceOpen(state)) return VICE_LOCKED;
   if (state.jail && state.jail.until > now) return 'You are in jail.';
   if (state.layLowUntil && state.layLowUntil > now) return 'You are laying low.';
   const slots = hideoutInfo(state.hideout || 1).opSlots;

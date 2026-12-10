@@ -256,7 +256,8 @@ describe('every shipped event can be spawned and every option chosen', () => {
     const heat = Math.min(w.heatMax ?? 100, Math.max(w.heatMin ?? 0, 40));
     const fronts = w.front ? { [w.front]: { level: 1, invested: 0 } } : {};
     const storyFlags = w.flag === undefined ? [] : [].concat(w.flag);
-    return newState({ respect: rankThreshold(def.minRank || 0), heat, stash: 1e12, clean: 0, crew, fronts, storyFlags, nextEventAt: 0 });
+    const respect = Math.max(rankThreshold(def.minRank || 0), w.respectMin ?? 0);
+    return newState({ respect, heat, stash: 1e12, clean: 0, crew, fronts, storyFlags, nextEventAt: 0 });
   }
 
   for (const def of CONTENT.EVENTS) {

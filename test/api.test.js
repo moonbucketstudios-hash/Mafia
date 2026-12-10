@@ -1,6 +1,6 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME } from '../shared/data.js';
+import { GAME, VICE_RESPECT } from '../shared/data.js';
 import { MIN, HOUR } from './helpers.js';
 import { boot, client } from './http-helpers.js';
 
@@ -363,5 +363,51 @@ describe('API: production mode', () => {
     assert.equal(r.status, 200);
     assert.match(r.headers.getSetCookie()[0], /; Secure/);
     assert.match(r.headers.get('strict-transport-security'), /max-age=/);
+  });
+});
+
+describe(`API: Roxie's word opens the Vice racket`, () => {
+  let ctx;
+  before(async () => { ctx = await boot(); });
+  after(() => ctx.close());
+
+  test('vice jobs and Find Roxie are refused below the threshold; her word opens the racket', async () => {
+    const c = client(ctx.base);
+    await c.post('/api/auth/register', { name: 'Avenue Hopeful', password: 'abcdef', avatar });
+    let r = await c.post('/api/dev/grant', { cash: 50_000, respect: VICE_RESPECT - 70 });
+    assert.equal(r.body.view.derived.rank.title, 'Runner');
+    assert.equal(r.body.view.state.flags.viceOpen, false);
+    assert.equal(r.body.view.state.storyFlags, undefined);
+    r = await c.post('/api/ops/start', { opId: 'avenue', crewIds: [] });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /Roxie's word/);
+    r = await c.post('/api/roxie/visit');
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'respect');
+    assert.match(r.body.error, /nobody/);
+
+    await c.post('/api/dev/grant', { respect: 70 });
+    r = await c.post('/api/roxie/visit');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.view.event.id, 'roxie_offer');
+    // her word is still needed while the offer waits
+    assert.match((await c.post('/api/ops/start', { opId: 'avenue', crewIds: [] })).body.error, /Roxie's word/);
+    r = await c.post('/api/events/choose', { optionId: 'take' });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.result.unlock, 'vice');
+    assert.ok(r.body.result.effects.includes('Vice racket open'));
+    assert.equal(r.body.view.state.flags.viceOpen, true);
+    const wire = await c.get('/api/wire?limit=5');
+    assert.ok(wire.body.items.some((it) => it.kind === 'vice' && it.text.includes('Avenue Hopeful')));
+    // past the gate: what stands in the way now is the crew the job needs
+    r = await c.post('/api/ops/start', { opId: 'avenue', crewIds: [] });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /Missing crew: 1 Lookout/);
+    // she is back on the avenue half an hour later, as the racket's contact
+    assert.match((await c.post('/api/roxie/visit')).body.error, /off the avenue/);
+    ctx.clock.now += 30 * MIN;
+    r = await c.post('/api/roxie/visit');
+    assert.equal(r.status, 200);
+    assert.match(r.body.view.event.id, /^roxie_(tip|fine|warning)$/);
   });
 });

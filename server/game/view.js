@@ -1,6 +1,6 @@
 // The view: what GET /api/state and every action return to the browser (docs/CONTRACT.md §4).
 import {
-  rankForRespect, heatLevel, empireModifiers, hideoutInfo, empireValue, bailCost, bribeCost, rerollCost
+  rankForRespect, heatLevel, empireModifiers, hideoutInfo, empireValue, bailCost, bribeCost, rerollCost, viceOpen
 } from '../../shared/formulas.js';
 import { eventView } from './events.js';
 
@@ -14,6 +14,8 @@ export function buildView(state, now, extras = {}) {
   // (story flags would reveal which dialogue branches are still to come).
   const { event, recentEvents, eventCooldowns, storyFlags, ...rest } = state;
   const publicState = structuredClone(rest);
+  // The one story flag the browser needs: Roxie's word opens the Vice racket (formulas.viceOpen reads it from here).
+  publicState.flags = { ...publicState.flags, viceOpen: viceOpen(state) };
   const rank = rankForRespect(state.respect || 0);
   const heat = state.heat || 0;
   return {

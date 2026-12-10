@@ -15,7 +15,7 @@ const MIN = 60_000;
 
 export const EVENT_TOKENS = ['player', 'crew', 'city', 'amount'];
 export const OUTCOME_TOKENS = ['op', 'payout', 'crew'];
-const WHEN_KEYS = ['heatMin', 'heatMax', 'role', 'minCrew', 'lowLoyalty', 'cashMin', 'front', 'flag', 'noFlag'];
+const WHEN_KEYS = ['heatMin', 'heatMax', 'respectMin', 'role', 'minCrew', 'lowLoyalty', 'cashMin', 'front', 'flag', 'noFlag'];
 const EFFECT_KEYS = ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew', 'jail', 'layLow', 'buff', 'news', 'flag', 'joinCrew'];
 const CREW_TARGET_EFFECTS = ['crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew'];
 const OPTION_KEYS = ['id', 'label', 'hint', 'cost', 'requires', 'outcomes', 'boost'];
@@ -28,7 +28,7 @@ const BUFF_KEYS = ['kind', 'value', 'cat', 'uses', 'label'];
 const TUTORIAL_FOCUS = ['hideout', 'operations', 'street', 'phone', 'crew', 'fronts', 'market', 'ledger', 'wire', 'status-heat', 'status-cash'];
 const TIP_WHEN = ['heat', 'jail', 'nocrew', 'nofront', 'richstash', 'nophone', 'any'];
 // Phone texts (shared/content.js PHONE_TEXTS): when a text arrives, and the app its button opens.
-const TEXT_WHEN = /^(boot|legacy|jail|legend|crew:\d+|heat:\d+|rank:\d+)$/;
+const TEXT_WHEN = /^(boot|legacy|jail|legend|roxie|crew:\d+|heat:\d+|rank:\d+)$/;
 // Where a text's button may lead: a page (ops, crew, fronts, market, ledger) or a phone app (recruits, msgs, wire,
 // contacts, settings); 'jobs' is the old name of 'ops'. `cat` (a racket) only goes with ops.
 const PHONE_APPS = ['ops', 'jobs', 'crew', 'recruits', 'market', 'msgs', 'fronts', 'contacts', 'ledger', 'wire', 'settings'];
@@ -149,6 +149,7 @@ export function listContentErrors(content = CONTENT) {
         const w = e.when;
         for (const k of ['heatMin', 'heatMax']) if (k in w && (!isNum(w[k]) || w[k] < 0 || w[k] > 100)) err(at, `when.${k} must be 0..100`);
         if ('heatMin' in w && 'heatMax' in w && w.heatMin > w.heatMax) err(at, 'when.heatMin > when.heatMax');
+        if ('respectMin' in w && (!isNum(w.respectMin) || w.respectMin < 0)) err(at, 'when.respectMin must be a number >= 0');
         if ('role' in w && !ROLES[w.role]) err(at, `unknown role "${w.role}" in when`);
         if ('minCrew' in w && (!Number.isInteger(w.minCrew) || w.minCrew < 0)) err(at, 'when.minCrew must be an integer >= 0');
         if ('lowLoyalty' in w && w.lowLoyalty !== true) err(at, 'when.lowLoyalty must be true');
@@ -358,15 +359,20 @@ export function hasFlag(state, name) {
   return Array.isArray(state.storyFlags) && state.storyFlags.includes(name);
 }
 
-export function isEligible(def, state, now) {
+/**
+ * Whether `def` can happen to this boss now. `cooldown: false` ignores the event's chance cooldown (a scene the player
+ * went looking for, like a visit to Roxie, is not a chance meeting).
+ */
+export function isEligible(def, state, now, { cooldown = true } = {}) {
   const rank = rankForRespect(state.respect || 0).index;
   if (rank < (def.minRank || 0)) return false;
-  if (def.cooldown && (state.eventCooldowns?.[def.id] || 0) > now) return false;
+  if (cooldown && def.cooldown && (state.eventCooldowns?.[def.id] || 0) > now) return false;
   const w = def.when || {};
   const heat = state.heat || 0;
   const crew = targetable(state, def);
   if (w.heatMin !== undefined && heat < w.heatMin) return false;
   if (w.heatMax !== undefined && heat > w.heatMax) return false;
+  if (w.respectMin !== undefined && (state.respect || 0) < w.respectMin) return false;
   if (w.role && !idleOfRole(state, w.role, now).length) return false;
   if (w.minCrew !== undefined && crew.length < w.minCrew) return false;
   if (w.lowLoyalty && !lowLoyaltyPool(state, now, def).length) return false;

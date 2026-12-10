@@ -4,8 +4,10 @@ import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 
-import { CATEGORIES, OPS, FRONTS, ROLES, RANKS, UPGRADES, PAYROLL, HIDEOUT, LEGEND } from '../shared/data.js';
-import { OPS_BY_ID, FRONTS_BY_ID, CATEGORIES_BY_ID, rankThreshold, validateOp } from '../shared/formulas.js';
+import { CATEGORIES, OPS, FRONTS, ROLES, RANKS, UPGRADES, PAYROLL, HIDEOUT, LEGEND, VICE_RESPECT } from '../shared/data.js';
+import {
+  OPS_BY_ID, FRONTS_BY_ID, CATEGORIES_BY_ID, rankThreshold, validateOp, viceOpen, roxieReady, VICE_FLAG, VICE_LOCKED
+} from '../shared/formulas.js';
 import { NPCS } from '../shared/content.js';
 import * as STORY from '../server/game/story.js';
 import * as SHARED_CONTENT from '../shared/content.js';
@@ -14,7 +16,7 @@ import * as E from '../server/game/engine.js';
 import { buildView } from '../server/game/view.js';
 import { seededRandom } from '../server/game/rng.js';
 import { formatMoney } from '../shared/format.js';
-import { scripted, newState, member, T0 } from './helpers.js';
+import { scripted, newState, member, T0, HOUR } from './helpers.js';
 
 const CONTENT = { ...SHARED_CONTENT, ...STORY };
 const VICE = OPS.filter((o) => o.cat === 'vice');
@@ -49,10 +51,13 @@ describe('the Vice racket', () => {
         assert.ok(!ROLES[role].onRetainer, `${op.id} needs a ${role}, who never works jobs`);
       }
       const crew = Object.entries(op.crew).flatMap(([r, n]) => Array.from({ length: n }, () => member(r)));
-      const at = newState({ respect: rankThreshold(op.rank), stash: op.cost, crew, hideout: 9 });
+      // Vice jobs also need Roxie's word (the story flag); without it they are refused at any rank.
+      const word = op.cat === 'vice' ? { storyFlags: [VICE_FLAG] } : {};
+      const at = newState({ respect: rankThreshold(op.rank), stash: op.cost, crew, hideout: 9, ...word });
       assert.equal(validateOp(at, op, crew.map((m) => m.id), T0), null, `${op.id} at ${RANKS[op.rank].title}`);
+      if (op.cat === 'vice') assert.equal(validateOp({ ...at, storyFlags: [] }, op, crew.map((m) => m.id), T0), VICE_LOCKED, op.id);
       if (op.rank > 0) {
-        const below = newState({ respect: rankThreshold(op.rank - 1), stash: op.cost, crew, hideout: 9 });
+        const below = newState({ respect: rankThreshold(op.rank - 1), stash: op.cost, crew, hideout: 9, ...word });
         assert.match(validateOp(below, op, crew.map((m) => m.id), T0), /Requires rank/);
       }
     }
@@ -145,7 +150,7 @@ describe('outcome lines and The Wire', () => {
   function runOnce(opId, rng, extra = {}) {
     const op = OPS_BY_ID[opId];
     const crew = Object.entries(op.crew).flatMap(([r, n]) => Array.from({ length: n }, () => member(r)));
-    const s = newState({ respect: rankThreshold(op.rank), stash: op.cost + 10, crew, hideout: 9, ...extra });
+    const s = newState({ respect: rankThreshold(op.rank), stash: op.cost + 10, crew, hideout: 9, ...(op.cat === 'vice' ? { storyFlags: [VICE_FLAG] } : {}), ...extra });
     const { state, result } = E.startOp(s, T0, seededRandom(1), { opId, crewIds: crew.map((m) => m.id) });
     return E.collectOp(state, result.run.endsAt, rng, { runId: result.run.runId });
   }
@@ -222,8 +227,9 @@ describe('outcome lines and The Wire', () => {
 
 describe(`Odette Marchand's arc (story flags)`, () => {
   const def = (id) => CONTENT.EVENTS.find((e) => e.id === id);
+  // A boss in the trade: Roxie has given her word (no madam partners with anyone else).
   const stage = (extra = {}) => newState({
-    respect: rankThreshold(7), heat: 30, stash: 1e12,
+    respect: rankThreshold(7), heat: 30, stash: 1e12, storyFlags: [VICE_FLAG],
     crew: [member('muscle'), member('muscle'), member('accountant'), member('triggerman'), member('driver'), member('lookout')],
     ...extra
   });
@@ -240,7 +246,7 @@ describe(`Odette Marchand's arc (story flags)`, () => {
     assert.equal(EV.isEligible(def('odettes_book'), s, T0), false, 'no follow-up before the deal');
     const offered = E.devEvent(s, T0, seededRandom(1), { eventId: 'lantern_house' }).state;
     const dealt = E.chooseEvent(offered, T0, seededRandom(1), { optionId: 'partner' }).state;
-    assert.deepEqual(dealt.storyFlags, ['madam_partner']);
+    assert.deepEqual(dealt.storyFlags, [VICE_FLAG, 'madam_partner']);
     assert.equal(EV.isEligible(def('lantern_house'), dealt, T0), false, 'she does not ask twice');
     assert.equal(EV.isEligible(def('odettes_book'), dealt, T0), true);
     assert.equal(EV.isEligible(def('lantern_fire'), dealt, T0), false);
@@ -262,10 +268,10 @@ describe(`Odette Marchand's arc (story flags)`, () => {
   test('pushing her too hard at the first meeting closes the arc', () => {
     const s = E.devEvent(stage(), T0, seededRandom(1), { eventId: 'lantern_house' }).state;
     const shown = E.chooseEvent(s, T0, scripted([0.99]), { optionId: 'squeeze' }).state;
-    assert.deepEqual(shown.storyFlags, ['madam_spurned']);
+    assert.deepEqual(shown.storyFlags, [VICE_FLAG, 'madam_spurned']);
     for (const id of ['lantern_house', 'odettes_book', 'lantern_fire']) assert.equal(EV.isEligible(def(id), shown, T0), false, id);
     const half = E.chooseEvent(s, T0, scripted([0]), { optionId: 'squeeze' }).state;
-    assert.deepEqual(half.storyFlags, ['madam_partner'], 'a lucky squeeze still makes her a partner');
+    assert.deepEqual(half.storyFlags, [VICE_FLAG, 'madam_partner'], 'a lucky squeeze still makes her a partner');
   });
 
   test('flags stay on the server: the view never shows them, and choosing one adds no visible effect', () => {
@@ -275,7 +281,28 @@ describe(`Odette Marchand's arc (story flags)`, () => {
     const dealt = E.chooseEvent(s, T0, seededRandom(1), { optionId: 'partner' });
     assert.equal(buildView(dealt.state, T0).state.storyFlags, undefined);
     assert.ok(!JSON.stringify(dealt.result).includes('madam_partner'));
-    assert.deepEqual(state.storyFlags, []);
+    assert.deepEqual(state.storyFlags, [VICE_FLAG]);
+  });
+
+  test(`her arc needs Roxie's word: no madam partners with a boss outside the trade`, () => {
+    const outside = stage({ storyFlags: [] });
+    assert.equal(EV.isEligible(def('lantern_house'), outside, T0), false, 'no offer before the Vice racket is open');
+    assert.equal(EV.isEligible(def('lantern_house'), stage(), T0), true);
+    // every later beat asks for it too (a partner from before the rule who never got Roxie's word waits for it)
+    assert.equal(EV.isEligible(def('odettes_book'), stage({ storyFlags: ['madam_partner'] }), T0), false);
+    assert.equal(EV.isEligible(def('odettes_book'), stage({ storyFlags: [VICE_FLAG, 'madam_partner'] }), T0), true);
+    assert.equal(EV.isEligible(def('lantern_fire'), stage({ storyFlags: ['madam_partner', 'odette_book'] }), T0), false);
+    assert.equal(EV.isEligible(def('lantern_fire'), stage({ storyFlags: [VICE_FLAG, 'madam_partner', 'odette_book'] }), T0), true);
+    // as do the scenes about the boss's own corners and house
+    for (const id of ['pell_avenue_turf', 'thursday_nights']) {
+      assert.equal(EV.isEligible(def(id), outside, T0), false, id);
+      assert.equal(EV.isEligible(def(id), stage(), T0), true, id);
+    }
+    // and by chance she never turns up for an outsider
+    for (let seed = 1; seed <= 60; seed++) {
+      const inst = EV.spawnEvent(stage({ storyFlags: [] }), T0, seededRandom(seed));
+      assert.ok(!inst || inst.npc !== 'madam', `seed ${seed}`);
+    }
   });
 
   test('front-bound events need the front', () => {
@@ -306,111 +333,282 @@ describe(`Odette Marchand's arc (story flags)`, () => {
   });
 });
 
-describe('Roxie on Pell Avenue', () => {
-  const def = () => CONTENT.EVENTS.find((e) => e.id === 'pell_avenue_flash');
-  const runner = (extra = {}) => newState({ respect: rankThreshold(1), stash: 5000, heat: 10, ...extra });
+describe(`Roxie: the way into the Vice racket`, () => {
+  const def = (id) => CONTENT.EVENTS.find((e) => e.id === id);
+  const VISITS = ['roxie_tip', 'roxie_fine', 'roxie_warning'];
+  const MIN = 60_000;
+  const refuses = (fn, re) => assert.throws(fn, (e) => e.name === 'GameError' && re.test(e.message));
+  const runner = (extra = {}) => newState({ respect: rankThreshold(1), stash: 50_000, heat: 10, ...extra });
+  const ready = (extra = {}) => newState({ respect: VICE_RESPECT, stash: 50_000, heat: 10, ...extra });
+  const open = (extra = {}) => ready({ storyFlags: [VICE_FLAG], ...extra });
+  const collectOnce = (s0, rng) => {
+    const { state, result } = E.startOp(s0, T0, seededRandom(3), { opId: 'pickpocket', crewIds: [] });
+    return E.collectOp(state, result.run.endsAt, rng, { runId: result.run.runId });
+  };
+  const noLuck = () => scripted(Array(16).fill(0.99));
 
-  test('a street character of her own, met from Runner on', () => {
-    assert.ok(NPCS.roxie.name && NPCS.roxie.title && NPCS.roxie.blurb);
-    const e = def();
-    assert.equal(e.npc, 'roxie');
-    assert.equal(e.minRank, 1);
-    assert.match(e.text, /Pell Avenue|this avenue/);
-    assert.match(e.text, /fifteen years/i);
-    assert.equal(EV.isEligible(e, newState({ respect: rankThreshold(1) - 1 }), T0), false, 'not for a Street Rat');
-    assert.equal(EV.isEligible(e, runner(), T0), true, 'a Runner with no crew');
-    assert.equal(EV.isEligible(e, newState({ respect: rankThreshold(9) }), T0), true, 'still around at the top');
-    assert.ok(!e.when, 'no story flags: never part of an arc');
+  test('the respect she wants is one named constant (Hustler today), and her events read it', () => {
+    assert.equal(VICE_RESPECT, 250);
+    assert.equal(VICE_RESPECT, RANKS[2].respect, 'Hustler');
+    assert.equal(def('roxie_offer').when.respectMin, VICE_RESPECT);
+    assert.equal(def('roxie_offer').when.noFlag, VICE_FLAG);
+    for (const id of VISITS) assert.equal(def(id).when.flag, VICE_FLAG, id);
+    assert.ok(NPCS.roxie.name && NPCS.roxie.title && /fifteen years/i.test(NPCS.roxie.blurb) && /docks/.test(NPCS.roxie.blurb));
+    assert.deepEqual(CONTENT.EVENTS.filter((e) => e.npc === 'roxie').map((e) => e.id).sort(), ['roxie_offer', ...VISITS].sort());
+    assert.equal(def('pell_avenue_flash'), undefined, 'the old encounter is gone');
   });
 
-  test('she introduces herself on the first collect at Runner, then only by chance', () => {
-    const collectOnce = (s0, at, rng) => {
-      const { state, result } = E.startOp(s0, at, seededRandom(3), { opId: 'pickpocket', crewIds: [] });
-      return E.collectOp(state, result.run.endsAt, rng, { runId: result.run.runId });
+  test('vice jobs are refused without her word, below and above the threshold, and open with it', () => {
+    const lookout = member('lookout');
+    for (const respect of [rankThreshold(1), VICE_RESPECT - 1, VICE_RESPECT, rankThreshold(9)]) {
+      const closed = newState({ respect, stash: 1e9, crew: [lookout], hideout: 9 });
+      assert.equal(validateOp(closed, OPS_BY_ID.avenue, [lookout.id], T0), VICE_LOCKED, `${respect} respect`);
+      refuses(() => E.startOp(closed, T0, seededRandom(1), { opId: 'avenue', crewIds: [lookout.id] }), /Roxie's word/);
+      // a job above the boss's rank still names the rank first
+      if (respect < rankThreshold(9)) assert.match(validateOp(closed, OPS_BY_ID.ivory_book, [], T0), /Requires rank/);
+    }
+    assert.match(VICE_LOCKED, /Roxie's word.*Pell Avenue.*250 respect/);
+    // every other racket is untouched
+    assert.equal(validateOp(runner(), OPS_BY_ID.pickpocket, [], T0), null);
+    const opened = open({ crew: [lookout] });
+    assert.equal(validateOp(opened, OPS_BY_ID.avenue, [lookout.id], T0), null);
+    const run = E.startOp(opened, T0, seededRandom(1), { opId: 'avenue', crewIds: [lookout.id] });
+    assert.equal(run.state.active.length, 1);
+    // the browser gets the answer as flags.viceOpen (story flags stay on the server) and reaches the same verdict
+    const closedView = buildView(ready({ crew: [lookout] }), T0).state;
+    const openView = buildView(opened, T0).state;
+    assert.equal(closedView.flags.viceOpen, false);
+    assert.equal(openView.flags.viceOpen, true);
+    assert.equal(openView.storyFlags, undefined);
+    assert.equal(viceOpen(closedView), false);
+    assert.equal(viceOpen(openView), true);
+    assert.equal(validateOp(closedView, OPS_BY_ID.avenue, [lookout.id], T0), VICE_LOCKED);
+    assert.equal(validateOp(openView, OPS_BY_ID.avenue, [lookout.id], T0), null);
+    assert.equal(roxieReady(closedView), true);
+    assert.equal(roxieReady(openView), false);
+  });
+
+  test('below the threshold she will not talk business: no offer on a collect, and Find Roxie is refused', () => {
+    // (20 short: the street job collected here pays a little respect, and the collect that crosses the line brings her)
+    const below = runner({ respect: VICE_RESPECT - 20, nextEventAt: 0 });
+    assert.equal(EV.isEligible(def('roxie_offer'), { ...below, respect: VICE_RESPECT - 1 }, T0), false);
+    assert.equal(roxieReady(below), false);
+    const after = collectOnce(below, noLuck());
+    assert.equal(after.state.event, null);
+    assert.equal(after.state.flags.metRoxie, undefined);
+    assert.throws(() => E.visitRoxie(below, T0, seededRandom(1)), (e) => e.name === 'GameError' && e.code === 'respect' && /with a nobody\. Come back with 250 respect\./.test(e.message));
+    // by chance she never turns up for a nobody either
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = runner({ respect: VICE_RESPECT - 1 });
+      const inst = EV.spawnEvent(s, T0, seededRandom(seed));
+      assert.ok(!inst || inst.npc !== 'roxie', `seed ${seed}: ${inst?.id}`);
+    }
+  });
+
+  test('at the threshold her introduction comes on the next collect, and Find Roxie brings it too', () => {
+    const first = collectOnce(ready({ nextEventAt: 0 }), noLuck());
+    assert.equal(first.state.event?.id, 'roxie_offer', 'guaranteed, even when the event roll says no');
+    assert.equal(first.state.flags.metRoxie, true);
+    assert.equal(first.state.roxieAt, first.state.lastTick + E.ROXIE_VISIT_MINUTES * MIN);
+    const v = buildView(first.state, first.state.lastTick).event;
+    assert.equal(v.npc, 'roxie');
+    assert.match(v.text, /Fifteen years on this avenue/);
+    assert.match(v.text, /The women pick who's next/);
+    assert.deepEqual(v.options.map((o) => [o.id, o.cost]), [['take', 0], ['no', 0]]);
+    assert.equal(v.options[0].hint, 'Opens the Vice racket');
+
+    const found = E.visitRoxie(ready(), T0, seededRandom(1));
+    assert.deepEqual(found.result, { visit: 'roxie' });
+    assert.equal(found.state.event.id, 'roxie_offer');
+    assert.equal(found.state.flags.metRoxie, true);
+    assert.equal(found.state.roxieAt, T0 + E.ROXIE_VISIT_MINUTES * MIN);
+    refuses(() => E.visitRoxie(found.state, T0 + MIN, seededRandom(1)), /Somebody is already waiting/);
+    refuses(() => E.visitRoxie(ready({ jail: { since: T0, until: T0 + MIN, bail: 100, reason: 'x' } }), T0, seededRandom(1)), /County/);
+  });
+
+  test('taking her word opens the racket: a flag, respect, the Wire and a promotion', () => {
+    const shown = E.visitRoxie(ready({ crew: [member('lookout')] }), T0, seededRandom(1)).state;
+    const before = shown.respect;
+    const { state, result, posts } = E.chooseEvent(shown, T0 + MIN, seededRandom(1), { optionId: 'take' });
+    assert.ok(state.storyFlags.includes(VICE_FLAG));
+    assert.equal(viceOpen(state), true);
+    assert.equal(state.respect - before, 30);
+    assert.equal(result.unlock, 'vice');
+    assert.deepEqual(result.effects, ['Respect +30', 'Vice racket open', 'Made The Wire']);
+    const wire = posts.filter((p) => p.kind === 'vice');
+    assert.equal(wire.length, 1);
+    assert.match(wire[0].text, /Test Boss/);
+    assert.match(wire[0].text, /Pell Avenue/);
+    assert.match(state.log[0].text, /Roxie gave you her word/);
+    assert.equal(state.log[0].kind, 'rank');
+    assert.equal(buildView(state, T0 + MIN).state.flags.viceOpen, true);
+    // the racket is open: a lookout can watch the avenue
+    const m = state.crew[0];
+    assert.equal(validateOp(state, OPS_BY_ID.avenue, [m.id], T0 + MIN), null);
+    // she does not ask twice, and the next collect is an ordinary one
+    assert.equal(EV.isEligible(def('roxie_offer'), state, T0 + 10 * 60 * MIN), false);
+    // her word is for good: a later choice cannot announce it again
+    const again = E.visitRoxie(state, T0 + 31 * MIN, seededRandom(1)).state;
+    const free = buildView(again, T0 + 31 * MIN).event.options.find((o) => o.cost === 0).id;
+    const later = E.chooseEvent(again, T0 + 31 * MIN, seededRandom(1), { optionId: free });
+    assert.equal(later.result.unlock, undefined);
+    assert.ok(!later.result.effects.includes('Vice racket open'));
+  });
+
+  test('saying no leaves the door open: she can be found again half an hour later', () => {
+    const shown = E.visitRoxie(ready({ nextEventAt: 0 }), T0, seededRandom(1)).state;
+    const { state, result, posts } = E.chooseEvent(shown, T0, seededRandom(1), { optionId: 'no' });
+    assert.deepEqual(result.effects, []);
+    assert.equal(result.unlock, undefined);
+    assert.deepEqual(posts, []);
+    assert.equal(viceOpen(state), false);
+    refuses(() => E.visitRoxie(state, T0 + 2 * MIN, seededRandom(1)), /off the avenue\. Back in/);
+    // not forced on every collect after that: she made her offer
+    assert.equal(collectOnce(state, noLuck()).state.event, null);
+    const back = E.visitRoxie(state, T0 + E.ROXIE_VISIT_MINUTES * MIN, seededRandom(1));
+    assert.equal(back.state.event.id, 'roxie_offer', 'the offer, again');
+    const took = E.chooseEvent(back.state, T0 + E.ROXIE_VISIT_MINUTES * MIN, seededRandom(1), { optionId: 'take' });
+    assert.equal(viceOpen(took.state), true);
+  });
+
+  test('after her word, Find Roxie is a light, repeatable visit every half hour', () => {
+    let s = open({ crew: [member('lookout'), member('muscle')], heat: 40 });
+    const seen = [];
+    let t = T0;
+    for (let i = 0; i < 12; i++) {
+      const v = E.visitRoxie(s, t, seededRandom(i + 1));
+      const id = v.state.event.id;
+      assert.ok(VISITS.includes(id), id);
+      if (seen.length) assert.notEqual(id, seen.at(-1), 'never the same visit twice running');
+      seen.push(id);
+      refuses(() => E.visitRoxie(v.state, t, seededRandom(1)), /Somebody is already waiting/);
+      const view = buildView(v.state, t).event;
+      const free = view.options.find((o) => o.cost === 0);
+      assert.ok(free, `${id} has a free way out`);
+      s = E.chooseEvent(v.state, t, seededRandom(i + 1), { optionId: free.id }).state;
+      refuses(() => E.visitRoxie(s, t + MIN, seededRandom(1)), /off the avenue/);
+      t += E.ROXIE_VISIT_MINUTES * MIN;
+    }
+    assert.deepEqual([...new Set(seen)].sort(), [...VISITS].sort(), 'all three come round');
+    // the dev tool brings her back at once
+    const finished = E.devFinish(E.visitRoxie(open(), T0, seededRandom(1)).state, T0 + MIN, seededRandom(1)).state;
+    assert.equal(finished.roxieAt, T0 + MIN);
+  });
+
+  test('her visits: a tip for the next vice job, a favor that buys respect and loyalty, a warning that cools heat', () => {
+    const choose = (id, optionId, extra = {}) => {
+      const s = E.devEvent(open({ crew: [member('lookout', { loyalty: 50 })], heat: 40, ...extra }), T0, seededRandom(1), { eventId: id }).state;
+      return { before: s, ...E.chooseEvent(s, T0, scripted([0]), { optionId }) };
     };
-    // A Street Rat never meets her, however lucky the roll.
-    const rat = collectOnce(newState({ stash: 500, nextEventAt: 0 }), T0, scripted(Array(16).fill(0.99)));
-    assert.notEqual(rat.state.event?.id, 'pell_avenue_flash');
-    assert.ok(!rat.state.flags.metRoxie);
-    // A Runner meets her on the first collect even when the event roll would have said no.
-    const first = collectOnce(runner({ nextEventAt: 0 }), T0, scripted(Array(16).fill(0.99)));
-    assert.equal(first.state.event?.id, 'pell_avenue_flash');
-    assert.equal(first.state.flags.metRoxie, true);
-    // Once met, a failed roll means no visit (she is back in the random pool with her long cooldown).
-    const met = runner({ nextEventAt: 0 });
-    met.flags = { ...met.flags, metRoxie: true };
-    const later = collectOnce(met, T0, scripted(Array(16).fill(0.99)));
-    assert.equal(later.state.event, null);
+    const tip = choose('roxie_tip', 'early');
+    assert.equal(tip.state.buffs.at(-1).cat, 'vice');
+    assert.equal(tip.state.buffs.at(-1).uses, 1);
+    assert.ok(tip.state.stash < tip.before.stash, 'putting people out early costs a little');
+    const fine = choose('roxie_fine', 'pay');
+    assert.ok(fine.state.stash < fine.before.stash);
+    assert.ok(fine.state.respect > fine.before.respect);
+    assert.ok(fine.state.crew[0].loyalty > fine.before.crew[0].loyalty);
+    const snub = choose('roxie_fine', 'no');
+    assert.ok(snub.state.respect < snub.before.respect);
+    const warned = choose('roxie_warning', 'dark');
+    assert.ok(warned.state.heat < warned.before.heat);
+    assert.equal(warned.state.stash, warned.before.stash, 'acting on it is free');
+    for (const id of VISITS) {
+      const e = def(id);
+      assert.ok(e.options.length >= 2 && e.options.length <= 3, `${id}: two or three options`);
+      assert.ok(e.cooldown >= 180, `${id}: rare by chance`);
+    }
   });
 
-  test('from Runner a boss can go and find her on Pell Avenue; she is back half an hour after each visit', () => {
-    const MIN = 60_000;
-    const refuses = (fn, re) => assert.throws(fn, (e) => e.name === 'GameError' && re.test(e.message));
-    refuses(() => E.visitRoxie(newState({ stash: 500 }), T0, seededRandom(1)), /Come back a Runner/);
-    refuses(() => E.visitRoxie(runner({ jail: { since: T0, until: T0 + MIN, bail: 100, reason: 'x' } }), T0, seededRandom(1)), /County/);
-    const first = E.visitRoxie(runner(), T0, seededRandom(1));
-    assert.deepEqual(first.result, { visit: 'roxie' });
-    assert.equal(first.state.event.id, 'pell_avenue_flash');
-    assert.equal(first.state.flags.metRoxie, true);
-    assert.equal(first.state.roxieAt, T0 + E.ROXIE_VISIT_MINUTES * MIN);
-    refuses(() => E.visitRoxie(first.state, T0 + MIN, seededRandom(1)), /Somebody is already waiting/);
-    const waved = E.chooseEvent(first.state, T0 + MIN, seededRandom(1), { optionId: 'wave' }).state;
-    refuses(() => E.visitRoxie(waved, T0 + 2 * MIN, seededRandom(1)), /off the avenue\. Back in/);
-    // Half an hour on she is back, even though her chance visits are still on their six-hour cooldown.
-    const again = E.visitRoxie(waved, T0 + E.ROXIE_VISIT_MINUTES * MIN, seededRandom(1));
-    assert.equal(again.state.event.id, 'pell_avenue_flash');
-    assert.ok(again.state.eventCooldowns.pell_avenue_flash > T0 + E.ROXIE_VISIT_MINUTES * MIN);
-    // The client gets the time she is back (the Street's countdown); the chance cooldowns stay server-side.
-    const view = buildView(again.state, T0 + E.ROXIE_VISIT_MINUTES * MIN);
-    assert.equal(view.state.roxieAt, again.state.roxieAt);
-    assert.equal(view.state.eventCooldowns, undefined);
+  test('her lines keep the agreed content rules: nothing sexual, no ownership, the player is never the pimp', () => {
+    const lines = [];
+    for (const e of CONTENT.EVENTS.filter((x) => x.npc === 'roxie')) {
+      lines.push(e.title, e.text);
+      for (const o of e.options) {
+        lines.push(o.label, o.hint || '');
+        for (const r of o.outcomes) lines.push(r.text, r.effects?.buff?.label || '');
+      }
+    }
+    const all = lines.join('\n');
+    assert.doesNotMatch(all, /\b(yours|belongs?|belonging|property|owns|owned|owner|pimp|look under|coat open|three seconds|undress|naked|topless)\b/i);
+    assert.match(all, /our rates/i, 'the women set the terms');
   });
 
-  test('a free, harmless street moment: no cost, no heat, nothing on screen but her line', () => {
-    const shown = E.devEvent(runner(), T0, seededRandom(1), { eventId: 'pell_avenue_flash' });
-    const view = buildView(shown.state, T0);
-    assert.deepEqual(view.event.options.map((o) => o.cost), view.event.options.map(() => 0));
-    const waved = E.chooseEvent(shown.state, T0, seededRandom(1), { optionId: 'wave' });
-    assert.deepEqual(waved.result.effects, []);
-    assert.deepEqual(Object.keys(waved.result).sort(), ['effects', 'text', 'title']);
-    assert.equal(waved.state.stash, shown.state.stash);
-    assert.equal(waved.state.heat, shown.state.heat);
+  test('existing bosses: grandfathered once if they had the respect and had met her or worked vice', () => {
+    const old = (extra = {}) => {
+      const s = newState({ respect: VICE_RESPECT + 100, stash: 1000, ...extra });
+      delete s.flags.viceChecked; // a save from before the rule
+      return s;
+    };
+    const tick = (s) => E.tick(s, T0 + 1000, seededRandom(1)).state;
+    // met Roxie (her old street encounter) with the respect: her word, silently
+    const met = tick(old({ flags: { tutorialDone: true, phoneChecked: true, metRoxie: true } }));
+    assert.equal(viceOpen(met), true);
+    assert.equal(met.flags.viceGrandfathered, true);
+    assert.equal(met.flags.viceChecked, true);
+    // worked vice: a job on the clock, one the police remember, or one in the Log
+    const lookout = member('lookout', { runId: 'r9' });
+    const running = old({ crew: [lookout], active: [{ runId: 'r9', opId: 'avenue', startedAt: T0 - MIN, endsAt: T0 + 60 * MIN, crew: [lookout.id], cost: 0, risk: 0.05, botch: 0.05, payMin: 500, payMax: 800, respect: 10, heat: 4, jailSeconds: 30, seizeFrac: 0.1, arrestChance: 0.2 }] });
+    assert.equal(viceOpen(tick(running)), true);
+    assert.equal(viceOpen(tick(old({ pattern: { cathouse: { n: 1, t: T0 } } }))), true);
+    assert.equal(viceOpen(tick(old({ log: [{ t: T0 - HOUR, kind: 'op', text: 'Watch Pell Avenue: clean job. +$700, respect +10.' }] }))), true);
+    assert.equal(viceOpen(tick(old({ log: [{ t: T0 - HOUR, kind: 'bust', text: 'Busted on Run a Cathouse Night. $0 seized, 1m in County.' }] }))), true);
+    // the respect without any sign of the trade: through Roxie
+    const stranger = tick(old());
+    assert.equal(viceOpen(stranger), false);
+    assert.equal(stranger.flags.viceGrandfathered, undefined);
+    assert.equal(collectOnce({ ...stranger, nextEventAt: 0 }, noLuck()).state.event?.id, 'roxie_offer');
+    // met her, but below the threshold: through Roxie, and her offer still comes when they are ready
+    const small = tick(old({ respect: VICE_RESPECT - 10, flags: { tutorialDone: true, phoneChecked: true, metRoxie: true } }));
+    assert.equal(viceOpen(small), false);
+    assert.equal(small.flags.metRoxie, false);
+    const grown = E.devGrant(small, T0 + 2000, seededRandom(1), { respect: 20 }).state;
+    assert.equal(collectOnce({ ...grown, nextEventAt: 0 }, noLuck()).state.event?.id, 'roxie_offer');
+    // a vice job already running below the threshold still finishes and pays
+    const smallRun = tick(old({ respect: VICE_RESPECT - 10, crew: [member('lookout', { runId: 'r9' })], active: [{ ...running.active[0], crew: [] }] }));
+    assert.equal(viceOpen(smallRun), false);
+    const paid = E.collectOp(smallRun, T0 + 61 * MIN, scripted([0.99, 0.99]), { runId: 'r9' });
+    assert.equal(paid.result.outcome.type, 'success');
+    assert.ok(paid.result.outcome.payout > 0);
+    // looked at once: a boss checked below the line is not grandfathered later, and a new boss never is
+    const later = E.devGrant(stranger, T0 + 2000, seededRandom(1), { respect: 1000 }).state;
+    assert.equal(viceOpen(tick({ ...later, flags: { ...later.flags, metRoxie: true } })), false);
+    const fresh = newState({ respect: VICE_RESPECT, pattern: { avenue: { n: 1, t: T0 } } });
+    assert.equal(fresh.flags.viceChecked, true);
+    assert.equal(viceOpen(tick(fresh)), false);
   });
 
-  test('repeatable, with a long cooldown that stays on the server', () => {
-    const e = def();
-    assert.ok(e.cooldown >= 180, `cooldown ${e.cooldown} min`);
+  test('a chance meeting with her is rare: a long cooldown that stays on the server', () => {
+    const e = def('roxie_tip');
     EV.useEvents([e]);
     try {
-      const s = runner();
+      const s = open();
       assert.ok(EV.spawnEvent(s, T0, seededRandom(1)));
-      assert.equal(s.eventCooldowns.pell_avenue_flash, T0 + e.cooldown * 60_000);
+      assert.equal(s.eventCooldowns.roxie_tip, T0 + e.cooldown * 60_000);
       s.event = null;
       assert.equal(EV.spawnEvent(s, T0 + 60_000, seededRandom(1)), null, 'not again a minute later');
       assert.equal(EV.isEligible(e, s, T0 + e.cooldown * 60_000 - 1), false);
+      assert.equal(EV.isEligible(e, s, T0 + e.cooldown * 60_000 - 1, { cooldown: false }), true, 'unless the boss goes looking');
       assert.equal(EV.isEligible(e, s, T0 + e.cooldown * 60_000), true, 'back once the cooldown has passed');
       assert.equal(buildView(s, T0).state.eventCooldowns, undefined, 'the view never shows cooldowns');
-      // the dev endpoint can always call her (handy for testing)
-      const again = E.devEvent(s, T0 + 60_000, seededRandom(1), { eventId: 'pell_avenue_flash' });
-      assert.equal(again.state.event.id, 'pell_avenue_flash');
-      // expired cooldowns are dropped; old saves without the field load cleanly
       const later = E.tick(s, T0 + e.cooldown * 60_000 + 1000, seededRandom(1)).state;
       assert.deepEqual(later.eventCooldowns, {});
-      const old = runner();
-      delete old.eventCooldowns;
-      assert.deepEqual(E.tick(old, T0 + 1000, seededRandom(1)).state.eventCooldowns, {});
+      const oldSave = open();
+      delete oldSave.eventCooldowns;
+      assert.deepEqual(E.tick(oldSave, T0 + 1000, seededRandom(1)).state.eventCooldowns, {});
     } finally {
       EV.useEvents();
     }
   });
 
-  test('the validator knows cooldowns, and an option can no longer carry a scene', () => {
+  test('the validator knows cooldowns and respectMin, and an option can no longer carry a scene', () => {
     const bad = [{
-      id: 'x', npc: 'roxie', weight: 1, minRank: 0, cooldown: -5, title: 't', text: 't',
+      id: 'x', npc: 'roxie', weight: 1, minRank: 0, cooldown: -5, when: { respectMin: -1 }, title: 't', text: 't',
       options: [{ id: 'a', label: 'a', scene: 'flash', outcomes: [{ chance: 1, text: 'z' }] }]
     }];
     const joined = EV.listContentErrors({ ...CONTENT, EVENTS: bad }).join('\n');
     assert.match(joined, /cooldown must be a positive number/);
+    assert.match(joined, /when.respectMin must be a number >= 0/);
     assert.match(joined, /unknown key "scene"/);
     assert.equal(EV.SCENES, undefined);
   });

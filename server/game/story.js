@@ -3,6 +3,7 @@
 // (labels, hints, costs) and the outcome line the server picked. Characters, tutorial, tips and title quotes
 // stay in shared/content.js. All event amounts are BASE amounts: cash and costs × rankScale(rankIndex),
 // respect × eventRespectScale(rankIndex) (shared/formulas.js).
+import { VICE_RESPECT } from '../../shared/data.js';
 
 /*
 Event definition schema (interpreted by server/game/events.js):
@@ -10,7 +11,8 @@ Event definition schema (interpreted by server/game/events.js):
   id: string, npc: NPCS key | 'crew'   ('crew' = a random eligible crew member speaks; available as {crew} in text)
   weight: number (relative pick chance), minRank: number (rank index),
   cooldown?: minutes (a repeatable event cannot come back by chance until this long after it last appeared),
-  when?: { heatMin?, heatMax?, role?: roleId (player must own an idle member of this role), minCrew?,
+  when?: { heatMin?, heatMax?, respectMin?: respect points (e.g. VICE_RESPECT; ranks are minRank),
+           role?: roleId (player must own an idle member of this role), minCrew?,
            lowLoyalty?: true (some member has loyalty < 30; that member becomes the {crew} target),
            cashMin?: base amount (× rankScale), front?: frontId (player owns that front),
            flag?: name | [names] (all of these story flags are set), noFlag?: name | [names] (none of them is set) }
@@ -62,8 +64,10 @@ Content rating: RED LEDGER is an adults-only (18+) game. Agreed lines for every 
 - IN: blood and violence told noir-style, vividly and briefly (beatings, knee-cappings, hits, bodies in the harbor,
   a chalk outline); prostitution as one of the city's vice rackets (the Avenue, a cathouse, an escort ring, a madam,
   blackmail photographs of a judge or a councilman); burlesque; drugs and guns; adult language, with restraint.
-- A woman in the trade who works with the player (Delia) chose the work and sets its terms: the player sells
-  protection, never her. No ownership words (yours, belongs, property, keep her), no "escape": she quits and leaves.
+- A woman in the trade who works with the player (Delia, Roxie, the women of Pell Avenue) chose the work and sets its
+  terms: the player sells protection, rooms and connections, never her. No ownership words (yours, belongs, property,
+  keep her), no "escape": she quits and leaves. The player is never called a pimp: on Pell Avenue they are the new name,
+  the one the women picked (Roxie's word). The villains who do own and beat women (Sonny Galvan) can be pimps.
 - OUT: sex acts on screen; nudity of any kind; sexual violence of any kind; anything involving minors (every worker and every
   character is an adult; nobody is ever described as young or girlish in a sexual way); trafficking or forced
   prostitution as something the player does (villains do it; the player can fight it, expose it, or blackmail the
@@ -200,15 +204,58 @@ export const EVENTS = [
     ]
   },
 
-  // Roxie: a light, repeatable street encounter (not part of any arc). She introduces herself on the first collect
-  // once a boss reaches Runner (engine.js firstMeeting); after that the long cooldown keeps her a rare face.
+  // Roxie (Pell Avenue) is the way into the Vice racket. She only talks business with a boss who has VICE_RESPECT
+  // (shared/data.js): her offer comes on the next collect once they do (engine.js firstMeeting), and whenever they go and
+  // find her (engine.js visitRoxie) until they take it; by chance too, on a long cooldown. Taking it sets vice_open: the
+  // engine opens the racket, puts the new name on The Wire and makes it a promotion (engine.js openVice). Saying no
+  // leaves the door open. Once the avenue is open her visits (a tip, a favor, a warning) keep her the racket's contact.
   {
-    id: 'pell_avenue_flash', npc: 'roxie', weight: 6, minRank: 1, cooldown: 360,
-    title: 'A Face on Pell Avenue',
-    text: `A woman in a belted trench coat falls into step beside you under the Hotel Marlowe sign. "Roxie. Fifteen years on this avenue, sugar, and I know every face on it. Yours is new. Try not to get it broken."`,
+    id: 'roxie_offer', npc: 'roxie', weight: 4, minRank: 0, cooldown: 360, when: { respectMin: VICE_RESPECT, noFlag: 'vice_open' },
+    title: 'Roxie Has a Word',
+    text: `Roxie falls into step beside you under the Hotel Marlowe sign. "Fifteen years on this avenue, {player}. Old Sal kept the creeps off our corners till his heart quit. The women pick who's next, and we talked. Might be you."`,
     options: [
-      { id: 'wave', label: 'Tip your hat and walk on', hint: 'No harm done',
-        outcomes: [{ chance: 1, text: `Roxie laughs, the one they hear down at the docks, and strolls back up the avenue. The cabbies on the corner honk for her like it is a parade.` }] }
+      { id: 'take', label: 'Shake on it', hint: 'Opens the Vice racket',
+        outcomes: [{ chance: 1, text: `Roxie spits in her palm and shakes. "Our corners, our rates, your name. A cut, not a cent more." By midnight the whole avenue knows who to call.`, effects: { flag: 'vice_open', respect: 30 } }] },
+      { id: 'no', label: 'Not my line of work', hint: 'She will be around',
+        outcomes: [{ chance: 1, text: `Roxie laughs, the one they hear down at the docks. "Suit yourself, sugar. The avenue's open all night, and so's the offer. For a while."` }] }
+    ]
+  },
+  {
+    id: 'roxie_tip', npc: 'roxie', weight: 2, minRank: 0, cooldown: 360, when: { flag: 'vice_open' },
+    title: 'A Tip from Roxie',
+    text: `Roxie lights two cigarettes and hands you one. "The cannery paid its bonus tonight, {player}, and half the night shift is coming up the avenue with it. Put your people out early. It'll be a long, good night."`,
+    options: [
+      { id: 'early', label: 'Put your people out early', hint: 'Next vice job pays more', cost: 50,
+        outcomes: [{ chance: 1, text: 'By ten the avenue is wall-to-wall payday. The women name their rates, your people keep the peace, and tonight the peace pays.', effects: { buff: { kind: 'payout', value: 0.5, cat: 'vice', uses: 1, label: `Roxie's tip` } } }] },
+      { id: 'pass', label: 'Not tonight, Roxie',
+        outcomes: [{ chance: 1, text: `"Your loss, sugar." She blows smoke at the Marlowe sign and laughs at something only she heard.` }] }
+    ]
+  },
+  {
+    id: 'roxie_fine', npc: 'roxie', weight: 2, minRank: 0, cooldown: 360, when: { flag: 'vice_open' },
+    title: 'Night Court',
+    text: `Roxie is on the night court steps with her shoes in her hand. "They fined Dot again, {player}. Loitering, on her own corner. {amount} or thirty days, and thirty days loses her the room. I'm asking a favor."`,
+    options: [
+      { id: 'pay', label: `Pay Dot's fine`, hint: 'The avenue remembers', cost: 150,
+        outcomes: [{ chance: 1, text: 'You count it out to the clerk in small bills. Dot is out by midnight, and by one the whole avenue knows who paid. So does your crew.', effects: { respect: 8, loyalty: 3 } }] },
+      { id: 'no', label: 'Dot knew the risks',
+        outcomes: [{ chance: 1, text: `Roxie puts her shoes back on, one at a time. "Sure, sugar." She does not laugh, and the avenue hears about that too.`, effects: { respect: -3 } }] }
+    ]
+  },
+  {
+    id: 'roxie_warning', npc: 'roxie', weight: 2, minRank: 0, cooldown: 360, when: { flag: 'vice_open' },
+    title: 'Vice Is Out Tonight',
+    text: `Roxie catches your sleeve outside the Marlowe. "Sergeant Brandt's vice squad has two unmarked Fords on Fourth Street, {player}, writing down plates. Keep your people off the avenue till the bars close."`,
+    options: [
+      { id: 'dark', label: 'Keep everyone off the avenue', hint: 'Heat cools',
+        outcomes: [{ chance: 1, text: 'The Fords sit on Fourth Street till two and write down nothing but milk trucks. Brandt goes home with an empty notebook.', effects: { heat: -10 } }] },
+      { id: 'cover', label: 'Pay the women for the lost night', hint: 'Heat cools, respect', cost: 100,
+        outcomes: [{ chance: 1, text: 'You pay the avenue to stay home. The Fords leave empty-handed, and the women talk about the boss who paid them for a night off.', effects: { heat: -12, respect: 6 } }] },
+      { id: 'ignore', label: 'Business as usual', hint: 'Risky',
+        outcomes: [
+          { chance: 0.5, text: `Brandt's boys spend the night photographing a laundry van. Roxie shakes her head at you from across the street.` },
+          { chance: 0.5, text: `Brandt writes down six plates, two of them your crew's. By morning your name is in a vice report.`, effects: { heat: 10 } }
+        ] }
     ]
   },
 
@@ -604,7 +651,8 @@ export const EVENTS = [
   },
   // ───────────── Vice & blood (adults only; see "Content rating" above) ─────────────
   // Odette Marchand's arc: lantern_house (offer) → odettes_book (her client book) → lantern_fire (the Vescaris strike).
-  // Selling her out, or pushing her too hard at the first meeting, closes the arc.
+  // Selling her out, or pushing her too hard at the first meeting, closes the arc. No madam partners with a boss who is
+  // not in the trade: every beat needs Roxie's word (vice_open), as do the scenes about the player's own corners and house.
   {
     id: 'june_wants_out', npc: 'bartender', weight: 7, minRank: 2,
     title: 'The Woman in Booth Four',
@@ -625,7 +673,7 @@ export const EVENTS = [
     ]
   },
   {
-    id: 'lantern_house', npc: 'madam', weight: 8, minRank: 3, when: { noFlag: ['madam_partner', 'madam_betrayed', 'madam_spurned'] },
+    id: 'lantern_house', npc: 'madam', weight: 8, minRank: 3, when: { flag: 'vice_open', noFlag: ['madam_partner', 'madam_betrayed', 'madam_spurned'] },
     title: 'The Lantern House',
     text: `Odette Marchand receives you in a Saltmarket Street parlor that smells of lilies and money. "The women here out-earn the cannery, {player}, and no man raises a hand in my house twice. The Vescaris want a cut of my door. I would rather pay you."`,
     options: [
@@ -672,7 +720,7 @@ export const EVENTS = [
     ]
   },
   {
-    id: 'pell_avenue_turf', npc: 'crew', weight: 8, minRank: 4, when: { role: 'muscle' },
+    id: 'pell_avenue_turf', npc: 'crew', weight: 8, minRank: 4, when: { role: 'muscle', flag: 'vice_open' },
     title: 'Turf on Pell Avenue',
     text: `{crew} comes back from Pell Avenue with split knuckles. "Sonny Galvan's boys moved onto our corners last night. Two of the women have black eyes and Galvan has their money. They want to know if we're coming, boss. So do I."`,
     options: [
@@ -692,7 +740,7 @@ export const EVENTS = [
     ]
   },
   {
-    id: 'thursday_nights', npc: 'captain', weight: 7, minRank: 4,
+    id: 'thursday_nights', npc: 'captain', weight: 7, minRank: 4, when: { flag: 'vice_open' },
     title: 'Thursday Nights',
     text: `Captain Dolan does not sit down. "Vice wants to raid your house on Saltmarket Street, and I could lose the paperwork. Thursdays on the house for me and three lieutenants: the bar, the back rooms, all of it." He has never paid for anything.`,
     options: [
@@ -728,7 +776,7 @@ export const EVENTS = [
     ]
   },
   {
-    id: 'odettes_book', npc: 'madam', weight: 10, minRank: 5, when: { flag: 'madam_partner', noFlag: 'odette_book' },
+    id: 'odettes_book', npc: 'madam', weight: 10, minRank: 5, when: { flag: ['vice_open', 'madam_partner'], noFlag: 'odette_book' },
     title: `Odette's Little Book`,
     text: `Odette sets a red leather book between two glasses of cognac. "Twenty years of clients, {player}: two judges, a deputy commissioner, half the harbor board. A Vescari burglar came for it last night. He left without it, and without two fingers."`,
     options: [
@@ -869,7 +917,7 @@ export const EVENTS = [
     ]
   },
   {
-    id: 'lantern_fire', npc: 'madam', weight: 12, minRank: 7, when: { flag: ['madam_partner', 'odette_book'], noFlag: ['madam_betrayed', 'lantern_fire'] },
+    id: 'lantern_fire', npc: 'madam', weight: 12, minRank: 7, when: { flag: ['vice_open', 'madam_partner', 'odette_book'], noFlag: ['madam_betrayed', 'lantern_fire'] },
     title: 'The Lantern House Burns',
     text: `The Lantern House burned last night. Everyone got out. Odette stands on the sidewalk in black silk, with blood on her cuff that is not hers. "One of the Vescari torches was slow. He told me who sent him before he stopped talking. I want the rest."`,
     options: [
