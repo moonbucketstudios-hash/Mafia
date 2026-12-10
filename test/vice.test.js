@@ -186,6 +186,16 @@ describe('outcome lines and The Wire', () => {
     assert.deepEqual(posted('kneecap'), []);
   });
 
+  test('violent jobs are flagged for the blood on the report, and every job that posts blood is one', () => {
+    assert.deepEqual(OPS.filter((o) => o.violent).map((o) => o.id).sort(), ['cement_shoes', 'contract_hit', 'corner_war', 'kneecap', 'pimp_war']);
+    for (const o of OPS) assert.ok(o.violent === undefined || o.violent === true, `${o.id}: violent is a flag`);
+    for (const id of BLOODY) assert.ok(OPS_BY_ID[id].violent, `${id} draws blood`);
+    for (const o of OPS) {
+      const posts = runOnce(o.id, scripted([0.99, 0.99])).posts;
+      if (posts.some((p) => p.kind === 'blood')) assert.ok(o.violent, `${o.id} posts blood on the Wire but is not violent`);
+    }
+  });
+
   test('The Wire has a label and an icon for vice and blood posts', () => {
     const src = readFileSync(new URL('../public/js/views/common.js', import.meta.url), 'utf8');
     const sprite = new Set(JSON.parse(readFileSync(new URL('../public/assets/icons.json', import.meta.url), 'utf8')));

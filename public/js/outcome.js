@@ -1,8 +1,9 @@
 // Operation report: the outcome modal with a rubber-stamp landing (CLEAN JOB / SIDEWAYS / BUSTED / RAIDED).
 import { OPS_BY_ID, CATEGORIES_BY_ID, bailCost } from '/shared/formulas.js';
 import { formatMoney, formatDuration, formatNumber } from '/shared/format.js';
-import { esc, cls, prefersReducedMotion } from './util.js';
+import { esc, cls, prefersReducedMotion, hashStr } from './util.js';
 import { icon, medal, openModal } from './ui.js';
+import { bloodSVG } from './blood.js';
 import { store, serverNow, economyAt } from './store.js';
 import { act } from './actions.js';
 
@@ -30,6 +31,8 @@ export function showOutcome(o, { index = 0, total = 1 } = {}) {
   const cat = CATEGORIES_BY_ID[op.cat];
   const type = o.type || 'success';
   const bad = type === 'busted' || type === 'raid';
+  // A clean violent job leaves blood on the paperwork (stylised spatter over the stamp's corner).
+  const bloody = type === 'success' && !!op.violent;
   const rows = [];
   if (type === 'success' || type === 'botched') rows.push(`<div class="ostat ostat--pay"><span>Take</span><b data-count="${o.payout}">${esc(formatMoney(o.payout, { sign: true }))}</b></div>`);
   // A raid also freezes part of the clean money in your accounts (engine: GAME.raidCleanSeize); seized covers both.
@@ -68,8 +71,9 @@ export function showOutcome(o, { index = 0, total = 1 } = {}) {
             <h2>${esc(op.name)}</h2>
           </div>
         </header>
-        <div class="stamp-wrap" aria-hidden="true">
+        <div class="${cls('stamp-wrap', bloody && 'stamp-wrap--blood')}" aria-hidden="true">
           <div class="${cls('stamp', `stamp--${type}`)}">${icon(STAMP_ICON[type] || 'wax-seal')}<span>${esc(o.title)}</span></div>
+          ${bloody ? `<span class="blood">${bloodSVG(hashStr(String(o.runId || o.opId)))}</span>` : ''}
         </div>
         <p class="sr-only">${esc(o.title)}</p>
         ${o.line ? `<p class="outcome__line">${esc(o.line)}</p>` : ''}
