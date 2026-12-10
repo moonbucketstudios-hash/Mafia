@@ -418,8 +418,11 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     if (FLASH.video) assert.match(FLASH.video, /^\/assets\/art\/[\w-]+\.(mp4|webm)$/);
     const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
     assert.match(art, /export async function playFlash/);
-    assert.match(art, /src \? playVideo\(src\) : playDrawn\(opts\)/, 'no video file → the drawn scene');
-    assert.match(art, /addEventListener\('error', end\)/, 'a broken file closes instead of trapping the player');
+    assert.match(art, /if \(src\) \{\s*const \{ v, failed \} = await playVideo\(src\);\s*if \(!failed\) return v;\s*\}\s*return playDrawn\(opts\);/,
+      'no video file, or one that fails before it starts → the drawn scene');
+    assert.match(art, /addEventListener\('error', fail\)/, 'a broken file closes instead of trapping the player');
+    assert.match(art, /const fail = \(\) => \{ if \(!started\) failed = true; end\(\); \}/, 'a failure before the first frame hands over to the drawing');
+    assert.match(art, /setTimeout\(\(\) => \{ if \(video\.paused \|\| video\.readyState < 2\) fail\(\); \}, 8000\)/, 'a video that never starts does too');
     assert.match(art, /video\.muted = !prefs\.on/, 'sound only when the music is on');
   });
 

@@ -443,8 +443,10 @@ export function findFlashVideo() {
 
 /**
  * Plays the owner's video full-screen, start to finish, then closes. Its sound follows the game's music switch (on:
- * at the music volume; off, or a browser that refuses sound: muted). A tap, a key or Escape ends it early; a file
- * that fails or never starts closes the scene instead of trapping the player.
+ * at the music volume; off, or a browser that refuses sound: muted). A tap, a key or Escape ends it early. A file
+ * that fails before it starts (broken, a format the browser cannot play, or still not playing after 8 s) closes the
+ * video instead of trapping the player, and resolves with `failed` so the drawn scene plays in its place.
+ * @returns {Promise<{ v: unknown, failed: boolean }>}
  */
 function playVideo(src) {
   const wide = src === FLASH.videoWide;
@@ -461,6 +463,9 @@ function playVideo(src) {
   const scene = m.panel.querySelector('.flash');
   const video = scene.querySelector('video');
   const end = () => { if (m.open) m.close('done'); };
+  let started = false;
+  let failed = false;
+  const fail = () => { if (!started) failed = true; end(); };
   const prefs = musicPrefs();
   video.muted = !prefs.on;
   if (prefs.on) video.volume = Math.min(1, Math.max(0, Number(prefs.vol) || 0.6));
@@ -468,17 +473,17 @@ function playVideo(src) {
     if (Number.isFinite(video.duration)) scene.style.setProperty('--hold', `${Math.round(video.duration * 1000)}ms`);
     if (video.videoWidth && video.videoHeight) video.style.setProperty('--video-ar', `${video.videoWidth} / ${video.videoHeight}`);
   }, { once: true });
-  video.addEventListener('playing', () => scene.classList.add('is-held'), { once: true });
+  video.addEventListener('playing', () => { started = true; scene.classList.add('is-held'); }, { once: true });
   video.addEventListener('ended', end);
-  video.addEventListener('error', end);
+  video.addEventListener('error', fail);
   video.play()
     .catch(() => {
       if (video.muted) throw new Error('blocked');
       video.muted = true; // sound refused (autoplay rules): play it silently
       return video.play();
     })
-    .catch(end);
-  const watchdog = setTimeout(() => { if (video.paused || video.readyState < 2) end(); }, 8000);
+    .catch(fail);
+  const watchdog = setTimeout(() => { if (video.paused || video.readyState < 2) fail(); }, 8000);
   const onKey = (e) => {
     if (!m.open || ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(e.key)) return; // Escape: ui.js closes it
     e.preventDefault();
@@ -488,24 +493,30 @@ function playVideo(src) {
   document.addEventListener('keydown', onKey, true);
   m.panel.addEventListener('click', end);
   return m.closed.then((v) => {
+    const result = { v, failed };
     clearTimeout(watchdog);
     document.removeEventListener('keydown', onKey, true);
+    video.removeEventListener('error', fail);
     video.pause();
     video.removeAttribute('src');
     video.load(); // let the browser drop the decoder and the buffered file
-    return v;
+    return result;
   });
 }
 
 // ───────────────────────────── playing it ─────────────────────────────
 /**
- * Plays the flash: the owner's video when there is one (opts.video = false skips it), otherwise the drawn scene.
- * Resolves when it has closed.
+ * Plays the flash: the owner's video when there is one (opts.video = false skips it), otherwise the drawn scene. The
+ * drawn scene also plays when the video fails before it starts. Resolves when it has closed.
  * @param {{ censor?: boolean, revealImage?: string, hold?: number, video?: boolean }} [opts]
  */
 export async function playFlash({ video = true, ...opts } = {}) {
   const src = video ? await findFlashVideo() : null;
-  return src ? playVideo(src) : playDrawn(opts);
+  if (src) {
+    const { v, failed } = await playVideo(src);
+    if (!failed) return v;
+  }
+  return playDrawn(opts);
 }
 
 /**
