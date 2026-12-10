@@ -210,9 +210,15 @@ async function enterGame(me) {
   startDirector();
 }
 
+/** The page on screen is going away (sign-out, lost session, no line to the server): let it clean up. */
+function dropActive() {
+  try { active?.view.leave?.(); } catch (e) { console.warn('[view] leave failed', e); }
+  active = null;
+}
+
 function showTitle(tab) {
   inGame = false;
-  active = null;
+  dropActive();
   clearTimeout(retryTimer);
   clearTimeout(refreshTimer);
   offline = false;
@@ -322,7 +328,7 @@ onExpire('refresh', () => refreshSoon());
  */
 function showUnreachable(retry) {
   inGame = false;
-  active = null;
+  dropActive();
   stopPolling();
   stopDirector();
   closeAllModals();

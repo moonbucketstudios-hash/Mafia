@@ -362,6 +362,12 @@ function finishBoot(force = false) {
   rerender();
 }
 
+function clearBanner() {
+  for (const id of bannerTimers) clearTimeout(id);
+  bannerTimers = [];
+  banner = null;
+}
+
 function showBanner(t) {
   for (const id of bannerTimers) clearTimeout(id);
   banner = { t, leaving: false };
@@ -432,17 +438,22 @@ export default {
       focusIcon = !app && here.app ? here.app : '';
       scrollBottom = app === 'msgs' && !!sub[0];
     }
-    if (banner && app === 'msgs') { banner = null; for (const id of bannerTimers) clearTimeout(id); }
+    if (banner && app === 'msgs') clearBanner();
     here = { app, sub };
     if (!app) fetchRemote('wire');
     const b = app ? bodyFor(app, sub) : null;
     b?.view.enter?.(b.params);
   },
+  /** Leaving the phone (another tab, or the whole game: sign-out, a lost session). */
   leave() {
     onPhoneRoute = false;
     if (here.app === 'msgs') messagesApp.leave();
     here = { app: '', sub: [] };
     if (boot) finishBoot();
+    clearBanner();
+    focusTitle = false;
+    focusIcon = '';
+    scrollBottom = false;
   },
   render({ view: v, now, params }) {
     onPhoneRoute = true;
