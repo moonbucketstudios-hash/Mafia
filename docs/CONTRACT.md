@@ -112,7 +112,8 @@ All return `{ view }`.
 - Leaderboard `rows`: `[{ position, playerId, name, rankIndex, rankTitle, score, cash, crew, avatar, isYou }]`
   sorted by score desc; `you = { position, score } | null`; `total` = number of players.
 - Wire `items`: `[{ id, t, kind, text, playerId, playerName }]`, newest first. kinds: `join`, `rank`, `heist`,
-  `bust`, `raid`, `front`, `event`, `leader`, `crew`.
+  `bust`, `raid`, `front`, `event`, `leader`, `crew`, `vice` (a vice job that made the papers), `blood` (a violent
+  job that did).
 - Profile: `{ playerId, name, avatar, rankIndex, rankTitle, score, breakdown: {cash, crew, fronts, property, crewMult},
   crewCount, crewByRole: {role: n}, fronts: [{ id, level }], hideout, heatLevel, stats: { opsSuccess, busts,
   earned, raids }, joinedAt, lastActive, position }`. `score = round((cash + crew + fronts + property) × crewMult)`
@@ -158,6 +159,7 @@ All return `{ view }`.
   event: null | EventInstance,             // server-side; the view exposes a sanitized form (see §4)
   nextEventAt,
   recentEvents: [eventId],                 // last few events seen (newest first), make repeats less likely
+  storyFlags: [flag],                      // choices dialogues remember (e.g. 'madam_partner'); server-only, like recentEvents
   log: [{ t, kind, text }],                // newest first, max GAME.maxLog; kinds: op bust raid crew front upgrade event rank wage jail system
   stats: { opsStarted, opsSuccess, opsBotched, busts, raids, earned, seized, wagesPaid, bribesPaid, eventsSeen, jailSeconds, bestScore },
   flags: { tutorialDone: false },
@@ -175,7 +177,7 @@ Crew status is derived with `crewStatus(m, now)`: `jailed` › `busy` (has runId
 ```js
 view = {
   now,                      // server ms; the browser keeps an offset to its own clock
-  state,                    // the persisted state with `event` removed
+  state,                    // the persisted state with `event`, `recentEvents` and `storyFlags` removed
   event: null | { id, npc, crew: null | { id, name, nick, gender, seed, role }, title, text,
                   options: [{ id, label, hint, cost, disabled, reason }] },   // cost already scaled; text tokens already filled
   derived: {

@@ -14,8 +14,10 @@ art, text or numbers with any of them.
 
 ## 1. Core loop
 
-1. **Run operations** (jobs) from five rackets: Street, Narcotics, Arms, Rackets, Heists. Each costs some cash up
-   front, takes real time (8 seconds to 6 hours), needs certain crew, and pays out when you **collect** it.
+1. **Run operations** (jobs) from six rackets: Street, Narcotics, Arms, Rackets, Heists and Vice. Each costs some
+   cash up front, takes real time (8 seconds to 6 hours), needs certain crew, and pays out when you **collect** it.
+   Within a rank, rackets trade money for safety: quiet jobs (cards, loans, a burlesque door) pay less per minute
+   with little heat; loud ones (heists, a corner war, a contract hit) pay and impress more and run much hotter.
 2. **Every job raises your heat.** Heat (0–100) multiplies your bust chance and cools down over time.
 3. When you collect, the job resolves: **Clean job** (full payout), **Sideways** (partial payout) or **Busted**
    (no payout, part of your dirty stash seized, you go to jail for a while, crew on the job may be arrested, and
@@ -63,11 +65,11 @@ Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100)
 |---|---|---|
 | Lookout | Street Rat | −risk on any job, a little heat decay |
 | Dealer | Street Rat | Needed for narcotics, +narcotics payout, earns dirty cash while idle |
-| Muscle | Runner | Needed for rackets/heists, +payout, fewer botched jobs |
+| Muscle | Runner | Needed for rackets/vice/heists, +payout, fewer botched jobs |
 | Wheelman | Hustler | Faster jobs, −risk, fewer crew arrests |
 | Gunrunner | Hustler | Needed for arms deals, +arms payout, earns while idle |
 | Cook | Associate | Needed to manufacture product, big narcotics bonus |
-| Bookkeeper | Associate | Launders money while idle, smaller seizures |
+| Bookkeeper | Associate | Launders money while idle, smaller seizures, +rackets/vice payout |
 | Lawyer | Soldier | On retainer (never on jobs): shorter jail, smaller seizures, fewer arrests, cooler heat |
 | Hacker | Enforcer | Needed for vault jobs, much lower heist risk |
 | Triggerman | Capo | Big payouts on heavy jobs, more respect |
@@ -82,8 +84,9 @@ Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100)
 
 ## 5. Fronts, hideout, equipment, payroll
 
-- **Fronts** (Laundromat → Pizzeria → Car Wash → Pawn Shop → Jazz Club → Construction Co. → Shipping Line →
-  Grand Hotel → Casino → Private Bank → Media Empire): clean income + laundering capacity per hour, upgradable
+- **Fronts** (Laundromat → Pizzeria → Car Wash / Motor Lodge → Pawn Shop / Burlesque Club → Jazz Club →
+  Construction Co. → Shipping Line → Grand Hotel → Casino → Private Bank → Media Empire; Associate and Soldier
+  offer two each): clean income + laundering capacity per hour, upgradable
   forever (+25% output per level; each upgrade costs 1.6× the last). Fronts are the idle backbone and the
   laundry: they keep the money coming while you are away, but an active boss earns most of it from operations.
 - **Hideout** (Back Alley → … → Island Estate → Fortress I, II, …): +3 crew capacity per level, an extra
@@ -95,12 +98,17 @@ Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100)
 
 Encounters with recurring characters interrupt the routine: a detective leaning on your car, a fence with a
 "fell off a truck" deal, a reporter asking questions, a rival Don demanding tribute, a crew member asking for a
-raise, a rat in the ranks, the Feds parked outside. Each offers 2–4 choices with costs, requirements (e.g.
+raise, a rat in the ranks, the Feds parked outside, a madam who wants protection, a body that would not stay in
+the harbor. Each offers 2–4 choices with costs, requirements (e.g.
 needs Muscle) and uncertain outcomes. The odds stay on the server: the player sees labels, hints and costs, never
 the dice. Money amounts scale with your rank up to Kingpin (×2 per rank), respect much more gently (full base
 value for the first ranks, then a quarter of the money scale), so dialogues season the climb but never carry it:
 operations are how you rise.
 
+- **Conditions** decide who sees what: rank, heat, crew on hand, cash, a front you own (the Starlite's room
+  fourteen only happens to motel owners) and **story flags**: a choice can be remembered (silently, server-side)
+  so a later scene follows up on it. Odette Marchand's arc runs offer → her client book → the night the Vescaris
+  burn her house, and ends early if you sell her out, or get greedy at the first meeting and are shown the door.
 - **Payout buffs** from dialogues (a tip-off, a discount, a blind eye) last 24 hours. All buffs on one job add up
   to at most +100%; buffs that do not fit under that cap wait for the next job. A buff for "any job" ignores jobs
   that are small change at your rank (under 5% of the best job you have unlocked).
@@ -112,7 +120,8 @@ operations are how you rise.
   not owned. The crew bonus is +2% per crew member on the books (10 crew ×1.2, 60 crew ×2.2): the city measures a
   boss by cash *and* by the people who answer to them, and the hideout's crew capacity keeps it honest.
 - The Ledger ranks every boss in the city by empire value. Click a name to see their public dossier.
-- **The Wire** is a city-wide news ticker: new arrivals, rank promotions, big heists, busts, raids, new #1s.
+- **The Wire** is a city-wide news ticker: new arrivals, rank promotions, big heists, busts, raids, new #1s, and
+  the louder vice and blood jobs (a pimp in plaster, a crowded harbor floor, a councilman's sudden resignation).
 - Passive income keeps accruing for up to 12 hours after your last action, so the board stays alive.
 
 ## 8. Ranks
@@ -122,6 +131,26 @@ Kingpin → Legend I → Legend II → … (each Legend tier needs 1.5× the res
 +10% to all operation payouts, compounding (Kingpin ×2.85, Legend V ×4.6). Crew and buff payout bonuses multiply
 on top, so a "+12%" Dealer is worth +12% at every rank. Bribes, bail and dialogue stakes grow with rank up to
 Kingpin and then stay put; Legend tiers are about income, not inflation.
+
+## 9. Content rating (18+)
+
+RED LEDGER is an adults-only crime game, and the writing uses that room on purpose: this is a city of blood, vice
+and bad decisions. The agreed lines, for every writer and every future feature:
+
+- **In:** blood and violence, told vividly and briefly in the noir manner (beatings, knee-cappings, hits, bodies
+  in the harbor, blood on the floor, a chalk outline); prostitution as one of the city's vice rackets (women on
+  the Avenue, a cathouse, a high-end escort ring, a madam, blackmail photographs of a john who is a judge or a
+  councilman); a burlesque club; adult language, in character and with restraint; drugs and guns.
+- **Out:** nudity or sex acts on screen; sexual violence of any kind; anything involving minors (every sex worker
+  and every character is an adult, and nobody is described as young or girlish in a sexual way); trafficking or
+  forced prostitution as something the player runs (the vice racket is run with adult workers who set their own
+  rates; exploitation exists only as something villains do, which the player can fight, expose or blackmail);
+  slurs; lingering anatomical gore.
+- **Agency:** every scene offers a ruthless and a decent way through, and both have a price in heat, respect,
+  loyalty or money. Decency is often rewarded (the women on Pell Avenue remember who picked up the phone), and
+  cruelty is remembered too.
+- The title screen states the 18+ rating before anyone signs up (an age gate: a short notice and an "I am 18 or older"
+  confirmation; owned by the visual and UI side).
 
 ---
 

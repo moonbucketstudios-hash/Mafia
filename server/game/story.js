@@ -11,7 +11,8 @@ Event definition schema (interpreted by server/game/events.js):
   weight: number (relative pick chance), minRank: number (rank index),
   when?: { heatMin?, heatMax?, role?: roleId (player must own an idle member of this role), minCrew?,
            lowLoyalty?: true (some member has loyalty < 30; that member becomes the {crew} target),
-           cashMin?: base amount (× rankScale) }
+           cashMin?: base amount (× rankScale), front?: frontId (player owns that front),
+           flag?: name | [names] (all of these story flags are set), noFlag?: name | [names] (none of them is set) }
   title: string, text: string        Tokens: {player} {crew} {city} {amount} (first option's cost, formatted)
   options: [{
     id: string, label: string, hint?: string (short consequence teaser shown under the button),
@@ -26,7 +27,9 @@ Event definition schema (interpreted by server/game/events.js):
                              buff?: { kind: 'payout', value: 0.5, cat?: categoryId, uses: 1, label: string }
                                     (lasts GAME.buffHours; all buffs on one job add up to at most GAME.maxBuffBonus;
                                      a buff without cat skips trivial jobs, see formulas.payoutBuffs),
-                             news?: string (posted to The Wire; tokens allowed) } }],
+                             news?: string (posted to The Wire; tokens allowed),
+                             flag?: name | [names] (sets story flags, silently; a later event's when.flag /
+                                    when.noFlag reads them, so a story can follow up on a choice) } }],
     boost?: { role: roleId, per: 0.1 }   first outcome's chance +per for each idle member of role (max 0.95)
   }]
 }
@@ -46,6 +49,18 @@ Writing notes (how the engine actually behaves; keep these in mind when adding e
 - `requires` is not shown to the player while the option is enabled, so role-gated labels name the role.
 - Every event keeps at least one free option without `requires`, so nobody is ever stuck.
 - Buff labels are shown verbatim (no tokens). The first outcome is the one `boost` improves.
+- Story flags live in state.storyFlags (server-only; the view never shows them). Every flag a condition reads must
+  be set by some outcome (the validator checks), and a one-shot beat sets its own flag and lists it in noFlag.
+
+Content rating: RED LEDGER is an adults-only (18+) game. Agreed lines for every writer:
+- IN: blood and violence told noir-style, vividly and briefly (beatings, knee-cappings, hits, bodies in the harbor,
+  a chalk outline); prostitution as one of the city's vice rackets (the Avenue, a cathouse, an escort ring, a madam,
+  blackmail photographs of a judge or a councilman); burlesque; drugs and guns; adult language, with restraint.
+- OUT: nudity or sex acts on screen; sexual violence of any kind; anything involving minors (every worker and every
+  character is an adult; nobody is ever described as young or girlish in a sexual way); trafficking or forced
+  prostitution as something the player does (villains do it; the player can fight it, expose it, or blackmail the
+  men behind it); slurs; lingering anatomical gore.
+- Choices stay the player's: ruthless and decent both on the table, paid for in heat, respect, loyalty and money.
 */
 export const EVENTS = [
   // ───────────── Street Rat (0) ─────────────
@@ -566,11 +581,228 @@ export const EVENTS = [
       { id: 'rewrite', label: 'Have your Hacker rewrite the manuscript', hint: 'Edit history', requires: { role: 'hacker' },
         outcomes: [{ chance: 1, text: 'Overnight, chapters four through eleven become a heartwarming story about a family-run laundromat. The book flops beautifully.', effects: { heat: -15, respect: 15 } }] }
     ]
+  },
+  // ───────────── Vice & blood (adults only; see "Content rating" above) ─────────────
+  // Odette Marchand's arc: lantern_house (offer) → odettes_book (her client book) → lantern_fire (the Vescaris strike).
+  // Selling her out, or pushing her too hard at the first meeting, closes the arc.
+  {
+    id: 'june_wants_out', npc: 'bartender', weight: 7, minRank: 2,
+    title: 'The Woman in Booth Four',
+    text: `Rosa nods at the back booth. "That's June. She works Pell Avenue for Sonny Galvan, and Galvan keeps her money and her papers in his safe, the son of a bitch. Split lip, bus schedule. She asked for you by name, {player}."`,
+    options: [
+      { id: 'ticket', label: 'Buy her a ticket and a fresh start', hint: 'The decent thing', cost: 200,
+        outcomes: [{ chance: 1, text: 'June is on the morning bus with your money in her shoe. By sundown Pell Avenue knows whose name to say when a man gets rough.', effects: { respect: 15, loyalty: 5 } }] },
+      { id: 'papers', label: 'Have your Muscle get her papers back', hint: 'Galvan pays', requires: { role: 'muscle' },
+        boost: { role: 'muscle', per: 0.1 },
+        outcomes: [
+          { chance: 0.6, text: `Your muscle brings back June's papers, her money, and one of Galvan's front teeth in an envelope, as a receipt.`, effects: { respect: 20, heat: 8, loyalty: 5 } },
+          { chance: 0.4, text: `Galvan's boys were waiting with a tire iron. Your muscle comes back with the papers and blood down one sleeve. June gets her bus; Galvan gets a grudge.`, effects: { respect: 12, heat: 12 } }
+        ] },
+      { id: 'trade', label: `Trade her ticket for Galvan's stash`, hint: 'Business is business',
+        outcomes: [{ chance: 1, text: `June draws Galvan's apartment on a napkin, safe and all. Your crew empties it that night, and she is two hundred miles away before he counts the loss.`, effects: { cash: 300, respect: 5 } }] },
+      { id: 'no', label: 'Not my problem',
+        outcomes: [{ chance: 1, text: 'Rosa pours June another coffee and stops looking at you. Some doors in {city} close very quietly.', effects: { respect: -5 } }] }
+    ]
+  },
+  {
+    id: 'lantern_house', npc: 'madam', weight: 8, minRank: 3, when: { noFlag: ['madam_partner', 'madam_betrayed', 'madam_spurned'] },
+    title: 'The Lantern House',
+    text: `Odette Marchand receives you in a Saltmarket Street parlor that smells of lilies and money. "The women here out-earn the cannery, {player}, and no man raises a hand in my house twice. The Vescaris want a cut of my door. I would rather pay you."`,
+    options: [
+      { id: 'partner', label: 'Take twenty percent of the door', hint: 'Vice jobs pay more',
+        outcomes: [{ chance: 1, text: 'She shakes your hand like a banker closing a loan. By the weekend every madam on Saltmarket Street knows whose name to drop.', effects: { flag: 'madam_partner', respect: 10, buff: { kind: 'payout', value: 0.5, cat: 'vice', uses: 3, label: 'The Lantern House' } } }] },
+      { id: 'muscle', label: 'Send your Muscle to meet the bagmen', hint: 'Prove it, loudly', requires: { role: 'muscle' },
+        boost: { role: 'muscle', per: 0.1 },
+        outcomes: [
+          { chance: 0.6, text: 'The Vescari bagmen leave her stoop spitting teeth. Odette sends over a case of champagne and writes your name in her book, in ink.', effects: { flag: 'madam_partner', respect: 20, heat: 8, buff: { kind: 'payout', value: 0.75, cat: 'vice', uses: 3, label: 'The Lantern House' } } },
+          { chance: 0.4, text: 'Knives on the stairs. Your muscle wins, the carpet loses, and a neighbor calls the precinct. Odette shakes on it anyway: she likes a partner who bleeds.', effects: { flag: 'madam_partner', respect: 12, heat: 16 } }
+        ] },
+      { id: 'squeeze', label: 'Make it half the door', hint: 'Greed has a price',
+        outcomes: [
+          { chance: 0.35, text: '"Half," she repeats, with a smile like a door closing. She agrees, and she will remember it until one of you is dead.', effects: { flag: 'madam_partner', cash: 400, respect: 5 } },
+          { chance: 0.65, text: 'Odette rings a small silver bell and has you shown out. By morning she is paying the Vescaris, and telling them how greedy you are.', effects: { flag: 'madam_spurned', respect: -8 } }
+        ] },
+      { id: 'pass', label: 'Not my kind of business',
+        outcomes: [{ chance: 1, text: `"Everybody's business is my kind of business, eventually," she says, fitting a cigarette into a long holder. "Come back when you have learned that."` }] }
+    ]
+  },
+  {
+    id: 'room_fourteen', npc: 'crew', weight: 9, minRank: 3, when: { front: 'motel' },
+    title: 'Room Fourteen',
+    text: `{crew} calls from the Starlite's front desk at 3 a.m. "Christ, boss. Room fourteen. One of the women from Pell Avenue, on the carpet, not breathing. Blood on the radiator, a man's wristwatch in her fist. He paid cash and drove off."`,
+    options: [
+      { id: 'call', label: 'Call it in', hint: 'Clean hands, hot motel',
+        outcomes: [{ chance: 1, text: 'The wristwatch leads Calloway to a shipping clerk with a temper and a record. The Starlite is taped off for days, and Pell Avenue remembers who called.', effects: { heat: 15, respect: 10, buff: { kind: 'payout', value: 0.5, cat: 'vice', uses: 2, label: 'The Avenue remembers' } } }] },
+      { id: 'clean', label: 'Have your Muscle clean the room', hint: 'Quiet, and cold', requires: { role: 'muscle' },
+        outcomes: [
+          { chance: 0.7, text: 'The carpet goes out rolled and room fourteen rents again by noon. Nobody will ever ask about her, and {crew} cannot stop thinking about that.', effects: { crewLoyalty: -10 } },
+          { chance: 0.3, text: 'A trucker in room twelve watched the carpet go into a trunk. Now he wants paying, and so does his lawyer.', effects: { cash: -800, heat: 12 } }
+        ] },
+      { id: 'frame', label: 'Plant the watch in a Vescari car', hint: 'Let a rival hang',
+        outcomes: [
+          { chance: 0.55, text: `A Vescari soldier is picked up with a dead woman's blood on a watch in his glovebox. He swears he never saw it. Nobody believes a Vescari.`, effects: { heat: -10, respect: 10, news: 'Vescari soldier charged in the Starlite motel killing. The Don calls it a frame. The Herald calls it Tuesday.' } },
+          { chance: 0.45, text: `The Vescari soldier has an alibi: a precinct captain's poker game. Now Calloway wants to know who planted the watch, and she is making a list.`, effects: { heat: 20 } }
+        ] },
+      { id: 'hunt', label: 'Have your Wheelman find the car', hint: 'Settle it yourself', requires: { role: 'driver' },
+        boost: { role: 'driver', per: 0.1 },
+        outcomes: [
+          { chance: 0.6, text: 'Your wheelman has the plate by sunrise. The shipping clerk turns up on the rocks under the breakwater, and Pell Avenue knows who settled it.', effects: { respect: 25, heat: 10 } },
+          { chance: 0.4, text: 'He crossed the state line before your wheelman found the car. All you have is a fake name in the register and a very bad feeling.', effects: { respect: 5 } }
+        ] }
+    ]
+  },
+  {
+    id: 'pell_avenue_turf', npc: 'crew', weight: 8, minRank: 4, when: { role: 'muscle' },
+    title: 'Turf on Pell Avenue',
+    text: `{crew} comes back from Pell Avenue with split knuckles. "Sonny Galvan's boys moved onto our corners last night. Two of the women have black eyes and Galvan has their money. They want to know if we're coming, boss. So do I."`,
+    options: [
+      { id: 'war', label: 'Run Galvan off the Avenue', hint: 'Bats, tonight', requires: { role: 'muscle' },
+        boost: { role: 'muscle', per: 0.1 },
+        outcomes: [
+          { chance: 0.6, text: `{crew} and the others walk Pell Avenue end to end with baseball bats. Three of Galvan's boys wake up in County General, and the women get their money back.`, effects: { respect: 25, heat: 15, buff: { kind: 'payout', value: 0.5, cat: 'vice', uses: 2, label: 'Pell Avenue' } } },
+          { chance: 0.4, text: `Galvan's boys bring a straight razor to the bat fight. {crew} wins the street and loses a pint of blood doing it.`, effects: { respect: 15, heat: 15, hurtCrew: 60 } }
+        ] },
+      { id: 'border', label: 'Pay Galvan to keep to his side', hint: 'Peace, for now', cost: 500,
+        outcomes: [{ chance: 1, text: 'Galvan takes the money and the north end of the Avenue. The women on his side still wear sunglasses at night, and everyone knows you saw.', effects: { respect: -10, heat: -5 } }] },
+      { id: 'tip', label: `Tip Calloway about Galvan's stash`, hint: 'Let the law do it',
+        outcomes: [
+          { chance: 0.6, text: `Vice kicks in Galvan's door and finds a pistol, a bag and a warrant from two states over. He will be away for years.`, effects: { heat: -5, respect: 5 } },
+          { chance: 0.4, text: 'Calloway sweeps up Galvan and half the Avenue with him, the women you look after included. You spend the weekend paying their bail.', effects: { cash: -500, heat: 8 } }
+        ] }
+    ]
+  },
+  {
+    id: 'thursday_nights', npc: 'captain', weight: 7, minRank: 4,
+    title: 'Thursday Nights',
+    text: `Captain Dolan does not sit down. "Vice wants to raid your house on Saltmarket Street, and I could lose the paperwork. Thursdays on the house for me and three lieutenants: the bar, the back rooms, all of it." He has never paid for anything.`,
+    options: [
+      { id: 'tab', label: 'Put his Thursdays on your tab', hint: 'Pay the women, buy the cops', cost: 1200,
+        outcomes: [{ chance: 1, text: 'You pay the women full rate out of your own pocket, and Dolan never sees a bill. Vice raids two of your rivals instead. The women notice who paid.', effects: { heat: -20, buff: { kind: 'payout', value: 0.75, cat: 'vice', uses: 3, label: `Dolan's Thursdays` } } }] },
+      { id: 'camera', label: 'Pay his tab, and hide a camera', hint: 'Insurance', cost: 1200, requires: { role: 'lookout' },
+        outcomes: [
+          { chance: 0.65, text: 'Dolan gets his Thursday. You get eleven photographs of a precinct captain in his socks. From now on, he asks permission.', effects: { heat: -30, respect: 10 } },
+          { chance: 0.35, text: 'Dolan finds the camera behind the mirror, puts his heel through it, and sends Vice through your door anyway, out of spite.', effects: { heat: 20, cash: -800 } }
+        ] },
+      { id: 'refuse', label: 'Nobody drinks free in my house', hint: 'Respect, and a raid',
+        outcomes: [{ chance: 1, text: 'Two nights later Vice kicks in your door, arrests the piano player and takes the liquor. The women make bail by breakfast and tell the street you said no.', effects: { heat: 15, respect: 15, cash: -600 } }] }
+    ]
+  },
+  {
+    id: 'garter_headliner', npc: 'rival', weight: 7, minRank: 4, when: { front: 'burlesque' },
+    title: 'A Rose for the Headliner',
+    text: `All week Don Vescari has sent Delphine, the Scarlet Garter's headliner, a single rose and an offer of double pay to dance across the river. Tonight's rose came addressed to you: "Everything in {city} has a price, {player}. Even feathers."`,
+    options: [
+      { id: 'match', label: 'Match his offer, and then some', hint: 'Keep the star', cost: 1500,
+        outcomes: [{ chance: 1, text: 'Delphine stays, at a salary that makes the band jealous. The Garter sells out three nights running, and the Don eats his rose.', effects: { respect: 15, buff: { kind: 'payout', value: 0.5, cat: 'vice', uses: 3, label: 'Delphine headlines' } } }] },
+      { id: 'choose', label: 'Let Delphine choose', hint: 'Trust her',
+        outcomes: [
+          { chance: 0.6, text: `Delphine reads the Don's card aloud from the stage and tears it up to a drumroll. The story reaches the Vescari club before the last set.`, effects: { respect: 25 } },
+          { chance: 0.4, text: `Delphine takes the Don's money and a cab across the river. She sends a postcard: no hard feelings, just arithmetic.`, effects: { respect: -5 } }
+        ] },
+      { id: 'muscle', label: 'Have your Muscle return the roses', hint: 'Stems first', requires: { role: 'muscle' },
+        boost: { role: 'muscle', per: 0.1 },
+        outcomes: [
+          { chance: 0.55, text: `Your muscle delivers a week of roses to the Vescari club, stems first, through the front window. The Don's florist will need a bigger van.`, effects: { respect: 20, heat: 12 } },
+          { chance: 0.45, text: 'The Vescari doorman has a shotgun and no sense of humor. Your muscle comes home full of birdshot, and the Don laughs about it all week.', effects: { respect: 5, heat: 12 } }
+        ] }
+    ]
+  },
+  {
+    id: 'odettes_book', npc: 'madam', weight: 10, minRank: 5, when: { flag: 'madam_partner', noFlag: 'odette_book' },
+    title: `Odette's Little Book`,
+    text: `Odette sets a red leather book between two glasses of cognac. "Twenty years of clients, {player}: two judges, a deputy commissioner, half the harbor board. A Vescari burglar came for it last night. He left without it, and without two fingers."`,
+    options: [
+      { id: 'keep', label: 'Keep it in your vault', hint: 'Heat cools',
+        outcomes: [{ chance: 1, text: 'The book goes behind your bookcase. Within a week, three precinct captains find other neighborhoods to worry about.', effects: { flag: 'odette_book', heat: -25, respect: 10 } }] },
+      { id: 'bill', label: 'Have your Bookkeeper bill the names', hint: 'Every page pays', requires: { role: 'accountant' },
+        boost: { role: 'accountant', per: 0.1 },
+        outcomes: [
+          { chance: 0.7, text: `Your bookkeeper sends every name a tasteful invoice for "consulting." Every one of them pays, and none of them asks what for.`, effects: { flag: 'odette_book', cash: 3000, heat: 8 } },
+          { chance: 0.3, text: 'One name, a harbor commissioner, takes his invoice to the Herald. He resigns by Friday, and you spend the week ducking photographers.', effects: { flag: 'odette_book', cash: 1000, heat: 20, news: 'A harbor commissioner resigns over an "extortion attempt" he will not describe. The waterfront bars whisper one name: {player}.' } }
+        ] },
+      { id: 'burn', label: 'Burn it in her fireplace', hint: 'Earn her trust',
+        outcomes: [{ chance: 1, text: 'Twenty years of secrets go into the fire one page at a time. Odette watches every one of them burn, then pours you the good cognac.', effects: { flag: 'odette_book', respect: 15, buff: { kind: 'payout', value: 1, cat: 'vice', uses: 2, label: `Odette's trust` } } }] },
+      { id: 'sell', label: 'Sell it to Don Vescari', hint: 'Big money, burned bridge',
+        outcomes: [{ chance: 1, text: 'Vescari pays in gold coins and a single rose. Odette knows by sundown, and Saltmarket Street learns exactly what your handshake is worth.', effects: { flag: ['odette_book', 'madam_betrayed'], cash: 4000, respect: -20 } }] }
+    ]
+  },
+  {
+    id: 'harbor_returns', npc: 'fence', weight: 7, minRank: 5,
+    title: 'What the Tide Brings',
+    text: `Nico slaps the Herald on your table: a man in cement shoes, sitting up in the mud at low tide. "Third one this month, friend. The harbor gives back what you give it. My cousin has a butcher shop with a very large freezer. Interested?"`,
+    options: [
+      { id: 'freezer', label: `Pay for the butcher's freezer`, hint: 'Nothing floats again', cost: 1000,
+        outcomes: [{ chance: 1, text: `Nico's cousin asks no questions and keeps excellent records of nothing at all. Whatever you lose from now on stays lost, even at low tide.`, effects: { heat: -20 } }] },
+      { id: 'deeper', label: 'Tell the crew to row out farther', hint: 'Free, and hopeful',
+        outcomes: [
+          { chance: 0.5, text: 'Your crew rows past the breakwater with heavier cement. The tide keeps its secrets, for now.', effects: { heat: -5 } },
+          { chance: 0.5, text: 'A trawler hauls up a man in cement shoes, wearing a necktie you once bought him. The Herald runs the picture next to the weather.', effects: { heat: 18, news: 'A trawler off Pier Eleven netted a man in cement shoes this morning. Police are "pursuing several leads." All of them run past {player}.' } }
+        ] },
+      { id: 'plant', label: 'Put a Vescari matchbook on the body', hint: 'Turn the tide',
+        outcomes: [
+          { chance: 0.6, text: `Detectives find a Vescari social-club matchbook in a dead man's pocket. For a week they haul in Vescari soldiers, and you get some peace.`, effects: { heat: -12, respect: 8 } },
+          { chance: 0.4, text: 'The matchbook is from a Vescari club that burned down two years ago. Calloway laughs out loud, then stops laughing and opens a file.', effects: { heat: 12 } }
+        ] }
+    ]
+  },
+  {
+    id: 'judge_photograph', npc: 'judge', weight: 7, minRank: 6,
+    title: 'The Judge in the Doorway',
+    text: `Judge Harlan Pike wants a meeting in a parked car, engine off. "One of your people photographed me leaving a certain house on Saltmarket Street at two in the morning, {player}. I want the negatives. I also want the lady's name."`,
+    options: [
+      { id: 'deal', label: 'Hand them over, keep her out of it', hint: 'A judge owes you',
+        outcomes: [{ chance: 1, text: `Pike takes the envelope with a hand that is not quite steady. Within a month, three of your crew's cases die on technicalities he invents himself.`, effects: { heat: -25, respect: 10 } }] },
+      { id: 'squeeze', label: 'Keep the negatives. Name a price.', hint: 'Steady money, sharp risk',
+        outcomes: [
+          { chance: 0.65, text: 'Pike pays on the first of every month, in cash, folded into a church bulletin. He hates you with a purity you almost admire.', effects: { cash: 3000, heat: 5 } },
+          { chance: 0.35, text: 'Pike calls your bluff and the state attorney in the same afternoon. The negatives go into evidence, and your name onto a subpoena.', effects: { heat: 25, respect: 5 } }
+        ] },
+      { id: 'name', label: 'Give him the negatives and her name', hint: 'Cold, and remembered',
+        outcomes: [{ chance: 1, text: 'Pike thanks you warmly. Two days later she is picked up in a vice sweep his court signed off on, and Saltmarket Street learns what your word is worth.', effects: { heat: -30, respect: -15 } }] },
+      { id: 'herald', label: 'Sell the prints to Lena Price', hint: 'Front page',
+        outcomes: [{ chance: 1, text: 'The Herald runs it above the fold: a Superior Court judge, a Saltmarket doorway, 2:04 a.m. Pike tells reporters he was visiting a sick friend.', effects: { cash: 2000, heat: 10, news: 'HERALD: Judge Harlan Pike photographed leaving a Saltmarket Street house at 2:04 a.m. "Visiting a sick friend," says the judge.' } }] }
+    ]
+  },
+  {
+    id: 'ferry_street', npc: 'consigliere', weight: 8, minRank: 6, when: { minCrew: 2 },
+    title: 'Ferry Street Went Loud',
+    text: `Ferro hangs up very gently. "Ferry Street went loud. A Vescari soldier is dead on the sidewalk, {crew} has a bullet in the shoulder, and there are eleven shell casings and a lot of blood between them. Police are four minutes out."`,
+    options: [
+      { id: 'doc', label: 'Get {crew} to Doc Amsel', hint: 'Save your soldier', cost: 800,
+        outcomes: [{ chance: 1, text: 'Doc Amsel digs the bullet out on a pool table and stitches by flashlight. {crew} will live, and will never forget whose car came back.', effects: { hurtCrew: 90, crewLoyalty: 20, heat: 15 } }] },
+      { id: 'scrub', label: 'Have your Muscle scrub the scene', hint: 'Bleach and a hose', requires: { role: 'muscle' },
+        boost: { role: 'muscle', per: 0.1 },
+        outcomes: [
+          { chance: 0.6, text: 'Bleach, a garden hose, eleven casings in the river. The police find a dead man on a clean sidewalk, and {crew} sweats out the bullet over a bottle of rye.', effects: { heat: 5, respect: 15, hurtCrew: 150 } },
+          { chance: 0.4, text: 'A widow on the third floor watched the whole thing through her curtains, and she has excellent eyesight.', effects: { heat: 25, hurtCrew: 150 } }
+        ] },
+      { id: 'lawyer', label: 'Have your Lawyer build an alibi', hint: 'Paper over blood', requires: { role: 'lawyer' },
+        outcomes: [{ chance: 1, text: 'By dawn {crew} spent the night at a christening in Little Palermo, with forty witnesses and a photo of the cake. The bullet hole is a hunting accident.', effects: { heat: 8, hurtCrew: 120, crewLoyalty: 10 } }] },
+      { id: 'leave', label: 'Leave {crew} on the curb', hint: 'Cut your losses',
+        outcomes: [{ chance: 1, text: 'A patrol car finds {crew} bleeding on the curb, and the hospital bed comes with a cop beside it. The rest of the crew saw who you did not go back for.', effects: { removeCrew: true, loyalty: -12, heat: -5 } }] }
+    ]
+  },
+  {
+    id: 'lantern_fire', npc: 'madam', weight: 12, minRank: 7, when: { flag: ['madam_partner', 'odette_book'], noFlag: ['madam_betrayed', 'lantern_fire'] },
+    title: 'The Lantern House Burns',
+    text: `The Lantern House burned last night. Everyone got out. Odette stands on the sidewalk in black silk, with blood on her cuff that is not hers. "One of the Vescari torches was slow. He told me who sent him before he stopped talking. I want the rest."`,
+    options: [
+      { id: 'hit', label: 'Send your Triggerman to the Vescaris', hint: 'Blood for blood', requires: { role: 'triggerman' },
+        boost: { role: 'triggerman', per: 0.1 },
+        outcomes: [
+          { chance: 0.6, text: 'By morning there are three chalk outlines outside the Vescari social club, a single rose on each. Odette sends no thanks. She does not need to.', effects: { flag: 'lantern_fire', respect: 40, heat: 25, news: 'Three Vescari soldiers found dead outside their social club, a rose on each. Saltmarket Street calls it a receipt from {player}.' } },
+          { chance: 0.4, text: 'The Vescaris were waiting behind sandbags. Your triggerman drops two of them and limps home with a bullet in the thigh, and the war drags on.', effects: { flag: 'lantern_fire', respect: 20, heat: 25, cash: -3000 } }
+        ] },
+      { id: 'rebuild', label: 'Pay to rebuild the Lantern House', hint: 'Brick, steel, a shotgun', cost: 4000,
+        outcomes: [{ chance: 1, text: 'New brick, a steel door and a doorman with a shotgun. The new Lantern House opens in a month and outearns the old one by Christmas.', effects: { flag: 'lantern_fire', respect: 15, buff: { kind: 'payout', value: 1, cat: 'vice', uses: 3, label: 'The new Lantern House' } } }] },
+      { id: 'walk', label: 'This war is not mine', hint: 'She walks',
+        outcomes: [{ chance: 1, text: `Odette looks at you for a long time. "Then I was paying the wrong damn family." She moves her house and her book uptown, and the Avenue hears why.`, effects: { flag: ['lantern_fire', 'madam_betrayed'], respect: -20 } }] }
+    ]
   }
 ];
 
-// Short flavor lines shown on the outcome screen. The server picks one at random from the op's category list
-// plus the 'all' list. Tokens: {op} (operation name), {payout} (formatted), {crew} (first name of someone on the
+// Short flavor lines shown on the outcome screen. The server picks one at random from the op's own list (keyed by
+// op id, optional), its category list and the 'all' list. Tokens: {op} (operation name), {payout} (formatted), {crew} (first name of someone on the
 // job, "you" when nobody went, "your crew" on raids). Keep {crew} mid-sentence with past-tense verbs so "you"
 // reads correctly, and never use {payout} in busted/raid lines (it is $0).
 export const OUTCOME_LINES = {
@@ -617,7 +849,8 @@ export const OUTCOME_LINES = {
       'Steady money, quiet money, the kind no detective gets excited about.',
       'Paid in full, on time, with an apology for the inconvenience. Respect looks like this.',
       'Fear is a business model, and tonight it was a very good one: {payout}.',
-      'Not a single window broken. The threat did all the work.'
+      'Not a single window broken. The threat did all the work.',
+      'Nobody asked whose blood was on the cuffs when {crew} brought back {payout}. Nobody ever does.'
     ],
     heists: [
       'By the time the alarms went off, you were three miles away.',
@@ -629,6 +862,66 @@ export const OUTCOME_LINES = {
       'Detectives will talk about this one in bars for years, with grudging respect.',
       'Not a fingerprint, not a witness, not a scratch. Just a very empty safe.',
       'The crew split up, changed cars twice, and met at the hideout with every dollar.'
+    ],
+    // Vice runs from a street corner to a senator's address book, so the category's own lines stay general and
+    // each job adds the lines that fit its setting.
+    vice: [
+      'Red lights, wet streets, open wallets. The cleanest dirty money in town: {payout}.',
+      'Vice pays cash and never asks for a receipt. Tonight it paid {payout}.',
+      'By sunrise the money had been counted twice, and nobody\'s name was anywhere near it: {payout}.'
+    ],
+    // Lines of their own for some jobs (on top of their category's).
+    avenue: [
+      'No bad johns on Pell Avenue tonight, and no cops with a hand out. The corner paid {payout}.',
+      'The women on the Avenue paid their cut in small bills, and nobody went home with a black eye.',
+      'A john got rough on the corner of Pell and Fifth. {crew} walked him into an alley and out of the habit.'
+    ],
+    burlesque_door: [
+      'Feathers, fans and a full house. {crew} counted the cover twice and reported it once: {payout}.',
+      'A sailor tried to climb onstage and left by the alley door, on his back. The cover paid {payout}.'
+    ],
+    cathouse: [
+      'Every woman went home with her money, and so did you: {payout}.',
+      'Champagne, cigar smoke and a piano nobody listened to. The door took {payout}.',
+      'A man in a good suit tried to leave without paying. {crew} explained the rules on the stairs, briefly.',
+      'The women set the rates, you kept the door, and the door took {payout}.'
+    ],
+    grand_party: [
+      'A councilman left by the back stairs, a shipping heir by the fire escape. {payout}, discreetly.',
+      'Nobody got rough tonight, because {crew} stood where every guest could see.',
+      'Everybody got what they paid for, and the photographs stay in the safe. For now.'
+    ],
+    ivory_book: [
+      'Three senators, a phone number that does not exist, and {payout} that never happened.',
+      'The women earned a fortune tonight. The book earned more: {payout}.'
+    ],
+    kneecap: [
+      'The deadbeat found the money the moment {crew} found his kneecap. The bookie sends {payout}.',
+      'One swing, one scream, one envelope. Saltmarket Street suddenly remembered what it owes.',
+      'He paid in full from a hospital bed: {payout}, and a cast that will itch until spring.'
+    ],
+    cement_shoes: [
+      'Two bags of cement, one rowboat, forty feet of black water. The harbor keeps it; you keep {payout}.',
+      'The carpet went over the side at 4 a.m. and stayed down. The other family paid {payout} in cash.',
+      'As planned, {crew} rowed back alone. The gulls never even looked up.'
+    ],
+    corner_war: [
+      'Eleven shots on Ferris Street, two men down in the gutter, and your dealer back on the corner by midnight.',
+      'They ran when the first window broke. The corner is yours again, and so is {payout}.',
+      'Afterward {crew} walked the block twice, slowly, so everyone could see. Business reopened at dawn.'
+    ],
+    pimp_war: [
+      'He swung first. He will eat through a straw until spring, and his cash box paid {payout}.',
+      'The women he used to hit watched {crew} walk him to the bus depot. His cash box stayed: {payout}.'
+    ],
+    blackmail_photos: [
+      'The councilman looked at eight photographs for a long time, then voted the way you asked: {payout}.',
+      'His wife never saw the pictures. His campaign fund paid for that: {payout}.'
+    ],
+    contract_hit: [
+      'One shot through a motel pillow while the marshals watched the parking lot. The client paid {payout}.',
+      'The witness never made it to the courthouse, and {crew} was home before the ice machine stopped.',
+      'A chalk outline on a motel carpet, a grand jury with nothing to hear, and {payout} in a gym bag.'
     ]
   },
   botched: {
@@ -645,15 +938,18 @@ export const OUTCOME_LINES = {
     ],
     street: [
       'The mark turned around at exactly the wrong moment. You still walked with {payout}.',
-      'A shopkeeper with a baseball bat cut things short. Partial take: {payout}.'
+      'A shopkeeper with a baseball bat cut things short. Partial take: {payout}.',
+      'Somebody swung first, {crew} bled all over the back seat, and {payout} still made it home.'
     ],
     drugs: [
       'Half the product turned out to be baking soda. Someone is going to hear about that.',
-      'One buyer got cold feet, then they all did. You moved what you could: {payout}.'
+      'One buyer got cold feet, then they all did. You moved what you could: {payout}.',
+      'A rival crew opened up on the stash house. You dragged {payout} out through the glass and the blood.'
     ],
     arms: [
       'One crate was full of rusted junk, and the buyer noticed. Half price it is.',
-      'The buyers haggled with their hands on their holsters. Bad manners, worse margins.'
+      'The buyers haggled with their hands on their holsters. Bad manners, worse margins.',
+      'A test shot ricocheted off the crates and a buyer went down bleeding. Everybody ran: {payout}.'
     ],
     rackets: [
       'They paid, but only part. Somebody has been telling them you are soft.',
@@ -661,7 +957,28 @@ export const OUTCOME_LINES = {
     ],
     heists: [
       'The vault timer was off by four minutes. You left with what fit in your arms.',
-      'A silent alarm, a fast exit, and only half the bags made it to the car.'
+      'A silent alarm, a fast exit, and only half the bags made it to the car.',
+      'A guard went for his holster. Now there is blood on the marble and only {payout} in the bags.'
+    ],
+    vice: [
+      'A drunk alderman started a brawl and half the street came out to watch. You saved {payout}.',
+      'Somebody tipped Vice and everybody ran. The women got out clean; most of the take did not.',
+      'A customer pulled a knife on one of the women. {crew} broke his wrist, and the sirens came: {payout}.'
+    ],
+    kneecap: [
+      'He saw the bat and dove out the window. {crew} got his wallet, and some of his blood: {payout}.'
+    ],
+    cement_shoes: [
+      'The carpet came unrolled halfway to the breakwater. The other family paid only {payout} for the mess.'
+    ],
+    corner_war: [
+      'They fired back. You held the corner, barely, with blood on the pavement and only {payout} to show.'
+    ],
+    pimp_war: [
+      'He had a pistol in his sock. Nobody died, but it got loud, and you left with only {payout}.'
+    ],
+    contract_hit: [
+      'A marshal heard the silencer and came out shooting. The witness is dead; the client pays only {payout}.'
     ]
   },
   busted: {
@@ -694,7 +1011,25 @@ export const OUTCOME_LINES = {
     ],
     heists: [
       'The silent alarm was not as silent as promised.',
-      'A roadblock at the end of the getaway route. Somebody sold the plan.'
+      'A roadblock at the end of the getaway route. Somebody sold the plan.',
+      'One shot, one guard down, a hundred cops on the block. The rest of the night is handcuffs.'
+    ],
+    vice: [
+      'Vice came from both ends of the block at once. Somebody drew them a map.',
+      'The friendliest customer of the night had a badge in his sock.',
+      'Flashbulbs, a police wagon at the curb, your name on the sheet. The women made bail before you did.'
+    ],
+    kneecap: [
+      'He screamed loud enough to wake a patrol car. The cops found you still holding the bat.'
+    ],
+    cement_shoes: [
+      'Harbor patrol had a spotlight, a bullhorn and a very good look at what was in the carpet.'
+    ],
+    corner_war: [
+      'Shots fired, twelve patrol cars and a helicopter. Nobody holds a corner against the whole precinct.'
+    ],
+    contract_hit: [
+      'The witness in room nine was a marshal in a bathrobe. The real one was two states away.'
     ]
   },
   raid: {
@@ -708,6 +1043,10 @@ export const OUTCOME_LINES = {
       'You heard the vans before you saw them. By then it was far too late.',
       'Your crew spends the morning face down on the carpet while the Feds carry out the furniture.',
       'Federal heat means federal visitors. They took the cash and left you the furniture.'
+    ],
+    vice: [
+      'The Feds carry out the guest books with the ledgers. Three congressmen will not sleep tonight.',
+      'The Feds kick in every door on Saltmarket Street at dawn. They are mostly interested in yours.'
     ]
   }
 };

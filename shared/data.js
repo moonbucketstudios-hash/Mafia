@@ -87,7 +87,8 @@ export const CATEGORIES = [
   { id: 'drugs', name: 'Narcotics', icon: 'powder', desc: 'The product moves itself. Getting caught with it does not.' },
   { id: 'arms', name: 'Arms', icon: 'revolver', desc: 'Iron for every crew in the city, and some outside it.' },
   { id: 'rackets', name: 'Rackets', icon: 'brass-knuckles', desc: 'Protection, cards, loans. Steady money and fewer sirens.' },
-  { id: 'heists', name: 'Heists', icon: 'robber-mask', desc: 'Big scores, big heat. Bring a professional crew.' }
+  { id: 'heists', name: 'Heists', icon: 'robber-mask', desc: 'Big scores, big heat. Bring a professional crew.' },
+  { id: 'vice', name: 'Vice', icon: 'high-heel', desc: 'Red lights, burlesque and blackmail. Cash only, no receipts.' }
 ];
 
 // Crew roles. Hire/wage are level-1 baselines; formulas.js scales them by level, skill and crew size.
@@ -112,8 +113,8 @@ export const ROLES = {
   },
   muscle: {
     name: 'Muscle', plural: 'Muscle', icon: 'fist', rank: 1, hire: 650, wage: 14,
-    desc: 'Breaks fingers, not promises. Needed for rackets and heists; keeps jobs from going sideways.',
-    effects: { payout: { rackets: 0.12, heists: 0.08, street: 0.05 }, botch: { all: -0.3 } }
+    desc: 'Breaks fingers, not promises. Needed for rackets, vice and heists; keeps jobs from going sideways.',
+    effects: { payout: { rackets: 0.12, heists: 0.08, vice: 0.08, street: 0.05 }, botch: { all: -0.3 } }
   },
   driver: {
     name: 'Wheelman', plural: 'Wheelmen', icon: 'steering-wheel', rank: 2, hire: 1000, wage: 18,
@@ -134,7 +135,7 @@ export const ROLES = {
   accountant: {
     name: 'Bookkeeper', icon: 'black-book', rank: 3, hire: 4500, wage: 50,
     desc: 'Cooks the books. Launders dirty cash while idle and hides money from seizures.',
-    effects: { payout: { rackets: 0.06 } },
+    effects: { payout: { rackets: 0.06, vice: 0.06 } },
     passive: { launder: 2500, seize: -0.08 }
   },
   lawyer: {
@@ -169,6 +170,8 @@ export const OPS = [
     desc: 'Uptown sedans, chop shop on 9th. Twenty minutes and it never existed.' },
   { id: 'liquor_store', cat: 'street', name: 'Stick Up a Liquor Store', icon: 'revolver', rank: 2, cost: 0, time: 60, pay: [700, 1100], respect: 12, heat: 9, risk: 0.1, crew: { muscle: 1 }, support: 2,
     desc: 'Masks on, register open, nobody plays hero.' },
+  { id: 'kneecap', cat: 'street', name: `Break a Deadbeat's Legs`, icon: 'broken-bone', rank: 2, cost: 0, time: 75, pay: [950, 1250], respect: 15, heat: 10, risk: 0.09, crew: { muscle: 1 }, support: 2,
+    desc: 'A Saltmarket bookie pays a third of whatever you collect. The deadbeat stopped answering his door, so your Muscle brings a bat.' },
 
   // NARCOTICS
   { id: 'corner', cat: 'drugs', name: 'Work a Corner', icon: 'hemp', rank: 1, cost: 300, time: 60, pay: [650, 900], respect: 10, heat: 5, risk: 0.06, crew: { dealer: 1 }, support: 2,
@@ -179,6 +182,8 @@ export const OPS = [
     desc: 'A farmhouse lab, blacked-out windows, and a chemist who does not ask questions.' },
   { id: 'move_kilo', cat: 'drugs', name: 'Move a Kilo', icon: 'powder-bag', rank: 4, cost: 20000, time: 600, pay: [48000, 60000], respect: 90, heat: 14, risk: 0.1, crew: { dealer: 2, driver: 1 }, support: 2,
     desc: 'Break it down, step on it, and spread it across three neighborhoods by morning.' },
+  { id: 'corner_war', cat: 'drugs', name: 'Take Back the Corners', icon: 'gunshot', rank: 5, cost: 20000, time: 840, pay: [60000, 74000], respect: 140, heat: 20, risk: 0.12, crew: { muscle: 2, dealer: 1 }, support: 2,
+    desc: 'A rival crew shot one of your dealers on Ferris Street and set up shop on his corner. Tonight the corner changes hands again, loudly.' },
   { id: 'coast_run', cat: 'drugs', name: 'Run the Coast', icon: 'speed-boat', rank: 6, cost: 120000, time: 1800, pay: [280000, 350000], respect: 260, heat: 20, risk: 0.12, crew: { driver: 1, muscle: 2, dealer: 1 }, support: 3,
     desc: 'Go-fast boats, no lights, a beach drop at 3 a.m. The Coast Guard is the only thing faster.' },
   { id: 'cartel_shipment', cat: 'drugs', name: 'Cartel Shipment', icon: 'cargo-ship', rank: 8, cost: 1200000, time: 7200, pay: [2800000, 3400000], respect: 900, heat: 28, risk: 0.13, crew: { driver: 2, muscle: 3, dealer: 2 }, support: 3,
@@ -203,6 +208,8 @@ export const OPS = [
     desc: 'A back room, a green table, and the house always wins.' },
   { id: 'loan_shark', cat: 'rackets', name: 'Loan Shark', icon: 'pay-money', rank: 4, cost: 10000, time: 600, pay: [22000, 28000], respect: 60, heat: 7, risk: 0.06, crew: { muscle: 1, accountant: 1 }, support: 2,
     desc: 'Twenty points a week, compounded with a baseball bat.' },
+  { id: 'cement_shoes', cat: 'rackets', name: 'Cement Shoes at Pier Eleven', icon: 'cement-shoes', rank: 4, cost: 3000, time: 480, pay: [17000, 21000], respect: 70, heat: 11, risk: 0.08, crew: { muscle: 1, driver: 1 }, support: 2,
+    desc: 'Another family has a problem rolled up in a carpet. You have a rowboat, two bags of cement and a night watchman who sleeps through anything.' },
   { id: 'fix_fight', cat: 'rackets', name: 'Fix a Prize Fight', icon: 'boxing-glove', rank: 5, cost: 40000, time: 1200, pay: [95000, 120000], respect: 140, heat: 10, risk: 0.08, crew: { muscle: 2 }, support: 2,
     desc: 'The champ goes down in the fourth. The odds were forty to one.' },
   { id: 'dock_union', cat: 'rackets', name: 'Squeeze the Dock Union', icon: 'harbor-dock', rank: 7, cost: 250000, time: 3600, pay: [600000, 720000], respect: 500, heat: 15, risk: 0.09, crew: { muscle: 3, triggerman: 1 }, support: 3,
@@ -217,14 +224,35 @@ export const OPS = [
     desc: 'The route changes every Tuesday. Your inside man does not.' },
   { id: 'bank_vault', cat: 'heists', name: 'Crack a Bank Vault', icon: 'strongbox', rank: 6, cost: 100000, time: 2700, pay: [300000, 450000], respect: 380, heat: 30, risk: 0.15, crew: { hacker: 1, muscle: 2, driver: 1 }, support: 3,
     desc: 'First National on Carmine Ave. The vault is old. The alarm is new. Bring someone who can fix that.' },
+  { id: 'contract_hit', cat: 'heists', name: 'Fill a Contract', icon: 'silenced', rank: 7, cost: 120000, time: 2400, pay: [360000, 450000], respect: 360, heat: 30, risk: 0.14, crew: { triggerman: 1, hacker: 1, driver: 1 }, support: 3,
+    desc: 'A grand-jury witness in a motel off Route 9, two marshals in the next room, and a client who pays on the obituary.' },
   { id: 'casino_job', cat: 'heists', name: 'Rob the Casino', icon: 'slot-machine', rank: 8, cost: 600000, time: 7200, pay: [1800000, 2600000], respect: 1200, heat: 35, risk: 0.16, crew: { hacker: 2, triggerman: 1, driver: 1, muscle: 2 }, support: 3,
     desc: 'The Golden Mile counting room on fight night. Eleven cameras, three guards, one chance.' },
   { id: 'federal_reserve', cat: 'heists', name: 'The Federal Reserve', icon: 'gold-stack', rank: 11, cost: 25000000, time: 21600, pay: [70000000, 100000000], respect: 9000, heat: 50, risk: 0.18, crew: { hacker: 3, triggerman: 2, driver: 2, muscle: 4 }, support: 3,
-    desc: 'The job they make movies about. Nobody has ever pulled it off. Nobody had your crew.' }
+    desc: 'The job they make movies about. Nobody has ever pulled it off. Nobody had your crew.' },
+
+  // VICE. Content line: every worker in this trade is an adult who sets their own rates. Exploitation exists only as
+  // something villains do (the player can fight it, expose it or blackmail it), never as a job the player runs.
+  { id: 'avenue', cat: 'vice', name: 'Watch Pell Avenue', icon: 'high-heel', rank: 1, cost: 0, time: 75, pay: [550, 800], respect: 10, heat: 4, risk: 0.06, crew: { lookout: 1 }, support: 2,
+    desc: 'The women on Pell Avenue pay a cut to keep bad johns and worse cops off their corner. Your Lookout keeps the peace.' },
+  { id: 'burlesque_door', cat: 'vice', name: 'Skim the Burlesque Door', icon: 'theater-curtains', rank: 2, cost: 400, time: 150, pay: [2300, 3000], respect: 22, heat: 6, risk: 0.07, crew: { muscle: 1 }, support: 2,
+    desc: 'Feathers onstage, sailors at the bar, and your Muscle on the door of the Paradise Lounge, counting the cover twice and reporting it once.' },
+  { id: 'cathouse', cat: 'vice', name: 'Run a Cathouse Night', icon: 'lipstick', rank: 3, cost: 3000, time: 360, pay: [11500, 14500], respect: 40, heat: 9, risk: 0.08, crew: { muscle: 1, lookout: 1 }, support: 2,
+    desc: 'A brownstone on Saltmarket Street, a stocked bar and a piano player who never looks up. The women set the rates; the house keeps the door.' },
+  { id: 'pimp_war', cat: 'vice', name: 'Run Off a Pimp', icon: 'spiked-bat', rank: 4, cost: 4000, time: 420, pay: [21000, 26000], respect: 62, heat: 15, risk: 0.09, crew: { muscle: 2 }, support: 2,
+    desc: 'A Southside pimp puts his hands on the women who work for him. They came to you. Your crew goes to see him, and his cash box.' },
+  { id: 'blackmail_photos', cat: 'vice', name: `The Councilman's Photographs`, icon: 'photo-camera', rank: 5, cost: 15000, time: 900, pay: [55000, 72000], respect: 110, heat: 12, risk: 0.1, crew: { lookout: 1, driver: 1 }, support: 2,
+    desc: 'Room 512, a camera behind the mirror, and a councilman who thinks nobody knows about his Tuesdays. Now somebody does.' },
+  { id: 'grand_party', cat: 'vice', name: 'High-Roller Night at the Grand', icon: 'champagne-cork', rank: 7, cost: 200000, time: 3000, pay: [470000, 590000], respect: 400, heat: 14, risk: 0.09, crew: { driver: 1, muscle: 2, accountant: 1 }, support: 3,
+    desc: 'The penthouse floor of the Carmine Grand, champagne by the crate, the best-paid escorts in the state and a guest list that could sink City Hall.' },
+  { id: 'ivory_book', cat: 'vice', name: 'The Ivory Book', icon: 'heart-key', rank: 9, cost: 2500000, time: 9000, pay: [5500000, 6700000], respect: 1350, heat: 18, risk: 0.11, crew: { accountant: 2, hacker: 1, driver: 2, muscle: 2 }, support: 3,
+    desc: 'An escort service with no phone number, no address and three senators on the client list. The women earn a fortune. The list earns you more.' }
 ];
 
 // Fronts: legitimate businesses. Bought with cash, level 1 on purchase, upgradable forever.
 // income = clean money per hour at level 1, launder = dirty→clean capacity per hour at level 1.
+// news (optional) = the Wire post when someone buys it ({name} = the buyer); without one, fronts from rank 5 up get a
+// generic ribbon-cutting post.
 // Fronts are the idle backbone and the laundering tool; operations stay the main income for an active boss.
 export const FRONTS = [
   { id: 'laundromat', name: 'Laundromat', icon: 'washing-machine', rank: 1, cost: 3000, income: 122, launder: 1500,
@@ -233,8 +261,14 @@ export const FRONTS = [
     desc: 'Best slice in Little Palermo. The back room is for family only.' },
   { id: 'car_wash', name: 'Car Wash', icon: 'city-car', rank: 3, cost: 40000, income: 1470, launder: 12000,
     desc: 'Every car comes out clean. So does the money.' },
+  { id: 'motel', name: 'Motor Lodge', icon: 'bed', rank: 3, cost: 65000, income: 2300, launder: 17000,
+    news: '{name} bought the Starlite Motor Lodge on Route 9. Rooms by the hour, questions by appointment.',
+    desc: 'The Starlite. Rooms by the hour, cash at the desk, and a night clerk who never looks up.' },
   { id: 'pawn_shop', name: 'Pawn Shop', icon: 'pocket-watch', rank: 4, cost: 110000, income: 3850, launder: 30000,
     desc: 'Nobody asks where the watches come from. Nobody asks where they go.' },
+  { id: 'burlesque', name: 'Burlesque Club', icon: 'female-legs', rank: 4, cost: 180000, income: 6100, launder: 47000,
+    news: 'The Scarlet Garter reopens under new management: {name}. Feathers onstage, a cop at every table, nobody paying.',
+    desc: 'The Scarlet Garter. Feathers and fans out front; in the back, the fastest counting in town.' },
   { id: 'jazz_club', name: 'Jazz Club', icon: 'saxophone', rank: 5, cost: 350000, income: 11200, launder: 90000,
     desc: 'The Velvet Room. Smoke, brass, and a cover charge that pays the band twice.' },
   { id: 'construction', name: 'Construction Co.', icon: 'crane', rank: 6, cost: 1200000, income: 35000, launder: 300000,
