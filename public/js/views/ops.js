@@ -7,7 +7,7 @@ import {
   hasPhone, STREET_CATS, JOB_CATS, phoneAppRank, upgradeCost
 } from '/shared/formulas.js';
 import { formatMoney, formatDuration, formatPercent } from '/shared/format.js';
-import { esc, cls, prefersReducedMotion } from '../util.js';
+import { esc, cls } from '../util.js';
 import { icon, medal, portrait, riskMeter, riskBand, pageHead, sectionHead, openModal, chip, toast } from '../ui.js';
 import { store, serverNow, liveState, subscribe } from '../store.js';
 import { act, registerActions } from '../actions.js';
@@ -15,7 +15,7 @@ import { morph } from '../morph.js';
 import { runRow, nameHtml } from './common.js';
 
 let lastCat = '';
-let centerTab = true; // bring the active racket tab into view after the next render (deep links on phones)
+const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 
 /** The racket a run belongs to (old runs of a job that no longer exists count as street work, as on the server). */
 export const runCat = (r) => OPS_BY_ID[r.opId]?.cat || 'street';
@@ -232,21 +232,6 @@ function makeOps(scope) {
   return {
     id: street ? 'street' : 'jobs',
     title: street ? 'The Street' : 'Jobs',
-    enter() { centerTab = true; },
-    /** On phones the racket tabs scroll sideways: keep the active one on screen after a deep link or a switch. */
-    afterRender(root) {
-      if (street || !centerTab) return;
-      const strip = root.querySelector('.cats');
-      const tab = strip?.querySelector('.cat.is-active');
-      if (!strip || !tab) return;
-      centerTab = false;
-      if (strip.scrollWidth <= strip.clientWidth + 1) return;
-      const sr = strip.getBoundingClientRect();
-      const tr = tab.getBoundingClientRect();
-      if (tr.left >= sr.left && tr.right <= sr.right) return;
-      const left = strip.scrollLeft + (tr.left - sr.left) - (sr.width - tr.width) / 2;
-      strip.scrollTo({ left: Math.max(0, left), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    },
     render({ view: v, now, params = [], frame = '' }) {
       const state = liveState(now);
       const rankIndex = v.derived.rank.index;
@@ -263,12 +248,16 @@ function makeOps(scope) {
       const others = state.active.length - mine.length;
       const ready = mine.filter((r) => r.endsAt <= now + 500).length;
 
+      // One tab per racket, all on screen at once: open ones count their jobs, locked ones name the rank that opens them.
       const tabs = street ? '' : JOB_CATS.map((id) => {
         const c = CATEGORIES_BY_ID[id];
         const ops = OPS.filter((o) => o.cat === id);
         const open = ops.filter((o) => o.rank <= rankIndex).length;
+        const sub = open
+          ? `<span class="cat__count">${open}/${ops.length}<span class="sr-only"> jobs open</span></span>`
+          : `<span class="cat__need">${icon('padlock')}<span class="sr-only">Opens at </span>${esc(rankTitle(Math.min(...ops.map((o) => o.rank))))}</span>`;
         return `<a class="${cls('cat', id === cat && 'is-active', !open && 'is-locked')}" href="#/phone/jobs/${id}" data-key="cat-${id}"${id === cat ? ' aria-current="page"' : ''}>
-          ${medal(open ? c.icon : 'padlock', { size: 'sm' })}<span class="cat__name">${esc(c.name)}</span><span class="cat__count">${open}/${ops.length}</span></a>`;
+          ${medal(c.icon, { size: 'sm', extra: open ? '' : 'medal--locked' })}<span class="cat__name">${esc(c.name)}</span>${sub}</a>`;
       }).join('');
 
       const c = CATEGORIES_BY_ID[cat];
@@ -295,15 +284,17 @@ function makeOps(scope) {
         ? `<span class="slots__pips">${Array.from({ length: slots }, (_, i) => `<i class="${i < state.active.length ? 'on' : ''}"></i>`).join('')}</span>`
         : `<span class="slots__meter" aria-hidden="true"><i style="width:${Math.min(100, (state.active.length / slots) * 100).toFixed(1)}%"></i></span>`;
       const slotsMeter = `<div class="slots" title="Job slots (shared by the Street and Jobs)">${icon('stopwatch')}<span>Slots</span>${slotPips}<b>${state.active.length}/${slots}</b></div>`;
+      // In the phone the app header carries the title, so the line moves down to label the racket tabs.
+      const jobsKicker = `${COUNT_WORDS[JOB_CATS.length] || JOB_CATS.length} rackets. One phone.`;
       const head = street
-        ? pageHead('The Street', { kicker: 'Where every family starts', ic: 'street-light', sub: esc(c.desc), right: slotsMeter, bare: frame === 'phone' })
-        : pageHead('Jobs', { kicker: 'Five rackets. One city.', ic: 'pistol-gun', sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.', right: slotsMeter, bare: frame === 'phone' });
+        ? pageHead('The Street', { kicker: 'Your own two hands', ic: 'street-light', sub: esc(c.desc), right: slotsMeter, bare: frame === 'phone' })
+        : pageHead('Jobs', { kicker: jobsKicker, ic: 'pistol-gun', sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.', right: slotsMeter, bare: frame === 'phone' });
       return `<div class="${cls('view', street ? 'view--ops view--street' : 'view--ops view--jobs')}">
         ${head}
         ${street && !phone ? burnerBanner() : ''}
         ${blockers(v, state, now)}
         ${running}
-        ${street ? '' : `<nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
+        ${street ? '' : `${frame === 'phone' ? `<p class="kicker cats__kicker">${esc(jobsKicker)}</p>` : ''}<nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
         <p class="cat-desc">${medal(c.icon, { size: 'xs' })}<span>${esc(c.desc)}</span></p>`}
         <div class="jobs">${jobs}</div>
       </div>`;

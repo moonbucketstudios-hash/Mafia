@@ -6,7 +6,7 @@ import { crewStatus, hideoutInfo, rankTitle, rankIcon, roleCount, theHideout, ha
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from '../util.js';
 import { icon, medal, portrait, npcPortrait, sectionHead, empty, bar, hideoutScene } from '../ui.js';
-import { store, economyAt, hideoutSeenLevel, hideoutNews } from '../store.js';
+import { store, notify, economyAt, hideoutSeenLevel, hideoutNews } from '../store.js';
 import { remote } from '../remote.js';
 import { liveMoney, isZeroMoney } from '../live.js';
 import { act, registerActions } from '../actions.js';
@@ -130,16 +130,24 @@ function hideoutPanel(v, now) {
 }
 
 // ───────────────────────────── next unlocks ─────────────────────────────
+/** What reaching `rank` opens, one of each kind first (a job, a role, a front, gear, payroll), then the rest. */
 function unlocksAt(rank) {
   const chip = (ic, name, kind) => ({ ic, name, kind });
-  return [
-    ...OPS.filter((o) => o.rank === rank).map((o) => chip(o.icon, o.name, 'Job')),
-    ...ROLE_ORDER.filter((r) => ROLES[r].rank === rank).map((r) => chip(ROLES[r].icon, ROLES[r].name, 'Crew')),
-    ...FRONTS.filter((f) => f.rank === rank).map((f) => chip(f.icon, f.name, 'Front')),
-    ...Object.values(UPGRADES).filter((u) => u.rank === rank).map((u) => chip(u.icon, u.name, 'Gear')),
-    ...Object.values(PAYROLL).filter((p) => p.rank === rank).map((p) => chip(p.icon, p.name, 'Payroll'))
+  const kinds = [
+    OPS.filter((o) => o.rank === rank).map((o) => chip(o.icon, o.name, 'Job')),
+    ROLE_ORDER.filter((r) => ROLES[r].rank === rank).map((r) => chip(ROLES[r].icon, ROLES[r].name, 'Crew')),
+    FRONTS.filter((f) => f.rank === rank).map((f) => chip(f.icon, f.name, 'Front')),
+    Object.values(UPGRADES).filter((u) => u.rank === rank).map((u) => chip(u.icon, u.name, 'Gear')),
+    Object.values(PAYROLL).filter((p) => p.rank === rank).map((p) => chip(p.icon, p.name, 'Payroll'))
   ];
+  const out = [];
+  for (let i = 0; kinds.some((k) => i < k.length); i++) for (const k of kinds) if (i < k.length) out.push(k[i]);
+  return out;
 }
+
+// The panel shows this many unlocks; a rank that opens more (Hustler and Soldier open ten) ends on "+N more".
+const UNLOCKS_SHOWN = 6;
+let unlocksOpenFor = -1; // the rank whose full list was opened with "+N more"
 
 function unlocksPanel(v) {
   const r = v.derived.rank;
@@ -147,8 +155,14 @@ function unlocksPanel(v) {
   const need = Math.max(0, Math.ceil(r.next - v.state.respect));
   const items = unlocksAt(next);
   const legendBonus = Math.round(GAME.rankPayoutBonus * 100);
+  // one spare slot is not worth a "+1 more": the cap only bites when at least two would hide
+  const cut = unlocksOpenFor === next || items.length <= UNLOCKS_SHOWN + 1 ? items.length : UNLOCKS_SHOWN;
+  const hidden = items.slice(cut);
+  const more = hidden.length
+    ? `<li class="unlock unlock--more"><button type="button" data-act="unlocks-more" aria-label="${esc(`Show ${hidden.length} more: ${hidden.map((u) => u.name).join(', ')}`)}">+${hidden.length} more</button></li>`
+    : '';
   const body = items.length
-    ? `<ul class="unlocks">${items.map((u) => `<li class="unlock">${medal(u.ic, { size: 'xs' })}<span class="unlock__name">${esc(u.name)}</span><em class="unlock__kind">${esc(u.kind)}</em></li>`).join('')}</ul>`
+    ? `<ul class="unlocks" id="nextup-list" tabindex="-1">${items.slice(0, cut).map((u) => `<li class="unlock" data-key="u-${esc(u.kind)}-${esc(u.name)}">${medal(u.ic, { size: 'xs' })}<span class="unlock__name">${esc(u.name)}</span><em class="unlock__kind">${esc(u.kind)}</em></li>`).join('')}${more}</ul>`
     : `<p class="unlocks__legend">${icon(LEGEND.icon)}<span>Nothing left to unlock. Every ${esc(LEGEND.title)} tier adds <b>+${legendBonus}%</b> to every payout, and the city still keeps score.</span></p>`;
   return `<section class="panel nextup" data-key="nextup">
     ${sectionHead(items.length ? 'Next unlocks' : 'Beyond the top', {
@@ -327,6 +341,12 @@ export default {
 };
 
 registerActions({
+  // "+N more" opens the whole list for this rank; focus moves to the list, since the button itself goes away
+  'unlocks-more': () => {
+    unlocksOpenFor = (store.view?.derived.rank.index ?? -2) + 1;
+    notify();
+    document.getElementById('nextup-list')?.focus({ preventScroll: true });
+  },
   'hideout-up': async (el) => {
     const level = store.view?.state.hideout || 1;
     // The server refuses the move if this tab is behind (moved on another device), and the toast names the place

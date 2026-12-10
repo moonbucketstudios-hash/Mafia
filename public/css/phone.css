@@ -556,13 +556,16 @@ a.wdg:active { transform: scale(.985); }
   .run__eta { display: none; }
   .wire { grid-template-columns: auto minmax(0, 1fr); }
   .wire__time { grid-column: 2; margin-top: 0; }
-  /* Jobs: the racket tabs scroll sideways, edge to edge of the app body */
-  .cats { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 2px 12px 8px; gap: 8px; }
-  .cats::-webkit-scrollbar { display: none; }
-  .cat { flex: none; scroll-snap-align: start; min-height: 52px; padding: 6px 12px 6px 6px; }
-  .cat.is-active::after { display: none; }
-  .cat__count { display: none; }
-  .cat-desc { font-size: 13.5px; }
+  /* Jobs: all five racket tabs side by side as small stacked tiles (icon, name, jobs open or the rank that opens it) */
+  .cats { gap: 6px; }
+  .cat { flex-direction: column; justify-content: center; gap: 5px; min-height: 0; padding: 9px 3px 8px; text-align: center; }
+  .cat .medal { --s: 30px; }
+  .cat__name { max-width: 100%; font-size: clamp(9.5px, 2.75cqi, 12.5px); letter-spacing: .06em; }
+  .cat__count, .cat__need { margin: 0; max-width: 100%; font-size: 10.5px; }
+  .cat__need { gap: 3px; overflow: hidden; text-overflow: ellipsis; }
+  .cat__need .icon { width: 10px; height: 10px; }
+  .cat.is-active::after { display: none; } /* the ember underline marks it; a pointer would crowd the line below */
+  .cat-desc { margin-top: 0; font-size: 13.5px; }
   .job { padding: 14px; gap: 12px; }
   .job__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .job__title h3 { font-size: 19px; }

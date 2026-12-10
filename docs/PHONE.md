@@ -965,7 +965,7 @@ and modal rules stay `@media`.
 | screens 162 | `max-width: 759px` | `.view, .grid-2, .col` gap | Add a container copy |
 | screens 435 | `max-width: 759px` | `.run__eta` | Add a container copy |
 | screens 467 | `max-width: 759px` | `.wire` rows | Add a container copy (the Hideout keeps `@media`) |
-| screens 498 / 504 | `1023px` / `759px` | `.cats` scroller (Jobs only now) | **Convert** (margins use the app body padding: −12px) |
+| screens 498 / 504 | `1023px` / `759px` | `.cats` scroller (Jobs only now) | **Removed**: the five tabs are a grid of stacked tiles (container copy in `phone.css`), no scroller |
 | screens 546 | `max-width: 759px` | `.job` cards, `.page-head .slots` | Add a container copy (Street keeps `@media`) |
 | screens 615 / 632 | `860px` / `400px` | Planner modal | Keep `@media` (modals are page-level) |
 | screens 707 / 714 | `759px` / `420px` | `.member`, `.meter`, `.capacity`, `.member__actions` | **Convert** |

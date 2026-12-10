@@ -415,7 +415,8 @@ level and mood.
    already moved. Check the new price.") instead of buying a second level. With reduced motion the swap is instant. If the button can no longer be pressed afterwards,
    keyboard focus moves to the panel. `#/hideout/move` (Crew → Upgrade hideout) scrolls the panel up under the
    status bar (far enough that **Move in** clears the phone tab bar) and focuses it. Below: active operations, **Next unlocks** (what the next rank opens: jobs, crew roles,
-   fronts, gear and payroll contacts as compact icon chips, plus "N respect to Rank"; past Kingpin a line on Legend
+   fronts, gear and payroll contacts as compact icon chips, one of each kind first, at most six and then a "+N more"
+   chip that opens the rest, plus "N respect to Rank"; past Kingpin a line on Legend
    tiers raising every payout), Consigliere tip, crew summary, recent business and The Wire. On narrow screens
    the panels run in that order: jobs, the books (phones), next unlocks, tip, crew, log, Wire.
 3. **The Street:** the street jobs only (the first racket) and the street runs on the clock, with **Collect** /
@@ -438,7 +439,9 @@ level and mood.
    shows a padlock; opening it says what it holds, "Unlocks at <rank>" and a respect bar. When an app unlocks its
    padlock pops off and the tile glows once. Apps open full screen with a header (back chevron, title, wallet) and a
    home bar to return home.
-   - **Jobs:** category tabs for Narcotics, Arms, Rackets, Heists and Vice; the same job cards and sheet as the Street.
+   - **Jobs:** "Five rackets. One phone." Category tabs for Narcotics, Arms, Rackets, Heists and Vice, all five side
+     by side as small tiles (never a sideways scroll): an open racket shows its jobs open (3/7), a locked one a
+     padlock and the rank that opens it. Then the same job cards and sheet as the Street ("Your own two hands").
    - **Crew:** roster cards (portrait, name, role, level, skill/loyalty bars, wage, status) with Train / Bonus /
      Fire; **Recruit** tab with candidates.
    - **Black Market:** heat tools (lay low, grease the precinct), bail, equipment. (The hideout upgrade lives on the
