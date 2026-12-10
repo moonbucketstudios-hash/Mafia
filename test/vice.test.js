@@ -305,6 +305,19 @@ describe(`Odette Marchand's arc (story flags)`, () => {
   });
 });
 
+describe('the age gate', () => {
+  const src = readFileSync(new URL('../public/js/title.js', import.meta.url), 'utf8');
+  test('the title screen asks before anyone can sign up, and remembers the answer', () => {
+    assert.match(src, /Adults only\./);
+    assert.match(src, /RED LEDGER contains blood, vice and adult language\./);
+    assert.match(src, /I'm 18 or older/);
+    assert.match(src, /data-age="no">Leave</);
+    assert.match(src, /'rl\.age18'/);
+    assert.match(src, /about:blank/);
+    assert.doesNotMatch(src, /\son[a-z]+="/, 'no inline handlers (CSP)');
+  });
+});
+
 describe('content lines (18+)', () => {
   // Cheap tripwires for the agreed lines; the real review is a human reading the text.
   const texts = () => {

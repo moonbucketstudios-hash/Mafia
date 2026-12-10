@@ -149,8 +149,10 @@ and bad decisions. The agreed lines, for every writer and every future feature:
 - **Agency:** every scene offers a ruthless and a decent way through, and both have a price in heat, respect,
   loyalty or money. Decency is often rewarded (the women on Pell Avenue remember who picked up the phone), and
   cruelty is remembered too.
-- The title screen states the 18+ rating before anyone signs up (an age gate: a short notice and an "I am 18 or older"
-  confirmation; owned by the visual and UI side).
+- The title screen states the 18+ rating before anyone signs up: on a first visit an age gate ("Adults only. RED LEDGER
+  contains blood, vice and adult language.") sits over the blurred, inert title with **I'm 18 or older** and
+  **Leave** (Leave goes to a blank page). The answer is kept in localStorage `rl.age18` (for this visit only when
+  storage is blocked); `public/js/title.js`, styles in `public/css/vice.css`.
 
 ---
 
