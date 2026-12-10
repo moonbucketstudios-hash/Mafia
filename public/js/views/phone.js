@@ -358,7 +358,7 @@ function finishBoot(force = false) {
   const fresh = deliverTexts(v);
   const n = unreadCount(v);
   announce(`Phone unlocked.${n ? ` ${n} new message${n > 1 ? 's' : ''}.` : ''}`);
-  if (fresh.length && onPhoneRoute) showBanner(fresh[0]);
+  if (fresh.length && onPhoneRoute) showBanner(fresh);
   rerender();
 }
 
@@ -368,9 +368,11 @@ function clearBanner() {
   banner = null;
 }
 
-function showBanner(t) {
+/** A banner for texts that just arrived: the newest one, and how many came with it. */
+function showBanner(texts) {
   for (const id of bannerTimers) clearTimeout(id);
-  banner = { t, leaving: false };
+  const list = Array.isArray(texts) ? texts : [texts];
+  banner = { t: list[list.length - 1], n: list.length, from: new Set(list.map((x) => x.from)).size, leaving: false };
   const still = prefersReducedMotion();
   bannerTimers = [
     setTimeout(() => { if (banner && !still) { banner.leaving = true; rerender(); } }, 4000),
@@ -380,11 +382,18 @@ function showBanner(t) {
 
 function bannerHtml() {
   if (!banner) return '';
-  const t = banner.t;
+  const { t, n, from } = banner;
   const c = contactOf(t.from);
-  return `<a class="${cls('notif', banner.leaving && 'is-leaving')}" href="#/phone/msgs/${t.from}" data-key="notif-${esc(t.id)}" aria-label="${esc(`New text from ${c.name}: ${t.text}`)}">
+  // One sender: their name, "3 new" beside it. Several: "Messages", and the newest line says who sent it.
+  const one = from <= 1;
+  const title = one ? c.name : 'Messages';
+  const more = n > 1 ? `<em>${n} new</em>` : '';
+  const line = one ? t.text : `${c.name}: ${t.text}`;
+  const href = one ? `#/phone/msgs/${t.from}` : '#/phone/msgs';
+  const aria = n > 1 ? `${n} new texts. Newest from ${c.name}: ${t.text}` : `New text from ${c.name}: ${t.text}`;
+  return `<a class="${cls('notif', banner.leaving && 'is-leaving')}" href="${href}" data-key="notif-${esc(t.id)}" aria-label="${esc(aria)}">
     <span class="notif__face">${npcPortrait(c.npc, { size: 80 })}</span>
-    <span class="notif__main"><span class="notif__top"><b>${esc(c.name)}</b><time>now</time></span><span class="notif__text">${esc(t.text)}</span></span>
+    <span class="notif__main"><span class="notif__top"><b>${esc(title)}</b>${more}<time>now</time></span><span class="notif__text">${esc(line)}</span></span>
   </a>`;
 }
 
@@ -399,10 +408,13 @@ const bootHtml = () => `<div class="phboot" data-key="ph-boot" data-act="phone-b
  */
 export function phoneNotify(fresh) {
   if (!fresh?.length || boot) return;
-  const c = contactOf(fresh[0].from);
+  const newest = fresh[fresh.length - 1];
+  const c = contactOf(newest.from);
   if (onPhoneRoute) {
-    announce(`New text from ${c.name}.`);
-    if (!(here.app === 'msgs' && messagesApp.thread === fresh[0].from)) showBanner(fresh[0]);
+    announce(fresh.length > 1 ? `${fresh.length} new texts.` : `New text from ${c.name}.`);
+    // texts landing in the thread on screen need no banner
+    const unseen = fresh.filter((t) => !(here.app === 'msgs' && messagesApp.thread === t.from));
+    if (unseen.length) showBanner(unseen);
   } else buzzPhone();
 }
 
