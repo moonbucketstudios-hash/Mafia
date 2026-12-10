@@ -17,8 +17,8 @@ import {
   loadSfxPrefs, saveSfxPrefs, SFX_KEY, CLICKABLE, clickSound, outcomeSounds, effectsSound, phoneTransition, textSound,
   TypingGate, STAMP_AT
 } from './sfx-rules.js';
-import { cls, prefersReducedMotion } from './util.js';
-import { icon, modalOpen } from './ui.js';
+import { esc, cls, prefersReducedMotion } from './util.js';
+import { icon, modalOpen, SPRITE } from './ui.js';
 import { registerActions } from './actions.js';
 import { subscribe, economyAt } from './store.js';
 
@@ -410,21 +410,30 @@ function toggleInfo() {
     : { pressed: false, label: 'Effects off', aria: 'Sound effects off', ic: 'sound-off', state: 'is-off', disabled: false };
 }
 
-const toggleInner = (t) => `${icon(t.ic)}<span class="music-btn__text">${t.label}</span>`;
-
 /**
- * Sound effects toggle + volume slider (Settings, under the music controls). Same look as the music controls; the
- * toggle is a delegated data-act="sfx" button, and the markup always reflects the current state (morph()-safe).
+ * The sound effects switch, a delegated data-act="sfx" button styled like the music's (`extra`: 'btn btn--ghost
+ * music-btn--wide' in the Dossier, 'pswitch' in the phone's Settings app; `text`: show its label). The markup always
+ * reflects the current state (morph()-safe).
  */
-export function sfxControls({ extra = '' } = {}) {
+export function sfxToggle({ extra = '', key = '', text = false } = {}) {
   const t = toggleInfo();
+  return `<button class="${cls('music-btn', extra, t.state)}" type="button" data-act="sfx" data-sfx="self"${key ? ` data-key="${esc(key)}"` : ''} aria-pressed="${t.pressed}" aria-label="${t.aria}" title="Sound effects"${t.disabled ? ' aria-disabled="true"' : ''}>${icon(t.ic)}${text ? `<span class="music-btn__text">${t.label}</span>` : ''}</button>`;
+}
+
+/** The effects' own labelled volume slider. */
+export function sfxVolume({ label = 'Volume' } = {}) {
   const pct = Math.round(prefs.vol * 100);
-  return `<div class="${cls('sound sound--sfx', extra)}">
-    <button class="${cls('btn btn--ghost music-btn music-btn--wide', t.state)}" type="button" data-act="sfx" data-sfx="self" aria-pressed="${t.pressed}" aria-label="${t.aria}" title="Sound effects"${t.disabled ? ' aria-disabled="true"' : ''}>${toggleInner(t)}</button>
-    <div class="sound__vol">
-      <label class="sound__label"><span>Volume</span><input class="range" type="range" min="0" max="100" step="1" value="${pct}" data-sfx-vol aria-label="Sound effects volume" aria-valuetext="${pct}%" style="--p:${pct}%"${unsupported ? ' disabled' : ''}></label>
+  return `<div class="sound__vol">
+      <label class="sound__label"><span>${label}</span><input class="range" type="range" min="0" max="100" step="1" value="${pct}" data-sfx-vol aria-label="Sound effects volume" aria-valuetext="${pct}%" style="--p:${pct}%"${unsupported ? ' disabled' : ''}></label>
       <span class="sound__pct" data-sfx-pct aria-hidden="true">${pct}%</span>
-    </div>
+    </div>`;
+}
+
+/** Toggle + volume slider (the Dossier's Settings panel, under the music controls). */
+export function sfxControls({ extra = '' } = {}) {
+  return `<div class="${cls('sound sound--sfx', extra)}">
+    ${sfxToggle({ extra: 'btn btn--ghost music-btn--wide', text: true })}
+    ${sfxVolume()}
   </div>`;
 }
 
@@ -438,8 +447,9 @@ function syncControls() {
     else b.removeAttribute('aria-disabled');
     b.classList.remove('is-on', 'is-off', 'is-unavailable');
     b.classList.add(t.state);
-    const inner = toggleInner(t);
-    if (b.innerHTML !== inner) b.innerHTML = inner;
+    b.querySelector('use')?.setAttribute('href', `${SPRITE}#gi-${t.ic}`);
+    const txt = b.querySelector('.music-btn__text');
+    if (txt) txt.textContent = t.label;
   }
   const pct = Math.round(prefs.vol * 100);
   for (const r of document.querySelectorAll('input[data-sfx-vol]')) {

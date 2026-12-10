@@ -18,6 +18,7 @@ import { installWallpaper, installWideWallpaper } from '../wallpaper.js';
 import { isBooted, markBooted, deliverTexts, unreadCount, appSeen, markAppSeen, seedApps, needsAppSeed } from '../phonebook.js';
 import { burnerSVG } from './phone-art.js';
 import { textTone, musicToggle, musicVolume } from '../music.js';
+import { sfxToggle, sfxVolume } from '../sfx.js';
 import { jobsView, isStreetRun, workRoute } from './ops.js';
 import crewView from './crew.js';
 import marketView, { payrollSection } from './market.js';
@@ -75,7 +76,10 @@ const settingsView = {
     const sound = [
       `<li class="prow has-lead" data-key="set-music"><div class="prow__main">${glyph('saxophone')}<span class="prow__text"><span class="prow__title">Music</span><span class="prow__sub">"Smooth Criminals", on a loop<span class="kbd-hint"> · <kbd>M</kbd></span></span></span></div>
         <div class="prow__trail">${musicToggle({ extra: 'pswitch', key: 'set-music-sw' })}</div></li>`,
-      `<li class="prow has-lead prow--vol" data-key="set-vol"><div class="prow__main">${glyph('sound-on')}${musicVolume()}</div></li>`
+      `<li class="prow has-lead prow--vol" data-key="set-vol"><div class="prow__main">${glyph('sound-on')}${musicVolume()}</div></li>`,
+      `<li class="prow has-lead" data-key="set-sfx"><div class="prow__main">${glyph('siren')}<span class="prow__text"><span class="prow__title">Sound effects</span><span class="prow__sub">Taps, typing, cash and sirens</span></span></div>
+        <div class="prow__trail">${sfxToggle({ extra: 'pswitch', key: 'set-sfx-sw' })}</div></li>`,
+      `<li class="prow has-lead prow--vol" data-key="set-sfx-vol"><div class="prow__main">${glyph('sound-on')}${sfxVolume()}</div></li>`
     ];
     const account = [
       row({ key: 'set-out', act: 'signout', chev: false, lead: glyph('exit-door'), title: 'Sign out' }),

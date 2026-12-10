@@ -323,6 +323,9 @@ describe('sfx: the browser module', () => {
     assert.match(dlg, /sfxEffects\(res\.effects\)/);
     assert.match(src('outcome.js'), /sfxOutcome\(o, \{ violent: !!op\.violent \}\)/);
     assert.match(src('views/dossier.js'), /\$\{musicControls\(\)\}\s*\$\{sfxControls\(\)\}/, 'next to the music controls');
+    const phone = src('views/phone.js');
+    assert.match(phone, /musicVolume\(\)[\s\S]{0,400}sfxToggle\(\{ extra: 'pswitch'/, "the phone's Settings app: under the music");
+    assert.match(phone, /\$\{sfxVolume\(\)\}/);
     assert.match(src('music.js'), /export function textTone\(\) \{\s*sfx\('text'\);/);
   });
 

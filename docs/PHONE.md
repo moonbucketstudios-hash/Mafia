@@ -407,7 +407,7 @@ The apps:
 | The Ledger | Your seat (place and empire value), then one row per boss: place, face, name and rank, a green empire value; a row opens the dossier. |
 | The Wire | One row per headline: a glyph for the kind (ember when hot), the headline, the kind and how long ago. Refresh in the navigation bar. |
 | Messages | The thread list and the threads (7.1). |
-| Settings | Your profile row (opens the dossier), Sound (a Music switch, a Volume row), Account (Sign out, Sign out everywhere). |
+| Settings | Your profile row (opens the dossier), Sound (a Music switch, a Volume row, a Sound effects switch, its Volume row), Account (Sign out, Sign out everywhere). |
 
 ### 3.7.2 Motion
 

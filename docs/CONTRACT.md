@@ -370,8 +370,9 @@ line, a Wire `join` post.
   toggle, **M**, the Media Session or a hidden-to-visible cycle resume it (not any other gesture).
 - `public/js/sfx.js` (Client owner) plays the sound effects (docs/DESIGN.md "Sound"): `initSfx()` (once, at
   startup), `sfx(name, { delay })`, and the game's hooks `sfxOutcome(o, { violent })` (outcome.js), `sfxEffects(effects)`,
-  `sfxEvent(ev)` and `typingSound(el)` (dialogue.js), `sfxTexts(fresh)` (main.js), `sfxControls()` (the Settings panel,
-  toggle `data-act="sfx"` + `input[data-sfx-vol]`). Clicks are one delegated capture listener: a control plays `tap`,
+  `sfxEvent(ev)` and `typingSound(el)` (dialogue.js), `sfxTexts(fresh)` (main.js), and the controls: `sfxControls()`
+  (the Dossier's Settings panel), `sfxToggle({ extra, key, text })` and `sfxVolume()` (the phone's Settings app rows):
+  toggle `data-act="sfx"` + `input[data-sfx-vol]`, kept in step on every change (morph()-safe). Clicks are one delegated capture listener: a control plays `tap`,
   `press` for a primary class (`--primary`, `--accent`, `--danger`, `--cta`), `deny` when disabled/`aria-disabled`/busy;
   `data-sfx="off"` silences one, `data-sfx="tap|press|deny|open|close"` names its sound. The sounds are rendered by
   `public/js/sfx-synth.js` (pure, no imports, also used by `scripts/render-sfx.mjs` and the tests) and chosen by
