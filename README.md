@@ -58,6 +58,36 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   speaker button in the status bar (or on the title screen) and the **M** key switch it off and on, and
   Dossier → Settings (or the phone's Settings app) sets the volume. The choice is remembered, and with the music off the track is never downloaded.
 
+You start on the street with empty pockets. Save $600 for Two-Tone's burner and it boots into the hub of your
+empire: live widgets on the home screen and an app for every side of the business.
+
+<p align="center">
+  <img src="docs/screenshots/mobile-no-phone.jpg" width="240" alt="No phone yet: the burner behind Two-Tone's pawn counter">
+  <img src="docs/screenshots/mobile-phone-home.jpg" width="240" alt="The burner's home screen: stash, heat ring, jobs on the clock and the Wire">
+  <img src="docs/screenshots/mobile-phone-app.jpg" width="240" alt="The Jobs app on the Narcotics racket">
+</p>
+
+On a desktop the same phone stands on a desk under a lamp:
+
+![The phone on the desk](docs/screenshots/desktop-phone.jpg)
+
+| The street | Planning a job |
+| --- | --- |
+| ![The street: jobs you can work without a phone](docs/screenshots/desktop-street.jpg) | ![Planning a job: crew, odds and heat](docs/screenshots/desktop-plan.jpg) |
+| **A dialogue event** | **A clean job, a bloody report** |
+| ![A dialogue event: Detective Calloway pays a visit](docs/screenshots/desktop-event.jpg) | ![The operation report of a clean violent job](docs/screenshots/desktop-outcome.jpg) |
+| **The title screen** | |
+| ![The title screen](docs/screenshots/desktop-title.jpg) | |
+
+And on a phone:
+
+<p align="center">
+  <img src="docs/screenshots/mobile-title.jpg" width="180" alt="The title screen on a phone">
+  <img src="docs/screenshots/mobile-hideout.jpg" width="180" alt="The hideout on a phone">
+  <img src="docs/screenshots/mobile-plan.jpg" width="180" alt="Planning a job on a phone">
+  <img src="docs/screenshots/mobile-event.jpg" width="180" alt="A dialogue event on a phone">
+</p>
+
 Every hideout, from the Back Alley to the Fortress tiers, has its own scene:
 
 ![The hideout scenes, Back Alley to Fortress](docs/screenshots/hideouts.jpg)
