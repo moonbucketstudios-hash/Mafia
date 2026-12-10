@@ -153,9 +153,22 @@ export const ROLES = {
     name: 'Triggerman', plural: 'Triggermen', icon: 'crosshair', rank: 6, hire: 30000, wage: 250,
     desc: 'A professional. Big payouts on heavy jobs, and the whole city hears about it.',
     effects: { payout: { heists: 0.15, rackets: 0.15, arms: 0.08 }, botch: { all: -0.4 }, respect: { all: 0.25 } }
+  },
+  // Story-only (story: true): nobody is recruited into this role. One person joins it through her own dialogue arc
+  // (server/game/story.js STORY_CREW). A story member never works jobs, is never trained, keeps her own rooms (no
+  // bed in your hideout), and only her own dialogues ever single her out. `status` is her chip on the crew card,
+  // `offJobs` finishes the job planner's refusal ("<first name> …"). hire is unused (never recruited).
+  courtesan: {
+    name: 'Courtesan', plural: 'Courtesans', icon: 'pearl-necklace', rank: 6, hire: 30000, wage: 2000, story: true,
+    status: 'Her own hours', offJobs: 'works for herself, never on your jobs',
+    desc: 'Works for herself under your protection: her clients, her rates, her rooms. Her book pays you a cut every hour.',
+    effects: {},
+    passive: { dirty: 9000 }
   }
 };
-export const ROLE_ORDER = ['lookout', 'dealer', 'muscle', 'driver', 'gunrunner', 'cook', 'accountant', 'lawyer', 'hacker', 'triggerman'];
+export const ROLE_ORDER = ['lookout', 'dealer', 'muscle', 'driver', 'gunrunner', 'cook', 'accountant', 'lawyer', 'hacker', 'triggerman', 'courtesan'];
+/** Roles the recruit pool can offer (story-only roles never come up for hire). */
+export const HIRE_ROLES = ROLE_ORDER.filter((r) => !ROLES[r].story);
 
 // Operations. time in seconds, pay = [min, max] before bonuses, risk = base bust chance (0..1),
 // heat = heat added on start, crew = required roles {role: count}, support = optional extra crew slots (any role

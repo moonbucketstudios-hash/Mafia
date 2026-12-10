@@ -148,6 +148,19 @@ export function roleCount(roleId, n) {
 export function crewDisplayName(m) {
   return m.nick ? `${m.name.split(' ')[0]} "${m.nick}" ${m.name.split(' ').slice(1).join(' ')}`.trim() : m.name;
 }
+/** True for a story-only member (ROLES[role].story): joined through a dialogue arc, never hired, trained or sent on jobs. */
+export function isStoryMember(m) {
+  return !!ROLES[m?.role]?.story;
+}
+/** True if a member can be put on a job: not on retainer (Lawyers) and not a story-only member. */
+export function worksJobs(m) {
+  const r = ROLES[m?.role];
+  return !!r && !r.onRetainer && !r.story;
+}
+/** Beds in use in the hideout: every member except story-only ones, who keep their own rooms. */
+export function bedsUsed(state) {
+  return (state?.crew || []).filter((m) => !isStoryMember(m)).length;
+}
 
 // ───────────────────────────── hideout, upgrades, payroll, fronts ─────────────────────────────
 export function hideoutInfo(level) {
@@ -422,6 +435,7 @@ export function validateOp(state, op, crewIds, now) {
     const m = (state.crew || []).find((c) => c.id === id);
     if (!m) return 'Unknown crew member.';
     if (ROLES[m.role].onRetainer) return `${ROLES[m.role].name}s stay on retainer and never work jobs.`;
+    if (ROLES[m.role].story) return `${m.name.split(' ')[0]} ${ROLES[m.role].offJobs || 'never works jobs'}.`;
     if (crewStatus(m, now) !== 'idle') return `${m.name} is not available.`;
     if (need[m.role] > 0) need[m.role]--;
   }

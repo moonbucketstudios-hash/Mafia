@@ -41,6 +41,10 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   Don Vescari, Agent Hale of the FBI, Cousin Tony, and Odette Marchand, madam of the Lantern House, whose story
   remembers what you chose. Ruthless and decent choices both pay, in heat, respect, loyalty and money: a dead woman
   in room fourteen of your motel, a judge caught in a Saltmarket doorway, a woman who wants out, a hit gone loud.
+- **Delia Ashe:** keep the woman in the judge's photograph out of it and she may come to you with an offer of her
+  own: she works for herself, under your protection, on her terms. Take her on and she is the one crew member no
+  recruiter can find (Courtesan: never on your jobs, her book pays you a cut every hour). Keep your end or she
+  leaves town on the morning express, and does not come back.
 - **Adults only:** a first visit opens on an 18+ age gate. Clean violent jobs leave blood on the operation report,
   and Roxie, who has worked Pell Avenue for fifteen years, sometimes falls into step beside you with an offer: three
   seconds under her coat, for the price of a cheap street job (see the owner notes below).

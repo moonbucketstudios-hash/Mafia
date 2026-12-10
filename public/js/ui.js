@@ -2,7 +2,7 @@
 // confirm dialogs. Builders return HTML strings; every dynamic text goes through esc().
 import { formatMoney, formatPercent } from '/shared/format.js';
 import { heatLevel } from '/shared/formulas.js';
-import { portraitSVG, npcPortraitSVG } from './portraits.js';
+import { portraitSVG, npcPortraitSVG, NPC_PORTRAIT_IDS } from './portraits.js';
 import { esc, cls, prefersReducedMotion } from './util.js';
 import { SPRITE } from './sprite.js';
 
@@ -34,14 +34,22 @@ function personKey(who, size, mood, slot) {
   return `${Number(who.seed) || 0}.${who.gender === 'f' ? 'f' : 'm'}.${who.role || ''}.${size}.${mood || ''}.${slot}`;
 }
 
+const NPC_LOOK_IDS = new Set(NPC_PORTRAIT_IDS);
+
 /**
- * Procedural portrait of a crew member or boss, wrapped for layout. who = { seed, gender, role }.
+ * Procedural portrait of a crew member or boss, wrapped for layout. who = { seed, gender, role, npc? }.
+ * A story crew member (who.npc, e.g. Delia) wears that character's hand-tuned look instead, drawn at once.
  * opts.lazy defers drawing until it scrolls into view (long lists).
  */
 export function portrait(who, { size = 120, mood, slot = '', extra = '', lazy = false, label = '' } = {}) {
+  const aria = label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"';
+  if (who?.npc && NPC_LOOK_IDS.has(who.npc)) {
+    const key = `npc.${who.npc}.${size}.${mood || ''}.${slot}`;
+    const svg = portraitMarkup(key, () => npcPortraitSVG(who.npc, { size, mood }));
+    return `<span class="${cls('portrait', extra)}" data-pk="${esc(key)}"${aria}>${svg}</span>`;
+  }
   const w = { seed: Number(who?.seed) || 0, gender: who?.gender === 'f' ? 'f' : 'm', role: who?.role || undefined };
   const key = personKey(w, size, mood, slot);
-  const aria = label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"';
   if (lazy) {
     return `<span class="${cls('portrait', extra)}" data-pk="${key}" data-lazy="${esc(JSON.stringify({ ...w, size, mood: mood || '' }))}"${aria}></span>`;
   }

@@ -16,7 +16,7 @@ export function sceneMood(s, now) {
   return 'night';
 }
 
-export const ROLE_TONE = { lookout: '', dealer: '', muscle: '', driver: '', gunrunner: '', cook: '', accountant: '', lawyer: 'bone', hacker: '', triggerman: 'ember' };
+export const ROLE_TONE = { lookout: '', dealer: '', muscle: '', driver: '', gunrunner: '', cook: '', accountant: '', lawyer: 'bone', hacker: '', triggerman: 'ember', courtesan: 'bone' };
 
 export function roleBadge(role, { short = false } = {}) {
   const r = ROLES[role];
@@ -36,6 +36,8 @@ export function statusChip(m, view, now) {
   }
   if (st === 'hurt') return `<span class="cstat cstat--hurt">${icon('bandage-roll')}Laid up <span data-cd="${m.hurtUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="…">${clock((m.hurtUntil - now) / 1000)}</span></span>`;
   if (ROLES[m.role]?.onRetainer) return `<span class="cstat cstat--idle">${icon('scales')}On retainer</span>`;
+  // Story crew (ROLES[role].story) keep their own hours: never "Idle", never on a job.
+  if (ROLES[m.role]?.story) return `<span class="cstat cstat--idle">${icon(ROLES[m.role].icon)}${esc(ROLES[m.role].status || 'Her own hours')}</span>`;
   return `<span class="cstat cstat--idle">${icon('hand-ok')}Idle</span>`;
 }
 
@@ -57,7 +59,7 @@ export function runRow(run, view, now, { compact = false } = {}) {
   const op = OPS_BY_ID[run.opId] || { name: 'Old business', icon: 'briefcase', cat: 'street' };
   const done = run.endsAt <= now + 500;
   const crew = run.crew.map((id) => view.state.crew.find((m) => m.id === id)).filter(Boolean);
-  const faces = crew.slice(0, 4).map((m) => portrait({ seed: m.seed, gender: m.gender, role: m.role }, { size: 40, slot: 'run', extra: 'run__face', label: crewDisplayName(m) })).join('');
+  const faces = crew.slice(0, 4).map((m) => portrait(m, { size: 40, slot: 'run', extra: 'run__face', label: crewDisplayName(m) })).join('');
   const more = crew.length > 4 ? `<span class="run__more">+${crew.length - 4}</span>` : '';
   const p = done ? 1 : Math.max(0, Math.min(1, (now - run.startedAt) / Math.max(1, run.endsAt - run.startedAt)));
   return `<div class="${cls('run', done && 'is-done', compact && 'run--compact')}" data-key="run-${esc(run.runId)}">
@@ -100,7 +102,7 @@ export function wireItem(it, now, { meId = '', link = true } = {}) {
 }
 
 export function crewMini(m, now) {
-  return portrait({ seed: m.seed, gender: m.gender, role: m.role }, { size: 48, slot: 'mini', mood: moodFor(m, now), label: crewDisplayName(m) });
+  return portrait(m, { size: 48, slot: 'mini', mood: moodFor(m, now), label: crewDisplayName(m) });
 }
 
 export { bar };

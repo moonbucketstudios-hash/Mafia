@@ -1,8 +1,8 @@
 // Hideout dashboard: boss hero, your hideout (scene, the next one, saving toward it, Move in), what the next rank
 // unlocks, active operations, crew summary, consigliere tip, recent personal log and The Wire.
-import { ROLES, ROLE_ORDER, GAME, OPS, FRONTS, PAYROLL, UPGRADES, LEGEND, HIDEOUT } from '/shared/data.js';
+import { ROLES, ROLE_ORDER, HIRE_ROLES, GAME, OPS, FRONTS, PAYROLL, UPGRADES, LEGEND, HIDEOUT } from '/shared/data.js';
 import { CONSIGLIERE_TIPS, NPCS } from '/shared/content.js';
-import { crewStatus, hideoutInfo, rankTitle, rankIcon, roleCount, theHideout, hasPhone, upgradeCost } from '/shared/formulas.js';
+import { crewStatus, hideoutInfo, rankTitle, rankIcon, roleCount, theHideout, hasPhone, upgradeCost, isStoryMember, bedsUsed } from '/shared/formulas.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from '../util.js';
 import { icon, medal, portrait, npcPortrait, sectionHead, empty, bar, hideoutScene } from '../ui.js';
@@ -93,7 +93,7 @@ function hideoutPanel(v, now) {
         <span class="kicker">${icon('family-house')}Your hideout · Level ${h.level}</span>
         <h2 class="hq__name" id="hq-title">${esc(h.name)}</h2>
         <p class="hq__stats">
-          <span>${icon('fedora-crew')}<b>${s.crew.length} / ${h.crewCap}</b> beds</span>
+          <span>${icon('fedora-crew')}<b>${bedsUsed(s)} / ${h.crewCap}</b> beds</span>
           <span>${icon('stopwatch')}<b>${h.opSlots}</b> job slot${h.opSlots > 1 ? 's' : ''}</span>
         </p>
       </div>
@@ -135,7 +135,7 @@ function unlocksAt(rank) {
   const chip = (ic, name, kind) => ({ ic, name, kind });
   const kinds = [
     OPS.filter((o) => o.rank === rank).map((o) => chip(o.icon, o.name, 'Job')),
-    ROLE_ORDER.filter((r) => ROLES[r].rank === rank).map((r) => chip(ROLES[r].icon, ROLES[r].name, 'Crew')),
+    HIRE_ROLES.filter((r) => ROLES[r].rank === rank).map((r) => chip(ROLES[r].icon, ROLES[r].name, 'Crew')),
     FRONTS.filter((f) => f.rank === rank).map((f) => chip(f.icon, f.name, 'Front')),
     Object.values(UPGRADES).filter((u) => u.rank === rank).map((u) => chip(u.icon, u.name, 'Gear')),
     Object.values(PAYROLL).filter((p) => p.rank === rank).map((p) => chip(p.icon, p.name, 'Payroll'))
@@ -232,7 +232,7 @@ export default {
       if (crewStatus(mm, now) === 'idle') b.idle++;
     }
     const roles = ROLE_ORDER.filter((r) => byRole[r]);
-    const crewIdle = s.crew.filter((mm) => crewStatus(mm, now) === 'idle').length;
+    const crewIdle = s.crew.filter((mm) => !isStoryMember(mm) && crewStatus(mm, now) === 'idle').length;
 
     // The books sit in the hero on wider screens. On phones the hero stays short so your hideout shows on the first
     // screen, and the books follow as their own card further down (CSS shows one copy or the other).
@@ -263,7 +263,7 @@ export default {
           </div>
           <div class="hero__chips">
             ${phone ? '<a class="pill pill--pos" href="#/phone/ledger">' : '<span class="pill pill--pos">'}${icon('laurels-trophy')}<span>${d.position ? `#${d.position}` : '—'}${total ? ` <em>of ${total.toLocaleString('en-US')}</em>` : ''} on The Ledger</span>${phone ? '</a>' : '</span>'}
-            <span class="pill">${icon('fedora-crew')}<span>${s.crew.length} / ${d.hideout.crewCap} crew</span></span>
+            <span class="pill">${icon('fedora-crew')}<span>${bedsUsed(s)} / ${d.hideout.crewCap} crew</span></span>
             <span class="pill">${icon('stopwatch')}<span>${s.active.length} / ${d.hideout.opSlots} jobs<span class="hero__more"> running</span></span></span>
           </div>
           <dl class="hero__split">
@@ -312,7 +312,7 @@ export default {
         ${roles.length ? `<ul class="roles">${roles.map((r) => `
           <li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${byRole[r].n}</span>
             <span class="roles__name">${esc(roleCount(r, byRole[r].n))}</span>
-            <span class="roles__idle">${byRole[r].idle} idle</span></li>`).join('')}</ul>`
+            <span class="roles__idle">${ROLES[r].story ? esc(ROLES[r].status || '') : `${byRole[r].idle} idle`}</span></li>`).join('')}</ul>`
           : `<p class="muted pad">You are a crew of one. Lookouts keep you out of jail; dealers earn while you sleep.</p>`}
       </section>`;
 
