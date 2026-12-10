@@ -327,7 +327,7 @@ function previewHtml(state, op, picked, now) {
         <span class="pv__band">${band.label}</span>
       </div>
       <dl class="pv__grid">
-        <div><dt>Payout</dt><dd>${esc(formatMoney(p.payMin))}–${esc(formatMoney(p.payMax))}</dd></div>
+        <div><dt>Payout</dt><dd class="pv__pay">${esc(formatMoney(p.payMin))}–${esc(formatMoney(p.payMax))}</dd></div>
         <div><dt>Time</dt><dd>${esc(formatDuration(p.time))}</dd></div>
         <div><dt>Heat</dt><dd class="heatval">+${p.heat}</dd></div>
         <div><dt>Respect</dt><dd>+${p.respect}</dd></div>

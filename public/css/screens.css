@@ -989,3 +989,18 @@ kbd {
   .stamp .icon { width: 30px; height: 30px; }
   .outcome__actions .btn { flex: 1; min-width: 0; }
 }
+
+/* ───────────── Money green ─────────────
+   Dirty-dollar green on amounts you hold or earn (stash, clean cash, payouts, takes, empire values).
+   Prices and costs stay bone so spending reads differently from earning; losses keep their ember red. */
+.sb__value[data-live="stash"], .sb__value[data-live="clean"] { color: var(--cash); text-shadow: 0 0 18px rgba(132, 170, 98, .16); }
+.sb__value[data-live].is-rising { color: var(--cash-hot); text-shadow: 0 0 14px var(--cash-glow); }
+.sb__value[data-live].is-falling { color: var(--ember); text-shadow: none; }
+.sb .rate:not(.rate--neg):not(.rate--flat) { color: var(--cash-dim); }
+.hero__split dd[data-live="cash"] { color: var(--cash); }
+.books__row b:not(.neg) { color: var(--cash); }
+.books__row.is-zero b { color: var(--bone); }
+.books__wash b { color: var(--cash-dim); }
+.jstat--pay b, .pv__pay { color: var(--cash); }
+.ostat--pay b { color: var(--cash-hot); text-shadow: 0 0 20px var(--cash-glow); }
+.lrow__score b, .teaser__list b, .split b { color: var(--cash); }

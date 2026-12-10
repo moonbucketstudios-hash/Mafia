@@ -21,6 +21,11 @@
   --parchment: #c9bba5;
   --dust: #8b7f76;
   --steel: #5c5552;
+  /* Money green: a worn, grimy banknote, never neon. Used for money you hold or earn; prices stay neutral. */
+  --cash: #9bb683;
+  --cash-hot: #cfe3b4;
+  --cash-dim: #7f9a6b;
+  --cash-glow: rgba(132, 170, 98, .4);
 
   /* type */
   --f-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
