@@ -155,7 +155,7 @@ export function hourlyFlow() {
   const now = serverNow();
   const a = economyAt(now);
   const b = economyAt(now + 3_600_000);
-  return { stash: b.stash - a.stash, clean: b.clean - a.clean };
+  return { stash: b.stash - a.stash, clean: b.clean - a.clean, wash: b.washed - a.washed };
 }
 
 // wash: the stash is shrinking only because fronts move it into clean money. That is a transfer, not a loss, so
@@ -174,10 +174,9 @@ function renderStatus() {
   const now = serverNow();
   const eco = economyAt(now);
   const flow = hourlyFlow();
-  // Most of what leaves the stash is going to the laundry (clean grows by it), so the stash's minus is a transfer.
-  // When wages are what drains it, the red stays.
-  const washed = Math.max(0, flow.clean - d.mods.cleanPerHour);
-  const washing = flow.stash < 0 && washed >= 0.5 * -flow.stash;
+  // Most of what leaves the stash is going to the laundry, so the stash's minus is a transfer, not a loss.
+  // When wages are what mostly drains it, the red stays.
+  const washing = flow.stash < 0 && flow.wash > 0.5 * -flow.stash;
   const r = d.rank;
   const heatLvl = heatLevel(Math.round(Math.max(0, Math.min(100, eco.heat))));
   const chips = [];

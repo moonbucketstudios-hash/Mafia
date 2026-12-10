@@ -45,10 +45,6 @@ export function clearSession() {
   store.view = null;
 }
 
-/**
- * Interpolates the passive economy (same order of operations as the server tick) from the last view to `t`.
- * @returns {{ stash:number, clean:number, heat:number, cash:number }}
- */
 // ───────── the Hideout dot is news, not a permanent light ─────────
 // It shows the first time each next hideout level becomes affordable and goes out once the player has had the
 // hideout panel on screen while able to afford that level. Kept per boss name in localStorage 'rl.hqSeen'
@@ -85,9 +81,14 @@ export function markHideoutSeen(level) {
   return true;
 }
 
-export function economyAt(t = serverNow()) {
-  const v = store.view;
-  if (!v) return { stash: 0, clean: 0, heat: 0, cash: 0 };
+/**
+ * Interpolates the passive economy (same order of operations as the server tick) from a view (the current one by
+ * default) to `t`. `washed` is what the laundry moved from stash to clean over that span.
+ * @returns {{ stash:number, clean:number, heat:number, cash:number, washed:number }}
+ */
+export function economyAt(t = serverNow(), view = store.view) {
+  const v = view;
+  if (!v) return { stash: 0, clean: 0, heat: 0, cash: 0, washed: 0 };
   const s = v.state;
   const m = v.derived.mods;
   const capEnd = (s.lastActive || v.now) + GAME.offlineCapHours * HOUR;
@@ -116,7 +117,7 @@ export function economyAt(t = serverNow()) {
     } else heat -= rate * dtMin;
     heat = Math.max(0, heat);
   }
-  return { stash: Math.max(0, stash), clean: Math.max(0, clean), heat, cash: Math.max(0, stash) + Math.max(0, clean) };
+  return { stash: Math.max(0, stash), clean: Math.max(0, clean), heat, cash: Math.max(0, stash) + Math.max(0, clean), washed: wash };
 }
 
 /** A copy of the state with stash/clean/heat brought up to `t` (for previews that depend on them). */

@@ -165,8 +165,9 @@ Prices and costs stay bone (spending must read differently from earning) and los
 ($0 stash, $0 clean, no laundering) is bone too: green is only for money you actually have. Money moving from the
 Stash to Clean through the laundry is a transfer, not a loss: the Stash's hourly rate shows in dust while laundering
 explains most of its fall (red returns when wages are what drain it). The live counters flash only on a real change of
-fortune (a payout, a purchase, a seizure, bail: anything arriving as a new server snapshot beyond the drift they were
-already showing); the steady drift of laundering, front income, wages and cooling heat ticks in place in the resting
+fortune (a payout, a purchase, a seizure, bail: when a new server snapshot arrives, the old and the new one are both
+projected to the same moment and only their difference counts, so drift gathered in a hidden tab or a clock re-sync
+never flashes); the steady drift of laundering, front income, wages and cooling heat ticks in place in the resting
 colour, so a stash that launders all day stays green. `--cash` is 9.8:1
 on a card and 10.7:1 on the status bar, `--cash-dim` 6.6:1 on a card.
 

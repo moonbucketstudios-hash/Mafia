@@ -53,8 +53,7 @@ function schedule(delay = 0) {
 /** Registers what happens when a countdown with data-cd-on="<kind>" reaches zero. */
 export function onExpire(kind, fn) { expireHandlers.set(kind, fn); }
 
-function liveTarget(kind, eco) {
-  const v = store.view;
+function liveTarget(kind, eco, v = store.view) {
   switch (kind) {
     case 'stash': return eco.stash;
     case 'clean': return eco.clean;
@@ -75,13 +74,16 @@ function formatLive(kind, value) {
 }
 
 /**
- * Counters only flash (and roll) on a jump: a payout, a purchase, a seizure, a bail. Those arrive as a new server
- * view. The steady drift between views (laundering, front income, wages, heat cooling) is predicted locally by
- * economyAt and ticks in place in its resting colour, so a stash that launders all day stays money-green instead of
- * sitting in the red "falling" flash.
+ * Counters only flash (and roll) on a real change of fortune: a payout, a purchase, a seizure, a bail. Those arrive
+ * as a new server view. The steady drift between views (laundering, front income, wages, heat cooling) is predicted
+ * locally by economyAt and ticks in place in its resting colour, so a stash that launders all day stays money-green
+ * instead of sitting in the red "falling" flash.
  *
- * Per element: cur (shown), last (target at the previous frame), rate (drift per second seen while the view stayed
- * the same), dir and until (the flash).
+ * A jump is measured, not guessed: when a new view arrives, the old view and the new one are both projected to the
+ * same moment, and only their difference counts. Drift that built up while the tab was hidden, a clock-offset
+ * re-sync or a slow response therefore never flash; a plain 10 s refresh differs by rounding only.
+ *
+ * Per element: cur (shown), dir and until (the flash).
  */
 const FLASH_MS = 900;
 let lastView = null;
@@ -89,43 +91,52 @@ let lastView = null;
 function frame(ts) {
   rafId = 0;
   if (document.hidden || !store.view) return;
-  const gap = lastFrame ? (ts - lastFrame) / 1000 : 0;
-  const dt = gap ? Math.min(0.25, gap) : 0.016;
+  const dt = lastFrame ? Math.min(0.25, (ts - lastFrame) / 1000) : 0.016;
   lastFrame = ts;
-  const viewChanged = store.view !== lastView;
-  lastView = store.view;
-  const eco = economyAt(serverNow());
+  const view = store.view;
+  const prevView = lastView !== view ? lastView : null;
+  lastView = view;
+  const now = serverNow();
+  const eco = economyAt(now, view);
+  // Both views projected to one moment (never before the new snapshot, which already contains that span).
+  let ecoNew = null;
+  let ecoOld = null;
+  if (prevView) {
+    const at = Math.max(now, view.now || 0, prevView.now || 0);
+    ecoNew = economyAt(at, view);
+    ecoOld = economyAt(at, prevView);
+  }
   const reduce = prefersReducedMotion();
   let moving = false;
   for (const el of document.querySelectorAll('[data-live]')) {
     const kind = el.getAttribute('data-live');
-    const target = liveTarget(kind, eco);
+    const target = liveTarget(kind, eco, view);
     let s = shown.get(el);
     if (!s || reduce) {
-      s = { cur: target, last: target, rate: 0, dir: 0, until: 0 };
+      s = { cur: target, dir: 0, until: 0 };
       shown.set(el, s);
     } else {
-      const step = target - s.last;
-      if (!viewChanged) {
-        if (gap > 0) s.rate = step / gap; // same snapshot: whatever moved is drift
-      } else {
-        // A new snapshot: anything well beyond the drift we were already showing is a real change of fortune.
-        // The tolerance absorbs the 10 s refresh re-syncing a drifting counter (clock offset, rounding).
-        const unexpected = step - s.rate * gap;
-        const tol = Math.max(1, Math.abs(s.rate) * 0.5, Math.abs(target) * 1e-6);
-        if (Math.abs(unexpected) >= tol) { s.dir = Math.sign(unexpected); s.until = ts + FLASH_MS; }
+      let fresh = false;
+      if (prevView) {
+        const change = liveTarget(kind, ecoNew, view) - liveTarget(kind, ecoOld, prevView);
+        // $1 (or a millionth of a huge sum) absorbs rounding between the server's tick and our projection.
+        if (Math.abs(change) >= Math.max(1, Math.abs(target) * 1e-6)) {
+          s.dir = Math.sign(change);
+          s.until = ts + FLASH_MS;
+          fresh = true;
+        }
       }
       if (ts < s.until) {
-        // Roll toward the new figure while the flash lasts, then land on it.
+        // Roll toward the new figure while the flash lasts, then land on it. The first step is always a small one,
+        // so a jump that arrives after an idle gap still rolls instead of landing at once.
         const diff = target - s.cur;
-        s.cur = Math.abs(diff) < 0.5 ? target : s.cur + diff * Math.min(1, dt * 7);
+        s.cur = Math.abs(diff) < 0.5 ? target : s.cur + diff * Math.min(1, (fresh ? 0.016 : dt) * 7);
         moving = true;
       } else {
         s.cur = target;
         s.dir = 0;
       }
     }
-    s.last = target;
     const text = formatLive(kind, s.cur);
     if (el.textContent !== text) el.textContent = text;
     const dir = kind === 'heat' ? 0 : s.dir;
@@ -154,6 +165,13 @@ export function paintHeat(g, heat) {
     g.dataset.band = lvl.id;
     for (const id of ['cold', 'warm', 'hot', 'blazing', 'federal']) g.classList.toggle(`heat--${id}`, id === lvl.id);
   }
+}
+
+/** At least a third of the element (or 120px of it) is inside the viewport. */
+function onScreen(el) {
+  const r = el.getBoundingClientRect();
+  const visible = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+  return visible > 0 && visible >= Math.min(120, r.height / 3);
 }
 
 function second() {
@@ -189,7 +207,7 @@ function second() {
   }
   // The hideout panel is on screen and the next move is affordable: the Hideout nav dot has done its job.
   const hq = document.querySelector('[data-hq-next]');
-  if (hq && !document.hidden && !hq.classList.contains('is-short') && markHideoutSeen(Number(hq.getAttribute('data-hq-next')))) {
+  if (hq && !document.hidden && !hq.classList.contains('is-short') && onScreen(hq) && markHideoutSeen(Number(hq.getAttribute('data-hq-next')))) {
     for (const dot of document.querySelectorAll('.navdot')) dot.remove();
     hq.classList.add('is-news'); // it became affordable on screen: give it its moment
   }
