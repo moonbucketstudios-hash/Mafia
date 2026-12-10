@@ -31,7 +31,7 @@ import { dossierView, playerView } from './views/dossier.js';
 
 // Five sections (Hideout, Operations, Crew: the Roster and Recruit, Business: Fronts and the Black Market, The Ledger:
 // Rankings and The Wire), the Dossier, and the phone (#/phone/<app>: Messages, Recruits, The Wire, Contacts,
-// Settings), opened from the status bar's phone button.
+// Settings), opened from the handset in your pocket (pocket.js).
 const VIEWS = {
   hideout, ops, crew, fronts, market, ledger: ledgerView, wire: wireView, player: playerView, phone, dossier: dossierView
 };

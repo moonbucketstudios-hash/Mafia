@@ -1,6 +1,6 @@
 /* RED LEDGER: the Phone (docs/PHONE.md). Layered on app.css + screens.css.
-   Phones (<760px): the phone (opened from the status bar's phone button) is full bleed above the game's tab bar; the
-   HUD steps aside.
+   Phones (<760px): the phone (opened from the handset in your pocket, at the right end of the tab bar) is full bleed
+   above the game's tab bar; the HUD steps aside.
    Desktop (>=760px): a handset on a dark desk in the content area, the rail and the HUD stay. */
 
 :root {
@@ -18,7 +18,7 @@
   --dev-screen-h: clamp(640px, calc(100dvh - var(--sb-h, 76px) - 2 * var(--dev-bezel) - 56px), 820px);
 }
 
-/* ───────────── the phone button: status bar (beside the music) and the desktop rail ───────────── */
+/* ───────────── the rail's Phone entry (desktop) ───────────── */
 .tab__lock {
   display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
   background: #0b0b0b; box-shadow: 0 0 0 1px rgba(236, 227, 211, .3), 0 2px 6px #000; color: var(--parchment); z-index: 2;
@@ -27,29 +27,179 @@
 .rail__link .tab__lock { margin-left: auto; width: 22px; height: 22px; }
 .rail__link.is-locked > .icon { color: var(--steel); }
 .rail__sep { height: 1px; margin: 10px 12px; background: linear-gradient(90deg, transparent, var(--line), transparent); }
-.sb-phone {
-  position: relative; display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
-  color: var(--ember); border: 1px solid rgba(255, 59, 74, .45); background: radial-gradient(circle at 50% 30%, rgba(138, 11, 20, .45), rgba(7, 6, 6, .7) 70%);
-  box-shadow: 0 0 14px -6px rgba(255, 59, 74, .7); transition: border-color .2s, color .2s, box-shadow .3s;
-}
-.sb-phone > .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 4px rgba(255, 59, 74, .55)); }
-.sb-phone:hover { color: var(--white-hot); border-color: var(--ember); box-shadow: 0 0 18px -4px rgba(255, 59, 74, .8); }
-.sb-phone.is-active { color: var(--white-hot); border-color: var(--ember); box-shadow: 0 0 0 2px rgba(255, 59, 74, .25), 0 0 20px -4px rgba(255, 59, 74, .85); }
-.sb-phone.is-locked { color: var(--parchment); border-color: var(--line); background: rgba(7, 6, 6, .6); box-shadow: none; }
-.sb-phone.is-locked > .icon { filter: none; }
-.sb-phone > .badge { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10px; }
-.sb-phone > .tab__lock { position: absolute; top: -5px; right: -6px; width: 18px; height: 18px; }
-.sb-phone > .tab__lock .icon { width: 10px; height: 10px; }
-.sb-phone:focus-visible { outline-offset: 3px; }
-.statusbar > .sb-phone { margin-left: auto; }
-.sb-chips + .sb-phone, .schip--pos + .sb-phone, .statusbar > .sb-phone + .sb-music { margin-left: 0; }
-/* A text lands while the phone is away: the button shakes like a phone on a table. */
-.rail__link.is-buzzing > .icon, .sb-phone.is-buzzing > .icon { animation: buzz 140ms ease-in-out 3; }
-.sb-phone.is-buzzing { animation: buzzring .9s var(--ease-out) 1; }
+/* A text lands while the phone is away: the entry's glyph shakes with the handset. */
+.rail__link.is-buzzing > .icon { animation: buzz 140ms ease-in-out 3; }
 @keyframes buzz { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg) translateX(-1px); } 75% { transform: rotate(9deg) translateX(1px); } }
-@keyframes buzzring { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 74, .7); } 100% { box-shadow: 0 0 0 14px rgba(255, 59, 74, 0); } }
-@media (pointer: coarse) {
-  .sb-phone::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(44px, 100%); height: max(44px, 100%); transform: translate(-50%, -50%); }
+
+/* ───────────── the phone in your pocket (pocket.js) ─────────────
+   A handset sticking out of a welt pocket: at the right end of the tab bar on phones (the five tabs make room), in
+   the bottom-right corner on a desk. Its lit screen counts the unread texts. It sits under every modal (z 400+) and
+   over the tab bar (z 70). The handset is clipped at the pocket's mouth (.hs__win), the welt (.hs__lip) is in front. */
+:root {
+  --pk-w: 76px;                                     /* phones: the pocket's slot at the right end of the tab bar */
+  --pk-dev-w: 58px;                                 /* the handset */
+  --pk-dev-h: 108px;
+  --pk-show: 84px;                                  /* how much of it sticks out of the pocket */
+  --pk-lift: 14px;                                  /* a text lands: it jumps this much further out */
+  --pk-tilt: -7deg;
+  --pk-rise: 48px;                                  /* phones: how far it reaches above the tab bar */
+  --pk-win-l: 58px;                                 /* the window it shows through reaches this far left and right */
+  --pk-win-r: 0px;
+}
+.pocket { position: fixed; z-index: 72; right: 0; bottom: 0; pointer-events: none; }
+.pocket > * { pointer-events: auto; }
+.hs {
+  position: relative; display: grid; justify-items: center; align-content: end; gap: 5px;
+  color: var(--bone); -webkit-tap-highlight-color: transparent;
+}
+.hs__face { position: relative; display: block; width: 100%; height: 26px; }
+/* the window the handset shows through: open above, cut at the pocket's mouth (its bottom edge) */
+/* (room for the glow and the price tag on the left; on phones flush with the screen's edge on the right, so nothing
+   overflows) */
+.hs__win { position: absolute; left: calc(var(--pk-win-l) * -1); right: calc(var(--pk-win-r) * -1); bottom: 0; height: calc(var(--pk-show) + var(--pk-lift) + 40px); overflow: hidden; pointer-events: none; }
+.hs__dev {
+  position: absolute; left: calc(50% + (var(--pk-win-l) - var(--pk-win-r)) / 2); bottom: calc(var(--pk-show) - var(--pk-dev-h)); width: var(--pk-dev-w); height: var(--pk-dev-h);
+  margin-left: calc(var(--pk-dev-w) / -2); padding: 4px; border-radius: 15px; pointer-events: auto;
+  background: linear-gradient(152deg, #3b3333 0%, #1b1616 26%, #0b0909 62%, #1a1414 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 217, 210, .12), inset 0 1.5px 0 rgba(255, 255, 255, .16), inset 0 -2px 4px rgba(0, 0, 0, .6),
+    0 0 0 1.5px rgba(255, 59, 74, .92), 0 0 0 3px rgba(7, 6, 6, .85), 0 0 22px 2px rgba(255, 59, 74, .5), 0 14px 26px -8px #000;
+  rotate: var(--pk-tilt); transform-origin: 50% 100%;
+  transition: translate .5s var(--ease-out), box-shadow .3s;
+}
+/* side keys: volume on the left edge, power on the right */
+.hs__key { position: absolute; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #2c2424, #0c0a0a); box-shadow: 0 0 0 .5px rgba(255, 59, 74, .35); }
+.hs__key--vol { left: -3.5px; top: 22px; height: 18px; }
+.hs__key--pwr { right: -3.5px; top: 30px; height: 24px; }
+.hs__scr {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; height: 100%; padding-top: 15px;
+  border-radius: 11px; overflow: hidden;
+  background: radial-gradient(120% 62% at 50% 8%, #e0263a 0%, #9c0d1b 30%, #4a050c 62%, #1a0204 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .75), inset 0 0 12px rgba(0, 0, 0, .55);
+}
+.hs__cam { position: absolute; top: 4px; left: 50%; width: 15px; height: 5px; margin-left: -7.5px; border-radius: 3px; background: #050404; box-shadow: 0 0 0 .5px rgba(255, 217, 210, .12); }
+.hs__n { position: relative; font: 600 30px/1 var(--f-ui); letter-spacing: .01em; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px rgba(255, 217, 210, .85), 0 0 20px rgba(255, 59, 74, .95); }
+.hs__new { position: relative; font: 600 8.5px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: var(--white-hot); text-shadow: 0 0 6px rgba(255, 59, 74, .9); }
+.hs__scr > .icon { position: relative; width: 26px; height: 26px; margin-top: 3px; color: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); }
+.hs__glare { position: absolute; inset: 0; background: linear-gradient(118deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .05) 30%, transparent 31%); pointer-events: none; }
+/* the pocket's welt: a strip of jacket in front of the handset, stitched in red */
+.hs__lip {
+  position: absolute; left: 50%; bottom: -5px; width: calc(var(--pk-dev-w) + 14px); height: 9px; margin-left: calc((var(--pk-dev-w) + 14px) / -2);
+  border-radius: 3px; background: linear-gradient(180deg, #2a1d1d, #120d0d 70%, #0a0808);
+  box-shadow: inset 0 1px 0 rgba(255, 217, 210, .16), 0 -5px 9px -3px rgba(0, 0, 0, .9), 0 2px 4px rgba(0, 0, 0, .6);
+}
+.hs__lip::after { content: ''; position: absolute; left: 4px; right: 4px; top: 4px; border-top: 1px dashed rgba(255, 59, 74, .55); }
+.hs__label { font: 600 11px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--bone); text-shadow: 0 0 10px rgba(255, 59, 74, .75); white-space: nowrap; }
+.hs:focus-visible .hs__dev { translate: 0 -5px; }
+@media (hover: hover) { .hs:hover .hs__dev { translate: 0 -5px; } }
+.hs:focus-visible { outline: none; }
+.hs:focus-visible .hs__dev { box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .12), 0 0 0 2px var(--white-hot), 0 0 0 4px var(--ember), 0 0 26px 4px rgba(255, 59, 74, .7), 0 14px 26px -8px #000; }
+.hs:focus-visible .hs__label { text-decoration: underline; text-decoration-color: var(--ember); text-underline-offset: 4px; }
+.hs:active .hs__dev { translate: 0 2px; }
+/* a text lands: it jumps out of the pocket while the bubble is out, and buzzes with the sound */
+.hs.is-ringing .hs__dev { translate: 0 calc(var(--pk-lift) * -1); }
+.hs.is-buzzing .hs__dev { animation: hs-buzz 620ms linear 1; }
+@keyframes hs-buzz {
+  0%, 31.5%, 45.5%, 78%, 100% { transform: none; }
+  3.5%, 12%, 20.5%, 49%, 57.5%, 66% { transform: rotate(-4deg) translateX(-1.5px); }
+  7.75%, 16.25%, 24.75%, 53.25%, 61.75%, 70.25% { transform: rotate(4deg) translateX(1.5px); }
+  28.5%, 74.5% { transform: rotate(-1.5deg); }
+}
+/* new texts waiting: the screen breathes */
+.hs.has-news .hs__scr::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(80% 50% at 50% 22%, rgba(255, 217, 210, .32), transparent 70%); animation: hs-breathe 2.4s ease-in-out infinite; }
+@keyframes hs-breathe { 0%, 100% { opacity: .15; } 50% { opacity: .85; } }
+/* before the burner: a dead handset with Two-Tone's ticket on it */
+.hs.is-locked .hs__dev { box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .1), inset 0 1.5px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(236, 227, 211, .22), 0 0 0 3px rgba(7, 6, 6, .85), 0 14px 26px -8px #000; filter: saturate(.4); }
+.hs.is-locked .hs__scr { background: radial-gradient(120% 70% at 30% 0%, #1c1a19, #080707 60%); padding-top: 19px; }
+.hs__dead .icon { width: 20px; height: 20px; color: var(--steel); }
+.hs.is-locked .hs__label { color: var(--parchment); text-shadow: none; }
+.hs__tag {
+  position: absolute; right: calc(100% - 3px); top: 12px; padding: 3px 5px 3px 8px; rotate: 12deg; transform-origin: 100% 0;
+  font: 400 11px/1 var(--f-type); color: #1d1712; background: linear-gradient(135deg, #e2d4b8, #ad9b7d);
+  clip-path: polygon(5px 0, 100% 0, 100% 100%, 5px 100%, 0 50%); box-shadow: 0 3px 6px rgba(0, 0, 0, .6);
+}
+.hs__tag::before { content: ''; position: absolute; left: 3px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: #1a1716; }
+/* the string, from the ticket's tip up to the handset's corner */
+.hs__tag::after { content: ''; position: absolute; right: -9px; top: -11px; width: 14px; height: 14px; border-top: 1px solid rgba(185, 171, 147, .85); border-right: 1px solid rgba(185, 171, 147, .85); border-radius: 0 10px 0 0; }
+/* the phone is out: the pocket is empty, its slot puts the phone away (lit like the tab of the page you are on) */
+.hs--away { color: var(--ember); }
+.hs--away::after { content: ''; position: absolute; top: -7px; left: 30%; right: 30%; height: 2px; border-radius: 2px; background: var(--ember); box-shadow: 0 0 10px var(--ember); }
+.hs--away .hs__down { position: absolute; left: 50%; bottom: 7px; width: 24px; height: 24px; margin-left: -12px; color: var(--ember); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .8)); }
+.hs--away .hs__label { color: var(--bone); }
+/* the text bubble: slides out of the handset, the sender's face and first words, a link into the thread */
+.pkb {
+  position: absolute; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px;
+  padding: 9px 14px 9px 9px; border-radius: 18px; color: var(--bone);
+  background: linear-gradient(180deg, rgba(36, 26, 26, .97), rgba(16, 12, 12, .98));
+  box-shadow: inset 0 0 0 1px rgba(255, 59, 74, .5), inset 0 1px 0 rgba(255, 217, 210, .12), 0 18px 34px -14px #000, 0 0 26px -8px rgba(255, 59, 74, .6);
+  transform-origin: 100% 70%; animation: pkb-in .42s var(--ease-out) both;
+}
+/* the tail, pointing at the handset */
+.pkb::after { content: ''; position: absolute; right: -7px; bottom: 16px; width: 14px; height: 14px; rotate: 45deg; background: #161010; box-shadow: inset -1px 1px 0 rgba(255, 59, 74, .5); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.pkb.is-leaving { animation: pkb-out .34s var(--ease) both; }
+@keyframes pkb-in { from { opacity: 0; transform: translateX(28px) scale(.55); } }
+@keyframes pkb-out { to { opacity: 0; transform: translateX(28px) scale(.55); } }
+.pkb__face { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--mat); box-shadow: 0 0 0 1.5px var(--ember), 0 0 0 3px rgba(7, 6, 6, .9); }
+.pkb__face > svg { display: block; width: 100%; height: 100%; }
+.pkb__main { display: grid; gap: 3px; min-width: 0; }
+.pkb__top { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.pkb__top b { font: 600 13.5px/1.1 var(--f-body); color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pkb__top em { flex: none; font: 500 9.5px/1 var(--f-ui); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--white-hot); padding: 3px 6px; border-radius: 999px; background: rgba(255, 59, 74, .25); }
+.pkb__top time { margin-left: auto; flex: none; font: 400 11px/1 var(--f-body); color: var(--dust); }
+.pkb__text { font: 400 13px/1.3 var(--f-body); color: var(--parchment); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pkb__text b { font-weight: 600; color: var(--bone); }
+.pkb:hover { box-shadow: inset 0 0 0 1px var(--ember), inset 0 1px 0 rgba(255, 217, 210, .12), 0 18px 34px -14px #000, 0 0 30px -6px rgba(255, 59, 74, .8); }
+/* reduced motion: no shake and no jump; the rim glows bright while the bubble is out */
+@media (prefers-reduced-motion: reduce) {
+  .hs.is-buzzing .hs__dev { animation: none !important; }
+  .hs.is-ringing .hs__dev { translate: none; box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .12), 0 0 0 2px var(--white-hot), 0 0 0 4px rgba(255, 59, 74, .9), 0 0 34px 8px rgba(255, 59, 74, .8), 0 14px 26px -8px #000; }
+  .hs.has-news .hs__scr::after { animation: none !important; opacity: .5; }
+}
+
+/* phones: the slot at the right end of the tab bar, the label in line with the tabs' labels. The link reaches up over
+   the handset, so all of it is the button (and the tutorial's spotlight takes in all of it). */
+@media (max-width: 759px) {
+  .tabbar { padding-right: var(--pk-w); }
+  .pocket { width: var(--pk-w); padding: 0 0 calc(6px + env(safe-area-inset-bottom)); }
+  .hs { min-height: 54px; padding: calc(var(--pk-rise) + 6px) 0 7px; }
+  .hs--away { padding-top: 6px; }
+  .pocket::before { content: ''; position: absolute; left: 0; height: 42px; bottom: calc(12px + env(safe-area-inset-bottom)); width: 1px; background: linear-gradient(180deg, transparent, var(--line), transparent); }
+  .pkb { right: calc(100% - 6px); bottom: calc(var(--tb-h, 66px) + 6px); width: min(300px, calc(100vw - var(--pk-w) - 14px)); }
+  .route-phone .pocket::before { display: none; }
+}
+@media (max-width: 379px) {
+  :root { --pk-w: 68px; --pk-dev-w: 54px; --pk-dev-h: 100px; --pk-show: 78px; --pk-rise: 42px; }
+  .hs__label { font-size: 10px; letter-spacing: .14em; }
+}
+/* desktop: a pocket in the bottom-right corner, over the page (the content keeps the corner clear at the bottom) */
+@media (min-width: 760px) {
+  :root { --pk-dev-w: 84px; --pk-dev-h: 158px; --pk-show: 122px; --pk-lift: 18px; --pk-tilt: -6deg; --pk-win-l: 80px; --pk-win-r: 24px; }
+  .pocket { right: 28px; bottom: 22px; width: 140px; }
+  /* a patch pocket: the handset comes out of its top edge, the label is sewn on below. The link reaches up over the
+     handset (all of it is the button); the patch is drawn in its lower part. */
+  .hs { isolation: isolate; padding: calc(var(--pk-show) - 4px) 0 13px; gap: 12px; }
+  .hs::after {
+    content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 44px; border-radius: 18px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(42, 14, 18, .96), rgba(16, 11, 11, .97));
+    box-shadow: inset 0 0 0 1px rgba(212, 20, 42, .42), inset 0 1px 0 rgba(255, 217, 210, .08), 0 22px 44px -16px #000, 0 0 40px -18px rgba(255, 59, 74, .7);
+  }
+  /* the patch's stitching */
+  .hs::before { content: ''; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 34px; border: 1px dashed rgba(255, 59, 74, .32); border-radius: 14px; pointer-events: none; }
+  .hs__face { height: 6px; }
+  .hs__lip { left: 10px; right: 10px; bottom: -5px; width: auto; height: 11px; margin: 0; border-radius: 4px 4px 2px 2px; }
+  .hs__scr { padding-top: 22px; border-radius: 13px; }
+  .hs__dev { border-radius: 18px; padding: 5px; }
+  .hs__n { font-size: 40px; }
+  .hs__new { font-size: 10px; }
+  .hs__scr > .icon { width: 34px; height: 34px; }
+  .hs__label { font-size: 12px; }
+  .hs__tag { top: 26px; font-size: 13px; }
+  .pkb { right: calc(100% + 12px); bottom: 40px; width: 320px; padding: 11px 16px 11px 11px; }
+  .pkb__face { width: 46px; height: 46px; }
+  .pkb__top b { font-size: 14.5px; }
+  .pkb__text { font-size: 13.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  /* on a desk the phone is out on the stage: nothing in the pocket */
+  .route-phone .pocket { display: none; }
 }
 
 @media (max-width: 759px) {

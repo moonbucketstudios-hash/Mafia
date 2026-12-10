@@ -1,18 +1,19 @@
 // The signed-in app frame: desktop nav rail + top status bar, mobile compact status bar + bottom tab bar, and the
 // sub-page bar under the status bar (Crew: Roster | Recruit; Business: Fronts | Black Market; The Ledger: Rankings |
-// The Wire).
-// Five sections (Hideout, Operations, Crew, Business, The Ledger). The phone is not a section: it is a button in the
-// status bar (and a rail entry on desktop) that opens the handset (#/phone, docs/PHONE.md) and comes back to where you
-// were. The status bar's numbers are live (rolling counters, heat gauge, countdown chips) via live.js.
+// The Wire). Five sections (Hideout, Operations, Crew, Business, The Ledger). The phone is not a section: it is the
+// handset in your pocket (pocket.js: at the right end of the tab bar on phones, the bottom-right corner on a desk,
+// and a rail entry on desktop) that opens the phone (#/phone, docs/PHONE.md) and comes back to where you were. The
+// status bar's numbers are live (rolling counters, heat gauge, countdown chips) via live.js.
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { heatLevel, hasPhone } from '/shared/formulas.js';
 import { store, serverNow, economyAt, hideoutSeenLevel } from './store.js';
-import { esc, cls, prefersReducedMotion } from './util.js';
+import { esc, cls } from './util.js';
 import { icon, medal, portrait, bar, heatGauge } from './ui.js';
 import { morph } from './morph.js';
 import { liveMoney, isZeroMoney } from './live.js';
 import { musicToggle } from './music.js';
 import { unreadCount } from './phonebook.js';
+import { pocketHtml, pocketRing, pocketQuiet, onPocketChange, isBuzzing } from './pocket.js';
 
 /**
  * The five sections, identical on the desktop rail and the phone tab bar. `routes` are the views a section covers
@@ -69,6 +70,7 @@ export function mountShell(app) {
         <main class="content" id="view" tabindex="-1"></main>
       </div>
       <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+      <div class="pocket" id="pocket"></div>
       <div class="sr-only" id="ph-live" aria-live="polite"></div>
     </div>`;
   mounted = true;
@@ -107,16 +109,17 @@ export function announce(text) {
   setTimeout(() => { el.textContent = text; }, 40);
 }
 
-/** A text arrived while you are not looking at the phone: the phone button (and its rail entry) buzzes once. */
-export function buzzPhone() {
-  if (prefersReducedMotion()) return;
-  for (const el of document.querySelectorAll('[data-key="sb-phone"], [data-key="nav-phone"]')) {
-    el.classList.remove('is-buzzing');
-    void el.offsetWidth;
-    el.classList.add('is-buzzing');
-    el.addEventListener('animationend', () => el.classList.remove('is-buzzing'), { once: true });
-  }
+/**
+ * Texts arrived while you are not looking at the phone: the handset in your pocket buzzes (a glow instead of the shake
+ * with reduced motion), lifts and slides out a bubble with the newest one; the rail's Phone entry shakes with it.
+ */
+export function buzzPhone(fresh = []) {
+  const list = Array.isArray(fresh) ? fresh : [fresh];
+  if (!list.length) return;
+  pocketRing(list);
+  announce(list.length > 1 ? `${list.length} new texts on your phone.` : 'New text on your phone.');
 }
+onPocketChange(() => { if (mounted && store.view) { renderPocket(); renderNav(); } });
 
 export const viewRoot = () => document.getElementById('view');
 
@@ -132,7 +135,8 @@ export function setActiveNav(route, params = []) {
   page = pageOf(route, params);
   // Every page but the phone is a place to come back to: the phone's way out leads there.
   if (route !== 'phone') back = { hash: location.hash || `#/${route}`, route, page };
-  renderShell(); // the nav and the status bar's portrait (lit on the Dossier)
+  else pocketQuiet(); // the phone is out: no bubble beside an empty pocket
+  renderShell(); // the nav, the status bar's portrait (lit on the Dossier) and the pocket
 }
 
 /** Where the phone goes back to (the page you opened it from), and that page's short name. */
@@ -183,7 +187,7 @@ function renderNav() {
       ${icon(n.icon)}<span class="rail__label">${esc(n.label)}</span>${badge(n.id)}
     </a></li>`).join('') + `
     <li class="rail__sep" aria-hidden="true"></li>
-    <li><a class="${cls('rail__link rail__link--phone', current === 'phone' && 'is-active', !ph.phone && 'is-locked')}" href="#/phone" data-focus="phone" data-key="nav-phone" data-sfx="open" aria-label="${esc(ph.aria)}"${current === 'phone' ? ' aria-current="page"' : ''}>
+    <li><a class="${cls('rail__link rail__link--phone', current === 'phone' && 'is-active', !ph.phone && 'is-locked', isBuzzing() && 'is-buzzing')}" href="#/phone" data-key="nav-phone" data-sfx="open" aria-label="${esc(ph.aria)}"${current === 'phone' ? ' aria-current="page"' : ''}>
       ${icon('smartphone')}<span class="rail__label">Phone</span>${ph.badge}
     </a></li>`);
 
@@ -209,8 +213,8 @@ function renderNav() {
 }
 
 /**
- * The phone's badge and label, shared by the status bar button and the rail entry. Before the burner a padlock disc;
- * after it, the unread texts in ember (a new text also buzzes the button, buzzPhone).
+ * The rail entry's badge and label (desktop; the handset in the pocket draws its own). Before the burner a padlock
+ * disc; after it, the unread texts in ember (a new text also shakes it, buzzPhone).
  */
 function phoneButton(v) {
   const phone = hasPhone(v.state);
@@ -301,9 +305,6 @@ function renderStatus() {
   const heatLvl = heatLevel(Math.round(Math.max(0, Math.min(100, eco.heat))));
   const chips = statusChips(v, now);
   const pos = d.position ? `<a class="schip schip--pos" href="#/ledger" data-key="chip-pos" title="Your position on The Ledger">${icon('laurels-trophy')}<span><b>#${d.position}</b> <em class="hide-sm">on The Ledger</em></span></a>` : '';
-  // The phone: a round button beside the music, with the unread texts (a padlock before the burner).
-  const ph = phoneButton(v);
-  const phoneBtn = `<a class="${cls('sb-phone', current === 'phone' && 'is-active', !ph.phone && 'is-locked', ph.unread && 'has-news')}" href="#/phone" data-key="sb-phone" data-focus="phone" data-sfx="open" aria-label="${esc(ph.aria)}" title="${esc(ph.phone ? 'Your burner' : 'No phone yet')}"${current === 'phone' ? ' aria-current="page"' : ''}>${icon('smartphone')}${ph.badge}</a>`;
   morph(document.getElementById('statusbar'), `
     <a class="${cls('status-me', current === 'dossier' && 'is-active')}" href="#/dossier" aria-label="Your dossier" title="Your dossier" data-key="sb-me"${current === 'dossier' ? ' aria-current="page"' : ''}>${portrait({ ...s.avatar, role: 'boss' }, { size: 64, slot: 'sb', extra: 'status-me__face' })}</a>
     <div class="sb sb--stash" data-focus="status-cash" data-key="sb-stash" title="Dirty cash: the police can seize part of it on a bust">
@@ -330,14 +331,21 @@ function renderStatus() {
       </div>
     </a>
     ${chips.length ? `<div class="sb-chips" data-key="sb-chips">${chips.join('')}</div>` : ''}${pos}
-    ${phoneBtn}
     ${musicToggle({ extra: 'music-btn--round sb-music', key: 'sb-music' })}
     ${net === 'offline' ? `<div class="netbar" data-key="sb-net" role="status">${icon('radio-tower')}<span><b>Lost contact with the city.</b> <em>Retrying…</em></span><button class="btn btn--ghost btn--sm" type="button" data-act="net-retry">Retry now</button></div>` : ''}`);
+}
+
+/** The handset in your pocket (pocket.js); on the phone route its slot puts the phone away. */
+function renderPocket() {
+  const el = document.getElementById('pocket');
+  if (!el || !store.view) return;
+  morph(el, pocketHtml(store.view, { onPhone: current === 'phone', back: phoneReturn() }));
 }
 
 export function renderShell() {
   if (!mounted || !store.view) return;
   renderNav();
   renderStatus();
+  renderPocket();
 }
 

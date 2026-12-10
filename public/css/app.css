@@ -710,7 +710,8 @@ section > .section-head { margin-top: 6px; }
 .subnav__n { min-width: 20px; height: 19px; padding: 0 6px; font-size: 10.5px; letter-spacing: 0; }
 .subnav__link.is-active .subnav__n { background: var(--crimson); border-color: var(--ember); box-shadow: 0 0 10px rgba(255, 59, 74, .55); }
 
-.content { position: relative; width: 100%; max-width: 1320px; margin: 0 auto; padding: 26px 30px 70px; }
+/* the bottom padding keeps the last card's buttons clear of the handset in the bottom-right corner (phone.css) */
+.content { position: relative; width: 100%; max-width: 1320px; margin: 0 auto; padding: 26px 30px 190px; }
 .content.is-entering > .view { animation: viewin .45s var(--ease-out) both; }
 @keyframes viewin { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
@@ -739,7 +740,7 @@ section > .section-head { margin-top: 6px; }
   .sb + .sb { padding-left: 10px; }
   .sb .medal { display: none; }
   .sb--rank { display: none; }
-  .content { padding: 22px 20px 64px; }
+  .content { padding: 22px 20px 190px; }
   .subnav__in { padding: 0 20px; }
 }
 
@@ -749,7 +750,7 @@ section > .section-head { margin-top: 6px; }
   .shell { display: block; }
   .rail { display: none; }
   .statusbar {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto; grid-template-areas: 'brand stash clean pos phone' 'heat heat rank rank music';
+    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto; grid-template-areas: 'brand stash clean pos music' 'heat heat rank rank rank';
     gap: 8px 10px; padding: calc(8px + env(safe-area-inset-top)) 12px 10px;
   }
   /* your portrait opens the Dossier */
@@ -779,14 +780,14 @@ section > .section-head { margin-top: 6px; }
   .schip { min-height: 36px; padding: 0 12px; }
   .sb-chips .schip { flex: 1 0 auto; justify-content: center; }
   .statusbar > .schip--pos { grid-area: pos; align-self: center; justify-self: end; margin: 0; min-width: 44px; justify-content: center; }
-  /* The phone beside the Ledger chip, the music under it: round, no taller than their rows (touch areas grown below). */
-  .statusbar > .sb-phone { grid-area: phone; align-self: center; justify-self: end; width: 36px; height: 36px; margin: 0; }
-  .sb-phone > .icon { width: 19px; height: 19px; }
-  .statusbar > .sb-music { grid-area: music; align-self: center; justify-self: end; width: 32px; height: 32px; margin: -5px 2px; }
+  /* The music beside the Ledger chip: round, no taller than its row (touch area grown below). The phone is in your
+     pocket at the right end of the tab bar (phone.css, pocket.js). */
+  .statusbar > .sb-music { grid-area: music; align-self: center; justify-self: end; width: 34px; height: 34px; margin: 0; }
   .sb-music .icon { width: 17px; height: 17px; }
   .netbar { top: calc(100% + 6px); white-space: nowrap; font-size: 10.5px; letter-spacing: .06em; }
   .netbar em { display: none; }
-  .content { padding: 16px 12px calc(96px + env(safe-area-inset-bottom)); }
+  /* room under the last card for the tab bar and the handset sticking out of it (--pk-rise, phone.css) */
+  .content { padding: 16px 12px calc(var(--tb-h, 66px) + var(--pk-rise, 48px) + 22px); }
   /* the sub-page bar: two halves, no section label */
   .subnav__in { padding: 0 8px; gap: 0; }
   .subnav__section { display: none; }
@@ -813,7 +814,7 @@ section > .section-head { margin-top: 6px; }
   .tab.is-active { color: var(--bone); }
   .tab.is-active .tab__icon .icon { color: var(--ember); filter: drop-shadow(0 0 8px rgba(255, 59, 74, .75)); transform: translateY(-1px); }
   .tab.is-active::before { content: ''; position: absolute; top: -7px; left: 30%; right: 30%; height: 2px; border-radius: 2px; background: var(--ember); box-shadow: 0 0 10px var(--ember); }
-  .toasts { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); right: 12px; left: 12px; width: auto; }
+  .toasts { top: auto; bottom: calc(var(--tb-h, 66px) + var(--pk-rise, 48px) + 24px); right: 12px; left: 12px; width: auto; }
   .toast { transform: translateY(16px); }
   .toast.is-out { transform: translateY(16px); }
   .page-head { gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
