@@ -189,13 +189,15 @@ export function playTutorial() {
       window.removeEventListener('resize', onResize);
       resolve(value ?? 'closed');
     });
-    const finish = async () => {
+    // "Let's get to work" goes where the lesson said to start: the Street. Skip leaves the player where they are.
+    const finish = async (toWork = false) => {
       opts.querySelectorAll('button').forEach((b) => { b.disabled = true; });
       try {
         const data = await post('/tutorial/done', {});
         if (data.view) setView(data.view);
       } catch { /* the tutorial will simply play again next time */ }
       m.close('done');
+      if (toWork && !location.hash.startsWith('#/street')) location.hash = '#/street';
     };
     const show = () => {
       const step = steps[i];
@@ -222,7 +224,7 @@ export function playTutorial() {
       if (b.dataset.tut === 'skip') { finish(); return; }
       if (tw && !textEl.classList.contains('is-typed')) { tw.skip(); return; }
       i += 1;
-      if (i >= steps.length) finish();
+      if (i >= steps.length) finish(true);
       else show();
     });
     show();

@@ -737,6 +737,8 @@ block also stays. The rank text adds what opened.
 - The tutorial runs before the phone exists, and the status bar is visible on every route the HUD shows, so
   `status-cash` and `status-heat` resolve.
 - Players with `flags.tutorialDone` never see it again.
+- The last button, "Let's get to work", ends on the Street (`#/street`), where the lesson said to start. Skip
+  leaves the player where they are.
 
 New Hideout tips (`CONSIGLIERE_TIPS`, `when: 'nophone'`):
 - "Two-Tone keeps burners behind the counter. Six hundred, cash. Until you have one, nobody calls you with work."
