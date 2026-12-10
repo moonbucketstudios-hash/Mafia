@@ -318,7 +318,8 @@ subscribe(() => {
 });
 setPhoneRerender(() => { if (inGame) { renderShell(); renderView(); } });
 onRemote(() => { if (inGame) renderView(); });
-onDirectorChange(() => renderShell());
+// Snoozing or reopening an event changes the phone's chips as well as the bars.
+onDirectorChange(() => { if (inGame) { renderShell(); renderView(); } });
 onExpire('run', () => { renderShell(); renderView(); });
 onExpire('refresh', () => refreshSoon());
 
