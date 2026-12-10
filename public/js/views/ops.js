@@ -1,8 +1,10 @@
-// Operations: category tabs, job cards with live risk, the crew assignment sheet with a live preview,
-// running jobs with countdowns, collect / collect all.
+// Operations, in two places: The Street (its own tab: the street racket, open from the first minute) and the phone's
+// Jobs app (the other five rackets). Both share job cards with live risk, the crew assignment sheet with a live
+// preview, running jobs with countdowns and collect / collect all (each collects only its own rackets).
 import { GAME, OPS, ROLES, CATEGORIES } from '/shared/data.js';
 import {
-  OPS_BY_ID, CATEGORIES_BY_ID, opPreview, validateOp, opCrewSlots, crewStatus, crewQuality, crewPassive, rankTitle, heatRiskMult
+  OPS_BY_ID, CATEGORIES_BY_ID, opPreview, validateOp, opCrewSlots, crewStatus, crewQuality, crewPassive, rankTitle, heatRiskMult,
+  hasPhone, STREET_CATS, JOB_CATS, phoneAppRank, upgradeCost
 } from '/shared/formulas.js';
 import { formatMoney, formatDuration, formatPercent } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from '../util.js';
@@ -12,8 +14,14 @@ import { act, registerActions } from '../actions.js';
 import { morph } from '../morph.js';
 import { runRow, nameHtml } from './common.js';
 
-let lastCat = 'street';
+let lastCat = '';
 let centerTab = true; // bring the active racket tab into view after the next render (deep links on phones)
+
+/** The racket a run belongs to (old runs of a job that no longer exists count as street work, as on the server). */
+export const runCat = (r) => OPS_BY_ID[r.opId]?.cat || 'street';
+export const isStreetRun = (r) => STREET_CATS.includes(runCat(r));
+/** Where "find work" leads: the phone's Jobs app once it is open, the street before that. */
+export const workRoute = (v) => (v && hasPhone(v.state) && v.derived.rank.index >= phoneAppRank('jobs') ? '#/phone/jobs' : '#/street');
 
 // ───────────────────────────── crew suggestion ─────────────────────────────
 const idleWorkers = (state, now) => state.crew.filter((m) => crewStatus(m, now) === 'idle' && !ROLES[m.role]?.onRetainer);
@@ -82,12 +90,14 @@ const SHORT_LABEL = {
   hurt: { ic: 'bandage-roll', text: (name) => `${name} laid up` }
 };
 
-function shortfallAction(sf) {
+function shortfallAction(sf, phone) {
   const name = ROLES[sf.role]?.name || 'crew';
   if (sf.kind === 'hire') {
     const label = sf.owned ? `Hire ${sf.more} more ${name}` : `Hire ${sf.need > 1 ? `${sf.need}× ` : ''}${name}`;
     const why = sf.owned ? `Needs ${sf.need} ${name}; you have ${sf.owned}.` : '';
-    return `<a class="btn btn--ghost btn--block" href="#/crew/recruit">${icon('team-upgrade')}${esc(label)}</a>${why ? `<p class="job__why">${esc(why)}</p>` : ''}`;
+    // Recruits are found by phone: before the burner the button says so.
+    if (!phone) return `<a class="btn btn--ghost btn--block" href="#/phone">${icon('smartphone')}Get a burner to recruit</a><p class="job__why">${esc(`Needs ${sf.need > 1 ? `${sf.need} ` : 'a '}${name}.`)}</p>`;
+    return `<a class="btn btn--ghost btn--block" href="#/phone/crew/recruit">${icon('team-upgrade')}${esc(label)}</a>${why ? `<p class="job__why">${esc(why)}</p>` : ''}`;
   }
   const l = SHORT_LABEL[sf.kind];
   return `<button class="btn btn--ghost btn--block" type="button" disabled>${icon(l.ic)}${esc(l.text(name))}</button>
@@ -140,7 +150,7 @@ function jobCard(op, v, state, now, rankIndex) {
   if (general) {
     action = `<button class="btn btn--ghost btn--accent btn--block" type="button" disabled>${icon('padlock')}Plan the job</button><p class="job__why">${esc(err)}</p>`;
   } else if (sf) {
-    action = shortfallAction(sf);
+    action = shortfallAction(sf, hasPhone(state));
   } else {
     action = `<button class="btn btn--ghost btn--accent btn--block" type="button" data-act="plan" data-op="${op.id}" data-cost="${op.cost}">${icon('pistol-gun')}Plan the job</button>`;
   }
@@ -162,6 +172,8 @@ function jobCard(op, v, state, now, rankIndex) {
 }
 
 function blockers(v, state, now) {
+  // The heat tools live in the phone's Black Market; before the burner there is nowhere to send you.
+  const heatTools = hasPhone(state) ? `<a class="btn btn--ghost btn--sm" href="#/phone/market">${icon('flame')}Heat tools</a>` : '';
   const out = [];
   if (state.jail && state.jail.until > now) {
     out.push(`<div class="banner banner--bad">${medal('handcuffs', { size: 'md', tone: 'ember' })}<div><b>You are sitting in County.</b><span>No new jobs until you walk out in <span data-cd="${state.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>. Finished jobs can still be collected.</span></div>
@@ -187,82 +199,120 @@ function blockers(v, state, now) {
   if (heat >= 50 && heat < GAME.raidHeat && !layingLow) {
     const mult = heatRiskMult(heat).toFixed(1);
     out.push(`<div class="banner">${medal('flame', { size: 'md', tone: 'ember' })}<div><b>The street is hot.</b><span>Your heat multiplies every job's bust risk (×${mult} right now). Cool off before the big scores.</span></div>
-      <a class="btn btn--ghost btn--sm" href="#/market">${icon('flame')}Heat tools</a></div>`);
+      ${heatTools}</div>`);
   }
   if (heat >= GAME.raidHeat) {
     out.push(`<div class="banner banner--bad banner--pulse">${medal('siren', { size: 'md', tone: 'ember' })}<div><b>Federal heat.</b><span>Starting any job now has a ${Math.round(GAME.raidChance * 100)}% chance of a federal raid. Lay low or grease the precinct first.</span></div>
-      <a class="btn btn--ghost btn--sm" href="#/market">${icon('flame')}Heat tools</a></div>`);
+      ${heatTools}</div>`);
   }
   return out.join('');
 }
 
-export default {
-  id: 'ops',
-  title: 'Operations',
-  enter() { centerTab = true; },
-  /** On phones the racket tabs scroll sideways: keep the active one on screen after a deep link or a switch. */
-  afterRender(root) {
-    if (!centerTab) return;
-    const strip = root.querySelector('.cats');
-    const tab = strip?.querySelector('.cat.is-active');
-    if (!strip || !tab) return;
-    centerTab = false;
-    if (strip.scrollWidth <= strip.clientWidth + 1) return;
-    const sr = strip.getBoundingClientRect();
-    const tr = tab.getBoundingClientRect();
-    if (tr.left >= sr.left && tr.right <= sr.right) return;
-    const left = strip.scrollLeft + (tr.left - sr.left) - (sr.width - tr.width) / 2;
-    strip.scrollTo({ left: Math.max(0, left), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  },
-  render({ view: v, now, params }) {
-    const state = liveState(now);
-    const rankIndex = v.derived.rank.index;
-    const cat = CATEGORIES_BY_ID[params[0]] ? params[0] : lastCat;
-    lastCat = cat;
-    const slots = v.derived.hideout.opSlots;
-    const ready = state.active.filter((r) => r.endsAt <= now + 500).length;
+/** "A burner is $600 · $188 to go" over the Street before the phone (the stash is the only question). */
+function burnerBanner() {
+  const cost = upgradeCost('burners', 0);
+  return `<div class="banner banner--burner" data-key="burner-banner">${medal('smartphone', { size: 'md' })}
+    <div class="burner__text">
+      <b class="burner__short">A burner is ${esc(formatMoney(cost))} · <span data-goal-left="${cost}">${esc(formatMoney(cost))}</span> to go</b>
+      <b class="burner__ready">Two-Tone is holding a burner for you.</b>
+      <span>The real work, the crew and the black market all come through a phone.</span>
+      <span class="bar bar--cash" data-goal="${cost}" role="progressbar" aria-label="Cash toward a burner" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></span>
+    </div>
+    <a class="btn btn--ghost btn--sm" href="#/phone" data-cost="${cost}">${icon('smartphone')}<span>The burner</span></a></div>`;
+}
 
-    const tabs = CATEGORIES.map((c) => {
-      const ops = OPS.filter((o) => o.cat === c.id);
-      const open = ops.filter((o) => o.rank <= rankIndex).length;
-      return `<a class="${cls('cat', c.id === cat && 'is-active', !open && 'is-locked')}" href="#/ops/${c.id}" data-key="cat-${c.id}"${c.id === cat ? ' aria-current="page"' : ''}>
-        ${medal(open ? c.icon : 'padlock', { size: 'sm' })}<span class="cat__name">${esc(c.name)}</span><span class="cat__count">${open}/${ops.length}</span></a>`;
-    }).join('');
+/**
+ * The operations page for one scope: 'street' (The Street tab) or 'jobs' (the phone's Jobs app: drugs, arms,
+ * rackets, heists and vice). Slots are shared, so both show the same meter; runs and Collect all are per scope.
+ */
+function makeOps(scope) {
+  const street = scope === 'street';
+  const cats = street ? STREET_CATS : JOB_CATS;
+  const inScope = (r) => cats.includes(runCat(r));
+  return {
+    id: street ? 'street' : 'jobs',
+    title: street ? 'The Street' : 'Jobs',
+    enter() { centerTab = true; },
+    /** On phones the racket tabs scroll sideways: keep the active one on screen after a deep link or a switch. */
+    afterRender(root) {
+      if (street || !centerTab) return;
+      const strip = root.querySelector('.cats');
+      const tab = strip?.querySelector('.cat.is-active');
+      if (!strip || !tab) return;
+      centerTab = false;
+      if (strip.scrollWidth <= strip.clientWidth + 1) return;
+      const sr = strip.getBoundingClientRect();
+      const tr = tab.getBoundingClientRect();
+      if (tr.left >= sr.left && tr.right <= sr.right) return;
+      const left = strip.scrollLeft + (tr.left - sr.left) - (sr.width - tr.width) / 2;
+      strip.scrollTo({ left: Math.max(0, left), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    },
+    render({ view: v, now, params = [], frame = '' }) {
+      const state = liveState(now);
+      const rankIndex = v.derived.rank.index;
+      const phone = hasPhone(state);
+      let cat = 'street';
+      if (!street) {
+        const open = (id) => OPS.some((o) => o.cat === id && o.rank <= rankIndex);
+        const asked = JOB_CATS.includes(params[0]) ? params[0] : '';
+        cat = asked || (JOB_CATS.includes(lastCat) ? lastCat : '') || JOB_CATS.find(open) || JOB_CATS[0];
+        lastCat = cat;
+      }
+      const slots = v.derived.hideout.opSlots;
+      const mine = state.active.filter(inScope);
+      const others = state.active.length - mine.length;
+      const ready = mine.filter((r) => r.endsAt <= now + 500).length;
 
-    const c = CATEGORIES_BY_ID[cat];
-    const jobs = OPS.filter((o) => o.cat === cat).map((op) => jobCard(op, v, state, now, rankIndex)).join('');
+      const tabs = street ? '' : JOB_CATS.map((id) => {
+        const c = CATEGORIES_BY_ID[id];
+        const ops = OPS.filter((o) => o.cat === id);
+        const open = ops.filter((o) => o.rank <= rankIndex).length;
+        return `<a class="${cls('cat', id === cat && 'is-active', !open && 'is-locked')}" href="#/phone/jobs/${id}" data-key="cat-${id}"${id === cat ? ' aria-current="page"' : ''}>
+          ${medal(open ? c.icon : 'padlock', { size: 'sm' })}<span class="cat__name">${esc(c.name)}</span><span class="cat__count">${open}/${ops.length}</span></a>`;
+      }).join('');
 
-    const running = state.active.length ? `
-      <section class="panel panel--runs">
-        ${sectionHead('On the clock', {
-          ic: 'stopwatch',
-          sub: `${state.active.length} of ${slots} slot${slots > 1 ? 's' : ''} in use`,
-          // every slot busy: point at the way to more of them (a bigger hideout)
-          right: ready > 1 ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all">${icon('coins-pile')}Collect all (${ready})</button>`
-            : state.active.length >= slots ? `<a class="btn btn--ghost btn--sm" href="#/hideout/move">${icon('family-house')}More slots</a>` : ''
-        })}
-        <div class="runs runs--grid">${state.active.slice().sort((a, b) => a.endsAt - b.endsAt).map((r) => runRow(r, v, now)).join('')}</div>
-      </section>` : '';
+      const c = CATEGORIES_BY_ID[cat];
+      const jobs = OPS.filter((o) => o.cat === cat).map((op) => jobCard(op, v, state, now, rankIndex)).join('');
+      const elsewhere = others
+        ? `<p class="runs-elsewhere">${icon('stopwatch')}<a class="link" href="${street ? '#/phone/jobs' : '#/street'}">${others} more job${others > 1 ? 's' : ''} on the clock ${street ? 'in Jobs' : 'on the Street'} →</a></p>`
+        : '';
 
-    // A row of pips reads well for a handful of slots; big hideouts get a compact gauge instead.
-    const slotPips = slots <= 12
-      ? `<span class="slots__pips">${Array.from({ length: slots }, (_, i) => `<i class="${i < state.active.length ? 'on' : ''}"></i>`).join('')}</span>`
-      : `<span class="slots__meter" aria-hidden="true"><i style="width:${Math.min(100, (state.active.length / slots) * 100).toFixed(1)}%"></i></span>`;
-    return `<div class="view view--ops">
-      ${pageHead('Operations', {
-        kicker: 'Five rackets. One city.',
-        ic: 'pistol-gun',
-        sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.',
-        right: `<div class="slots" title="Operation slots">${icon('stopwatch')}<span>Slots</span>${slotPips}<b>${state.active.length}/${slots}</b></div>`
-      })}
-      ${blockers(v, state, now)}
-      ${running}
-      <nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
-      <p class="cat-desc">${medal(c.icon, { size: 'xs' })}<span>${esc(c.desc)}</span></p>
-      <div class="jobs">${jobs}</div>
-    </div>`;
-  }
-};
+      const running = mine.length ? `
+        <section class="panel panel--runs">
+          ${sectionHead('On the clock', {
+            ic: 'stopwatch',
+            sub: `${state.active.length} of ${slots} slot${slots > 1 ? 's' : ''} in use`,
+            // every slot busy: point at the way to more of them (a bigger hideout)
+            right: ready > 1 ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all" data-cats="${cats.join(',')}">${icon('coins-pile')}Collect all (${ready})</button>`
+              : state.active.length >= slots ? `<a class="btn btn--ghost btn--sm" href="#/hideout/move">${icon('family-house')}More slots</a>` : ''
+          })}
+          <div class="runs runs--grid">${mine.slice().sort((a, b) => a.endsAt - b.endsAt).map((r) => runRow(r, v, now)).join('')}</div>
+          ${elsewhere}
+        </section>` : elsewhere;
+
+      // A row of pips reads well for a handful of slots; big hideouts get a compact gauge instead.
+      const slotPips = slots <= 12
+        ? `<span class="slots__pips">${Array.from({ length: slots }, (_, i) => `<i class="${i < state.active.length ? 'on' : ''}"></i>`).join('')}</span>`
+        : `<span class="slots__meter" aria-hidden="true"><i style="width:${Math.min(100, (state.active.length / slots) * 100).toFixed(1)}%"></i></span>`;
+      const slotsMeter = `<div class="slots" title="Job slots (shared by the Street and Jobs)">${icon('stopwatch')}<span>Slots</span>${slotPips}<b>${state.active.length}/${slots}</b></div>`;
+      const head = street
+        ? pageHead('The Street', { kicker: 'Where every family starts', ic: 'street-light', sub: esc(c.desc), right: slotsMeter, bare: frame === 'phone' })
+        : pageHead('Jobs', { kicker: 'Five rackets. One city.', ic: 'pistol-gun', sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.', right: slotsMeter, bare: frame === 'phone' });
+      return `<div class="${cls('view', street ? 'view--ops view--street' : 'view--ops view--jobs')}">
+        ${head}
+        ${street && !phone ? burnerBanner() : ''}
+        ${blockers(v, state, now)}
+        ${running}
+        ${street ? '' : `<nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
+        <p class="cat-desc">${medal(c.icon, { size: 'xs' })}<span>${esc(c.desc)}</span></p>`}
+        <div class="jobs">${jobs}</div>
+      </div>`;
+    }
+  };
+}
+
+export const streetView = makeOps('street');
+export const jobsView = makeOps('jobs');
 
 // ───────────────────────────── assignment sheet ─────────────────────────────
 function crewRow(m, picked, required, state, op, now) {
@@ -400,7 +450,9 @@ function openPlanner(opId) {
       : '';
     morph(crewHost, `${reqLine}
       ${idle.length ? `<ul class="picks">${idle.map((x) => crewRow(x, picked, required, state, op, now)).join('')}</ul>`
-        : `<p class="muted pad">${state.crew.length ? 'Nobody is free right now.' : 'You work alone for now. Hire a crew to lower the risk and raise the take.'} <a class="link" href="#/crew/recruit" data-modal-close>Recruit</a></p>`}
+        : `<p class="muted pad">${state.crew.length ? 'Nobody is free right now.' : 'You work alone for now. Hire a crew to lower the risk and raise the take.'} ${hasPhone(state)
+          ? '<a class="link" href="#/phone/crew/recruit" data-modal-close>Recruit</a>'
+          : '<a class="link" href="#/phone" data-modal-close>Get a burner to recruit</a>'}</p>`}
       ${away.length ? `<p class="plan__away">${icon('stopwatch')}${away.length} busy, jailed or laid up</p>` : ''}`);
     morph(pvHost, previewHtml(state, op, picked, now));
     const err = validateOp(state, op, picked, now);
@@ -452,7 +504,8 @@ function openPlanner(opId) {
 registerActions({
   plan: (el) => openPlanner(el.dataset.op),
   collect: (el) => act('/ops/collect', { runId: el.dataset.run }, { btn: el }),
-  'collect-all': (el) => act('/ops/collect-all', {}, { btn: el }),
+  // data-cats limits it to some rackets (the Street, Jobs); without it every ready job is collected.
+  'collect-all': (el) => act('/ops/collect-all', el.dataset.cats ? { cats: el.dataset.cats.split(',') } : {}, { btn: el }),
   'laylow-off': (el) => act('/heat/laylow', { on: false }, { btn: el, success: 'Back on the street.' })
 });
 

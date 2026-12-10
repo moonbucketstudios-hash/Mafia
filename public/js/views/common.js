@@ -82,14 +82,17 @@ export function logItem(e, now) {
 
 const WIRE_ICONS = { join: 'suitcase', rank: 'star-medal', heist: 'robber-mask', bust: 'handcuffs', raid: 'siren', front: 'shop', event: 'newspaper', leader: 'crown', crew: 'two-shadows' };
 const WIRE_LABEL = { join: 'New face', rank: 'Promotion', heist: 'Heist', bust: 'Busted', raid: 'Raid', front: 'Business', event: 'Word on the street', leader: 'New #1', crew: 'Crew' };
-export function wireItem(it, now, { meId = '' } = {}) {
+export const WIRE_KIND_LABEL = (kind) => WIRE_LABEL[kind] || 'The Wire';
+
+/** A Wire item; it links to the boss's public dossier in the phone (`link: false` before the burner). */
+export function wireItem(it, now, { meId = '', link = true } = {}) {
   const hot = it.kind === 'raid' || it.kind === 'bust' || it.kind === 'leader';
   const inner = `${medal(WIRE_ICONS[it.kind] || 'newspaper', { size: 'sm', tone: hot ? 'ember' : '' })}
     <span class="wire__body"><span class="wire__kicker">${esc(WIRE_LABEL[it.kind] || 'The Wire')}${it.playerId && it.playerId === meId ? ' · <em>you</em>' : ''}</span>
     <span class="wire__text">${esc(it.text)}</span></span>
     <time class="wire__time" data-ago="${it.t}">${esc(timeAgo(it.t, now))}</time>`;
-  return it.playerId
-    ? `<li data-key="w${esc(it.id)}"><a class="${cls('wire', hot && 'wire--hot')}" href="#/player/${encodeURIComponent(it.playerId)}">${inner}</a></li>`
+  return it.playerId && link
+    ? `<li data-key="w${esc(it.id)}"><a class="${cls('wire', hot && 'wire--hot')}" href="#/phone/ledger/${encodeURIComponent(it.playerId)}">${inner}</a></li>`
     : `<li data-key="w${esc(it.id)}"><div class="${cls('wire', hot && 'wire--hot')}">${inner}</div></li>`;
 }
 

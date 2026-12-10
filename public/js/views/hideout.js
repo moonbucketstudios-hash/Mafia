@@ -2,7 +2,7 @@
 // unlocks, active operations, crew summary, consigliere tip, recent personal log and The Wire.
 import { ROLES, ROLE_ORDER, GAME, OPS, FRONTS, PAYROLL, UPGRADES, LEGEND, HIDEOUT } from '/shared/data.js';
 import { CONSIGLIERE_TIPS, NPCS } from '/shared/content.js';
-import { crewStatus, hideoutInfo, rankTitle, rankIcon, roleCount, theHideout } from '/shared/formulas.js';
+import { crewStatus, hideoutInfo, rankTitle, rankIcon, roleCount, theHideout, hasPhone, upgradeCost } from '/shared/formulas.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from '../util.js';
 import { icon, medal, portrait, npcPortrait, sectionHead, empty, bar, hideoutScene } from '../ui.js';
@@ -11,25 +11,29 @@ import { remote } from '../remote.js';
 import { liveMoney, isZeroMoney } from '../live.js';
 import { act, registerActions } from '../actions.js';
 import { runRow, logItem, wireItem, sceneMood } from './common.js';
+import { workRoute } from './ops.js';
 
 function pickTip(v, now) {
   const s = v.state;
+  const phone = hasPhone(s);
   const conds = {
     heat: (s.heat || 0) >= 50,
     jail: !!(s.jail && s.jail.until > now),
+    nophone: !phone,
     nocrew: !s.crew.length,
     nofront: !Object.values(s.fronts || {}).some((f) => f.level > 0),
     richstash: s.stash > Math.max(1000, s.clean * 3),
     any: true
   };
-  const order = ['jail', 'heat', 'nocrew', 'richstash', 'nofront'];
+  // Before the burner the Consigliere talks about the burner (and heat and jail): crew and fronts come later.
+  const order = phone ? ['jail', 'heat', 'nocrew', 'richstash', 'nofront'] : ['jail', 'heat', 'nophone'];
   const tips = CONSIGLIERE_TIPS || [];
   for (const w of order) {
     if (!conds[w]) continue;
     const list = tips.filter((t) => t.when === w);
     if (list.length) return list[Math.floor(now / 90_000) % list.length];
   }
-  const any = tips.filter((t) => !t.when || t.when === 'any' || conds[t.when]);
+  const any = tips.filter((t) => !t.when || t.when === 'any' || (conds[t.when] && (phone || order.includes(t.when))));
   if (!any.length) return { text: 'Keep your books clean and your crew paid.' };
   return any[Math.floor(now / 90_000) % any.length];
 }
@@ -201,6 +205,10 @@ export default {
     const top = remote('ledgerTop');
     const total = top?.total;
     const wire = remote('wire');
+    // Before the burner the phone's apps (crew, the Ledger, the Wire, Jobs) are out of reach: their links point at
+    // the street or the burner, or are plain text.
+    const phone = hasPhone(s);
+    const work = workRoute(v);
 
     // crew by role
     const byRole = {};
@@ -240,7 +248,7 @@ export default {
             <b class="hero__num" data-live="empire">${esc(formatMoney(d.empire.total))}</b>
           </div>
           <div class="hero__chips">
-            <a class="pill pill--pos" href="#/ledger">${icon('laurels-trophy')}<span>${d.position ? `#${d.position}` : '—'}${total ? ` <em>of ${total.toLocaleString('en-US')}</em>` : ''} on The Ledger</span></a>
+            ${phone ? '<a class="pill pill--pos" href="#/phone/ledger">' : '<span class="pill pill--pos">'}${icon('laurels-trophy')}<span>${d.position ? `#${d.position}` : '—'}${total ? ` <em>of ${total.toLocaleString('en-US')}</em>` : ''} on The Ledger</span>${phone ? '</a>' : '</span>'}
             <span class="pill">${icon('meeple-group')}<span>${s.crew.length} / ${d.hideout.crewCap} crew</span></span>
             <span class="pill">${icon('stopwatch')}<span>${s.active.length} / ${d.hideout.opSlots} jobs<span class="hero__more"> running</span></span></span>
           </div>
@@ -259,10 +267,10 @@ export default {
         ${sectionHead('On the clock', {
           ic: 'stopwatch',
           sub: `${s.active.length} of ${d.hideout.opSlots} slot${d.hideout.opSlots > 1 ? 's' : ''} in use`,
-          right: ready > 1 ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all">${icon('coins-pile')}Collect all (${ready})</button>` : `<a class="btn btn--ghost btn--sm" href="#/ops">${icon('pistol-gun')}Plan a job</a>`
+          right: ready > 1 ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all">${icon('coins-pile')}Collect all (${ready})</button>` : `<a class="btn btn--ghost btn--sm" href="${work}">${icon('pistol-gun')}Plan a job</a>`
         })}
         ${s.active.length ? `<div class="runs">${s.active.slice().sort((a, b) => a.endsAt - b.endsAt).map((r) => runRow(r, v, now)).join('')}</div>`
-          : empty('pistol-gun', 'Nothing on the clock', 'Idle hands make no money. Pick a job and put it in motion.', `<a class="btn btn--primary" href="#/ops">${icon('pistol-gun')}Find work</a>`)}
+          : empty('pistol-gun', 'Nothing on the clock', 'Idle hands make no money. Pick a job and put it in motion.', `<a class="btn btn--primary" href="${work}">${icon('pistol-gun')}Find work</a>`)}
       </section>`;
 
     const tipCard = `
@@ -274,9 +282,19 @@ export default {
         </div>
       </section>`;
 
-    const crew = `
+    const burnerCost = upgradeCost('burners', 0);
+    const cashNow = economyAt(now).cash;
+    const crew = !phone ? `
+      <section class="panel dash__crew dash__burner">
+        ${sectionHead('Get a burner', { ic: 'smartphone', sub: 'No phone, no crew. Nobody hires a stranger they cannot call.' })}
+        <div class="burner-goal">
+          <div class="burner-goal__head"><span class="burner-goal__left"><b data-goal-left="${burnerCost}">${esc(formatMoney(Math.max(0, Math.ceil(burnerCost - cashNow))))}</b> to go</span><span class="burner-goal__ready">${icon('checked-shield')}Two-Tone is waiting</span><span class="burner-goal__cost">Burner <b>${esc(formatMoney(burnerCost))}</b></span></div>
+          <span class="bar bar--cash" data-goal="${burnerCost}" role="progressbar" aria-label="Cash toward a burner" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(Math.min(1, cashNow / burnerCost) * 100)}"><i style="width:${(Math.min(1, cashNow / burnerCost) * 100).toFixed(2)}%"></i></span>
+          <a class="btn btn--ghost btn--block" href="#/phone" data-cost="${burnerCost}">${icon('smartphone')}Two-Tone's counter</a>
+        </div>
+      </section>` : `
       <section class="panel dash__crew">
-        ${sectionHead('The crew', { ic: 'meeple-group', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/crew/recruit">${icon('team-upgrade')}Recruit</a>` })}
+        ${sectionHead('The crew', { ic: 'meeple-group', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/phone/crew/recruit">${icon('team-upgrade')}Recruit</a>` })}
         ${roles.length ? `<ul class="roles">${roles.map((r) => `
           <li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${byRole[r].n}</span>
             <span class="roles__name">${esc(roleCount(r, byRole[r].n))}</span>
@@ -293,8 +311,8 @@ export default {
     const meId = store.me?.playerId || '';
     const wireHtml = `
       <section class="panel dash__wire">
-        ${sectionHead('The Wire', { ic: 'newspaper', right: '<a class="link" href="#/wire">All news</a>' })}
-        ${wire?.items ? `<ul class="wires">${wire.items.slice(0, 6).map((it) => wireItem(it, now, { meId })).join('')}</ul>` : '<p class="muted pad">Tuning in…</p>'}
+        ${sectionHead('The Wire', { ic: 'newspaper', right: phone ? '<a class="link" href="#/phone/wire">All news</a>' : '' })}
+        ${wire?.items ? `<ul class="wires">${wire.items.slice(0, 6).map((it) => wireItem(it, now, { meId, link: phone })).join('')}</ul>` : '<p class="muted pad">Tuning in…</p>'}
       </section>`;
 
     return `<div class="view view--hideout">

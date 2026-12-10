@@ -1,4 +1,4 @@
-// Fronts: legitimate businesses that earn clean income and launder dirty cash. Owned, available and locked.
+// Fronts (a phone app): legitimate businesses that earn clean income and launder dirty cash. Owned, available and locked.
 import { FRONTS, FRONT_SCALING } from '/shared/data.js';
 import { frontIncome, frontLaunder, frontUpgradeCost, rankTitle } from '/shared/formulas.js';
 import { formatMoney } from '/shared/format.js';
@@ -59,7 +59,7 @@ function shopCard(def, rankIndex) {
 export default {
   id: 'fronts',
   title: 'Fronts',
-  render({ view: v }) {
+  render({ view: v, frame = '' }) {
     const s = v.state;
     const m = v.derived.mods;
     const rankIndex = v.derived.rank.index;
@@ -78,10 +78,11 @@ export default {
         right: `<div class="wash" data-focus="fronts">
           <div>${icon('receive-money')}<span>Clean income</span><b>${esc(formatMoney(m.cleanPerHour))}<small>/h</small></b></div>
           <div>${icon('washing-machine')}<span>Laundering</span><b>${esc(formatMoney(m.launderPerHour))}<small>/h</small></b></div>
-        </div>`
+        </div>`,
+        bare: frame === 'phone'
       })}
       ${stashHeavy ? `<div class="banner">${medal('washing-machine', { size: 'md' })}<div><b>Too much dirty money on hand.</b><span>Your stash would take ${Math.max(1, Math.round(s.stash / Math.max(1, m.launderPerHour)))}+ hours to wash. More fronts, or a bookkeeper, would keep it safe.</span></div></div>` : ''}
-      ${firstFrontRank >= 0 ? `<div class="banner">${medal('padlock', { size: 'md' })}<div><b>No front will take your money yet.</b><span>Every dollar you hold stays dirty for now. Fronts open up at ${esc(rankTitle(firstFrontRank))}.</span></div><a class="btn btn--ghost btn--sm" href="#/ops">Earn respect</a></div>` : ''}
+      ${firstFrontRank >= 0 ? `<div class="banner">${medal('padlock', { size: 'md' })}<div><b>No front will take your money yet.</b><span>Every dollar you hold stays dirty for now. Fronts open up at ${esc(rankTitle(firstFrontRank))}.</span></div><a class="btn btn--ghost btn--sm" href="#/street">Earn respect</a></div>` : ''}
       ${owned.length ? `<section>${sectionHead('Your businesses', { ic: 'hanging-sign', sub: `${owned.length} open for business` })}<div class="fronts">${owned.map((d) => ownedCard(d, s.fronts[d.id])).join('')}</div></section>` : ''}
       <section>${sectionHead(owned.length ? 'On the market' : forSale.length ? 'Buy your first front' : 'Coming up', { ic: 'shop', sub: forSale.length ? `Level 1 on purchase, upgradable forever (+${Math.round((FRONT_SCALING.incomeGrowth - 1) * 100)}% per level).` : 'Nothing else for sale at your rank.' })}
         <div class="fronts">${forSale.map((d) => shopCard(d, rankIndex)).join('')}${locked.map((d) => shopCard(d, rankIndex)).join('')}</div>

@@ -181,8 +181,13 @@ export const stat = (label, valueHtml, { extra = '', sub = '' } = {}) =>
 export const sectionHead = (title, { sub = '', right = '', ic = '' } = {}) =>
   `<div class="section-head">${ic ? medal(ic, { size: 'sm' }) : ''}<div class="section-head__text"><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${right ? `<div class="section-head__right">${right}</div>` : ''}</div>`;
 
-export const pageHead = (title, { kicker = '', sub = '', right = '', ic = '' } = {}) =>
-  `<header class="page-head">${ic ? medal(ic, { size: 'lg', extra: 'page-head__medal' }) : ''}<div class="page-head__text">${kicker ? `<span class="kicker">${esc(kicker)}</span>` : ''}<h1>${esc(title)}</h1>${sub ? `<p class="page-head__sub">${sub}</p>` : ''}</div>${right ? `<div class="page-head__right">${right}</div>` : ''}</header>`;
+/**
+ * A page's title block. Inside a phone app (`bare`) the app header already carries the title and the glyph, so only
+ * the right-hand slot (slots meter, capacity, Collect all) is kept, full width; nothing at all when it is empty.
+ */
+export const pageHead = (title, { kicker = '', sub = '', right = '', ic = '', bare = false } = {}) => bare
+  ? (right ? `<header class="page-head page-head--bare"><div class="page-head__right">${right}</div></header>` : '')
+  : `<header class="page-head">${ic ? medal(ic, { size: 'lg', extra: 'page-head__medal' }) : ''}<div class="page-head__text">${kicker ? `<span class="kicker">${esc(kicker)}</span>` : ''}<h1>${esc(title)}</h1>${sub ? `<p class="page-head__sub">${sub}</p>` : ''}</div>${right ? `<div class="page-head__right">${right}</div>` : ''}</header>`;
 
 export const empty = (ic, title, text, action = '') =>
   `<div class="empty">${medal(ic, { size: 'lg' })}<h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`;

@@ -3,7 +3,7 @@
 // so nothing re-renders whole pages every second.
 //
 //   data-live="stash|clean|cash|empire|heat"   rolling counter text
-//   data-heat-gauge                             heat gauge root (sets --h and band classes)
+//   data-heat-gauge                             heat gauge root (sets --h, unitless --hn and band classes)
 //   data-heat-label                             heat band name ("Warm"), anywhere on the page
 //   data-cd="<server ms>"                       countdown text; data-cd-done="Ready"; data-cd-on="run|refresh"
 //                                               data-cd-fmt="clock" for 4:05 style
@@ -15,6 +15,7 @@
 //   data-hq-next="<level>"                      hideout panel: once affordable on screen, the nav dot goes out
 //   data-ago="<server ms>"                      "3m ago" text
 //   data-bail                                   current bail cost text
+//   data-clock                                  the phone's local time ("21:47"), rewritten when the minute turns
 import { formatMoney, formatDuration, timeAgo } from '/shared/format.js';
 import { heatLevel, bailCost } from '/shared/formulas.js';
 import { store, serverNow, economyAt, markHideoutSeen, hideoutSeenLevel } from './store.js';
@@ -175,6 +176,7 @@ export function paintHeat(g, heat) {
   // Band from the displayed (rounded) value so colour, label and number always agree at the thresholds.
   const lvl = heatLevel(Math.round(h));
   g.style.setProperty('--h', `${h.toFixed(2)}%`);
+  g.style.setProperty('--hn', h.toFixed(2)); // unitless, for the phone's heat ring (degrees = --hn × 2.7)
   g.setAttribute('aria-valuenow', String(Math.round(h)));
   if (g.dataset.band !== lvl.id) {
     g.dataset.band = lvl.id;
@@ -194,8 +196,21 @@ function onScreen(el) {
   return visible > 0 && visible >= Math.min(120, r.height / 3);
 }
 
+/** Local wall-clock time as a phone shows it: the locale's hour cycle, without AM/PM ("9:47" or "21:47"). */
+let clockFmt = null;
+export function phoneTime(d = new Date()) {
+  try {
+    clockFmt ||= new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+    return clockFmt.formatToParts(d).filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
+  } catch {
+    return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+}
+
 function second() {
   if (!store.view) return;
+  const time = phoneTime();
+  for (const el of document.querySelectorAll('[data-clock]')) if (el.textContent !== time) el.textContent = time;
   const now = serverNow();
   const eco = economyAt(now);
   const fired = new Set();

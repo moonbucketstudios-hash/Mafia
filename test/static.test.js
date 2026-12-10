@@ -59,3 +59,23 @@ describe('static: background music', () => {
     await past.arrayBuffer();
   });
 });
+
+describe('static: the phone', () => {
+  let ctx;
+  before(async () => { ctx = await boot(); });
+  after(() => ctx.close());
+
+  test('the page loads the phone stylesheet after the screens, and the phone modules are served', async () => {
+    const html = await (await fetch(ctx.base + '/')).text();
+    const screens = html.indexOf('/css/screens.css');
+    const phone = html.indexOf('/css/phone.css');
+    assert.ok(screens > 0 && phone > screens, 'phone.css is linked after screens.css');
+    for (const [path, type] of [['/css/phone.css', /text\/css/], ['/js/views/phone.js', /javascript/], ['/js/phonebook.js', /javascript/],
+      ['/js/views/messages.js', /javascript/], ['/js/wallpaper.js', /javascript/], ['/js/views/phone-art.js', /javascript/]]) {
+      const res = await fetch(ctx.base + path);
+      assert.equal(res.status, 200, path);
+      assert.match(res.headers.get('content-type'), type, path);
+      await res.arrayBuffer();
+    }
+  });
+});

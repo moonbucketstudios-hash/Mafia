@@ -1,4 +1,4 @@
-// The Ledger (leaderboard) and The Wire (city news).
+// The Ledger (leaderboard) and The Wire (city news): two phone apps.
 import { GAME } from '/shared/data.js';
 import { formatMoney } from '/shared/format.js';
 import { rankIcon } from '/shared/formulas.js';
@@ -14,7 +14,7 @@ const PLACE = ['', 'gold', 'silver', 'bronze'];
 function row(r) {
   const top = r.position <= 3;
   return `<li data-key="lr-${esc(r.playerId)}">
-    <a class="${cls('lrow', r.isYou && 'is-you', top && `is-top is-${PLACE[r.position]}`)}" href="#/player/${encodeURIComponent(r.playerId)}">
+    <a class="${cls('lrow', r.isYou && 'is-you', top && `is-top is-${PLACE[r.position]}`)}" href="#/phone/ledger/${encodeURIComponent(r.playerId)}">
       <span class="lrow__pos">${top ? `${icon('laurels-trophy')}<b>${r.position}</b>` : `<b>${r.position}</b>`}</span>
       ${portrait({ ...r.avatar, role: 'boss' }, { size: 56, slot: 'ledger', lazy: r.position > 12, extra: 'lrow__face' })}
       <span class="lrow__who"><b class="lrow__name">${esc(r.name)}${r.isYou ? ' <em class="you">You</em>' : ''}</b>
@@ -29,7 +29,7 @@ export const ledgerView = {
   id: 'ledger',
   title: 'The Ledger',
   enter() { fetchRemote('ledger'); },
-  render() {
+  render({ frame = '' } = {}) {
     const data = remote('ledger', '', 15_000);
     const err = remoteError('ledger');
     let body;
@@ -47,7 +47,8 @@ export const ledgerView = {
         kicker: `Every boss in ${GAME.city}, by what their empire is worth`,
         ic: 'black-book',
         sub: `Empire value = dirty cash + clean money + what you paid for your crew, fronts, hideout and equipment, then +${Math.round(GAME.crewScoreBonus * 100)}% on the lot for every crew member on the books.`,
-        right: you ? `<div class="mypos">${icon('laurels-trophy')}<span>Your seat</span><b>#${you.position}</b><em>of ${data.total.toLocaleString('en-US')}</em></div>` : ''
+        right: you ? `<div class="mypos">${icon('laurels-trophy')}<span>Your seat</span><b>#${you.position}</b><em>of ${data.total.toLocaleString('en-US')}</em></div>` : '',
+        bare: frame === 'phone'
       })}
       <div class="ledger-head" aria-hidden="true"><span>#</span><span></span><span>Boss</span><span>Crew</span><span>Empire value</span></div>
       ${body}
@@ -59,7 +60,7 @@ export const wireView = {
   id: 'wire',
   title: 'The Wire',
   enter() { fetchRemote('wire'); },
-  render({ now }) {
+  render({ now, frame = '' }) {
     const data = remote('wire', '', 15_000);
     const err = remoteError('wire');
     const meId = store.me?.playerId || '';
@@ -72,7 +73,8 @@ export const wireView = {
         kicker: 'Port Carmine after dark',
         ic: 'newspaper',
         sub: 'Arrivals, promotions, heists, busts and raids, as the street tells it.',
-        right: `<button class="btn btn--ghost btn--sm" type="button" data-act="wire-refresh">${icon('radio-tower')}Refresh</button>`
+        right: `<button class="btn btn--ghost btn--sm" type="button" data-act="wire-refresh">${icon('radio-tower')}Refresh</button>`,
+        bare: frame === 'phone'
       })}
       <div class="newsprint">${body}</div>
     </div>`;

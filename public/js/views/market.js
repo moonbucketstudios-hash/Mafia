@@ -1,5 +1,5 @@
-// Black Market (Business → Black Market): heat tools (lay low, grease the precinct), bail, equipment, people on the
-// payroll. The hideout upgrade lives on the Hideout screen.
+// Black Market (a phone app): heat tools (lay low, grease the precinct), bail and equipment. The people on the
+// payroll (payrollSection) live in the phone's Contacts app; the hideout upgrade lives on the Hideout screen.
 import { GAME, UPGRADES, PAYROLL } from '/shared/data.js';
 import { NPCS } from '/shared/content.js';
 import { upgradeCost, rankTitle, bribeCost, bailCost, heatLevel } from '/shared/formulas.js';
@@ -35,7 +35,7 @@ function pips(level, max) {
 export default {
   id: 'market',
   title: 'Black Market',
-  render({ view: v, now }) {
+  render({ view: v, now, frame = '' }) {
     const s = v.state;
     const rankIndex = v.derived.rank.index;
     const eco = economyAt(now);
@@ -103,35 +103,40 @@ export default {
       </article>`;
     }).join('');
 
-    const payroll = Object.entries(PAYROLL).map(([id, def]) => {
-      const on = !!s.payroll[id];
-      const locked = rankIndex < def.rank;
-      const npc = NPCS[def.npc];
-      return `<article class="${cls('pay', on && 'is-on', locked && 'is-locked')}" data-key="pay-${id}">
-        <div class="pay__face">${npcPortrait(def.npc, { size: 96 })}${on ? `<span class="pay__seal">${icon('wax-seal')}</span>` : ''}</div>
-        <div class="pay__body">
-          <span class="kicker">${esc(def.name)}${on ? ' · <b>On the payroll</b>' : ''}</span>
-          <h3>${esc(npc?.name || def.name)}</h3>
-          <p class="pay__desc">${esc(def.desc)}</p>
-          <p class="pay__fx">${payrollEffects(def)}</p>
-        </div>
-        <footer class="pay__foot">
-          ${locked ? `<div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(def.rank))}</b></span></div>`
-            : on ? `<div class="price"><span>Upkeep</span><b>${esc(formatMoney(def.upkeep))}/h</b></div><button class="btn btn--quiet btn--sm" type="button" data-act="payroll-drop" data-id="${id}">${icon('exit-door')}Drop</button>`
-            : `<div class="price"><span>${esc(formatMoney(def.upkeep))}/h after</span><b data-cost="${def.upfront}">${esc(formatMoney(def.upfront))}</b></div><button class="btn btn--primary btn--sm" type="button" data-act="payroll-hire" data-id="${id}" data-cost="${def.upfront}">${icon('envelope')}Pay off</button>`}
-        </footer>
-      </article>`;
-    }).join('');
-
     return `<div class="view view--market">
-      ${pageHead('Black Market', { kicker: 'Everything has a price', ic: 'swap-bag', sub: 'Better gear, friends in high places and a quiet word at the precinct. Money spent here keeps you out of the newspapers.' })}
+      ${pageHead('Black Market', { kicker: 'Everything has a price', ic: 'swap-bag', sub: 'Better gear and a quiet word at the precinct. Money spent here keeps you out of the newspapers.', bare: frame === 'phone' })}
       ${jail}
       ${heatTools}
       <section>${sectionHead('Equipment', { ic: 'gears', sub: 'Five levels each. Bought once, works forever.' })}<div class="gears">${equip}</div></section>
-      <section>${sectionHead('The payroll', { ic: 'police-badge', sub: 'An envelope up front and a little every hour. Drop them any time; the first envelope is not refunded.' })}<div class="pays">${payroll}</div></section>
     </div>`;
   }
 };
+
+/** The people on the payroll (the phone's Contacts app): an envelope up front, upkeep every hour. */
+export function payrollSection(v) {
+  const s = v.state;
+  const rankIndex = v.derived.rank.index;
+  const payroll = Object.entries(PAYROLL).map(([id, def]) => {
+    const on = !!s.payroll[id];
+    const locked = rankIndex < def.rank;
+    const npc = NPCS[def.npc];
+    return `<article class="${cls('pay', on && 'is-on', locked && 'is-locked')}" data-key="pay-${id}">
+      <div class="pay__face">${npcPortrait(def.npc, { size: 96 })}${on ? `<span class="pay__seal">${icon('wax-seal')}</span>` : ''}</div>
+      <div class="pay__body">
+        <span class="kicker">${esc(def.name)}${on ? ' · <b>On the payroll</b>' : ''}</span>
+        <h3>${esc(npc?.name || def.name)}</h3>
+        <p class="pay__desc">${esc(def.desc)}</p>
+        <p class="pay__fx">${payrollEffects(def)}</p>
+      </div>
+      <footer class="pay__foot">
+        ${locked ? `<div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(def.rank))}</b></span></div>`
+          : on ? `<div class="price"><span>Upkeep</span><b>${esc(formatMoney(def.upkeep))}/h</b></div><button class="btn btn--quiet btn--sm" type="button" data-act="payroll-drop" data-id="${id}">${icon('exit-door')}Drop</button>`
+          : `<div class="price"><span>${esc(formatMoney(def.upkeep))}/h after</span><b data-cost="${def.upfront}">${esc(formatMoney(def.upfront))}</b></div><button class="btn btn--primary btn--sm" type="button" data-act="payroll-hire" data-id="${id}" data-cost="${def.upfront}">${icon('envelope')}Pay off</button>`}
+      </footer>
+    </article>`;
+  }).join('');
+  return `<section class="payroll">${sectionHead('The payroll', { ic: 'police-badge', sub: 'An envelope up front and a little every hour. Drop them any time; the first envelope is not refunded.' })}<div class="pays">${payroll}</div></section>`;
+}
 
 registerActions({
   gear: (el) => act('/upgrades/buy', { upgradeId: el.dataset.id }, { btn: el, success: `${UPGRADES[el.dataset.id]?.name || 'Equipment'} upgraded.`, successIcon: UPGRADES[el.dataset.id]?.icon }),

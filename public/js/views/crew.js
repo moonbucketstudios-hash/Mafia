@@ -1,4 +1,4 @@
-// Crew: roster cards (portrait, role, level, XP, skill, loyalty, wage, status) with Train / Bonus / Fire, and the
+// Crew (a phone app): roster cards (portrait, role, level, XP, skill, loyalty, wage, status) with Train / Bonus / Fire, and the
 // Recruit tab (candidates, refresh timer, ask around, capacity, locked roles).
 import { ROLES, ROLE_ORDER, GAME } from '/shared/data.js';
 import {
@@ -87,7 +87,7 @@ function candidateCard(c, v, now, full) {
 export default {
   id: 'crew',
   title: 'Crew',
-  render({ view: v, now, params }) {
+  render({ view: v, now, params = [], frame = '' }) {
     const tab = params[0] === 'recruit' ? 'recruit' : 'roster';
     const s = v.state;
     const h = v.derived.hideout;
@@ -98,8 +98,8 @@ export default {
       ? `<span class="capacity__pips">${Array.from({ length: h.crewCap }, (_, i) => `<i class="${i < s.crew.length ? 'on' : ''}"></i>`).join('')}</span>`
       : `<span class="capacity__meter" aria-hidden="true"><i style="width:${Math.min(100, (s.crew.length / Math.max(1, h.crewCap)) * 100).toFixed(1)}%"></i></span>`;
     const tabs = `<nav class="tabs" aria-label="Crew" data-focus="crew">
-      <a class="${cls('tabs__tab', tab === 'roster' && 'is-active')}" href="#/crew"${tab === 'roster' ? ' aria-current="page"' : ''}>${icon('meeple-group')}Roster <span class="tabs__n">${s.crew.length}</span></a>
-      <a class="${cls('tabs__tab', tab === 'recruit' && 'is-active')}" href="#/crew/recruit"${tab === 'recruit' ? ' aria-current="page"' : ''}>${icon('team-upgrade')}Recruit <span class="tabs__n">${s.recruits.list.length}</span></a>
+      <a class="${cls('tabs__tab', tab === 'roster' && 'is-active')}" href="#/phone/crew"${tab === 'roster' ? ' aria-current="page"' : ''}>${icon('meeple-group')}Roster <span class="tabs__n">${s.crew.length}</span></a>
+      <a class="${cls('tabs__tab', tab === 'recruit' && 'is-active')}" href="#/phone/crew/recruit"${tab === 'recruit' ? ' aria-current="page"' : ''}>${icon('team-upgrade')}Recruit <span class="tabs__n">${s.recruits.list.length}</span></a>
     </nav>`;
     const cap = `<div class="capacity" title="Crew capacity comes from your hideout">
       ${icon(h.icon)}<span><b>${s.crew.length}</b> / ${h.crewCap} beds</span>${capPips}
@@ -117,7 +117,7 @@ export default {
             <span>${icon('handcuffs')}<b>${s.crew.filter((m) => crewStatus(m, now) === 'jailed').length}</b> jailed</span>
           </div>
           <div class="members">${sorted.map((m) => memberCard(m, v, now)).join('')}</div>`
-        : empty('meeple-group', 'No crew yet', 'Every boss needs people. A lookout keeps you out of jail; a dealer earns while you sleep.', '<a class="btn btn--primary" href="#/crew/recruit">Meet the candidates</a>');
+        : empty('meeple-group', 'No crew yet', 'Every boss needs people. A lookout keeps you out of jail; a dealer earns while you sleep.', '<a class="btn btn--primary" href="#/phone/crew/recruit">Meet the candidates</a>');
     } else {
       const locked = ROLE_ORDER.filter((r) => ROLES[r].rank > rankIndex);
       const cost = v.derived.rerollCost;
@@ -137,7 +137,8 @@ export default {
       ${pageHead(tab === 'roster' ? 'The Crew' : 'Recruit', {
         kicker: tab === 'roster' ? 'Loyalty is bought one envelope at a time' : 'Fresh faces looking for work',
         ic: tab === 'roster' ? 'meeple-group' : 'team-upgrade',
-        right: cap
+        right: cap,
+        bare: frame === 'phone'
       })}
       ${tabs}
       ${body}

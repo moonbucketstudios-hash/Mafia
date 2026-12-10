@@ -1,9 +1,9 @@
 // RED LEDGER browser client entry: boot, sign-in, the app shell, hash routing, polling and global actions.
-import { bailCost } from '/shared/formulas.js';
+import { bailCost, hasPhone, phoneAppRank, JOB_CATS } from '/shared/formulas.js';
 import { formatMoney } from '/shared/format.js';
 import { store, setView, serverNow, subscribe, clearSession, economyAt } from './store.js';
 import { get, post, onAuthLost } from './api.js';
-import { icon, toast, confirmDialog, closeAllModals, hydrateLazy, preloadScenes } from './ui.js';
+import { icon, toast, confirmDialog, closeAllModals, hydrateLazy, preloadScenes, modalOpen } from './ui.js';
 import { morph } from './morph.js';
 import { startLive, onExpire, refreshNow } from './live.js';
 import { act, registerActions, installDelegation, setRefresher } from './actions.js';
@@ -14,15 +14,16 @@ import { onRemote, clearRemote } from './remote.js';
 import { initMusic } from './music.js';
 import { esc } from './util.js';
 
-import hideout from './views/hideout.js';
-import ops from './views/ops.js';
-import crew from './views/crew.js';
-import fronts from './views/fronts.js';
-import market from './views/market.js';
-import { ledgerView, wireView } from './views/ledger.js';
-import { dossierView, playerView } from './views/dossier.js';
+import { deliverTexts } from './phonebook.js';
 
-const VIEWS = { hideout, ops, crew, fronts, market, ledger: ledgerView, wire: wireView, dossier: dossierView, player: playerView };
+import hideout from './views/hideout.js';
+import { streetView } from './views/ops.js';
+import phone, { setPhoneRerender, phoneNotify } from './views/phone.js';
+import { dossierView } from './views/dossier.js';
+
+// Three sections (Hideout, the Phone, the Street) and the Dossier. Crew, Jobs, the Black Market, Fronts, The Ledger
+// and The Wire are apps inside the phone (#/phone/<app>).
+const VIEWS = { hideout, street: streetView, phone, dossier: dossierView };
 const POLL_MS = 10_000;
 
 const app = document.getElementById('app');
@@ -39,11 +40,37 @@ let retryTimer = 0;
 const isOutage = (e) => e?.code === 'network' || !e?.status || e.status >= 500 || e.status === 429;
 
 // ───────────────────────────── routing ─────────────────────────────
-/** Old or friendly paths that lead to a page under another name ("#/business" is the Business tab's first page). */
-const ALIASES = { business: 'fronts' };
 // Own keys only: "#/constructor" must not find Object's constructor on the prototype.
 const isView = (name) => Object.hasOwn(VIEWS, name);
-const aliasOf = (name) => (Object.hasOwn(ALIASES, name) ? ALIASES[name] : null);
+const OLD_ROUTES = new Set(['ops', 'crew', 'fronts', 'business', 'market', 'ledger', 'wire', 'player']);
+
+/**
+ * Old pages that became phone apps keep working: their hashes are rewritten (with their params) to where the page
+ * lives now. Returns the new hash, or null when the path is current. Before the burner a phone hash shows the
+ * "No phone" screen and keeps the URL, so a deep link survives the purchase.
+ */
+function aliasOf(parts) {
+  const [name, ...rest] = parts;
+  if (!OLD_ROUTES.has(name)) return null;
+  const tail = rest.map(encodeURIComponent).join('/');
+  const v = store.view;
+  switch (name) {
+    case 'ops':
+      if (rest[0] === 'street') return '#/street';
+      if (JOB_CATS.includes(rest[0])) return `#/phone/jobs/${rest[0]}`;
+      return v && hasPhone(v.state) && v.derived.rank.index >= phoneAppRank('jobs') ? '#/phone/jobs' : '#/street';
+    case 'crew': return `#/phone/crew${tail ? `/${tail}` : ''}`;
+    case 'fronts': case 'business': return '#/phone/fronts';
+    case 'market': return '#/phone/market';
+    case 'ledger': return '#/phone/ledger';
+    case 'wire': return '#/phone/wire';
+    case 'player': return rest[0] ? `#/phone/ledger/${encodeURIComponent(rest[0])}` : '#/phone/ledger';
+    default: return null;
+  }
+}
+const hashParts = () => (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => {
+  try { return decodeURIComponent(p); } catch { return p; }
+});
 
 function parseHash() {
   const parts = (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => {
@@ -55,22 +82,22 @@ function parseHash() {
 
 function route() {
   if (!inGame) return;
-  const alias = aliasOf(parts0());
-  if (alias) history.replaceState(null, '', `#/${alias}`);
+  const alias = aliasOf(hashParts());
+  if (alias) history.replaceState(null, '', alias);
   let { name, params } = parseHash();
-  if (!isView(parts0())) {
-    history.replaceState(null, '', '#/hideout');
-  } else if (name === 'player' && !params[0]) {
-    // "#/player/" names nobody: show The Ledger instead of asking the server for an empty id.
-    name = 'ledger';
-    params = [];
-    history.replaceState(null, '', '#/ledger');
+  if (!isView(parts0())) history.replaceState(null, '', '#/hideout');
+  const redirect = VIEWS[name].redirect?.(params);
+  if (redirect) {
+    history.replaceState(null, '', redirect);
+    ({ name, params } = parseHash());
   }
-  const changed = !active || active.name !== name || active.params.join('/') !== params.join('/');
-  const samePage = active && active.name === name;
+  const prev = active;
+  const changed = !prev || prev.name !== name || prev.params.join('/') !== params.join('/');
+  const samePage = prev && prev.name === name;
+  if (prev && !samePage) prev.view.leave?.();
   active = { name, view: VIEWS[name], params };
   setActiveNav(name);
-  document.title = `${active.view.title} · RED LEDGER`;
+  document.title = `${active.view.titleFor?.(params) || active.view.title} · RED LEDGER`;
   if (changed) {
     active.view.enter?.(params);
     if (!samePage) {
@@ -79,7 +106,7 @@ function route() {
       void viewRoot().offsetWidth;
       viewRoot().classList.add('is-entering');
       window.scrollTo(0, 0);
-    }
+    } else if (active.view.resetScroll?.(prev.params, params)) window.scrollTo(0, 0);
   }
   renderView();
 }
@@ -128,6 +155,7 @@ function setOffline(on) {
   document.documentElement.classList.toggle('is-offline', on);
   setNetState(on ? 'offline' : null);
   renderShell();
+  renderView(); // the phone carries its own "No service" strip and chip
   if (!on) toast('Back in contact with the city.', 'success', { ic: 'radio-tower' });
 }
 
@@ -172,7 +200,7 @@ async function enterGame(me) {
   setNetState(null);
   mountShell(app);
   setView(data.view);
-  if (!location.hash || !(isView(parts0()) || aliasOf(parts0()))) history.replaceState(null, '', '#/hideout');
+  if (!location.hash || !(isView(parts0()) || aliasOf(hashParts()))) history.replaceState(null, '', '#/hideout');
   route();
   startLive();
   startPolling();
@@ -255,6 +283,16 @@ registerActions({
   'open-event': () => openSnoozedEvent()
 });
 
+// Esc steps back inside the phone: from a page to its app, from an app to the home screen. Not while a dialogue or
+// sheet is open (they close on Esc themselves) or while typing.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !inGame || !active || e.defaultPrevented || modalOpen()) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  const up = active.view.parentRoute?.(active.params);
+  if (up) location.hash = up;
+});
+
 // ───────────────────────────── wiring ─────────────────────────────
 installDelegation(document);
 initMusic();
@@ -262,10 +300,14 @@ setRefresher(() => refresh());
 window.addEventListener('hashchange', route);
 subscribe(() => {
   if (!inGame) return;
+  // The burner hears about promotions, a first crew member, heat… before anything is drawn (badges count them).
+  const fresh = deliverTexts(store.view);
   renderShell();
   renderView();
+  phoneNotify(fresh);
   pump();
 });
+setPhoneRerender(() => { if (inGame) { renderShell(); renderView(); } });
 onRemote(() => { if (inGame) renderView(); });
 onDirectorChange(() => renderShell());
 onExpire('run', () => { renderShell(); renderView(); });

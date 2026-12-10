@@ -1,40 +1,37 @@
-// The signed-in app frame: desktop nav rail + top status bar, mobile compact status bar + bottom tab bar, and the
-// sub-page bar under the status bar (Business: Fronts | Black Market; The Ledger: Rankings | The Wire).
-// The status bar's numbers are live (rolling counters, heat gauge, countdown chips) via live.js.
+// The signed-in app frame: desktop nav rail + top status bar, mobile compact status bar + bottom tab bar.
+// Three sections: Hideout, the Phone (the hub: jobs, crew, the market and the rest are apps in it, docs/PHONE.md) and
+// the Street. The status bar's numbers are live (rolling counters, heat gauge, countdown chips) via live.js.
 import { formatMoney, formatNumber } from '/shared/format.js';
-import { heatLevel } from '/shared/formulas.js';
+import { heatLevel, hasPhone } from '/shared/formulas.js';
 import { store, serverNow, economyAt, hideoutSeenLevel } from './store.js';
-import { esc, cls } from './util.js';
+import { esc, cls, prefersReducedMotion } from './util.js';
 import { icon, medal, portrait, bar, heatGauge } from './ui.js';
 import { morph } from './morph.js';
 import { liveMoney, isZeroMoney } from './live.js';
 import { musicToggle } from './music.js';
+import { unreadCount } from './phonebook.js';
+import { isStreetRun } from './views/ops.js';
 
 /**
- * The five sections, identical on the desktop rail and the phone tab bar. `routes` are the views a section covers
- * (the first is where its tab leads); `sub` are its sub-pages, shown as a segmented bar under the status bar.
- * `focus` keys let the tutorial spotlight a section (shared/content.js TUTORIAL). The Dossier has no tab: it opens
- * from your portrait (the rail's profile card, the phone status bar) and from the rank block.
+ * The three sections, identical on the desktop rail and the phone tab bar. `routes` are the views a section covers
+ * (the first is where its tab leads). The Phone is the hero of the tab bar. `focus` keys let the tutorial spotlight a
+ * section (shared/content.js TUTORIAL). The Dossier has no tab: it opens from your portrait (the rail's profile card,
+ * the status bar) and from the phone's Settings app.
  */
 export const NAV = [
   { id: 'hideout', label: 'Hideout', icon: 'family-house', focus: 'hideout', routes: ['hideout'] },
-  { id: 'ops', label: 'Operations', short: 'Ops', icon: 'pistol-gun', focus: 'operations', routes: ['ops'] },
-  { id: 'crew', label: 'Crew', icon: 'meeple-group', focus: 'crew', routes: ['crew'] },
-  {
-    id: 'business', label: 'Business', icon: 'briefcase', focus: 'business fronts market', routes: ['fronts', 'market'],
-    sub: [{ route: 'fronts', label: 'Fronts', icon: 'shop' }, { route: 'market', label: 'Black Market', icon: 'swap-bag' }]
-  },
-  {
-    id: 'ledger', label: 'The Ledger', short: 'Ledger', icon: 'black-book', focus: 'ledger wire', routes: ['ledger', 'wire', 'player'],
-    sub: [{ route: 'ledger', label: 'Rankings', icon: 'laurels-trophy' }, { route: 'wire', label: 'The Wire', icon: 'newspaper' }]
-  }
+  { id: 'phone', label: 'Phone', icon: 'smartphone', focus: 'phone', routes: ['phone'], hero: true },
+  { id: 'street', label: 'Street', icon: 'street-light', focus: 'street operations', routes: ['street'] }
 ];
 /** The section a route belongs to (null for the Dossier, which hangs off your portrait). */
 export const sectionOf = (route) => NAV.find((n) => n.routes.includes(route)) || null;
 
 let mounted = false;
-let current = 'hideout'; // the route on screen (hideout, fronts, wire, dossier…)
+let current = 'hideout'; // the route on screen (hideout, phone, street, dossier)
 let net = null; // null | 'offline'
+
+/** Whether the server is unreachable right now (the phone strip says NO SERVICE). */
+export const isOffline = () => net === 'offline';
 
 /** main.js reports whether the server is reachable; the status bar shows a strip while it is not. */
 export function setNetState(state) { net = state || null; }
@@ -52,26 +49,55 @@ export function mountShell(app) {
       </nav>
       <div class="main">
         <header class="statusbar" id="statusbar" aria-label="Your empire"></header>
-        <nav class="subnav" id="subnav" hidden></nav>
         <main class="content" id="view" tabindex="-1"></main>
       </div>
-      <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+      <nav class="tabbar tabbar--3" id="tabbar" aria-label="Main"></nav>
+      <div class="sr-only" id="ph-live" aria-live="polite"></div>
     </div>`;
   mounted = true;
-  watchStatusHeight();
+  watchHeights();
   renderShell();
 }
 
-/** The sticky sub-page bar sits right under the sticky status bar, whose height changes (chips, phones). */
-let sbObserver = null;
-function watchStatusHeight() {
-  sbObserver?.disconnect();
-  const bar = document.getElementById('statusbar');
-  const set = () => document.documentElement.style.setProperty('--sb-h', `${Math.round(bar.getBoundingClientRect().height)}px`);
+/**
+ * The status bar's and the tab bar's real heights (--sb-h, --tb-h): sticky and fixed things sit against them, and
+ * both change (chips, safe areas, the HUD hiding on the phone route).
+ */
+let observer = null;
+function watchHeights() {
+  observer?.disconnect();
+  const sb = document.getElementById('statusbar');
+  const tb = document.getElementById('tabbar');
+  const set = () => {
+    const root = document.documentElement.style;
+    root.setProperty('--sb-h', `${Math.round(sb.getBoundingClientRect().height)}px`);
+    const t = Math.round(tb.getBoundingClientRect().height);
+    if (t) root.setProperty('--tb-h', `${t}px`);
+  };
   set();
   if (typeof ResizeObserver === 'function') {
-    sbObserver = new ResizeObserver(set);
-    sbObserver.observe(bar);
+    observer = new ResizeObserver(set);
+    observer.observe(sb);
+    observer.observe(tb);
+  }
+}
+
+/** Says something to screen readers (new texts, the phone booting). */
+export function announce(text) {
+  const el = document.getElementById('ph-live');
+  if (!el) return;
+  el.textContent = '';
+  setTimeout(() => { el.textContent = text; }, 40);
+}
+
+/** A text arrived while you are not looking at the phone: the Phone tab buzzes once. */
+export function buzzPhone() {
+  if (prefersReducedMotion()) return;
+  for (const el of document.querySelectorAll('[data-key="tab-phone"], [data-key="nav-phone"]')) {
+    el.classList.remove('is-buzzing');
+    void el.offsetWidth;
+    el.classList.add('is-buzzing');
+    el.addEventListener('animationend', () => el.classList.remove('is-buzzing'), { once: true });
   }
 }
 
@@ -83,22 +109,43 @@ export function setActiveNav(route) {
   renderShell(); // the nav and the status bar's portrait (lit on the Dossier)
 }
 
-function readyRuns(v, now) {
-  return (v.state.active || []).filter((r) => r.endsAt <= now + 1000).length;
+/** Route and phone classes on the shell: the phone route hides the HUD on small screens (phone.css). */
+function syncShellClasses(v) {
+  const shell = document.querySelector('.shell');
+  if (!shell) return;
+  for (const c of [...shell.classList]) if (c.startsWith('route-') && c !== `route-${current}`) shell.classList.remove(c);
+  shell.classList.add(`route-${current}`);
+  const phone = !!v && hasPhone(v.state);
+  shell.classList.toggle('has-phone', phone);
+  shell.classList.toggle('no-phone', !phone);
 }
 
 function renderNav() {
   const v = store.view;
   if (!v) return;
   const now = serverNow();
-  const ready = readyRuns(v, now);
+  const runs = v.state.active || [];
+  const isReady = (r) => r.endsAt <= now + 1000;
+  const streetRuns = runs.filter(isStreetRun);
+  const streetReady = streetRuns.filter(isReady).length;
+  const jobsReady = runs.filter((r) => !isStreetRun(r) && isReady(r)).length;
+  const phone = hasPhone(v.state);
+  const unread = unreadCount(v);
   const section = sectionOf(current)?.id || null;
   const h = v.derived.hideout;
   // live.js keeps the dot honest between renders (data-cost toggles .is-short once a second).
   const canMove = economyAt(now).cash >= h.nextCost;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const badge = (id) => {
-    if (id === 'ops' && ready) return `<span class="badge badge--hot" title="${ready} ready to collect">${ready}<span class="sr-only"> ready to collect</span></span>`;
-    if (id === 'ops' && v.state.active.length) return `<span class="badge" title="${v.state.active.length} on the clock">${v.state.active.length}<span class="sr-only"> on the clock</span></span>`;
+    if (id === 'street' && streetReady) return `<span class="badge badge--hot" title="${streetReady} ready to collect">${streetReady}<span class="sr-only"> ready to collect</span></span>`;
+    if (id === 'street' && streetRuns.length) return `<span class="badge" title="${streetRuns.length} on the clock">${streetRuns.length}<span class="sr-only"> on the clock</span></span>`;
+    if (id === 'phone') {
+      if (!phone) return `<span class="tab__lock" aria-hidden="true">${icon('padlock')}</span>`;
+      const n = jobsReady + unread;
+      if (!n) return '';
+      const says = [jobsReady && plural(jobsReady, 'job ready to collect', 'jobs ready to collect'), unread && plural(unread, 'unread text', 'unread texts')].filter(Boolean).join(', ');
+      return `<span class="badge badge--hot" title="${esc(says)}">${n}<span class="sr-only">: ${esc(says)}</span></span>`;
+    }
     if (id === 'hideout') {
       if (hideoutSeenLevel() >= h.level + 1) return '';
       return `<span class="${cls('navdot', !canMove && 'is-short')}" data-cost="${h.nextCost}" data-key="dot-${id}" title="You can afford a bigger hideout"><span class="sr-only">, you can afford a bigger hideout</span></span>`;
@@ -107,17 +154,18 @@ function renderNav() {
   };
   const href = (n) => `#/${n.routes[0]}`;
   const on = (n) => section === n.id;
+  const locked = (n) => n.id === 'phone' && !phone;
+  const label = (n) => (locked(n) ? ' aria-label="Phone, locked: buy a burner"' : '');
+  syncShellClasses(v);
   morph(document.getElementById('rail-nav'), NAV.map((n) => `
-    <li><a class="${cls('rail__link', on(n) && 'is-active')}" href="${href(n)}" data-focus="${n.focus}" data-key="nav-${n.id}"${on(n) ? ' aria-current="page"' : ''}>
+    <li><a class="${cls('rail__link', on(n) && 'is-active', locked(n) && 'is-locked')}" href="${href(n)}" data-focus="${n.focus}" data-key="nav-${n.id}"${on(n) ? ' aria-current="page"' : ''}${label(n)}>
       ${icon(n.icon)}<span class="rail__label">${esc(n.label)}</span>${badge(n.id)}
     </a></li>`).join(''));
 
   morph(document.getElementById('tabbar'), NAV.map((n) => `
-    <a class="${cls('tab', on(n) && 'is-active')}" href="${href(n)}" data-focus="${n.focus}" data-key="tab-${n.id}"${on(n) ? ' aria-current="page"' : ''}>
+    <a class="${cls('tab', n.hero && 'tab--hero', on(n) && 'is-active', locked(n) && 'is-locked')}" href="${href(n)}" data-focus="${n.focus}" data-key="tab-${n.id}"${on(n) ? ' aria-current="page"' : ''}${label(n)}>
       <span class="tab__icon">${icon(n.icon)}</span><span class="tab__label">${esc(n.short || n.label)}</span>${badge(n.id)}
     </a>`).join(''));
-
-  renderSubnav(sectionOf(current));
 
   const s = v.state;
   const r = v.derived.rank;
@@ -131,23 +179,6 @@ function renderNav() {
         ${bar(r.progress, { extra: 'me-card__bar', label: 'Rank progress' })}
       </span>
     </a>`);
-}
-
-/** Segmented sub-page bar (Fronts | Black Market, Rankings | The Wire); hidden for sections without sub-pages. */
-function renderSubnav(sec) {
-  const el = document.getElementById('subnav');
-  if (!el) return;
-  if (!sec?.sub) {
-    if (!el.hidden) { el.hidden = true; el.replaceChildren(); }
-    return;
-  }
-  el.hidden = false;
-  el.setAttribute('aria-label', sec.label.replace(/^The /, ''));
-  el.dataset.section = sec.id;
-  morph(el, `<div class="subnav__in" data-key="sub-${sec.id}">
-    <span class="subnav__section" aria-hidden="true">${icon(sec.icon)}${esc(sec.label)}</span>
-    ${sec.sub.map((p) => `<a class="${cls('subnav__link', current === p.route && 'is-active')}" href="#/${p.route}" data-key="sub-${p.route}"${current === p.route ? ' aria-current="page"' : ''}>${icon(p.icon)}<span>${esc(p.label)}</span></a>`).join('')}
-  </div>`);
 }
 
 /** Projected change of stash / clean over the next hour (clamped like the server tick). */
@@ -166,6 +197,29 @@ function rate(n, { wash = false } = {}) {
   return `<span class="${cls('rate', n < 0 && 'rate--neg')}">${esc(formatMoney(n, { sign: true }))}/h</span>`;
 }
 
+/**
+ * The status chips (jail, laying low, a postponed event), for the status bar and for the phone's chip row under its
+ * strip (the HUD is hidden on the phone route on small screens, so the phone carries them). Keys get a prefix.
+ */
+export function statusChips(v, now, { prefix = 'chip' } = {}) {
+  const s = v.state;
+  const phone = hasPhone(s);
+  const chips = [];
+  if (s.jail && s.jail.until > now) {
+    chips.push(`<button class="schip schip--jail" type="button" data-act="bail-prompt" data-key="${prefix}-jail">
+      ${icon('handcuffs')}<span><b>In jail</b> <span data-cd="${s.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="Release…">…</span></span><em>Bail</em></button>`);
+  }
+  if (s.layLowUntil && s.layLowUntil > now) {
+    // The lay-low controls are in the phone's Black Market; before the burner the chip is just a timer.
+    const inner = `${icon('shadow-follower')}<span><b>Laying low</b> <span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="Done">…</span></span>`;
+    chips.push(phone ? `<a class="schip schip--low" href="#/phone/market" data-key="${prefix}-low">${inner}</a>` : `<span class="schip schip--low" data-key="${prefix}-low">${inner}</span>`);
+  }
+  if (v.event && document.documentElement.classList.contains('event-snoozed')) {
+    chips.push(`<button class="schip schip--event" type="button" data-act="open-event" data-key="${prefix}-event">${icon('envelope')}<span><b>Someone wants a word</b></span></button>`);
+  }
+  return chips;
+}
+
 function renderStatus() {
   const v = store.view;
   if (!v) return;
@@ -174,6 +228,7 @@ function renderStatus() {
   const now = serverNow();
   const eco = economyAt(now);
   const flow = hourlyFlow();
+  const phone = hasPhone(s);
   // Most of what leaves the stash is going to the laundry, so the stash's minus is a transfer, not a loss. Judged
   // from the hourly rates (an hour's projection would let the payroll eat a small stash before the laundry runs).
   // When wages are what mostly drains it, the red stays.
@@ -181,18 +236,12 @@ function renderStatus() {
   const washing = flow.stash < 0 && m.launderPerHour > Math.max(0, m.wagesPerHour + m.upkeepPerHour - m.dirtyPerHour);
   const r = d.rank;
   const heatLvl = heatLevel(Math.round(Math.max(0, Math.min(100, eco.heat))));
-  const chips = [];
-  if (s.jail && s.jail.until > now) {
-    chips.push(`<button class="schip schip--jail" type="button" data-act="bail-prompt" data-key="chip-jail">
-      ${icon('handcuffs')}<span><b>In jail</b> <span data-cd="${s.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="Release…">…</span></span><em>Bail</em></button>`);
-  }
-  if (s.layLowUntil && s.layLowUntil > now) {
-    chips.push(`<a class="schip schip--low" href="#/market" data-key="chip-low">${icon('shadow-follower')}<span><b>Laying low</b> <span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="Done">…</span></span></a>`);
-  }
-  if (v.event && document.documentElement.classList.contains('event-snoozed')) {
-    chips.push(`<button class="schip schip--event" type="button" data-act="open-event" data-key="chip-event">${icon('envelope')}<span><b>Someone wants a word</b></span></button>`);
-  }
-  const pos = d.position ? `<a class="schip schip--pos" href="#/ledger" data-key="chip-pos" title="Your position on The Ledger">${icon('laurels-trophy')}<span><b>#${d.position}</b> <em class="hide-sm">on The Ledger</em></span></a>` : '';
+  const chips = statusChips(v, now);
+  // The Ledger is a phone app: before the burner your position is shown, not linked.
+  const posInner = `${icon('laurels-trophy')}<span><b>#${d.position}</b> <em class="hide-sm">on The Ledger</em></span>`;
+  const pos = !d.position ? ''
+    : phone ? `<a class="schip schip--pos" href="#/phone/ledger" data-key="chip-pos" title="Your position on The Ledger">${posInner}</a>`
+    : `<span class="schip schip--pos" data-key="chip-pos-x" title="Your position on The Ledger">${posInner}</span>`;
   morph(document.getElementById('statusbar'), `
     <a class="${cls('status-me', current === 'dossier' && 'is-active')}" href="#/dossier" aria-label="Your dossier" title="Your dossier" data-key="sb-me"${current === 'dossier' ? ' aria-current="page"' : ''}>${portrait({ ...s.avatar, role: 'boss' }, { size: 64, slot: 'sb', extra: 'status-me__face' })}</a>
     <div class="sb sb--stash" data-focus="status-cash" data-key="sb-stash" title="Dirty cash: the police can seize part of it on a bust">

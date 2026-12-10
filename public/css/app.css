@@ -701,35 +701,6 @@ section > .section-head { margin-top: 6px; }
 .schip--pos b { font-size: 14px; color: var(--bone); }
 .schip--pos .icon { color: var(--crimson); }
 
-/* Sub-page bar: a second tier under the status bar for sections with two pages
-   (Business: Fronts | Black Market; The Ledger: Rankings | The Wire). Sticks under the status bar (--sb-h). */
-.subnav {
-  position: sticky; top: var(--sb-h, 76px); z-index: 45;
-  background: linear-gradient(180deg, rgba(10, 10, 10, .94), rgba(10, 10, 10, .86));
-  backdrop-filter: blur(12px) saturate(.9); -webkit-backdrop-filter: blur(12px) saturate(.9);
-  border-bottom: 1px solid var(--line-soft);
-  box-shadow: 0 12px 26px -20px rgba(0, 0, 0, .95);
-}
-.subnav[hidden] { display: none; }
-.subnav__in { display: flex; align-items: stretch; gap: 2px; max-width: 1320px; margin: 0 auto; padding: 0 30px; }
-.subnav__section {
-  display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; padding-right: 18px; border-right: 1px solid var(--line-soft);
-  font: 500 10.5px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dust); white-space: nowrap;
-}
-.subnav__section .icon { width: 16px; height: 16px; color: var(--dust); }
-.subnav__link {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 18px;
-  font: 500 13px/1 var(--f-ui); letter-spacing: .15em; text-transform: uppercase; color: var(--dust); white-space: nowrap;
-  transition: color .2s, background .2s;
-}
-.subnav__link .icon { width: 18px; height: 18px; color: var(--dust); transition: color .2s, filter .2s; }
-.subnav__link:hover { color: var(--bone); }
-.subnav__link:hover .icon { color: var(--bone); }
-.subnav__link.is-active { color: var(--bone); background: linear-gradient(180deg, rgba(236, 227, 211, 0), rgba(236, 227, 211, .05)); }
-.subnav__link.is-active .icon { color: var(--ember); filter: drop-shadow(0 0 4px rgba(255, 59, 74, .45)); }
-.subnav__link.is-active::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ember); box-shadow: 0 0 8px rgba(255, 59, 74, .6); }
-.subnav__link:focus-visible { outline-offset: -4px; }
-
 .content { position: relative; width: 100%; max-width: 1320px; margin: 0 auto; padding: 26px 30px 70px; }
 .content.is-entering > .view { animation: viewin .45s var(--ease-out) both; }
 @keyframes viewin { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -755,7 +726,6 @@ section > .section-head { margin-top: 6px; }
   .rail__link.is-active::before { left: -10px; }
   .me-card { padding: 6px; justify-content: center; }
   .statusbar { padding: 10px 16px; gap: 6px; }
-  .subnav__in { padding: 0 20px; }
   .sb { padding-right: 8px; }
   .sb + .sb { padding-left: 10px; }
   .sb .medal { display: none; }
@@ -805,12 +775,9 @@ section > .section-head { margin-top: 6px; }
   .netbar { top: calc(100% + 6px); white-space: nowrap; font-size: 10.5px; letter-spacing: .06em; }
   .netbar em { display: none; }
   .content { padding: 16px 12px calc(96px + env(safe-area-inset-bottom)); }
-  .subnav__in { padding: 0 8px; gap: 0; }
-  .subnav__section { display: none; }
-  .subnav__link { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 8px; font-size: 12px; letter-spacing: .13em; }
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
-    display: grid; grid-template-columns: repeat(5, 1fr);
+    display: grid; grid-template-columns: repeat(3, 1fr);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: linear-gradient(180deg, rgba(14, 13, 13, .95), rgba(7, 7, 7, .98));
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -821,7 +788,7 @@ section > .section-head { margin-top: 6px; }
   .tab { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 54px; border-radius: 10px; color: var(--dust); }
   .tab__icon { position: relative; display: grid; place-items: center; grid-area: 1 / 1; }
   .tab__icon .icon { width: 24px; height: 24px; color: var(--dust); transition: color .2s, transform .2s; }
-  /* The badge and the dot follow the label in the markup (screen readers say "Ops, 1 ready to collect") but sit on
+  /* The badge and the dot follow the label in the markup (screen readers say "Street, 1 ready to collect") but sit on
      the icon's top-right corner: same grid cell as the icon, pushed right by margins (transform is the pulse's). */
   .tab > .badge, .tab > .navdot { grid-area: 1 / 1; align-self: start; justify-self: center; }
   .tab > .badge { min-width: 18px; height: 18px; font-size: 10px; margin: -6px 0 0 34px; }
@@ -840,9 +807,6 @@ section > .section-head { margin-top: 6px; }
   .panel { padding: 14px 12px 12px; }
   .section-head { flex-wrap: wrap; }
 }
-
-/* Short phones: the sub-page bar scrolls away with the page instead of eating the screen. */
-@media (max-width: 759px) and (max-height: 640px) { .subnav { position: relative; top: auto; } }
 
 /* Touch screens: every control gets a hit area at least 44px tall (WCAG target size). An invisible ::after grows
    the hit box without growing the layout, so the sticky status bar stays as short as it is. */

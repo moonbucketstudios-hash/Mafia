@@ -1,7 +1,8 @@
 // Dossier (your own file, opened from your portrait: stats, sound, log, credits, sign out) and public dossiers of
-// other bosses (#/player/<id>).
+// other bosses (#/phone/ledger/<id>, inside the phone's Ledger app). The Settings panel is shared with the phone's
+// Settings app (settingsPanel).
 import { GAME, ROLES, ROLE_ORDER, FRONTS } from '/shared/data.js';
-import { rankIcon, hideoutInfo, roleCount, theHideout } from '/shared/formulas.js';
+import { rankIcon, hideoutInfo, roleCount, theHideout, hasPhone } from '/shared/formulas.js';
 import { formatMoney, formatNumber, formatDuration, timeAgo } from '/shared/format.js';
 import { esc, cls } from '../util.js';
 import { icon, medal, portrait, pageHead, sectionHead, empty, bar, hideoutScene } from '../ui.js';
@@ -50,6 +51,25 @@ function residence(level, name, ic, mood, slot) {
   </figure>`;
 }
 
+/** Sound and account (the Dossier's panel, and the body of the phone's Settings app). */
+export function settingsPanel({ id = 'settings', head = true } = {}) {
+  return `<section class="panel settings" id="${id}" ${head ? `aria-labelledby="${id}-title"` : 'aria-label="Sound and account"'}>
+            ${head ? `<div class="section-head">${medal('settings-knobs', { size: 'sm' })}<div class="section-head__text"><h2 id="${id}-title">Settings</h2><p>Sound and account</p></div></div>` : ''}
+            <div class="settings__group">
+              <h3 class="settings__title">${icon('saxophone')}Sound</h3>
+              <p class="settings__note">An original jazz track, “Smooth Criminals”, plays on a loop.<span class="kbd-hint"> Shortcut: <kbd>M</kbd>.</span></p>
+              ${musicControls()}
+            </div>
+            <div class="settings__group">
+              <h3 class="settings__title">${icon('exit-door')}Account</h3>
+              <div class="settings__actions">
+                <button class="btn btn--ghost btn--sm" type="button" data-act="signout">${icon('exit-door')}Sign out</button>
+                <button class="btn btn--quiet btn--sm" type="button" data-act="signout-all">${icon('padlock')}Sign out everywhere</button>
+              </div>
+            </div>
+          </section>`;
+}
+
 export const dossierView = {
   id: 'dossier',
   title: 'Dossier',
@@ -74,9 +94,9 @@ export const dossierView = {
               <div><dt>Respect</dt><dd title="${esc(formatNumber(Math.floor(s.respect)))}">${esc(formatNumber(Math.floor(s.respect)))}</dd></div>
               <div><dt>Best empire</dt><dd>${esc(formatMoney(st.bestScore || 0))}</dd></div>
             </dl>
-            <div class="file__actions">
-              <a class="btn btn--ghost btn--sm" href="#/player/${encodeURIComponent(store.me?.playerId || '')}">${icon('id-card')}Public dossier</a>
-            </div>
+            ${hasPhone(s) ? `<div class="file__actions">
+              <a class="btn btn--ghost btn--sm" href="#/phone/ledger/${encodeURIComponent(store.me?.playerId || '')}">${icon('id-card')}Public dossier</a>
+            </div>` : ''}
           </div>
           ${residence(d.hideout.level, d.hideout.name, d.hideout.icon, sceneMood(s, now), 'dossier')}
           <span class="file__stamp" aria-hidden="true">${st.busts ? 'KNOWN ASSOCIATE' : 'NO RECORD'}</span>
@@ -108,21 +128,7 @@ export const dossierView = {
           </section>
         </div>
         <div class="col">
-          <section class="panel settings" id="settings" aria-labelledby="settings-title">
-            <div class="section-head">${medal('settings-knobs', { size: 'sm' })}<div class="section-head__text"><h2 id="settings-title">Settings</h2><p>Sound and account</p></div></div>
-            <div class="settings__group">
-              <h3 class="settings__title">${icon('saxophone')}Sound</h3>
-              <p class="settings__note">An original jazz track, “Smooth Criminals”, plays on a loop.<span class="kbd-hint"> Shortcut: <kbd>M</kbd>.</span></p>
-              ${musicControls()}
-            </div>
-            <div class="settings__group">
-              <h3 class="settings__title">${icon('exit-door')}Account</h3>
-              <div class="settings__actions">
-                <button class="btn btn--ghost btn--sm" type="button" data-act="signout">${icon('exit-door')}Sign out</button>
-                <button class="btn btn--quiet btn--sm" type="button" data-act="signout-all">${icon('padlock')}Sign out everywhere</button>
-              </div>
-            </div>
-          </section>
+          ${settingsPanel()}
           <section class="panel">
             ${sectionHead('The log', { ic: 'quill-ink', sub: `Last ${s.log.length} entries` })}
             <ul class="logs logs--long">${s.log.map((e) => logItem(e, now)).join('')}</ul>
@@ -173,16 +179,16 @@ export const playerView = {
       // Only a 404 means "nobody by that name"; anything else is the line, not the file.
       const missing = err.status === 404 || err.status === 400;
       return `<div class="view view--player">${missing
-        ? empty('magnifying-glass', 'No file on that name', err.message || 'Nobody by that name in this city.', '<a class="btn btn--ghost" href="#/ledger">Back to The Ledger</a>')
+        ? empty('magnifying-glass', 'No file on that name', err.message || 'Nobody by that name in this city.', '<a class="btn btn--ghost" href="#/phone/ledger">Back to The Ledger</a>')
         : empty('radio-tower', 'Could not pull the file', 'The line to the records room went dead. Try again in a moment.',
-          `<div class="empty__actions"><button class="btn btn--primary" type="button" data-act="player-retry" data-id="${esc(id)}">${icon('radio-tower')}Try again</button><a class="btn btn--ghost" href="#/ledger">Back to The Ledger</a></div>`)}</div>`;
+          `<div class="empty__actions"><button class="btn btn--primary" type="button" data-act="player-retry" data-id="${esc(id)}">${icon('radio-tower')}Try again</button><a class="btn btn--ghost" href="#/phone/ledger">Back to The Ledger</a></div>`)}</div>`;
     }
     const p = data.profile;
     const isMe = p.playerId === store.me?.playerId;
     const roles = ROLE_ORDER.filter((r) => p.crewByRole?.[r]);
     const fronts = (p.fronts || []).filter((f) => FRONT_BY_ID[f.id]);
     const heat = p.heatLevel || { label: 'Cold', id: 'cold' };
-    // No in-page back link: the Ledger's sub-page bar (Rankings | The Wire) sits right above the file.
+    // No in-page back link: the Ledger app's header has one (back to the rankings).
     return `<div class="view view--player">
       <section class="file">
         <div class="file__tab">${icon('open-folder')}Public dossier${isMe ? ' · You' : ''}</div>
