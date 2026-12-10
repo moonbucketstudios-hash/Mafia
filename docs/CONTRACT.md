@@ -34,11 +34,14 @@ the change in your report.
 
 ## 1. Assets
 
-- **Icons:** sprite at `/assets/icons.svg`; ids are `gi-<name>` where `<name>` is a game-icons.net name. The list
-  of available names is `/assets/icons.json` (and `ICONS` in `scripts/build-icons.mjs`). Usage:
-  `<svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#gi-pistol-gun"></use></svg>`.
-  Icons use `fill="currentColor"`, so color them with CSS `color`. To add icons: append to `ICONS` and run
-  `npm run build:icons`.
+- **Icons:** sprite at `/assets/icons.svg`; ids are `gi-<name>` where `<name>` is a game-icons.net name (or one of
+  the game's own glyphs in `CUSTOM`, such as `fedora-crew`). The list of available names is `/assets/icons.json` (and
+  `ICONS` in `scripts/build-icons.mjs`). Always build the markup with `icon()` from `public/js/ui.js`: it uses
+  `SPRITE` from `public/js/sprite.js`, the sprite's address with a content hash (`/assets/icons.svg?v=…`), because
+  the sprite is cached for a day and an unversioned address would draw a newly added icon as nothing in a browser
+  that kept the old sprite. Icons use `fill="currentColor"`, so color them with CSS `color`. To add icons: append to
+  `ICONS` and run `npm run build:icons` (it rewrites the sprite, `icons.json` and `sprite.js`; a test checks the hash
+  and that every icon the client names is in the sprite).
 - **Fonts:** `/css/fonts.css` declares `Oswald`, `Playfair Display` (normal+italic), `Special Elite`, `Inter`.
 - **Music:** `public/assets/audio/smooth-criminals.mp3` (“Smooth Criminals”, 128 kbps stereo MP3, 3:28, tags
   stripped, a soft fade at the end so the loop point is smooth). It is the owner's own track (made with Suno, all

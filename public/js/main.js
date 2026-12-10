@@ -3,7 +3,7 @@ import { bailCost, hasPhone, phoneAppRank, JOB_CATS } from '/shared/formulas.js'
 import { formatMoney } from '/shared/format.js';
 import { store, setView, serverNow, subscribe, clearSession, economyAt } from './store.js';
 import { get, post, onAuthLost } from './api.js';
-import { icon, toast, confirmDialog, closeAllModals, hydrateLazy, preloadScenes, modalOpen } from './ui.js';
+import { icon, toast, confirmDialog, closeAllModals, closeModalsIn, hydrateLazy, preloadScenes, modalOpen } from './ui.js';
 import { morph } from './morph.js';
 import { startLive, onExpire, refreshNow } from './live.js';
 import { act, registerActions, installDelegation, setRefresher } from './actions.js';
@@ -21,6 +21,7 @@ import { deliverTexts } from './phonebook.js';
 import hideout from './views/hideout.js';
 import { streetView } from './views/ops.js';
 import phone, { setPhoneRerender, phoneNotify } from './views/phone.js';
+import { phoneHost } from './views/phone-kit.js';
 import { dossierView } from './views/dossier.js';
 
 // Three sections (Hideout, the Phone, the Street) and the Dossier. Crew, Jobs, the Black Market, Fronts, The Ledger
@@ -101,6 +102,8 @@ function route() {
   setActiveNav(name);
   document.title = `${active.view.titleFor?.(params) || active.view.title} · RED LEDGER`;
   if (changed) {
+    // A sheet that rose inside the handset (or, on a phone, over the whole screen) belongs to the page it opened on.
+    closeModalsIn(viewRoot(), '.modal--phone');
     active.view.enter?.(params);
     if (!samePage) {
       viewRoot().replaceChildren();
@@ -246,7 +249,8 @@ async function signOutEverywhere(el) {
     text: 'Every phone and browser signed in to this boss gets cut off, this one included.',
     confirm: 'Sign out everywhere',
     danger: true,
-    ic: 'exit-door'
+    ic: 'exit-door',
+    host: phoneHost(el)
   });
   if (!ok) return;
   el?.classList.add('is-busy');
@@ -280,7 +284,8 @@ async function bailPrompt(el) {
     title: 'Post bail?',
     text: `${formatMoney(cost)} and you walk out today. Your lawyer will complain about the paperwork.`,
     confirm: `Pay ${formatMoney(cost)}`,
-    ic: 'padlock-open'
+    ic: 'padlock-open',
+    host: phoneHost(el)
   });
   if (ok) act('/jail/bail', {}, { btn: el?.isConnected ? el : null, success: 'Bail posted. Back on the street.', successIcon: 'padlock-open' });
 }

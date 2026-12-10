@@ -93,7 +93,7 @@ function hideoutPanel(v, now) {
         <span class="kicker">${icon('family-house')}Your hideout · Level ${h.level}</span>
         <h2 class="hq__name" id="hq-title">${esc(h.name)}</h2>
         <p class="hq__stats">
-          <span>${icon('meeple-group')}<b>${bedsUsed(s)} / ${h.crewCap}</b> beds</span>
+          <span>${icon('fedora-crew')}<b>${bedsUsed(s)} / ${h.crewCap}</b> beds</span>
           <span>${icon('stopwatch')}<b>${h.opSlots}</b> job slot${h.opSlots > 1 ? 's' : ''}</span>
         </p>
       </div>
@@ -108,7 +108,7 @@ function hideoutPanel(v, now) {
             <span class="kicker">Next · Level ${nx.level}</span>
             <h3>${esc(nx.name)}</h3>
             <p class="hq__gains">
-              <span class="gain">${icon('meeple-group')}+${beds} beds</span>
+              <span class="gain">${icon('fedora-crew')}+${beds} beds</span>
               ${slot ? `<span class="gain">${icon('stopwatch')}+1 job slot</span>` : ''}
             </p>
           </div>
@@ -263,7 +263,7 @@ export default {
           </div>
           <div class="hero__chips">
             ${phone ? '<a class="pill pill--pos" href="#/phone/ledger">' : '<span class="pill pill--pos">'}${icon('laurels-trophy')}<span>${d.position ? `#${d.position}` : '—'}${total ? ` <em>of ${total.toLocaleString('en-US')}</em>` : ''} on The Ledger</span>${phone ? '</a>' : '</span>'}
-            <span class="pill">${icon('meeple-group')}<span>${bedsUsed(s)} / ${d.hideout.crewCap} crew</span></span>
+            <span class="pill">${icon('fedora-crew')}<span>${bedsUsed(s)} / ${d.hideout.crewCap} crew</span></span>
             <span class="pill">${icon('stopwatch')}<span>${s.active.length} / ${d.hideout.opSlots} jobs<span class="hero__more"> running</span></span></span>
           </div>
           <dl class="hero__split">
@@ -308,7 +308,7 @@ export default {
         </div>
       </section>` : `
       <section class="panel dash__crew">
-        ${sectionHead('The crew', { ic: 'meeple-group', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/phone/crew/recruit">${icon('team-upgrade')}Recruit</a>` })}
+        ${sectionHead('The crew', { ic: 'fedora-crew', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/phone/crew/recruit">${icon('team-upgrade')}Recruit</a>` })}
         ${roles.length ? `<ul class="roles">${roles.map((r) => `
           <li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${byRole[r].n}</span>
             <span class="roles__name">${esc(roleCount(r, byRole[r].n))}</span>

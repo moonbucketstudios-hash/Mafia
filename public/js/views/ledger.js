@@ -1,91 +1,87 @@
-// The Ledger (leaderboard) and The Wire (city news): two phone apps.
+// The Ledger (leaderboard) and The Wire (city news): two phone apps, drawn as native lists.
 import { GAME } from '/shared/data.js';
-import { formatMoney } from '/shared/format.js';
+import { formatMoney, timeAgo } from '/shared/format.js';
 import { rankIcon } from '/shared/formulas.js';
 import { esc, cls } from '../util.js';
-import { icon, portrait, pageHead, empty } from '../ui.js';
+import { icon, portrait } from '../ui.js';
 import { store } from '../store.js';
 import { remote, remoteError, fetchRemote } from '../remote.js';
 import { registerActions } from '../actions.js';
-import { wireItem } from './common.js';
+import { WIRE_KIND_LABEL, wireHot, wireIcon } from './common.js';
+import { row, group, glyph, face, notice, stats } from './phone-kit.js';
 
 const PLACE = ['', 'gold', 'silver', 'bronze'];
 
-function row(r) {
+/** One boss: their place, face, name and rank, and what the empire is worth (green); it opens their dossier. */
+function bossRow(r) {
   const top = r.position <= 3;
-  return `<li data-key="lr-${esc(r.playerId)}">
-    <a class="${cls('lrow', r.isYou && 'is-you', top && `is-top is-${PLACE[r.position]}`)}" href="#/phone/ledger/${encodeURIComponent(r.playerId)}">
-      <span class="lrow__pos">${top ? `${icon('laurels-trophy')}<b>${r.position}</b>` : `<b>${r.position}</b>`}</span>
-      ${portrait({ ...r.avatar, role: 'boss' }, { size: 56, slot: 'ledger', lazy: r.position > 12, extra: 'lrow__face' })}
-      <span class="lrow__who"><b class="lrow__name">${esc(r.name)}${r.isYou ? ' <em class="you">You</em>' : ''}</b>
-        <span class="lrow__rank">${icon(rankIcon(r.rankIndex || 0))}${esc(r.rankTitle)}</span></span>
-      <span class="lrow__crew" title="Crew">${icon('meeple-group')}<b>${r.crew}</b></span>
-      <span class="lrow__score"><small>Empire</small><b>${esc(formatMoney(r.score))}</b></span>
-    </a>
-  </li>`;
+  return row({
+    key: `lr-${r.playerId}`, href: `#/phone/ledger/${encodeURIComponent(r.playerId)}`,
+    extra: cls('prow--boss', r.isYou && 'is-you', top && `is-${PLACE[r.position]}`),
+    lead: `<span class="lpos">${r.position}</span>${face(portrait({ ...r.avatar, role: 'boss' }, { size: 76, slot: 'ledger', lazy: r.position > 12 }))}`,
+    title: `${esc(r.name)}${r.isYou ? ' <span class="jflag jflag--you">You</span>' : ''}`,
+    sub: `${icon(rankIcon(r.rankIndex || 0))}${esc(r.rankTitle)} · ${r.crew} crew`,
+    value: `<b class="lval">${esc(formatMoney(r.score, { compactFrom: 1_000_000 }))}</b>`
+  });
 }
 
 export const ledgerView = {
   id: 'ledger',
   title: 'The Ledger',
   enter() { fetchRemote('ledger'); },
-  render({ frame = '' } = {}) {
+  render() {
     const data = remote('ledger', '', 15_000);
     const err = remoteError('ledger');
     let body;
-    if (!data) body = err ? empty('hazard-sign', 'The Ledger is locked', 'Could not reach the city records. Try again in a moment.') : '<div class="loading">Opening the books…</div>';
-    else if (!data.rows.length) body = empty('black-book', 'An empty book', 'Nobody has made a name yet.');
-    else {
-      const youIn = data.rows.some((r) => r.isYou);
-      const you = data.you;
-      body = `<ol class="ledger">${data.rows.map(row).join('')}</ol>
-        ${!youIn && you ? `<div class="ledger__you">${icon('person')}<span>You are <b>#${you.position}</b> with ${esc(formatMoney(you.score))}. Keep climbing.</span></div>` : ''}`;
-    }
+    if (!data) body = err ? notice({ key: 'l-err', ic: 'hazard-sign', title: 'The Ledger is locked', text: 'Could not reach the city records. Try again in a moment.' }) : '<p class="pcaption pcaption--load">Opening the books…</p>';
+    else if (!data.rows.length) body = notice({ key: 'l-empty', ic: 'black-book', title: 'An empty book', text: 'Nobody has made a name yet.' });
+    else body = group(data.rows.map(bossRow), { head: `Every boss in ${esc(GAME.city)}`, key: 'g-ledger', extra: 'pgroup--ledger' });
     const you = data?.you;
-    return `<div class="view view--ledger" data-focus="ledger">
-      ${pageHead('The Ledger', {
-        kicker: `Every boss in ${GAME.city}, by what their empire is worth`,
-        ic: 'black-book',
-        sub: `Empire value = dirty cash + clean money + what you paid for your crew, fronts, hideout and equipment, then +${Math.round(GAME.crewScoreBonus * 100)}% on the lot for every crew member on the books.`,
-        right: you ? `<div class="mypos">${icon('laurels-trophy')}<span>Your seat</span><b>#${you.position}</b><em>of ${data.total.toLocaleString('en-US')}</em></div>` : '',
-        bare: frame === 'phone'
-      })}
-      <div class="ledger-head" aria-hidden="true"><span>#</span><span></span><span>Boss</span><span>Crew</span><span>Empire value</span></div>
+    const seat = you ? stats([
+      { value: `#${you.position}`, label: `of ${data.total.toLocaleString('en-US')} bosses` },
+      { value: esc(formatMoney(you.score, { compactFrom: 1_000_000 })), label: 'Your empire', tone: 'cash' }
+    ], { key: 'l-seat', extra: 'pstats--seat' }) : '';
+    return `<div class="view view--ledger view--phone" data-focus="ledger">
+      ${seat}
+      <p class="pcaption">Empire value: dirty cash, clean money and what you paid for your crew, fronts, hideout and equipment, then +${Math.round(GAME.crewScoreBonus * 100)}% on the lot for every crew member on the books.</p>
       ${body}
     </div>`;
   }
 };
 
+/** A Wire item as a row: the headline, what kind of news and how long ago; a boss's news opens their dossier. */
+function wireRow(it, now, meId) {
+  const hot = wireHot(it.kind);
+  return row({
+    key: `w${it.id}`, href: it.playerId ? `#/phone/ledger/${encodeURIComponent(it.playerId)}` : '', chev: false,
+    extra: cls('prow--wire', hot && 'is-hot'),
+    lead: glyph(wireIcon(it.kind), hot ? 'ember' : ''),
+    title: esc(it.text),
+    sub: `<span class="${cls('wkind', hot && 'is-hot')}">${esc(WIRE_KIND_LABEL(it.kind))}</span>${it.playerId && it.playerId === meId ? ' · you' : ''} · <time data-ago="${it.t}">${esc(timeAgo(it.t, now))}</time>`
+  });
+}
+
 export const wireView = {
   id: 'wire',
   title: 'The Wire',
   enter() { fetchRemote('wire'); },
-  render({ now, frame = '' }) {
+  render({ now }) {
     const data = remote('wire', '', 15_000);
     const err = remoteError('wire');
     const meId = store.me?.playerId || '';
     let body;
-    if (!data) body = err ? empty('hazard-sign', 'The line is dead', 'Could not reach The Wire. Try again in a moment.') : '<div class="loading">Tuning in…</div>';
-    else if (!data.items.length) body = empty('newspaper', 'Quiet night', 'Nothing on The Wire yet. Make some news.');
-    else body = `<ul class="wires wires--page">${data.items.map((it) => wireItem(it, now, { meId })).join('')}</ul>`;
-    // In the phone the app header carries the title: the refresh is a small icon at the end of the kicker line.
-    const head = frame === 'phone'
-      ? `<div class="wire__bar"><p class="kicker">Port Carmine after dark</p>
-          <button class="btn btn--ghost btn--sm btn--icon" type="button" data-act="wire-refresh" aria-label="Refresh The Wire" title="Refresh">${icon('radio-tower')}</button></div>`
-      : pageHead('The Wire', {
-        kicker: 'Port Carmine after dark',
-        ic: 'newspaper',
-        sub: 'Arrivals, promotions, heists, vice and bloodshed, busts and raids, as the street tells it.',
-        right: `<button class="btn btn--ghost btn--sm" type="button" data-act="wire-refresh">${icon('radio-tower')}Refresh</button>`
-      });
-    return `<div class="view view--wire" data-focus="wire">
-      ${head}
-      <div class="newsprint">${body}</div>
-    </div>`;
+    if (!data) body = err ? notice({ key: 'w-err', ic: 'hazard-sign', title: 'The line is dead', text: 'Could not reach The Wire. Try again in a moment.' }) : '<p class="pcaption pcaption--load">Tuning in…</p>';
+    else if (!data.items.length) body = notice({ key: 'w-empty', ic: 'newspaper', title: 'Quiet night', text: 'Nothing on The Wire yet. Make some news.' });
+    else body = group(data.items.map((it) => wireRow(it, now, meId)), { head: `${esc(GAME.city)} after dark`, key: 'g-wire', extra: 'pgroup--wire' });
+    // The refresh button rides in the navigation bar (phone.js NAV_END).
+    return `<div class="view view--wire view--phone" data-focus="wire">${body}</div>`;
   }
 };
 
 registerActions({
-  'wire-refresh': () => fetchRemote('wire')
+  'wire-refresh': (el) => {
+    // the button spins while the line answers
+    el?.classList.add('is-busy');
+    return Promise.resolve(fetchRemote('wire')).finally(() => el?.classList.remove('is-busy'));
+  }
 });
-

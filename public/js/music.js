@@ -16,7 +16,7 @@
 //   page do not take the audio back: only the toggle, M, the OS media controls or coming back to the tab resume it.
 // - On iOS the page's audio session is 'ambient': the music mixes with other apps' audio and follows the silent switch.
 import { esc, cls } from './util.js';
-import { icon, toast } from './ui.js';
+import { icon, toast, SPRITE } from './ui.js';
 import { registerActions } from './actions.js';
 import { sfx } from './sfx.js';
 
@@ -335,15 +335,20 @@ export function musicToggle({ extra = '', key = '', text = false } = {}) {
   return `<button class="${cls('music-btn', extra, t.state)}" type="button" data-act="music"${key ? ` data-key="${esc(key)}"` : ''} aria-pressed="${t.pressed}" aria-label="${t.label}" title="${t.title}"${t.disabled ? ' aria-disabled="true"' : ''}>${icon(t.ic)}${text ? `<span class="music-btn__text">${t.label}</span>` : ''}</button>`;
 }
 
+/** The labelled volume slider (kept in step with every other one by syncSliders). */
+export function musicVolume({ label = 'Volume' } = {}) {
+  const pct = Math.round(prefs.vol * 100);
+  return `<div class="sound__vol">
+      <label class="sound__label"><span>${esc(label)}</span><input class="range" type="range" min="0" max="100" step="1" value="${pct}" data-music-vol aria-valuetext="${pct}%" style="--p:${pct}%"${failed ? ' disabled' : ''}></label>
+      <span class="sound__pct" data-music-pct aria-hidden="true">${pct}%</span>
+    </div>`;
+}
+
 /** Toggle + labelled volume slider (Dossier → Sound). */
 export function musicControls({ extra = '' } = {}) {
-  const pct = Math.round(prefs.vol * 100);
   return `<div class="${cls('sound', extra)}">
     ${musicToggle({ extra: 'btn btn--ghost music-btn--wide', text: true })}
-    <div class="sound__vol">
-      <label class="sound__label"><span>Volume</span><input class="range" type="range" min="0" max="100" step="1" value="${pct}" data-music-vol aria-valuetext="${pct}%" style="--p:${pct}%"${failed ? ' disabled' : ''}></label>
-      <span class="sound__pct" data-music-pct aria-hidden="true">${pct}%</span>
-    </div>
+    ${musicVolume()}
   </div>`;
 }
 
@@ -370,7 +375,7 @@ function syncToggles() {
     else b.removeAttribute('aria-disabled');
     b.classList.remove('is-on', 'is-paused', 'is-off', 'is-unavailable');
     b.classList.add(t.state);
-    b.querySelector('use')?.setAttribute('href', `/assets/icons.svg#gi-${t.ic}`);
+    b.querySelector('use')?.setAttribute('href', `${SPRITE}#gi-${t.ic}`);
     const txt = b.querySelector('.music-btn__text');
     if (txt) txt.textContent = t.label;
   }

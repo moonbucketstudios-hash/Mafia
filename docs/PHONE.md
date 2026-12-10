@@ -118,7 +118,7 @@ requested app opens, so a deep link such as `#/crew/recruit` survives the whole 
 | App (label) | id | Icon | Tile accent `--acc` | Place | Reuses | Unlocks at |
 |---|---|---|---|---|---|---|
 | **Jobs** | `jobs` | `pistol-gun` | `--ember` | Dock 1 | `views/ops.js`, scope `jobs` (5 rackets, no street) | **Street Rat** (with the burner): lowest `rank` of any non-street op, the package errand |
-| **Crew** | `crew` | `meeple-group` | `--bone` | Dock 2 | `views/crew.js` | Street Rat |
+| **Crew** | `crew` | `fedora-crew` (the game's own glyph) | `--bone` | Dock 2 | `views/crew.js` | Street Rat |
 | **Black Market** (dock label "Market") | `market` | `swap-bag` | `#e8dccb` | Dock 3 | `views/market.js`: jail card, heat tools, equipment. The payroll moves out. | Street Rat |
 | **Messages** | `msgs` | `chat-bubble` (new in the sprite) | `--bone` | Dock 4 | new `views/messages.js` | Street Rat |
 | **Fronts** | `fronts` | `shop` | `--cash` (fronts are money) | Grid r1c1 | `views/fronts.js` | **Runner**: lowest `FRONTS` rank |
@@ -217,23 +217,26 @@ from the DESIGN.md palette. Red is an accent only. Vivid green is for money only
   /* phone OS */
   --ph-w: 390px;                              /* the desktop device's screen width (reference phone) */
   --ph-strip-h: 44px;                         /* phone status strip (mobile); 50px inside the desktop device */
-  --ph-pad: 16px;                             /* home screen side padding */
-  --ph-gap: 12px;                             /* gap between widgets */
-  --ph-r-widget: 24px;                        /* widget radius; the Wire widget uses 20px */
-  --ph-app: 60px;                             /* app tile */
-  --ph-r-app: 16px;                           /* app tile radius */
-  --ph-glass-line: rgba(236, 227, 211, .12);  /* 1px inset ring on glass */
-  --ph-glass-hi: inset 0 1px 0 rgba(236, 227, 211, .1);
-  --ph-blur: blur(22px) saturate(1.15);       /* widgets and dock */
-  --ph-app-bg: #0a0a0a;                       /* an open app is opaque */
-  --ph-head-h: 52px;                          /* app header */
+  --ph-app: 60px;                             /* app icon (52px on a short screen) */
+  --ph-ring: 90px;                            /* the heat ring (72px on a short screen) */
+  --ph-stash: 38px;                           /* the stash figure */
+  --ph-dock-gap: 30px;                        /* mobile: dock to tab bar (the hero rises into it) */
   --hero: 60px;                               /* the Phone tab's raised circle */
   /* desktop device */
   --dev-bezel: 12px;
   --dev-r: 58px;                              /* device outer radius */
   --dev-screen-r: 46px;                       /* screen radius */
-  --dev-screen-h: clamp(560px, calc(100dvh - var(--sb-h, 76px) - 2 * var(--dev-bezel) - 92px), 820px);
+  --dev-screen-h: clamp(640px, calc(100dvh - var(--sb-h, 76px) - 2 * var(--dev-bezel) - 56px), 820px);
 }
+.phone {                                      /* the home grid and the app surfaces */
+  --hg-pad: 22px;                             /* grid side margin (18px short) */
+  --hg-cx: 18px;                              /* column gap (16px short) */
+  --hg-ry: 14px;                              /* row gap (12px short) */
+  --hg-cell: 78px;                            /* row height: an icon and its label (70px short) */
+  --pg-bg: #181716;                           /* an inset group's surface in an app */
+  --pg-line: rgba(236, 227, 211, .09);        /* hairline between rows */
+}
+```
 /* --tb-h: the tab bar's measured height (fallback 66px), set by shell.js like --sb-h. */
 ```
 
@@ -249,28 +252,23 @@ $600?", and the stash belongs in view while you answer it.
 
 The game tab bar is **always** visible, including inside apps.
 
-Home screen, top to bottom, at 390×844 (measured from the mock):
+Home screen, top to bottom, at 390×844. **One strict four-column grid** carries everything; widgets snap to it.
 
 | Block | Size | Notes |
 |---|---|---|
 | Safe-area top | `env(safe-area-inset-top)` | |
 | **Phone strip** | 44px, sticky | Time on the left (padding-left 26px). Carrier, signal and battery on the right (padding-right 22px, gap 7px). |
-| Home padding | 4px top, 16px sides | Grid `rows: auto auto minmax(12px, 1fr) auto`, gap 16px, min-height filling the viewport above the tab bar. The dock is pinned to the bottom when there is room. On short screens it scrolls with the page. |
-| **Stash widget** | Full width, ≈134px | Section 4.1 |
-| Widget gap | 12px | |
-| **Heat** + **Jobs** widgets | 2 columns, ≈155px | Sections 4.2 and 4.3 |
-| Gap | 16px | |
-| **App grid** | 4 columns, row-gap 14px | Tile 60px, label gap 7px. Row 1: Fronts, Contacts, The Ledger, The Wire. Row 2: Wire widget (span 3, 81px) + Settings. |
-| Flexible gap | min 12px | The wallpaper's neon and street lamps show here. |
-| **Dock** | Radius 32px, padding 11px 10px 9px, side margin −6px | 4 apps. Labels at 11px in parchment. |
-| Space above the tab bar | 34px | |
+| Status chips | 34px, only when there is one | Jail, laying low, an event waiting, lost contact (3.3). On a short screen they take a row's worth back from the cells. |
+| **Grid** | 4 columns, 22px side margin, 18px column gap, rows of 78px, 14px row gap | Row 1–2: **Stash** 4×2. Row 3–4: **Heat** 2×2 and **Jobs** 2×2. Row 5: the four apps Fronts, Contacts, The Ledger, Settings. Row 6: **The Wire** 4×1 (the way into the Wire app). |
+| Flexible gap | ≥ 0 | The wallpaper's neon shows here. |
+| **Page dots** | 7px, 8px apart | One page today: a single bone dot, centred above the dock. |
+| **Dock** | Radius 32px, 10px from the screen edges, 12px vertical padding | 4 apps (Jobs, Crew, Black Market, Messages), icons only (their names are still read out), on the grid's columns. Sticky to the bottom when the page is taller than the screen. |
+| Space above the tab bar | 30px | The hero rises into it. |
 | **Game tab bar** | `--tb-h` + safe-area bottom | The hero rises 30px above the bar. |
 
-At 360px wide nothing changes structurally:
-- grid columns are 82px (tiles stay 60px);
-- widgets are 158px wide;
-- job names and the Wire headline ellipsize;
-- the stash value uses `formatMoney`, which compacts from $100,000 on ("$1.23M").
+A short screen (under 800px tall, or a handset screen under 700px) shrinks the cells (70px), the icons (52px), the
+ring and the stash figure, so the home still fits without scrolling. Job names and the Wire headline ellipsize; the
+stash uses `formatMoney`, which compacts from $100,000 on ("$1.23M").
 
 ### 3.3 Phone status strip
 
@@ -325,34 +323,17 @@ It is generated (Appendix B.1, `wallpaperSVG({ w, h, seed })`, deterministic per
 This keeps around 1,000 SVG nodes out of the DOM. morph never diffs them, the browser rasterizes once, and
 `img-src 'self' data:` already allows it. The desktop backdrop reuses the same image, blurred (section 3.7).
 
-### 3.5 App tiles and dock
+### 3.5 App icons and dock
 
-```css
-.app-ic__tile {           /* 60×60, radius 16 */
-  background:
-    radial-gradient(90% 70% at 50% 0%, rgba(236, 227, 211, .14), transparent 60%),           /* top sheen */
-    radial-gradient(70% 60% at 50% 62%, color-mix(in srgb, var(--acc) 16%, transparent), transparent 72%),
-    linear-gradient(170deg, #2a2725 0%, #171514 55%, #0c0b0b 100%);
-  box-shadow: inset 0 1px 0 rgba(236, 227, 211, .2), inset 0 0 0 1px rgba(236, 227, 211, .09),
-    inset 0 -12px 18px rgba(0, 0, 0, .45), 0 12px 22px -12px rgba(0, 0, 0, .95);
-}
-.app-ic__tile .icon { width: 31px; height: 31px; color: var(--acc);
-  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)) drop-shadow(0 0 10px color-mix(in srgb, var(--acc) 30%, transparent)); }
-.app-ic__label { font: 500 11.5px/1.1 var(--f-body); color: #eee5d6; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .9); }
-.app-ic .badge { position: absolute; top: -6px; left: calc(50% + 18px); min-width: 21px; height: 21px;
-  border: 2px solid #0b0a0a; background: var(--ember); color: #1a0204; font-size: 11px; box-shadow: 0 0 10px rgba(255, 59, 74, .55); }
-.app-ic:active .app-ic__tile { transform: scale(.94); }     /* 180ms var(--ease) */
-.dock { border-radius: 32px; padding: 11px 10px 9px; margin: 0 -6px;
-  background: linear-gradient(180deg, rgba(34, 32, 30, .5), rgba(14, 13, 12, .66)); backdrop-filter: var(--ph-blur);
-  box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .11), inset 0 1px 0 rgba(236, 227, 211, .12), 0 24px 40px -26px #000; }
-```
-
-These are dark, glassy, rounded tiles, deliberately not a colourful iOS clone. Each app gets one accent, taken only
-from the palette (2.3). The Wire is the one light tile, like newsprint. It is the visual anchor of the grid, so keep
-its glyph ink-dark and its gradient muted.
-
-App pages: v1 has one page of apps, so there are no page dots. If a second page ever exists, use 6px dots, 8px apart,
-centred 10px above the dock, the active dot bone and the others bone at .3.
+- **Icon**: a 60px squircle (radius 27%) of dark glass (`#2c2927 → #100f0e` with a warm top sheen), a hairline
+  inner ring and a soft shadow. One glyph, half the tile, in the app's palette colour: Jobs ember, Fronts cash,
+  Contacts and Settings parchment, the rest bone. A per-app `--gs` evens out how big each piece of artwork reads.
+- **Label**: Inter 500 11.5px, white, with a soft dark shadow; the dock has no labels.
+- **Badge**: a classic red circle (22px, `#f2303f`, white Inter 600 13px) on the tile's top-right corner, capped at
+  "99+"; it is `aria-hidden` (the link's label says "3 new").
+- **Pressed**: the tile scales to .9 and dims (brightness .6) in 80ms.
+- **Locked**: no colour, the glyph in steel, a 20px padlock disc on the corner, the label at .62.
+- **Dock**: frosted (`rgba(30,28,26,.44)`, `blur(30px) saturate(1.6)`), no outline, a 1px top highlight.
 
 ### 3.6 Game tab bar and the hero
 
@@ -382,16 +363,63 @@ ember top line when active. On the rail, the Phone link is an ordinary `.rail__l
 
 | Part | Spec |
 |---|---|
-| Surface | Opaque `--ph-app-bg` (#0a0a0a). The wallpaper is hidden. The strip gets the same background. |
-| **Header** | Sticky under the strip. Height 52px. Grid `44px minmax(0, 1fr) auto`, gap 4px, padding `0 12px 0 4px`. Background `linear-gradient(180deg, #0a0a0a, rgba(10,10,10,.92))` with `blur(12px)`. 1px `--line-soft` bottom border. |
-| Back | A 44×44 link to the parent route (`#/phone`, or the app root for nested pages), never `history.back()`, so deep links behave. A 13×22 chevron SVG with stroke 2.6 and round caps. `aria-label="Back to home screen"` (or "Back to The Ledger"). |
-| Title | An `<h1>`: Oswald 600 17px, letter-spacing .14em, uppercase, bone, with a 19px **ember** app glyph. It ellipsizes. |
-| **Wallet** | Oswald 600 13.5px, tabular, gap 10px. `money-stack` + **stash** (`data-live="stash"`, `--cash`). `bank` + **clean** (`data-live="clean"`, `--cash`). An ember `flame` + **heat** (`data-live="heat"`, bone). Icons are 13px and dust. Under 380px the clean item is dropped. |
-| Body | Padding `14px 12px`, plus a bottom allowance of `--tb-h + 44px + safe-area`. The view's own page head loses its text and medal (the header carries them); its right-hand slot (Collect all, capacity) goes full width. |
-| **Home indicator** | A fixed band, 62px tall, ending 2px above the tab bar. `linear-gradient(180deg, rgba(10,10,10,0), rgba(10,10,10,.96) 34%)`. At padding-top 12px it holds a 134×5 bar, radius 3, bone at .62 opacity. Content fades into it rather than being cut off by a hard line. It is a link to `#/phone` (`aria-label="Home screen"`). |
+| Surface | Near-black `#050505`. The wallpaper is hidden. |
+| **Navigation bar** | Sticky under the strip, `rgba(8,8,8,.84)` with `blur(22px)`, a hairline under it. A 44px row: **back** (a 11×19 chevron and the parent's short name, "Home", "Ledger", "Messages", Inter 16px; a link to the parent route, never `history.back()`), the **title** centred (an `<h1>`, Inter 600 17px, ellipsized), and an optional **action** on the right (The Wire: refresh). |
+| **Wallet** | One quiet centred line under it: `money-stack` + stash (`data-live="stash"`, cash), `bank` + clean (cash-dim), an ember `flame` + heat (bone). Oswald 500 13.5px, tabular, 13px dust icons. |
+| Body | Padding `14px 16px`, plus a bottom allowance for the tab bar. Groups 22px apart. The views drop their page heads in the phone: the navigation bar names the app. |
+| **Home indicator** | Desktop: a 134×5 bar at the bottom of the screen, a link to `#/phone`. Mobile: the raised Phone tab is the home button. |
 
 **Keyboard.** `Esc` goes to the parent route, from an app to home. It is ignored while a modal or dialogue is open or
 while focus is in a form field.
+
+### 3.7.1 Inside an app: the native kit
+
+Every app is drawn from the same builders (`public/js/views/phone-kit.js`), so the phone reads as one system:
+
+- **Inset grouped list** (`group`): a quiet sentence-case heading (Inter 600 13px, dust) with an optional right-hand
+  slot, rows on one 14px-radius surface (`--pg-bg`), an optional footnote. One level of grouping, no boxes in boxes.
+- **Row** (`row`): a 30px rounded glyph square (`glyph`) or a round face (`face`), a title (Inter 600 15px), one dim
+  line (13px) and an optional second dimmer line, then a value, a chevron or a **trail** beside it. Hairlines
+  between rows start after the lead. The row is a link, a button or plain; a trail pill is never nested inside it.
+- **Pill** (`pill`): Inter 650 14px, 32px tall. **Primary is red** and is used for the action a row exists for:
+  Plan, Hire $X, Buy $X, Upgrade $X, Collect, Pay off, Train, Grease, Post bail. Ghost (bone on .11) for the second
+  choice, quiet (outlined) for Drop, danger (ember on red .13) for Fire. **Disabled is plainly different**: grey
+  text on a faint fill, no red. A pill with `data-cost` is disabled by live.js while you are short, and its price
+  turns ember; an affordable action never looks disabled.
+- **Segmented control** (`segmented`): the rackets in Jobs, Roster/Recruit in Crew. A raised neutral thumb; a locked
+  segment is dimmed with a small padlock and its aria-label names the rank that opens it.
+- **Notice** (`notice`), **card** (`card`), **figures** (`stats`: a row of number-over-label on one card), thin
+  **bars** (`minibar`) and level **pips** (`pips`).
+- **Sheet** (`sheet`, `liveSheet`): a bottom sheet with a grabber. A live sheet redraws itself on every state change
+  (morphed in place) and closes when what it shows is gone. Opened from inside the phone, a sheet or an alert lives
+  in the handset's screen on a desk (`openModal({ host })`): it rises from the bottom of the phone, not the browser.
+  Re-renders leave it alone (`data-morph-skip`) and it closes when the page moves on.
+
+The apps:
+
+| App | Layout |
+|---|---|
+| Jobs | Segmented rackets, the racket's line, **On the clock** (rows with a thin progress bar and the countdown, or a Collect pill; Collect all in the heading; "Your hands are full · free in 0:42 · More slots" under it), then one row per job: glyph, name, "40s · $253–$363 · 5.4% risk", the crew it needs and the money up front, a red **Plan** pill (the whole row is its target). Busy crew: a grey Busy pill; a missing role: Hire. Locked jobs are dimmed with a padlock and the rank. Plan opens the planner as the phone's sheet. |
+| Crew | Segmented Roster/Recruit, figures (beds, payday, idle, away), roster rows (face, role · level · where they are, loyalty as a small bar) that open the member's sheet (meters, what they bring, **Train** red, Bonus, Fire with an alert on the glass). Candidates with a red **Hire $X** pill and a sheet of their own; Ask around; the roles that will not work for you yet. A story member (Delia) has her own row and sheet: "Courtesan · Her own hours", no level, XP or Train, "Her cut" for the wage, Bonus as the red action and **Part ways** instead of Fire; she takes no bed. |
+| Black Market | Bail when jailed; **heat as one card** (number, band, the bar, Lay low and a red Grease pill, one line on what they do); equipment rows with level pips and a red **Buy $X** pill. |
+| Fronts | Figures (clean income, laundering, fronts), owned rows with **Upgrade $X**, for-sale rows with **Buy $X**, the next three locked. |
+| Contacts | Your people (rows that open their thread), the payroll (faces, effects, **Pay off $X** or Drop). |
+| The Ledger | Your seat (place and empire value), then one row per boss: place, face, name and rank, a green empire value; a row opens the dossier. |
+| The Wire | One row per headline: a glyph for the kind (ember when hot), the headline, the kind and how long ago. Refresh in the navigation bar. |
+| Messages | The thread list and the threads (7.1). |
+| Settings | Your profile row (opens the dossier), Sound (a Music switch, a Volume row), Account (Sign out, Sign out everywhere). |
+
+### 3.7.2 Motion
+
+- **Open**: the new page scales up from the centre of the icon (or widget) it opens from, .16 → 1 with a fade, in
+  .36s (`cubic-bezier(.25,.8,.3,1)`).
+- **Close**: a dark card the size of the screen shrinks into the app's icon while the home grid settles from 1.1 to
+  1 and the icon takes the landing.
+- **Push / pop**: a nested page (a dossier, a thread) slides in from the right; going back slides the parent in from
+  the left. .28s. An app opened from another app fades in.
+- A racket or a tab inside the same app has no motion; the segmented control is the feedback.
+- The motion belongs to a page that just arrived: a re-render never replays it (the node keeps its class), and
+  `prefers-reduced-motion` turns it off entirely.
 
 ### 3.8 Desktop (≥ 760px)
 
@@ -435,22 +463,28 @@ The rail and the HUD stay exactly as they are. The phone route renders a **stage
 At 760–1023px the rail shrinks to icons (84px), and the stage still fits a 414px device. When the window is shorter
 than ≈756px, the screen height floors at 560px and the page scrolls.
 
-**Modals stay page-level on desktop.** The planner, confirms, outcomes and dialogue events are not trapped inside the
-device. They keep their existing sizing, focus trap and sheet behaviour.
+**Sheets from the phone live in the handset.** The planner, a crew member's sheet and the alerts opened from an app
+(Fire, Drop, bail, sign out) rise inside the device's screen. Outcomes, dialogue events and the flash scene stay
+page-level above the phone, with their existing sizing, focus trap and sheet behaviour.
 
 ### 3.9 Type summary
+
+Inter for content; Oswald only for figures and the few small labels that stay in capitals (the strip's carrier).
 
 | Element | Font |
 |---|---|
 | Strip time | Oswald 600 15px, tabular |
-| Carrier, widget heads, ring band, Wire kicker | Oswald 500 10–10.5px, .18–.2em, uppercase |
-| Stash (dirty) / clean | Oswald 600 32px / 25px, `--cash`, with a `--cash-haze` text-shadow |
-| Ring number | Oswald 600 29px |
-| Widget job name / time | Oswald 500 12px .06em uppercase / Oswald 500 11.5px tabular |
-| Wire headline | Special Elite 12.5px/1.3, parchment, 2 lines |
-| App label | Inter 500 11.5px (dock 11px) |
-| App title | Oswald 600 17px .14em uppercase |
-| Wallet | Oswald 600 13.5px tabular |
+| Widget heads | Inter 600 13px, sentence case, with a 15px coloured glyph |
+| Stash (dirty) / clean | Oswald 600 38px / 28px, `--cash` / `--cash-dim` |
+| Ring number / band | Oswald 600 28px / Inter 600 11px |
+| Widget job name / time | Inter 600 12.5px / Oswald 500 12.5px tabular |
+| Wire widget kicker / headline | Inter 600 12px dust / Inter 500 13.5px bone, 2 lines |
+| App label | Inter 500 11.5px, white |
+| Navigation bar back / title | Inter 400 16px / Inter 600 17px |
+| Wallet | Oswald 500 13.5px tabular |
+| Group heading | Inter 600 13px, dust |
+| Row title / line | Inter 600 15px / Inter 400 13px |
+| Pill | Inter 650 14px |
 | Text bubbles | Inter 400 14.5px/1.42; time Inter 10.5px, dust |
 | No phone title / line | Playfair Display italic 900 40px / Special Elite 17px/1.35 |
 
@@ -458,34 +492,34 @@ device. They keep their existing sizing, focus trap and sheet behaviour.
 
 ## 4. Widgets
 
-All widgets share the glass treatment:
-- radius 24px, padding 13px 15px;
-- `background: linear-gradient(180deg, rgba(30,28,26,.58), rgba(12,11,11,.62))` with `backdrop-filter: var(--ph-blur)`;
-- `box-shadow: inset 0 0 0 1px var(--ph-glass-line), var(--ph-glass-hi), 0 22px 40px -26px #000`;
-- a `::before` sheen at 125°, `rgba(236,227,211,.07) → transparent 38%`.
+All widgets sit on the home grid (3.2) and share the glass treatment:
+- radius 22px, padding 14px 16px;
+- `background: rgba(22,20,19,.52)` with `backdrop-filter: blur(26px) saturate(1.5)`;
+- no outline: a 1px top highlight (`inset 0 1px 0 rgba(255,255,255,.075)`) and a soft drop shadow;
+- a widget that is a link dims and shrinks a little while pressed.
 
 Every number is live through the existing live.js attributes. **No widget polls on its own.**
 
-### 4.1 Stash (full width)
+### 4.1 Stash (4×2)
 
 - **Left column** (1.25fr):
   - head `money-stack` "Stash *dirty*";
-  - value `<b data-live="stash">` at 32px in cash;
+  - value `<b data-live="stash">` at 38px in cash;
   - the rate line under it, using the existing `.rate` classes:
     - a positive rate is `--cash-dim`;
     - net washing shows as `−$1,521/h` in dust (`rate--wash`);
     - a loss is `rate--neg`.
-- **Right column** (1fr): a 1px divider, head `bank` "Clean *safe*", value `data-live="clean"` at 25px, and the rate.
+- **Right column** (1fr): head `bank` "Clean *safe*", value `data-live="clean"` at 28px in cash-dim, and the rate.
 - **Flow line**:
   - under a hairline: `washing-machine` icon, then "Laundromat" (or "3 fronts"), then a dashed green leader
     (`repeating-linear-gradient(90deg, rgba(124,211,91,.55) 0 4px, transparent 4px 8px)`), then "**$1,500** /h washed";
   - with no front: "No front: every dollar stays dirty" in dust.
 - **Tap target**: `#/phone/fronts` when Fronts is unlocked, otherwise nothing.
 
-### 4.2 Heat (half width)
+### 4.2 Heat (2×2)
 
 - **Head**: `flame` "Heat".
-- **Ring**: 92px, a 270° arc starting at 225°, 8px thick.
+- **Ring**: 90px, a 270° arc starting at 225°, 8px thick.
 
   ```css
   .ring__arc { background: conic-gradient(from 225deg, rgba(236,227,211,.09) 0 270deg, transparent 270deg); }
@@ -509,25 +543,27 @@ Every number is live through the existing live.js attributes. **No widget polls 
   - "Cooling 1.3 a minute" (from the decay in `derived.mods`).
 - **Tap target**: `#/phone/market`.
 
-### 4.3 Jobs (half width)
+### 4.3 Jobs (2×2)
 
 - **Head**: `stopwatch` "On the clock", with `n/slots` on the right.
 - **Rows**: up to 2 runs, ready ones first, then by `endsAt`.
-  - Each row has an xs medal (the op icon), the name (ellipsized), and below it a countdown (`data-cd=endsAt
-    data-cd-on="run"`) or **READY** in ember with .14em spacing.
+  - Each row has the op's glyph in a 28px rounded square, the name (ellipsized), and below it a countdown
+    (`data-cd=endsAt data-cd-on="run"`) or "Ready" in green.
   - More runs show as "+n more".
-- **Button**, 36px tall, full width:
-  - at least one run ready: primary **Collect** (`data-act="collect-all"`, all rackets), or "Collect all (n)" when
+- **Pill**, 34px tall, full width:
+  - at least one run ready: a red **Collect** (`data-act="collect-all"`, all rackets), or "Collect all (n)" when
     n > 1;
-  - otherwise ghost **Find work** → `#/phone/jobs` if unlocked, else `#/street`.
+  - otherwise **Find work** → `#/phone/jobs` if unlocked, else `#/street`: red while a job can start (a free slot,
+    not in County, not laying low), a ghost button when it cannot.
 - **Empty state**: "Nothing on the clock." plus Find work.
 
-### 4.4 The Wire (spans 3 grid columns, in the app grid)
+### 4.4 The Wire (4×1)
 
-- **Size**: height 81px, radius 20px, padding 9px 12px 9px 9px.
-- **Masthead tile**: 40×40, radius 12px, newsprint gradient `#c9bca5 → #8f826c`, a `newspaper` glyph in ink.
-- **Kicker**: the item kind (common.js `WIRE_LABEL`) in ember, then a dust `data-ago` time ("Raid · 6m ago").
-- **Headline**: 2 lines, Special Elite.
+- **The only way into the Wire app from home** (it is not in the app grid), so it is always drawn: "Tuning in…"
+  until the line answers, "Quiet night…" when there is no news.
+- **Masthead tile**: 46×46, radius 12px, dark glass, a bone `newspaper` glyph.
+- **Kicker**: "The Wire · *Kind* · 6m ago" (Inter 600 12px, dust; the kind in parchment, ember when hot).
+- **Headline**: 2 lines, Inter 500 13.5px, bone.
 - **Data**: the newest item from the `wire` remote. `phone.enter()` calls `fetchRemote('wire')` when the home screen
   opens.
 - **Tap target**: `#/phone/wire`.
@@ -830,7 +866,7 @@ if (!s.flags.phoneChecked) {
 - **Contrast.** Labels on the wallpaper carry a dark text-shadow and sit over the darkest band. Widget text is on
   ≥ .58 glass over a near-black wallpaper, so everything stays ≥ 4.5:1.
 - **Reduced motion** (`prefers-reduced-motion: reduce`):
-  - no boot sequence, tile pop, unlock glow, banner slide, tab buzz, or app open animation;
+  - no boot sequence, tile pop, unlock glow, banner slide, tab buzz, app open/close zoom or page slide;
   - live counters still change value but do not roll (as today);
   - the ring has no transition.
 - **Forced colours**: tiles get a 1px `CanvasText` border, and the ring falls back to the numeric value and band.
@@ -956,12 +992,13 @@ if (!s.flags.phoneChecked) {
    phone's first errand ("Carry a Package for Two-Tone", Narcotics, rank 0, no crew, announced by Two-Tone's first
    text) gives the unlock something to do on day one, so the dock never leads with a padlock. The other rackets
    still open by rank inside the app. Before the burner, `#/ops` resolves to Street.
-4. **The Wire widget lives in the app grid** (3 columns next to Settings), not in the widget stack. This way the home
-   fits 390×844 without scrolling, and Settings is not left alone on a row.
+4. **The Wire is a 4×1 widget on the home grid**, not an icon: it shows the news and is the way into the app. The
+   four grid apps (Fronts, Contacts, The Ledger, Settings) then fill one row exactly.
 5. **The desktop device screen is a fixed 390px wide** (height fits the window), not a scaled-down page. App views
    therefore need container queries (Appendix A). This is the main implementation cost.
-6. **Modals stay page-level on desktop.** Planners and dialogues need the room, and they already handle focus and
-   sheets.
+6. **Sheets opened in the phone stay in the handset on desktop** (the planner, crew sheets, the alerts an app
+   raises). Outcomes, dialogue events and the flash scene stay page-level: they are the game talking, not the
+   phone.
 7. **Optional `cats` filter on collect-all**, so "Collect all" on Street and in Jobs only takes its own runs. The home
    widget still collects everything.
 8. **The phone strip carries the HUD's chips** (offline, jail, laying low) while the HUD is hidden. Otherwise the

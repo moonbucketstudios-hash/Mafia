@@ -4,14 +4,15 @@
 // edge for the rest of the visit.
 import { NPCS, PHONE_CONTACTS } from '/shared/content.js';
 import { esc, cls } from '../util.js';
-import { icon, npcPortrait, empty } from '../ui.js';
+import { icon, npcPortrait } from '../ui.js';
+import { notice } from './phone-kit.js';
 import { inbox, markRead } from '../phonebook.js';
 import { phoneTime } from '../live.js';
 
 /** Where a text's button leads, with the app's glyph. */
 const CTA = {
   jobs: ['pistol-gun', 'Open Jobs'],
-  crew: ['meeple-group', 'Open Crew'],
+  crew: ['fedora-crew', 'Open Crew'],
   market: ['swap-bag', 'Open Black Market'],
   fronts: ['shop', 'Open Fronts'],
   contacts: ['id-card', 'Open Contacts'],
@@ -102,7 +103,7 @@ function listHtml(v) {
     </a></li>`;
   }).join('');
   return `<div class="view view--msgs">
-    ${rows ? `<ul class="threads">${rows}</ul>` : empty('chat-bubble', 'No messages', 'Nobody has this number yet. Give it time.')}
+    ${rows ? `<ul class="threads">${rows}</ul>` : notice({ key: 'msgs-none', ic: 'chat-bubble', title: 'No messages', text: 'Nobody has this number yet. Give it time.' })}
   </div>`;
 }
 

@@ -2,6 +2,9 @@
 // nodes in place, so focus, hover, scroll, running CSS animations and already-parsed portraits survive the
 // 10-second state refresh. Keys: data-key, data-pk (portrait key) or id.
 
+// A node marked data-morph-skip (a sheet hosted in the phone's screen) is not the view's to diff: it stays put.
+const skip = (n) => !!n && n.nodeType === 1 && n.hasAttribute('data-morph-skip');
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-key') || n.getAttribute('data-pk') || n.id || null : null);
 
 function same(a, b) {
@@ -39,6 +42,7 @@ function morphChildren(from, to) {
   let b = to.firstChild;
   while (b) {
     const nextB = b.nextSibling;
+    while (skip(a)) a = a.nextSibling;
     if (!a) {
       from.appendChild(b);
     } else if (same(a, b)) {
@@ -62,7 +66,7 @@ function morphChildren(from, to) {
   }
   while (a) {
     const next = a.nextSibling;
-    from.removeChild(a);
+    if (!skip(a)) from.removeChild(a);
     a = next;
   }
 }

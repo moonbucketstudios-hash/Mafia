@@ -22,7 +22,7 @@ const FRONT_BY_ID = Object.fromEntries(FRONTS.map((f) => [f.id, f]));
 function breakdown(b) {
   const parts = [
     ['Cash', 'money-stack', b.cash || 0],
-    ['Crew', 'meeple-group', b.crew || 0],
+    ['Crew', 'fedora-crew', b.crew || 0],
     ['Fronts', 'shop', b.fronts || 0],
     ['Property', 'family-house', b.property || 0]
   ];
@@ -121,7 +121,7 @@ export const dossierView = {
               ${statTile('Wages paid', esc(formatMoney(st.wagesPaid)), 'expense')}
               ${statTile('Bribes paid', esc(formatMoney(st.bribesPaid)), 'envelope')}
               ${statTile('Encounters', st.eventsSeen.toLocaleString('en-US'), 'candlestick-phone')}
-              ${statTile('Crew on the books', String(s.crew.length), 'meeple-group')}
+              ${statTile('Crew on the books', String(s.crew.length), 'fedora-crew')}
             </div>
           </section>
           <section class="panel">
@@ -224,7 +224,7 @@ export const playerView = {
             </div></section>
         </div>
         <div class="col">
-          <section class="panel">${sectionHead('Known associates', { ic: 'meeple-group', sub: `${p.crewCount} on the books` })}
+          <section class="panel">${sectionHead('Known associates', { ic: 'fedora-crew', sub: `${p.crewCount} on the books` })}
             ${roles.length ? `<ul class="roles">${roles.map((r) => `<li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${p.crewByRole[r]}</span><span class="roles__name">${esc(roleCount(r, p.crewByRole[r]))}</span></li>`).join('')}</ul>` : '<p class="muted pad">Works alone. For now.</p>'}
           </section>
           <section class="panel">${sectionHead('Businesses', { ic: 'shop', sub: `${fronts.length} front${fronts.length === 1 ? '' : 's'}` })}

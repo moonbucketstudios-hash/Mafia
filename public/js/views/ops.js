@@ -13,6 +13,7 @@ import { store, serverNow, liveState, subscribe, economyAt } from '../store.js';
 import { act, registerActions } from '../actions.js';
 import { morph } from '../morph.js';
 import { runRow, nameHtml } from './common.js';
+import { row, group, glyph, pill, notice, segmented, phoneHost, sheet } from './phone-kit.js';
 
 let lastCat = '';
 const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
@@ -86,9 +87,9 @@ export function crewShortfall(op, state, now) {
 }
 
 const SHORT_LABEL = {
-  busy: { ic: 'stopwatch', text: (name) => `${name} on a job` },
-  jailed: { ic: 'handcuffs', text: (name) => `${name} in jail` },
-  hurt: { ic: 'bandage-roll', text: (name) => `${name} laid up` }
+  busy: { ic: 'stopwatch', pill: 'Busy', text: (name) => `${name} on a job` },
+  jailed: { ic: 'handcuffs', pill: 'In jail', text: (name) => `${name} in jail` },
+  hurt: { ic: 'bandage-roll', pill: 'Laid up', text: (name) => `${name} laid up` }
 };
 
 function shortfallAction(sf, phone) {
@@ -136,20 +137,8 @@ function handsFull(v, state, now) {
     ? `<p class="job__why job__why--calm"><a class="link" href="#/hideout/move">${icon('family-house')}A bigger hideout runs more at once</a></p>` : '';
   return `<p class="job__full">${icon('stopwatch')}<span>Your hands are full · ${when}</span></p>${bigger}`;
 }
-function jobCard(op, v, state, now, rankIndex) {
-  const locked = rankIndex < op.rank;
-  const cat = CATEGORIES_BY_ID[op.cat];
-  if (locked) {
-    return `<article class="job is-locked" data-key="job-${op.id}">
-      <div class="job__head">${medal(op.icon, { size: 'lg', extra: 'medal--locked' })}<div class="job__title"><h3>${esc(op.name)}</h3><span class="job__cat">${esc(cat.name)}</span></div></div>
-      <p class="job__desc">${esc(op.desc)}</p>
-      <div class="job__stats job__stats--locked">
-        <div class="jstat"><span>Payout</span><b>${esc(formatMoney(op.pay[0]))}–${esc(formatMoney(op.pay[1]))}</b></div>
-        <div class="jstat"><span>Time</span><b>${esc(formatDuration(op.time))}</b></div>
-      </div>
-      <div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(op.rank))}</b></span></div>
-    </article>`;
-  }
+/** What stands between a job and the Plan button, worked out once for the Street's card and the phone's row. */
+function jobState(op, v, state, now) {
   const crew = suggestCrew(state, op, now);
   const p = opPreview(state, op, crew, now);
   const err = validateOp(state, op, crew, now);
@@ -160,29 +149,49 @@ function jobCard(op, v, state, now, rankIndex) {
   const full = general && err.startsWith('All operation slots are busy') && state.active.length > 0;
   const sf = general ? null : crewShortfall(op, state, now);
   const runs = p.patternRuns;
-  const hot = runs > GAME.patternGraceRuns;
-  const warn = runs >= GAME.patternGraceRuns;
+  return { crew, p, err, general, full, sf, hot: runs > GAME.patternGraceRuns, warn: runs >= GAME.patternGraceRuns };
+}
+
+const payRange = (p) => `${esc(formatMoney(p.payMin))}–${esc(formatMoney(p.payMax))}`;
+
+function jobCard(op, v, state, now, rankIndex) {
+  const locked = rankIndex < op.rank;
+  const cat = CATEGORIES_BY_ID[op.cat];
+  if (locked) {
+    return `<article class="job is-locked" data-key="job-${op.id}">
+      <div class="job__head">${medal(op.icon, { size: 'md', extra: 'medal--locked' })}<div class="job__title"><h3>${esc(op.name)}</h3><span class="job__cat">${esc(cat.name)}</span></div></div>
+      <p class="job__desc">${esc(op.desc)}</p>
+      <dl class="job__stats job__stats--locked">
+        <div><dt>Payout</dt><dd>${esc(formatMoney(op.pay[0]))}–${esc(formatMoney(op.pay[1]))}</dd></div>
+        <div><dt>Time</dt><dd>${esc(formatDuration(op.time))}</dd></div>
+      </dl>
+      <div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(op.rank))}</b></span></div>
+    </article>`;
+  }
+  const j = jobState(op, v, state, now);
+  const { p, crew } = j;
   const buffs = p.buffIds.length ? state.buffs.filter((b) => p.buffIds.includes(b.id)) : [];
   let action;
-  if (full) {
+  if (j.full) {
     action = handsFull(v, state, now);
-  } else if (general) {
-    action = `<button class="btn btn--ghost btn--accent btn--block" type="button" disabled>${icon('padlock')}Plan the job</button><p class="job__why">${esc(err)}</p>`;
-  } else if (sf) {
-    action = shortfallAction(sf, hasPhone(state));
+  } else if (j.general) {
+    action = `<button class="btn btn--primary btn--block" type="button" disabled>${icon('padlock')}Plan the job</button><p class="job__why">${esc(j.err)}</p>`;
+  } else if (j.sf) {
+    action = shortfallAction(j.sf, hasPhone(state));
   } else {
-    action = `<button class="btn btn--ghost btn--accent btn--block" type="button" data-act="plan" data-op="${op.id}" data-cost="${op.cost}">${icon('pistol-gun')}Plan the job</button>`;
+    // The decisive per-job action is the red one: available reads red, short of cash reads grey (live.js, data-cost).
+    action = `<button class="btn btn--primary btn--block" type="button" data-act="plan" data-op="${op.id}" data-cost="${op.cost}">${icon('pistol-gun')}Plan the job</button>`;
   }
-  return `<article class="${cls('job', hot && 'is-hot')}" data-key="job-${op.id}">
-    <div class="job__head">${medal(op.icon, { size: 'lg' })}<div class="job__title"><h3>${esc(op.name)}</h3><span class="job__cat">${esc(cat.name)}${op.rank ? ` · ${esc(rankTitle(op.rank))}` : ''}</span></div>
-      ${warn ? `<span class="${cls('flag', hot && 'flag--hot')}" title="Repeating the same job makes you predictable">${icon('eye-target')}${hot ? 'Predictable' : 'Noticed'}</span>` : ''}</div>
+  return `<article class="${cls('job', j.hot && 'is-hot')}" data-key="job-${op.id}">
+    <div class="job__head">${medal(op.icon, { size: 'md' })}<div class="job__title"><h3>${esc(op.name)}</h3><span class="job__cat">${esc(cat.name)}${op.rank ? ` · ${esc(rankTitle(op.rank))}` : ''}</span></div>
+      ${j.warn ? `<span class="${cls('flag', j.hot && 'flag--hot')}" title="Repeating the same job makes you predictable">${icon('eye-target')}${j.hot ? 'Predictable' : 'Noticed'}</span>` : ''}</div>
     <p class="job__desc">${esc(op.desc)}</p>
-    <div class="job__stats">
-      <div class="jstat"><span>Cost</span><b class="${cls(op.cost === 0 && 'free')}" ${op.cost ? `data-cost="${op.cost}"` : ''}>${op.cost ? esc(formatMoney(op.cost)) : 'Free'}</b></div>
-      <div class="jstat"><span>Time</span><b>${esc(formatDuration(p.time))}</b></div>
-      <div class="jstat jstat--pay"><span>Payout</span><b>${esc(formatMoney(p.payMin))}–${esc(formatMoney(p.payMax))}</b></div>
-      <div class="jstat"><span>Heat</span><b class="heatval">+${op.heat}</b></div>
-    </div>
+    <dl class="job__stats">
+      <div><dt>Cost</dt><dd class="${cls(op.cost === 0 && 'free')}" ${op.cost ? `data-cost="${op.cost}"` : ''}>${op.cost ? esc(formatMoney(op.cost)) : 'Free'}</dd></div>
+      <div><dt>Time</dt><dd>${esc(formatDuration(p.time))}</dd></div>
+      <div class="jstat--pay"><dt>Payout</dt><dd>${payRange(p)}</dd></div>
+      <div><dt>Heat</dt><dd class="heatval">+${op.heat}</dd></div>
+    </dl>
     <div class="job__risk"><span class="job__label">Bust risk${crew.length ? ' <em>with your best crew</em>' : ''}</span>${riskMeter(p.risk)}</div>
     <div class="job__crew">${crewChips(op, state, now) || '<span class="need need--opt">No crew needed</span>'}</div>
     ${buffs.length ? `<div class="job__buffs">${buffs.map((b) => chip(`${b.label}: +${Math.round(b.value * 100)}%`, { icon: 'swap-bag', tone: 'bone' })).join('')}</div>` : ''}
@@ -190,13 +199,71 @@ function jobCard(op, v, state, now, rankIndex) {
   </article>`;
 }
 
-function blockers(v, state, now) {
-  // The heat tools live in the phone's Black Market; before the burner there is nowhere to send you.
-  const heatTools = hasPhone(state) ? `<a class="btn btn--ghost btn--sm" href="#/phone/market">${icon('flame')}Heat tools</a>` : '';
+// ───────────────────────────── the phone's Jobs app: rows ─────────────────────────────
+/** One line of what a job asks: the crew it needs (a missing role in ember), what it costs up front. */
+function jobNeeds(op, state, now, cost) {
+  const idle = idleWorkers(state, now);
+  const parts = Object.entries(op.crew).map(([role, n]) => {
+    const r = ROLES[role];
+    const ok = idle.filter((m) => m.role === role).length >= n;
+    return `<span class="${cls('jneed', !ok && 'is-miss')}">${icon(r.icon)}${n > 1 ? `${n}× ` : ''}${esc(r.name)}</span>`;
+  });
+  if (cost) parts.push(`<span class="jneed" data-cost="${cost}">${esc(formatMoney(cost))} up front</span>`);
+  return parts.join('<i class="dot">·</i>');
+}
+
+function jobRow(op, v, state, now, rankIndex) {
+  if (rankIndex < op.rank) {
+    return row({
+      key: `job-${op.id}`, dim: true, lead: glyph(op.icon, 'dim'), title: esc(op.name),
+      sub: `${esc(formatDuration(op.time))} · ${esc(formatMoney(op.pay[0]))}–${esc(formatMoney(op.pay[1]))}`,
+      trail: `<span class="plock">${icon('padlock')}${esc(rankTitle(op.rank))}</span>`
+    });
+  }
+  const j = jobState(op, v, state, now);
+  const { p } = j;
+  const flag = j.warn ? `<span class="${cls('jflag', j.hot && 'is-hot')}" title="Repeating the same job makes you predictable">${icon('eye-target')}${j.hot ? 'Predictable' : 'Noticed'}</span>` : '';
+  const sub = `${esc(formatDuration(p.time))} · <b class="jpay">${payRange(p)}</b> · ${formatPercent(p.risk, p.risk < 0.1 ? 1 : 0)} risk`;
+  const needs = jobNeeds(op, state, now, op.cost);
+  let trail;
+  if (j.full || j.general) trail = pill('Plan', { disabled: true, aria: `Plan ${op.name}: ${j.full ? 'your hands are full' : j.err}` });
+  else if (j.sf && j.sf.kind === 'hire') trail = pill('Hire', { href: '#/phone/crew/recruit', tone: 'ghost', aria: `Hire a ${ROLES[j.sf.role]?.name || 'crew member'} for ${op.name}` });
+  else if (j.sf) trail = pill(SHORT_LABEL[j.sf.kind].pill, { disabled: true, aria: `${op.name}: ${SHORT_LABEL[j.sf.kind].text(ROLES[j.sf.role]?.name || 'Crew')}` });
+  else trail = pill('Plan', { act: 'plan', data: { op: op.id }, cost: op.cost, stretch: true, aria: `Plan ${op.name}` });
+  return row({
+    key: `job-${op.id}`, extra: cls('prow--job', j.hot && 'is-hot'),
+    lead: glyph(op.icon),
+    title: `${esc(op.name)}${flag}`,
+    sub, sub2: needs,
+    trail
+  });
+}
+
+/** A run on the clock, as a row: a thin progress bar and its countdown, or Collect. */
+function runLine(run, v, now) {
+  const op = OPS_BY_ID[run.opId] || { name: 'Old business', icon: 'briefcase', cat: 'street' };
+  const done = run.endsAt <= now + 500;
+  const pct = done ? 100 : Math.max(0, Math.min(100, ((now - run.startedAt) / Math.max(1, run.endsAt - run.startedAt)) * 100));
+  const crew = run.crew.map((id) => v.state.crew.find((m) => m.id === id)).filter(Boolean);
+  const who = crew.length ? ` · ${crew.length === 1 ? esc(crew[0].nick || crew[0].name.split(' ')[0]) : `${crew.length} crew`}` : '';
+  return row({
+    key: `run-${run.runId}`, extra: cls('prow--run', done && 'is-done'),
+    lead: glyph(op.icon, done ? 'hot' : ''),
+    title: esc(op.name),
+    sub: done ? `<span class="prow__ready">Ready to collect</span>${who}`
+      : `<span class="pbar pbar--run" data-prog="${run.startedAt}:${run.endsAt}" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct.toFixed(2)}%"></i></span>`,
+    value: done ? '' : `<span class="prow__time" data-cd="${run.endsAt}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">${clock((run.endsAt - now) / 1000)}</span>`,
+    trail: done ? pill('Collect', { act: 'collect', data: { run: run.runId }, aria: `Collect ${op.name}` }) : ''
+  });
+}
+
+/** What stops new jobs right now (jail, laying low, heat), as banners on the Street or notices in the phone. */
+function blockList(v, state, now) {
   const out = [];
   if (state.jail && state.jail.until > now) {
-    out.push(`<div class="banner banner--bad">${medal('handcuffs', { size: 'md', tone: 'ember' })}<div><b>You are sitting in County.</b><span>No new jobs until you walk out in <span data-cd="${state.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>. Finished jobs can still be collected.</span></div>
-      <button class="btn btn--primary btn--sm" type="button" data-act="bail-prompt">${icon('padlock-open')}Post bail</button></div>`);
+    out.push({ key: 'b-jail', ic: 'handcuffs', tone: 'bad', title: 'You are sitting in County.',
+      text: `No new jobs until you walk out in <span data-cd="${state.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>. Finished jobs can still be collected.`,
+      act: { label: 'Post bail', ic: 'padlock-open', act: 'bail-prompt', primary: true } });
   }
   if (state.layLowUntil && state.layLowUntil > now) {
     const times = GAME.layLowDecayMult === 3 ? 'three' : GAME.layLowDecayMult;
@@ -205,26 +272,42 @@ function blockers(v, state, now) {
     const back = `Back on the street in <span data-cd="${state.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>.`;
     if (state.layLowLockedUntil > now) {
       // A lay-low promised in a dialogue cannot be ended early (the server answers 'laylow_locked').
-      out.push(`<div class="banner">${medal('shadow-follower', { size: 'md' })}<div><b>You promised to stay dark.</b><span>${cools} ${back}</span></div></div>`);
+      out.push({ key: 'b-low', ic: 'shadow-follower', title: 'You promised to stay dark.', text: `${cools} ${back}` });
     } else {
       const giveBack = Math.round(state.layLowBonus || 0);
       const note = giveBack >= 1 ? ` Ending early puts back the ${giveBack} heat you have shed so far.` : ' Ending early gives back the extra heat you shed.';
-      out.push(`<div class="banner">${medal('shadow-follower', { size: 'md' })}<div><b>Laying low.</b><span>${cools} ${back}${note}</span></div>
-      <button class="btn btn--ghost btn--sm" type="button" data-act="laylow-off">End it early</button></div>`);
+      out.push({ key: 'b-low', ic: 'shadow-follower', title: 'Laying low.', text: `${cools} ${back}${note}`, act: { label: 'End it early', act: 'laylow-off' } });
     }
   }
   const heat = state.heat || 0;
   const layingLow = state.layLowUntil && state.layLowUntil > now;
+  // The heat tools live in the phone's Black Market; before the burner there is nowhere to send you.
+  const tools = hasPhone(state) ? { label: 'Heat tools', ic: 'flame', href: '#/phone/market' } : null;
   if (heat >= 50 && heat < GAME.raidHeat && !layingLow) {
-    const mult = heatRiskMult(heat).toFixed(1);
-    out.push(`<div class="banner">${medal('flame', { size: 'md', tone: 'ember' })}<div><b>The street is hot.</b><span>Your heat multiplies every job's bust risk (×${mult} right now). Cool off before the big scores.</span></div>
-      ${heatTools}</div>`);
+    out.push({ key: 'b-hot', ic: 'flame', tone: 'hot', title: 'The street is hot.', text: `Your heat multiplies every job's bust risk (×${heatRiskMult(heat).toFixed(1)} right now). Cool off before the big scores.`, act: tools });
   }
   if (heat >= GAME.raidHeat) {
-    out.push(`<div class="banner banner--bad banner--pulse">${medal('siren', { size: 'md', tone: 'ember' })}<div><b>Federal heat.</b><span>Starting any job now has a ${Math.round(GAME.raidChance * 100)}% chance of a federal raid. Lay low or grease the precinct first.</span></div>
-      ${heatTools}</div>`);
+    out.push({ key: 'b-fed', ic: 'siren', tone: 'bad', pulse: true, title: 'Federal heat.', text: `Starting any job now has a ${Math.round(GAME.raidChance * 100)}% chance of a federal raid. Lay low or grease the precinct first.`, act: tools });
   }
-  return out.join('');
+  return out;
+}
+
+function blockers(v, state, now) {
+  return blockList(v, state, now).map((b) => {
+    const a = b.act;
+    const btn = !a ? '' : a.href ? `<a class="btn btn--ghost btn--sm" href="${a.href}">${icon(a.ic)}${esc(a.label)}</a>`
+      : `<button class="${cls('btn btn--sm', a.primary ? 'btn--primary' : 'btn--ghost')}" type="button" data-act="${a.act}">${a.ic ? icon(a.ic) : ''}${esc(a.label)}</button>`;
+    const md = medal(b.ic, { size: 'md', tone: b.tone ? 'ember' : '' });
+    return `<div class="${cls('banner', b.tone === 'bad' && 'banner--bad', b.pulse && 'banner--pulse')}">${md}<div><b>${esc(b.title)}</b><span>${b.text}</span></div>${btn}</div>`;
+  }).join('');
+}
+
+function phoneBlockers(v, state, now) {
+  return blockList(v, state, now).map((b) => {
+    const a = b.act;
+    const action = !a ? '' : a.href ? pill(esc(a.label), { href: a.href, tone: 'ghost' }) : pill(esc(a.label), { act: a.act, tone: a.primary ? 'primary' : 'ghost' });
+    return notice({ key: b.key, ic: b.ic, tone: b.tone === 'hot' ? 'bad' : b.tone, title: esc(b.title), text: b.text, action });
+  }).join('');
 }
 
 /** "A burner is $600 · $188 to go" over the Street before the phone (the stash is the only question). */
@@ -297,6 +380,8 @@ function makeOps(scope) {
       }).join('');
 
       const c = CATEGORIES_BY_ID[cat];
+      const inPhone = frame === 'phone';
+      if (!street && inPhone) return phoneJobs({ v, state, now, cat, cats, mine, others, ready, slots, rankIndex });
       const jobs = OPS.filter((o) => o.cat === cat).map((op) => jobCard(op, v, state, now, rankIndex)).join('');
       const elsewhere = others
         ? `<p class="runs-elsewhere">${icon('stopwatch')}<a class="link" href="${street ? '#/phone/jobs' : '#/street'}">${others} more job${others > 1 ? 's' : ''} running ${street ? 'in Jobs' : 'on the Street'} →</a></p>`
@@ -315,31 +400,78 @@ function makeOps(scope) {
           ${elsewhere}
         </section>` : elsewhere;
 
-      // A row of pips reads well for a handful of slots; big hideouts get a compact gauge instead.
-      const slotPips = slots <= 12
-        ? `<span class="slots__pips">${Array.from({ length: slots }, (_, i) => `<i class="${i < state.active.length ? 'on' : ''}"></i>`).join('')}</span>`
-        : `<span class="slots__meter" aria-hidden="true"><i style="width:${Math.min(100, (state.active.length / slots) * 100).toFixed(1)}%"></i></span>`;
-      const slotsMeter = `<div class="slots" title="Job slots (shared by the Street and Jobs)">${icon('stopwatch')}<span class="slots__word">Slots</span>${slotPips}<b>${state.active.length}/${slots}</b></div>`;
-      // In the phone the app header carries the title, so the line moves down to label the racket tabs, with the
-      // slots as a small pill at its end.
-      const inPhone = frame === 'phone';
+      const slotsMeter = slotsPill(state, slots);
       const jobsKicker = `${COUNT_WORDS[JOB_CATS.length] || JOB_CATS.length} rackets. One phone.`;
       const head = street
-        ? pageHead('The Street', { kicker: 'Your own two hands', ic: 'street-light', sub: esc(c.desc), right: slotsMeter, bare: inPhone })
-        : inPhone ? ''
-          : pageHead('Jobs', { kicker: jobsKicker, ic: 'pistol-gun', sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.', right: slotsMeter });
+        ? pageHead('The Street', { kicker: 'Your own two hands', ic: 'street-light', sub: esc(c.desc), right: slotsMeter })
+        : pageHead('Jobs', { kicker: jobsKicker, ic: 'pistol-gun', sub: 'Every job pays, every job leaves a trail. Bring the right crew and vary your work.', right: slotsMeter });
       return `<div class="${cls('view', street ? 'view--ops view--street' : 'view--ops view--jobs')}">
         ${head}
         ${street && !phone ? burnerBanner() : ''}
         ${blockers(v, state, now)}
         ${running}
-        ${street ? '' : `${inPhone ? `<div class="cats__top"><p class="kicker cats__kicker">${esc(jobsKicker)}</p>${slotsMeter}</div>` : ''}<nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
+        ${street ? '' : `<nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
         <p class="cat-desc">${medal(c.icon, { size: 'xs' })}<span>${esc(c.desc)}</span></p>`}
         <div class="jobs">${jobs}</div>
         ${street ? pellAvenue(v, state, now, rankIndex) : ''}
       </div>`;
     }
   };
+}
+
+/** The shared slots: a row of pips for a handful, a compact gauge for big hideouts. */
+function slotsPill(state, slots) {
+  const pips = slots <= 12
+    ? `<span class="slots__pips">${Array.from({ length: slots }, (_, i) => `<i class="${i < state.active.length ? 'on' : ''}"></i>`).join('')}</span>`
+    : `<span class="slots__meter" aria-hidden="true"><i style="width:${Math.min(100, (state.active.length / slots) * 100).toFixed(1)}%"></i></span>`;
+  return `<div class="slots" title="Job slots (shared by the Street and Jobs)">${icon('stopwatch')}<span class="slots__word">Slots</span>${pips}<b>${state.active.length}/${slots}</b></div>`;
+}
+
+/**
+ * The phone's Jobs app: the rackets as a segmented control, what is on the clock, then one row per job (a one-line
+ * summary and a red Plan pill). Slots are shared with the Street, so the count rides in the headings.
+ */
+function phoneJobs({ v, state, now, cat, cats, mine, others, ready, slots, rankIndex }) {
+  const c = CATEGORIES_BY_ID[cat];
+  const ops = OPS.filter((o) => o.cat === cat);
+  const segs = segmented(JOB_CATS.map((id) => {
+    const list = OPS.filter((o) => o.cat === id);
+    const open = list.filter((o) => o.rank <= rankIndex).length;
+    const name = CATEGORIES_BY_ID[id].name;
+    const opensAt = rankTitle(Math.min(...list.map((o) => o.rank)));
+    return { href: `#/phone/jobs/${id}`, key: `cat-${id}`, label: esc(name), active: id === cat, locked: !open,
+      aria: open ? `${name}, ${open} of ${list.length} jobs open` : `${name}, opens at ${opensAt}` };
+  }), { label: 'Rackets', key: 'cats', focus: 'operations' });
+
+  const busy = state.active.length;
+  const slotWord = `${busy} of ${slots} slot${slots > 1 ? 's' : ''}`;
+  // Every slot busy is not an error: one calm line under the runs, with the countdown to the first free slot.
+  let fullLine = '';
+  if (busy >= slots && busy > 0) {
+    const next = Math.min(...state.active.map((r) => r.endsAt));
+    fullLine = `<span>${icon('stopwatch')}Your hands are full · ${next <= now + 500 ? 'collect first' : `free in <span data-cd="${next}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">${clock((next - now) / 1000)}</span>`}</span><a class="plink" href="#/hideout/move">More slots</a>`;
+  }
+  const elsewhere = others ? `<a class="plink" href="#/street">${icon('stopwatch')}${others} more running on the Street</a>` : '';
+  const runs = mine.length ? group(mine.slice().sort((a, b) => a.endsAt - b.endsAt).map((r) => runLine(r, v, now)), {
+    head: 'On the clock', key: 'g-runs', extra: 'pgroup--runs',
+    right: ready > 1 ? pill(`Collect all (${ready})`, { act: 'collect-all', data: { cats: cats.join(',') } }) : `<span class="pslots">${slotWord}</span>`,
+    foot: [fullLine, elsewhere].filter(Boolean).join('<i class="pgroup__sep" aria-hidden="true"></i>')
+  }) : [fullLine, elsewhere].filter(Boolean).map((x) => `<p class="pgroup__foot pgroup__foot--solo">${x}</p>`).join('');
+
+  const open = ops.filter((o) => o.rank <= rankIndex).length;
+  const foot = open ? '' : `${icon('padlock')}${esc(c.name)} opens at ${esc(rankTitle(Math.min(...ops.map((o) => o.rank))))}. Climb the ranks on the Street.`;
+  const jobs = group(ops.map((op) => jobRow(op, v, state, now, rankIndex)), {
+    head: `${esc(c.name)}${open ? ` <span class="pgroup__count">${open} of ${ops.length} open</span>` : ''}`,
+    right: !mine.length ? `<span class="pslots">${slotWord}</span>` : '',
+    key: `g-jobs-${cat}`, extra: 'pgroup--jobs', foot
+  });
+  return `<div class="view view--ops view--jobs view--phone">
+    ${phoneBlockers(v, state, now)}
+    ${segs}
+    <p class="pcaption">${esc(c.desc)}</p>
+    ${runs}
+    ${jobs}
+  </div>`;
 }
 
 export const streetView = makeOps('street');
@@ -432,7 +564,7 @@ function previewHtml(state, op, picked, now) {
 
 const v = () => store.view;
 
-function openPlanner(opId) {
+function openPlanner(opId, from = null) {
   const op = OPS_BY_ID[opId];
   if (!op) return;
   const now0 = serverNow();
@@ -440,10 +572,12 @@ function openPlanner(opId) {
   let picked = suggestCrew(state, op, now0);
   const cat = CATEGORIES_BY_ID[op.cat];
 
+  const host = phoneHost(from);
   const m = openModal({
     kind: 'sheet',
     label: `Plan: ${op.name}`,
-    extra: 'modal--plan',
+    extra: cls('modal--plan', from?.closest?.('.phone') && 'modal--phone'),
+    host,
     focus: '[data-start]',
     html: `
       <header class="plan__head">
@@ -452,7 +586,7 @@ function openPlanner(opId) {
       </header>
       <div class="plan__body">
         <section class="plan__crew">
-          <div class="plan__crewhead"><span class="pv__label">${icon('meeple-group')}Who goes</span><button class="link" type="button" data-auto>${icon('rolling-dices')}Best crew</button></div>
+          <div class="plan__crewhead"><span class="pv__label">${icon('fedora-crew')}Who goes</span><button class="link" type="button" data-auto>${icon('rolling-dices')}Best crew</button></div>
           <div data-crew></div>
         </section>
         <aside class="plan__preview" data-preview></aside>
@@ -540,7 +674,7 @@ function showNewRun(runId, view) {
   requestAnimationFrame(() => {
     const row = document.querySelector(`[data-key="run-${CSS.escape(runId)}"]`);
     if (!row) return;
-    const panel = row.closest('.panel--runs');
+    const panel = row.closest('.panel--runs, .pgroup--runs');
     const full = view && view.state.active.length >= view.derived.hideout.opSlots;
     if (full && panel) {
       // The phone scrolls inside the handset on desktop and with the page on a phone.
@@ -557,7 +691,7 @@ function showNewRun(runId, view) {
 
 // ───────────────────────────── actions ─────────────────────────────
 registerActions({
-  plan: (el) => openPlanner(el.dataset.op),
+  plan: (el) => openPlanner(el.dataset.op, el),
   collect: (el) => act('/ops/collect', { runId: el.dataset.run }, { btn: el }),
   // data-cats limits it to some rackets (the Street, Jobs); without it every ready job is collected.
   'collect-all': (el) => act('/ops/collect-all', el.dataset.cats ? { cats: el.dataset.cats.split(',') } : {}, { btn: el }),

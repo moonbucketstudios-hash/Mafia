@@ -87,6 +87,7 @@ const WIRE_LABEL = { join: 'New face', rank: 'Promotion', heist: 'Heist', bust: 
 export const WIRE_KIND_LABEL = (kind) => WIRE_LABEL[kind] || 'The Wire';
 const WIRE_HOT = new Set(['raid', 'bust', 'leader', 'blood']);
 export const wireHot = (kind) => WIRE_HOT.has(kind);
+export const wireIcon = (kind) => WIRE_ICONS[kind] || 'newspaper';
 
 /** A Wire item; it links to the boss's public dossier in the phone (`link: false` before the burner). */
 export function wireItem(it, now, { meId = '', link = true } = {}) {
