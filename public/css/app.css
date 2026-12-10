@@ -432,7 +432,8 @@ a.pill:hover { border-color: var(--line-strong); color: var(--bone); }
 .heat__edge { position: absolute; top: -2px; bottom: -2px; left: calc(var(--h, 0%) - 3px); width: 6px; border-radius: 3px; background: var(--white-hot); box-shadow: 0 0 10px 2px rgba(255, 59, 74, .8); opacity: .85; transition: left .4s linear; }
 .heat--cold .heat__edge { opacity: .3; box-shadow: none; background: var(--blood-500); }
 .heat__ticks i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(7, 6, 6, .75); }
-.heat--blazing, .heat--federal { animation: heatpulse 1.4s ease-in-out infinite; }
+/* the bar gauge only: the phone's round gauge (.ring) shares the band classes and has its own glow (phone.css) */
+.heat.heat--blazing, .heat.heat--federal { animation: heatpulse 1.4s ease-in-out infinite; }
 .heat--federal .heat__edge { width: 8px; }
 @keyframes heatpulse {
   0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 59, 74, .5), 0 0 0 0 rgba(255, 59, 74, 0); }
