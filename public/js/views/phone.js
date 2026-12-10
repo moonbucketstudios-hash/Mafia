@@ -133,6 +133,11 @@ let bootSoon = false; // reduced motion: no sequence, the phone is simply on
 let banner = null; // { t: text, leaving }
 let bannerTimers = [];
 const glowUntil = {}; // appId → ms: an app that just unlocked glows once
+// How the page on screen arrived (docs/PHONE.md, motion): 'open' zooms the app out of its icon, 'close' shrinks it back
+// into the icon while the home screen settles, 'push'/'pop' slide a nested page in from the right/left, 'fade' for an
+// app opened from another app. ox/oy: the icon's centre (the zoom's origin). Cleared once the motion has played.
+let motion = { kind: '', from: '', ox: '', oy: '' };
+let motionTimer = 0;
 
 // ───────────────────────────── small pieces ─────────────────────────────
 const signal = (bars = 3) => `<svg class="sig" width="17" height="11" viewBox="0 0 17 11" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<rect class="sig__bar" x="${(i * 4.4).toFixed(1)}" y="${(8 - i * 2.6).toFixed(1)}" width="3" height="${(3 + i * 2.6).toFixed(1)}" rx=".8" fill="currentColor" fill-opacity="${i < bars ? 1 : 0.28}"/>`).join('')}</svg>`;
@@ -169,7 +174,8 @@ function appIcon(id, v, { dock = false, badge = 0 } = {}) {
   const glowing = (glowUntil[id] || 0) > Date.now() && !prefersReducedMotion();
   const aria = `${a.label}${badge && open ? `, ${badge} new` : ''}${open ? '' : `, locked until ${unlockAt}`}`;
   // The dock is a phone's dock: icons only (the name is still read out).
-  return `<a class="${cls('app-ic', `app--${id}`, !open && 'is-locked', glowing && 'is-unlocking')}" href="#/phone/${id}" data-key="app-${id}" data-app="${id}" aria-label="${esc(aria)}">
+  const landing = motion.kind === 'close' && motion.from === id;
+  return `<a class="${cls('app-ic', `app--${id}`, !open && 'is-locked', glowing && 'is-unlocking', landing && 'is-landing')}" href="#/phone/${id}" data-key="app-${id}" data-app="${id}" aria-label="${esc(aria)}">
     <span class="app-ic__tile">${icon(a.ic)}</span>${dock ? '' : `<span class="app-ic__label" aria-hidden="true">${esc(a.short || a.label)}</span>`}
     ${badge && open ? `<span class="badge" aria-hidden="true">${badge > 99 ? '99+' : badge}</span>` : ''}${!open || glowing ? `<span class="app-ic__lock" aria-hidden="true">${icon('padlock')}</span>` : ''}
   </a>`;
@@ -252,7 +258,7 @@ function wireWidget() {
   const it = data?.items?.[0];
   const text = it ? it.text : data ? 'Quiet night. Nothing on The Wire yet.' : 'Tuning in…';
   const kick = it ? `<em class="${cls(wireHot(it.kind) && 'is-hot')}">${esc(WIRE_KIND_LABEL(it.kind))}</em> · <span data-ago="${it.t}">…</span>` : '';
-  return `<a class="wdg w-4x1 wdg--wire" href="#/phone/wire" data-key="w-wire" data-app="wire" aria-label="${esc(`The Wire${it ? `: ${it.text}` : ''}`)}">
+  return `<a class="${cls('wdg w-4x1 wdg--wire', motion.kind === 'close' && motion.from === 'wire' && 'is-landing')}" href="#/phone/wire" data-key="w-wire" data-app="wire" aria-label="${esc(`The Wire${it ? `: ${it.text}` : ''}`)}">
     <span class="wwire__mast" aria-hidden="true">${icon('newspaper')}</span>
     <span class="wwire__body"><span class="wwire__kick">The Wire${kick ? ` · ${kick}` : ''}</span><span class="wwire__text">${esc(text)}</span></span>
   </a>`;
@@ -481,6 +487,47 @@ function fitDevice(root = document) {
 }
 window.addEventListener('resize', () => { if (onPhoneRoute) fitDevice(); });
 
+// ───────────────────────────── motion ─────────────────────────────
+/** The icon (or widget) an app opens from on the home screen, if it is on screen. */
+const launcher = (root, id) => root.querySelector(`.phome .app-ic[data-app="${id}"] .app-ic__tile, .phome .wdg[data-app="${id}"]`)
+  || root.querySelector(`.phome .app-ic[data-app="${id}"]`);
+
+/**
+ * An element's centre as a transform-origin for the phone: a share of the handset's screen on a desk (immune to the
+ * device's zoom), pixels from the top of the page on a phone (the page is back at the top when an app opens).
+ */
+function originOf(el) {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const screen = el.closest('.device__screen');
+  if (screen && window.matchMedia('(min-width: 760px)').matches) {
+    const b = screen.getBoundingClientRect();
+    return { ox: `${(((cx - b.left) / b.width) * 100).toFixed(2)}%`, oy: `${(((cy - b.top) / b.height) * 100).toFixed(2)}%` };
+  }
+  return { ox: `${cx.toFixed(1)}px`, oy: `${cy.toFixed(1)}px` };
+}
+
+function setMotion(kind, extra = {}) {
+  clearTimeout(motionTimer);
+  motion = { kind, from: '', ox: '', oy: '', ...extra };
+  if (kind) motionTimer = setTimeout(() => { motion = { kind: '', from: '', ox: '', oy: '' }; }, 700);
+}
+
+/** What the move from one phone page to the next looks like. */
+function motionFor(a, b) {
+  if (prefersReducedMotion() || boot || holdHome) return '';
+  if (!a.app && b.app) return 'open';
+  if (a.app && !b.app) return 'close';
+  if (a.app !== b.app) return 'fade';
+  const nestedA = parentOf(a.app, a.sub).href !== '#/phone';
+  const nestedB = parentOf(b.app, b.sub).href !== '#/phone';
+  if (!nestedA && nestedB) return 'push';
+  if (nestedA && !nestedB) return 'pop';
+  return ''; // a racket or a tab inside the same app: the segmented control is the feedback
+}
+
 // ───────────────────────────── the view ─────────────────────────────
 export default {
   id: 'phone',
@@ -509,6 +556,12 @@ export default {
     if (boot) finishBoot(); // going somewhere mid-boot: the phone is on
     if (holdHome) { clearTimeout(holdHome); holdHome = 0; } // the player chose: no pause
     if (here.app === 'msgs' && app !== 'msgs') messagesApp.leave();
+    if (onPhoneRoute && (app !== here.app || (sub[0] || '') !== (here.sub[0] || ''))) {
+      const kind = motionFor(here, { app, sub });
+      if (kind === 'open') setMotion('open', originOf(launcher(document, app)) || {});
+      else if (kind === 'close') setMotion('close', { from: here.app });
+      else setMotion(kind);
+    } else setMotion('');
     if (app !== here.app || (sub[0] || '') !== (here.sub[0] || '')) {
       focusTitle = !!app;
       focusIcon = !app && here.app ? here.app : '';
@@ -554,10 +607,11 @@ export default {
         <div class="${cls('device__screen', booting && 'is-booting')}" data-key="dev-screen">
           <span class="device__cam" aria-hidden="true"></span>
           <div class="phone__wall" aria-hidden="true"></div>
-          <div class="${cls('phone', showApp ? 'phone--app' : 'phone--home')}" data-key="ph-${esc(key)}">
+          <div class="${cls('phone', showApp ? 'phone--app' : 'phone--home', motion.kind && `ph-in--${motion.kind}`)}" data-key="ph-${esc(key)}"${motion.ox ? ` style="--ox:${motion.ox};--oy:${motion.oy}"` : ''}>
             ${strip()}
             ${chips(v, now)}
             ${inner}
+            ${!showApp && motion.kind === 'close' ? '<div class="ph-ghost" aria-hidden="true" data-key="ph-ghost"></div>' : ''}
           </div>
           ${showApp ? '<a class="homebar" href="#/phone" aria-label="Home screen" data-key="ph-homebar"><i></i></a>' : ''}
           ${booting ? '' : bannerHtml()}
@@ -570,6 +624,15 @@ export default {
   },
   afterRender(root, { params } = {}) {
     fitDevice(root);
+    if (motion.kind === 'close' && motion.from && !motion.ox) {
+      const o = originOf(launcher(root, motion.from));
+      const ph = root.querySelector('.phone--home');
+      if (o && ph) {
+        Object.assign(motion, o);
+        ph.style.setProperty('--ox', o.ox);
+        ph.style.setProperty('--oy', o.oy);
+      }
+    }
     const { app, sub } = parse(params);
     const b = app && !boot && !holdHome && store.view && hasPhone(store.view.state) && isOpen(app, store.view) ? bodyFor(app, sub) : null;
     try { b?.view.afterRender?.(root, { params: b.params }); } catch (e) { console.warn('[phone] app afterRender failed', e); }

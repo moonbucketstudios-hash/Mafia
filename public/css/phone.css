@@ -275,8 +275,7 @@ a.wdg:active { transform: scale(.97); filter: brightness(.8); }
 .navbar__back:hover { color: #fff; background: rgba(236, 227, 211, .05); }
 .navbar__back:active { opacity: .55; }
 .navbar__title { max-width: 210px; font: 600 17px/1.2 var(--f-body); letter-spacing: -.005em; color: var(--bone); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.navbar__title:focus { outline: none; }
-.navbar__title:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; border-radius: 4px; }
+.navbar__title:focus { outline: none; } /* a heading that takes the focus when an app opens, not a control */
 .navbar__end { justify-self: end; display: flex; align-items: center; }
 .navbar__btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--bone); }
 .navbar__btn .icon { width: 21px; height: 21px; }
@@ -956,9 +955,38 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 .modal--in-device .plan__foot .btn { min-width: 0; flex: 1; }
 .modal--in-device .confirm__actions .btn, .modal--phone .confirm__actions .btn { border-radius: 12px; }
 
+/* ───────────── motion: an app zooms out of its icon and back into it; nested pages slide ───────────── */
+/* phone.js sets ph-in--<kind> on the page that just arrived, and --ox/--oy to the icon's centre. Nothing here runs on
+   a re-render (the same node keeps its class) or under reduced motion (no class at all). */
+.phone { overflow-x: clip; }
+.phone.ph-in--open { transform-origin: var(--ox, 50%) var(--oy, 50%); animation: ph-open .36s cubic-bezier(.25, .8, .3, 1) both; }
+@keyframes ph-open {
+  from { transform: scale(.16); opacity: 0; border-radius: 48px; }
+  35% { opacity: 1; }
+  to { transform: none; opacity: 1; border-radius: 0; }
+}
+.phone.ph-in--close .hgrid, .phone.ph-in--close .hdots, .phone.ph-in--close .dock { transform-origin: var(--ox, 50%) var(--oy, 50%); animation: ph-settle .34s cubic-bezier(.2, .85, .25, 1) both; }
+@keyframes ph-settle { from { transform: scale(1.1); opacity: .35; } to { transform: none; opacity: 1; } }
+.ph-ghost {
+  position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: 40px; background: #050505;
+  transform-origin: var(--ox, 50%) var(--oy, 50%); animation: ph-ghost .32s cubic-bezier(.3, .7, .25, 1) forwards;
+}
+@keyframes ph-ghost { from { transform: none; opacity: 1; } 70% { opacity: .9; } to { transform: scale(.14); opacity: 0; border-radius: 60px; } }
+.app-ic.is-landing .app-ic__tile, .wdg.is-landing { animation: ph-land .38s .12s var(--ease-out) both; }
+@keyframes ph-land { from { transform: scale(1.18); filter: brightness(1.4); } }
+.phone.ph-in--push .app__body { animation: ph-push .28s cubic-bezier(.2, .85, .25, 1) both; }
+.phone.ph-in--pop .app__body { animation: ph-pop .28s cubic-bezier(.2, .85, .25, 1) both; }
+.phone.ph-in--push .navbar__title, .phone.ph-in--pop .navbar__title, .phone.ph-in--push .navbar__back span, .phone.ph-in--pop .navbar__back span { animation: fadein .28s both; }
+@keyframes ph-push { from { transform: translateX(42%); opacity: 0; } 40% { opacity: 1; } to { transform: none; } }
+@keyframes ph-pop { from { transform: translateX(-28%); opacity: 0; } to { transform: none; opacity: 1; } }
+.phone.ph-in--fade .app { animation: ph-fade .22s var(--ease-out) both; }
+@keyframes ph-fade { from { opacity: 0; transform: scale(.985); } }
+
 /* ───────────── accessibility ───────────── */
 @media (prefers-reduced-motion: reduce) {
   .phboot { display: none; }
+  .phone[class*="ph-in--"], .phone[class*="ph-in--"] *, .ph-ghost { animation: none !important; }
+  .ph-ghost { display: none; }
   .notif, .notif.is-leaving { animation: none; }
 }
 @media (forced-colors: active) {
