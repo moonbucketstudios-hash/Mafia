@@ -5,9 +5,10 @@ import { GAME, ROLES, ROLE_ORDER, UPGRADES, PAYROLL } from '../../shared/data.js
 import {
   OPS_BY_ID, FRONTS_BY_ID, clamp, rankForRespect, rankTitle, rankScale, bribeCost, rerollCost,
   crewStatus, crewDisplayName, hireCost, trainCost, bonusCost, xpForNext, hideoutInfo, upgradeCost, frontUpgradeCost,
-  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME, theHideout, hasProgress
+  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME, theHideout, hasProgress, hasPhone
 } from '../../shared/formulas.js';
 import { formatMoney, formatDuration, endSentence } from '../../shared/format.js';
+import { PHONE_TEXTS } from '../../shared/content.js';
 import { OUTCOME_LINES } from './story.js';
 import { cryptoRandom, randInt, pick, weightedPick } from './rng.js';
 import { generateName } from './names.js';
@@ -129,6 +130,7 @@ export function normalizeState(s) {
       if ((s.upgrades.burners || 0) < 1) s.upgrades.burners = 1;
     }
   }
+  s.phone = normalizePhone(s.phone);
   s.recentEvents = s.recentEvents || [];
   s.storyFlags = Array.isArray(s.storyFlags) ? s.storyFlags.filter((f) => typeof f === 'string') : [];
   // When each repeatable event with a cooldown may come back (event id → ms); server-only like recentEvents.
@@ -139,6 +141,60 @@ export function normalizeState(s) {
   const runIds = new Set(s.active.map((r) => r.runId));
   for (const m of s.crew) if (m.runId && !runIds.has(m.runId)) m.runId = null;
   return s;
+}
+
+// ───────────────────────────── the phone's memory ─────────────────────────────
+// The texts themselves are worked out by the client (shared/content.js PHONE_TEXTS); the server only keeps what this
+// boss's burner has seen, so a second browser or device does not boot the phone again or bring every text back
+// unread: { booted: ms, got: { textId: ms }, read: { textId: 1 } }. Only known text ids are kept.
+const PHONE_TEXT_IDS = new Set((PHONE_TEXTS || []).filter((t) => t.when !== 'legend').map((t) => t.id));
+const LEGEND_TEXT = (PHONE_TEXTS || []).find((t) => t.when === 'legend')?.id;
+const PHONE_MAX_TEXTS = 200;
+/** A text id the phone can hold: a PHONE_TEXTS id, or the Legend text of a tier ("legend.3"). */
+export function isPhoneTextId(id) {
+  if (typeof id !== 'string' || id.length > 40) return false;
+  if (PHONE_TEXT_IDS.has(id)) return true;
+  if (!LEGEND_TEXT || !id.startsWith(`${LEGEND_TEXT}.`)) return false;
+  const n = id.slice(LEGEND_TEXT.length + 1);
+  return /^[1-9]\d{0,3}$/.test(n);
+}
+function normalizePhone(p) {
+  const ok = p && typeof p === 'object' && !Array.isArray(p);
+  const booted = ok && Number.isFinite(p.booted) && p.booted > 0 ? p.booted : 0;
+  const got = {};
+  const read = {};
+  if (ok && p.got && typeof p.got === 'object') {
+    for (const [id, at] of Object.entries(p.got)) if (isPhoneTextId(id) && Number.isFinite(at) && at > 0) got[id] = at;
+  }
+  if (ok && p.read && typeof p.read === 'object') for (const id of Object.keys(p.read)) if (got[id]) read[id] = 1;
+  return { booted, got, read };
+}
+
+/**
+ * POST /api/phone/sync { booted?, got?, read? }: what the burner has seen on this device, merged into the record
+ * (earliest boot and arrival times win; read only ever grows). Unknown text ids are ignored.
+ */
+export function syncPhone(state, now, rng = cryptoRandom, { booted, got, read } = {}) {
+  return mutate(state, now, rng, (s) => {
+    if (!hasPhone(s)) throw new GameError('You do not have a phone yet.');
+    const p = s.phone;
+    const clampAt = (t) => Math.min(now, Math.max(s.createdAt || 0, Math.floor(t)));
+    if (Number.isFinite(booted) && booted > 0) {
+      const at = clampAt(booted);
+      if (!p.booted || at < p.booted) p.booted = at;
+    }
+    if (got && typeof got === 'object' && !Array.isArray(got)) {
+      for (const [id, t] of Object.entries(got).slice(0, PHONE_MAX_TEXTS)) {
+        if (!isPhoneTextId(id) || !Number.isFinite(t) || t <= 0) continue;
+        if (!Object.hasOwn(p.got, id) && Object.keys(p.got).length >= PHONE_MAX_TEXTS) continue;
+        const at = clampAt(t);
+        if (!p.got[id] || at < p.got[id]) p.got[id] = at;
+      }
+    }
+    if (Array.isArray(read)) for (const id of read.slice(0, PHONE_MAX_TEXTS)) if (isPhoneTextId(id) && p.got[id]) p.read[id] = 1;
+    if (p.got && !p.booted && Object.keys(p.got).length) p.booted = Math.min(...Object.values(p.got));
+    return null;
+  });
 }
 
 const JOIN_LINES = [
@@ -774,6 +830,9 @@ export function buyUpgrade(state, now, rng = cryptoRandom, { upgradeId, level: f
     if (cost === null) throw new GameError(`${def.name} are already maxed out.`);
     spend(s, cost, def.name);
     s.upgrades[upgradeId] = level + 1;
+    // When the first burner was bought: the client boots the phone for a purchase it knows the time of (an older
+    // phone without one booted before the server kept the phone's memory, phonebook.js).
+    if (upgradeId === 'burners' && level === 0) s.flags.burnerAt = now;
     addLog(s, 'upgrade', `${def.name} upgraded to level ${level + 1} for ${formatMoney(cost)}.`, now);
     return null;
   });

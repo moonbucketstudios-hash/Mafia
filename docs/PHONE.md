@@ -632,7 +632,8 @@ bump the badge. Under reduced motion there is no slide.
 
 ### 7.3 Storage and delivery
 
-Texts are **client-derived**. There is no server state.
+Texts are **client-derived**: the server never decides which text arrives, it only remembers what the burner has seen
+(`state.phone`, below).
 
 - **Data**: `PHONE_TEXTS` in `shared/content.js`. Each entry is
   `{ id, from: 'ferro' | 'nico', when, text, app?, label? }`, where `when` is a small declarative trigger:
@@ -647,20 +648,28 @@ Texts are **client-derived**. There is no server state.
   | `'jail'` | `state.jail` is set |
   | `'legend:N'` | Legend tier ≥ N, which is `derived.rank.index ≥ 11 + N` (Kingpin is index 11) |
 
-- **Storage**: `rl.phone` in localStorage, keyed by boss name, keeping at most 8 names like `rl.hqSeen`:
-  `{ booted: 1, got: { <id>: <serverNow ms> }, read: { <id>: 1 }, apps: { <appId>: 1 } }`. Private mode falls back to
-  memory.
+- **Storage** (`public/js/phonebook.js`), two copies merged both ways:
+  - `rl.phone` in localStorage, keyed by boss name, keeping at most 8 names like `rl.hqSeen`:
+    `{ booted: <ms>, got: { <id>: <ms> }, read: { <id>: 1 }, apps: { <appId>: 1 } }`. Private mode falls back to
+    memory. It is read afresh for every change, so a second tab cannot write an old copy back, and the per-boss maps
+    have no prototype (a boss may be called `__proto__`).
+  - `state.phone = { booted, got, read }` on the server, sent with `POST /api/phone/sync` whenever this device knows
+    something the server does not. Merging is a union: the earliest boot and arrival times win and read only grows.
 - **Delivery**:
   - `store.js` runs `deliverTexts(view)` after every `setView`.
   - It stamps `got[id] = serverNow()` the first time a trigger is true. At most one rank text per rank, and boot texts
     get 1-second spacing.
   - The thread order is `got` time, then list order.
-  - **unread** = got and not read.
+  - **unread** = got and not read, counted from the same list the threads show (a Legend text above the current tier
+    is not listed, so it is not counted either).
   - Opening a thread marks its texts read once it has been on screen for 1.5s, or on leaving.
 - **Legacy players**, the first time a grandfathered boss boots the phone:
   - every text whose trigger is already true is stamped **read**, so the history is there but there is no backlog;
   - the `legacy` text is the only unread one, and the boot texts are skipped.
-- **Another device** delivers its own copy of the record. That is acceptable, the same as `rl.hqSeen`.
+- **Another device** picks up the server's record: no boot sequence, the same texts with the same times, read where
+  they were read. A burner bought before the server kept this record (no `flags.burnerAt`, not grandfathered) and
+  seen on a device with no record anywhere is taken as booted elsewhere: no boot, the history arrives read except the
+  newest two texts. Only the unlock glow of each app (`apps`) stays per device.
 
 ### 7.4 The texts
 
@@ -838,7 +847,7 @@ if (!s.flags.phoneChecked) {
 | `public/js/views/ops.js` | `makeOps(scope)` exports `streetView` and `jobsView`. Scope filters the categories and runs, sets the collect-all `cats`, and drops the category tabs for Street. The burner banner on Street. `lastCat` defaults to the first unlocked non-street category. Links updated. |
 | `public/js/views/market.js` | Payroll extracted to `payrollSection(v)` for Contacts. Drop the `min-width: 1101px` heat card layout (Appendix A). |
 | `public/js/views/crew.js`, `fronts.js`, `ledger.js`, `dossier.js`, `common.js`, `hideout.js` | `frame: 'phone'` (omit the page-head text in app mode), canonical links, the Settings panel extracted from `dossier.js`, Hideout changes before the burner (section 5). |
-| `public/js/store.js` | The `rl.phone` record, modelled on `rl.hqSeen`: `phoneRecord()`, `markBooted()`, `deliverTexts(view)`, `unreadCount()`, `markRead(ids)`, `markAppSeen(id)`. |
+| `public/js/phonebook.js` | The burner's memory: the `rl.phone` record merged with `state.phone` (`POST /api/phone/sync`): `isBooted()`, `markBooted()`, `deliverTexts(view)`, `inbox()`, `unreadCount()`, `markRead(ids)`, `markAppSeen(id)`. |
 | `public/js/live.js` | `paintHeat` sets `--hn`. `[data-clock]` ticks each minute. `onScreen` clips to the nearest `.device__screen` when inside one, and treats a hidden status bar (zero rect) as top 0. |
 | `public/js/wallpaper.js` (new) | `wallpaperSVG()` (Appendix B.1), plus `installWallpaper()`, which sets `--ph-wall` once. |
 | `public/js/views/phone-art.js` (new) | `burnerSVG()` (Appendix B.2). |

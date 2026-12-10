@@ -525,6 +525,8 @@ describe('economy actions', () => {
     const s = rich();
     const one = E.buyUpgrade(s, T0, seededRandom(1), { upgradeId: 'burners', level: 0 }).state;
     assert.equal(one.upgrades.burners, 1);
+    assert.equal(one.flags.burnerAt, T0, 'the first burner remembers when it was bought');
+    assert.equal(E.buyUpgrade(one, T0 + 5, seededRandom(1), { upgradeId: 'burners' }).state.flags.burnerAt, T0, 'later levels do not move it');
     throwsGame(() => E.buyUpgrade(one, T0, seededRandom(1), { upgradeId: 'burners', level: 0 }), /already have a burner/);
     throwsGame(() => E.buyUpgrade(one, T0, seededRandom(1), { upgradeId: 'burners', level: 2 }), /Burner Phones are at level 1 now/);
     assert.equal(E.buyUpgrade(one, T0, seededRandom(1), { upgradeId: 'burners', level: 1 }).state.upgrades.burners, 2);
@@ -818,6 +820,24 @@ describe('the phone: legacy migration and per-racket collect', () => {
     assert.equal(once.log.length, before.log.length, 'no log line');
     // persisted by the next request: GET /state runs tick → mutate → normalizeState
     assert.equal(E.tick(before, T0 + 1000, seededRandom(1)).state.upgrades.burners, 1);
+  });
+
+  test("the phone's memory: earliest times win, read only grows, unknown ids are dropped", () => {
+    const s = rich({ upgrades: { burners: 1 } });
+    throwsGame(() => E.syncPhone(newState(), T0, seededRandom(1), { booted: T0 }), /phone/);
+    let p = E.syncPhone(s, T0 + 10_000, seededRandom(1), { booted: T0 + 5000, got: { 'boot.1': T0 + 6000, 'rank.1a': T0 + 9000, 'legend.3': T0 + 9500, 'legend.0': T0, 'legend.x': T0, toString: T0, 'boot.2': 'soon' }, read: ['boot.1', 'crew.1', 7] }).state;
+    assert.deepEqual(p.phone, { booted: T0 + 5000, got: { 'boot.1': T0 + 6000, 'rank.1a': T0 + 9000, 'legend.3': T0 + 9500 }, read: { 'boot.1': 1 } });
+    // a second device: later times do not overwrite, earlier ones do; nothing in the future
+    p = E.syncPhone(p, T0 + 20_000, seededRandom(1), { booted: T0 + 15_000, got: { 'boot.1': T0 + 1000, 'rank.1a': T0 + 19_000, 'boot.2': T0 + 99_000 }, read: ['rank.1a'] }).state;
+    assert.equal(p.phone.booted, T0 + 5000);
+    assert.equal(p.phone.got['boot.1'], T0 + 1000);
+    assert.equal(p.phone.got['rank.1a'], T0 + 9000);
+    assert.equal(p.phone.got['boot.2'], T0 + 20_000, 'clamped to now');
+    assert.deepEqual(p.phone.read, { 'boot.1': 1, 'rank.1a': 1 });
+    // old and odd stored records are cleaned up by normalizeState
+    assert.deepEqual(E.normalizeState({ ...structuredClone(s), phone: null }).phone, { booted: 0, got: {}, read: {} });
+    assert.deepEqual(E.normalizeState({ ...structuredClone(s), phone: { booted: 'x', got: { 'boot.1': 5, bad: 6 }, read: { 'boot.1': 1, 'boot.2': 1 } } }).phone, { booted: 0, got: { 'boot.1': 5 }, read: { 'boot.1': 1 } });
+    assert.ok(E.isPhoneTextId('legend.12') && !E.isPhoneTextId('legend') && !E.isPhoneTextId('__proto__'));
   });
 
   test('collect-all can be limited to some rackets', () => {

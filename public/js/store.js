@@ -50,12 +50,16 @@ export function clearSession() {
 // hideout panel on screen while able to afford that level. Kept per boss name in localStorage 'rl.hqSeen'
 // (in memory only when storage is blocked).
 const HQ_SEEN_KEY = 'rl.hqSeen';
-let hqSeenMem = null;
+let hqSeenMem = null; // storage blocked (private mode): this page only
+/** The per-boss map, fresh from storage (another tab may have written), with no prototype (a boss may be "__proto__"). */
 function readHqSeen() {
-  if (hqSeenMem) return hqSeenMem;
-  try { hqSeenMem = JSON.parse(window.localStorage.getItem(HQ_SEEN_KEY) || 'null'); } catch { hqSeenMem = null; }
-  if (!hqSeenMem || typeof hqSeenMem !== 'object') hqSeenMem = {};
-  return hqSeenMem;
+  let raw;
+  try { raw = window.localStorage.getItem(HQ_SEEN_KEY); } catch { return (hqSeenMem ||= Object.create(null)); }
+  let parsed = null;
+  try { parsed = JSON.parse(raw || 'null'); } catch { parsed = null; }
+  const map = Object.create(null);
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) Object.assign(map, parsed);
+  return map;
 }
 /** The highest "next level" this boss has already been shown as affordable (0 = none). */
 export function hideoutSeenLevel() {
@@ -77,7 +81,7 @@ export function markHideoutSeen(level) {
   // Keep the record small: a device rarely hosts more than a handful of bosses.
   const names = Object.keys(seen);
   if (names.length > 8) for (const n of names.slice(0, names.length - 8)) delete seen[n];
-  try { window.localStorage.setItem(HQ_SEEN_KEY, JSON.stringify(seen)); } catch { /* private mode: memory only */ }
+  try { window.localStorage.setItem(HQ_SEEN_KEY, JSON.stringify(seen)); } catch { hqSeenMem = seen; /* private mode: memory only */ }
   return true;
 }
 

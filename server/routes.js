@@ -507,6 +507,12 @@ export function createApp({
   action('/jail/bail', engine.postBail);
   action('/events/choose', engine.chooseEvent, (b) => ({ optionId: str(b.optionId) }));
   action('/tutorial/done', engine.tutorialDone);
+  // The burner's memory (booted, which texts arrived and which were read), shared by every device of this boss.
+  action('/phone/sync', engine.syncPhone, (b) => ({
+    booted: Number.isSafeInteger(b.booted) ? b.booted : undefined,
+    got: b.got && typeof b.got === 'object' && !Array.isArray(b.got) ? b.got : undefined,
+    read: Array.isArray(b.read) ? b.read.filter((id) => typeof id === 'string') : undefined
+  }));
 
   if (dev) {
     const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);

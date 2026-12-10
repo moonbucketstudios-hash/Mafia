@@ -188,6 +188,28 @@ describe('API', () => {
     assert.ok(results.some((r) => r.status === 400 && /maxed/.test(r.body.error)));
   });
 
+  test('a stale burner button is refused, and the burner remembers what it has seen for every device', async () => {
+    const stale = await vic.post('/api/upgrades/buy', { upgradeId: 'burners', level: 0 });
+    assert.equal(stale.status, 400);
+    assert.equal(stale.body.code, 'stale');
+    const t = ctx.clock.now;
+    const r = await vic.post('/api/phone/sync', { booted: t - 5000, got: { 'boot.1': t - 4000, 'boot.2': t - 3000, 'legend.2': t - 2000, nope: t, __proto__: t }, read: ['boot.1', 'nope'] });
+    assert.equal(r.status, 200);
+    const phone = r.body.view.state.phone;
+    assert.equal(phone.booted, t - 5000);
+    assert.deepEqual(Object.keys(phone.got).sort(), ['boot.1', 'boot.2', 'legend.2']);
+    assert.deepEqual(phone.read, { 'boot.1': 1 });
+    // another device reads the same record from GET /state, and its own reads only add to it
+    await vic.post('/api/phone/sync', { got: { 'boot.1': t }, read: ['boot.2'] });
+    const again = (await vic.get('/api/state')).body.view.state.phone;
+    assert.equal(again.got['boot.1'], t - 4000, 'the first arrival time wins');
+    assert.deepEqual(again.read, { 'boot.1': 1, 'boot.2': 1 });
+    // no burner, no record
+    const refused = await ada.post('/api/phone/sync', { booted: t });
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /phone/);
+  });
+
   test('passive income + sweep keep The Ledger current', async () => {
     const st = (await vic.get('/api/state')).body.view;
     ctx.clock.now += 2 * HOUR;

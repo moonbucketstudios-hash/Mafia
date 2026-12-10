@@ -81,7 +81,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/fronts/buy` | `{ frontId }` | `{ view }` |
 | `POST /api/fronts/upgrade` | `{ frontId }` | `{ view }` |
 | `POST /api/hideout/upgrade` | `{ level? }` (the level the client is moving from) | `{ view }`; a `level` that is no longer the player's hideout (another device moved first) is refused: `400 code:"stale"` |
-| `POST /api/upgrades/buy` | `{ upgradeId }` | `{ view }` |
+| `POST /api/upgrades/buy` | `{ upgradeId, level? }` (the level the client is buying from) | `{ view }`; a `level` that is no longer the player's (the burner bought in another tab) is refused: `400 code:"stale"` |
 | `POST /api/payroll/hire` | `{ payrollId }` | `{ view }` |
 | `POST /api/payroll/drop` | `{ payrollId }` | `{ view }` |
 | `POST /api/heat/laylow` | `{ on: boolean }` | `{ view }` |
@@ -89,6 +89,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/jail/bail` | | `{ view }` |
 | `POST /api/events/choose` | `{ optionId }` | `{ view, result: { title, text, effects: ["-$400", "Heat -15", …], scene? } }` (`scene: 'flash'`: the client plays that full-screen scene before the text) |
 | `POST /api/tutorial/done` | | `{ view }` |
+| `POST /api/phone/sync` | `{ booted?, got?: { textId: ms }, read?: [textId] }` | `{ view }`; merges what this device's burner has seen into `state.phone` (earliest times win, read only grows, unknown text ids are dropped). Needs a burner (`400` otherwise). |
 | `GET /api/leaderboard?limit=100` | | `{ rows, you, total }` |
 | `GET /api/wire?limit=40` | | `{ items }` |
 | `GET /api/players/:id` | | `{ profile }` |
@@ -163,7 +164,8 @@ All return `{ view }`.
   eventCooldowns: { [eventId]: ms },       // repeatable events with a `cooldown` cannot come back by chance until then; server-only
   log: [{ t, kind, text }],                // newest first, max GAME.maxLog; kinds: op bust raid crew front upgrade event rank wage jail system
   stats: { opsStarted, opsSuccess, opsBotched, busts, raids, earned, seized, wagesPaid, bribesPaid, eventsSeen, jailSeconds, bestScore },
-  flags: { tutorialDone: false, phoneChecked: true, phoneGrandfathered?: true },  // the phone migration (docs/PHONE.md)
+  flags: { tutorialDone: false, phoneChecked: true, phoneGrandfathered?: true, burnerAt?: ms },  // the phone migration; when the first burner was bought (docs/PHONE.md)
+  phone: { booted: 0, got: { [textId]: ms }, read: { [textId]: 1 } },  // the burner's memory, shared by every device (POST /api/phone/sync)
   seq: 1                                   // id counter for crew/runs/buffs/candidates
 }
 Member    = { id, name, nick, gender, seed, role, level, xp, skill, loyalty, invested, hiredAt, runId: null, jailUntil: 0, hurtUntil: 0, wageMult: 1 }

@@ -34,8 +34,8 @@ export const TUTORIAL = [
   { npc: 'consigliere', text: 'And get yourself a burner. Two-Tone sells them over his counter: six hundred, cash, no questions. In this city the work, the people and the market all come through a phone. Until you have one, you are a rumor.', focus: 'phone' }
 ];
 
-// Texts on the phone (docs/PHONE.md §7). Worked out by the client from the current state, never stored on the
-// server: `when` says when a text arrives.
+// Texts on the phone (docs/PHONE.md §7). Worked out by the client from the current state (the server only remembers
+// which ones this boss's burner has received and read, state.phone): `when` says when a text arrives.
 //   'boot'      the phone has booted (the first burner)        'legacy'   booted, and the boss was grandfathered
 //   'rank:N'    rank index >= N                                 'crew:N'   N or more crew on the books
 //   'heat:N'    heat >= N                                       'jail'     in a cell

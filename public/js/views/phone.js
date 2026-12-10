@@ -15,7 +15,7 @@ import { act, registerActions } from '../actions.js';
 import { liveMoney, isZeroMoney, phoneTime } from '../live.js';
 import { hourlyFlow, statusChips, isOffline, announce, buzzPhone } from '../shell.js';
 import { installWallpaper, installWideWallpaper } from '../wallpaper.js';
-import { isBooted, markBooted, deliverTexts, unreadCount, appSeen, markAppSeen, seedApps } from '../phonebook.js';
+import { isBooted, markBooted, deliverTexts, unreadCount, appSeen, markAppSeen, seedApps, needsAppSeed } from '../phonebook.js';
 import { burnerSVG } from './phone-art.js';
 import { jobsView, isStreetRun, workRoute } from './ops.js';
 import crewView from './crew.js';
@@ -461,6 +461,8 @@ export default {
     installWallpaper();
     if (window.matchMedia('(min-width: 760px)').matches) installWideWallpaper();
     startBoot();
+    // Booted on another device (or before apps were remembered): what is open now is not news here.
+    if (!boot && needsAppSeed()) seedApps(Object.keys(APPS).filter((id) => isOpen(id, v)));
     const booting = !!boot;
     const { app, sub } = parse(params);
     const showApp = app && !booting;

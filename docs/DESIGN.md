@@ -158,7 +158,8 @@ and bad decisions. The agreed lines, for every writer and every future feature:
 - The title screen states the 18+ rating before anyone signs up: on a first visit an age gate ("Adults only. RED LEDGER
   contains blood, vice and adult language.") sits over the blurred, inert title with **I'm 18 or older** and
   **Leave** (Leave goes to a blank page). The answer is kept in localStorage `rl.age18` (for this visit only when
-  storage is blocked); `public/js/title.js`, styles in `public/css/vice.css`.
+  storage is blocked); a browser that is still signed in is asked too, before the game mounts. `public/js/agegate.js`
+  (used by `title.js` and `main.js` `enterGame`), styles in `public/css/vice.css`.
 
 ---
 
@@ -454,7 +455,7 @@ level and mood.
    - **Messages:** texts from Matteo Ferro (the Consigliere) and Nico "Two-Tone" Bellandi, worked out on the client
      from your progress (`PHONE_TEXTS` in `shared/content.js`: the boot, crew, heat, jail, each rank, each Legend
      tier). They teach the apps (a text can carry a button that opens one); read and unread are kept per boss in
-     localStorage `rl.phone`, unread ones badge the Messages app and the Phone tab. A burner only receives: dialogue
+     localStorage `rl.phone` and on the server (`state.phone`, so every device agrees), unread ones badge the Messages app and the Phone tab. A burner only receives: dialogue
      events stay face to face, as modals.
    - **Settings:** your profile (to the Dossier), music, sign out.
 6. **Tutorial:** the Consigliere points at the stash, the Street tab, the heat gauge and, last, the Phone tab ("get
