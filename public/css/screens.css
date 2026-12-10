@@ -211,6 +211,14 @@
   .books { grid-column: 1 / -1; }
   .books ul { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); column-gap: 18px; }
 }
+/* The books' own card (phones only; wider screens keep them inside the hero). */
+.books--solo { display: none; }
+@media (max-width: 759px) {
+  /* a shorter hero: the Ledger position is already in the status bar, so the chips fit on one line */
+  .hero__chips .pill--pos, .hero__more { display: none; }
+  .books--hero { display: none; }
+  .books--solo { display: grid; padding: 14px 12px 12px; background: var(--card); box-shadow: var(--hi), var(--shadow); }
+}
 @media (max-width: 759px) {
   .hero { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; padding: 14px; }
   .hero__face .portrait { width: 104px; height: 104px; border-radius: 10px; }
@@ -223,6 +231,180 @@
   .hero__face { grid-row: 1 / span 3; }
   .hero__split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .books ul { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Your hideout: the scene of where you live now, the next place, cash saved toward it, Move in. */
+.hq {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 22px; align-items: center; padding: 18px;
+  isolation: isolate; scroll-margin-top: calc(var(--sb-h, 76px) + 16px);
+  background: radial-gradient(80% 120% at 100% 0%, rgba(138, 11, 20, .26), transparent 60%), var(--card);
+  transition: border-color .4s var(--ease), box-shadow .4s var(--ease);
+}
+.hq::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--crimson) 30%, transparent 85%); opacity: .55; transition: opacity .4s; }
+.hq:not(.is-short) { border-color: rgba(255, 59, 74, .6); }
+.hq:not(.is-short)::before { background: linear-gradient(90deg, transparent, var(--ember) 30%, var(--white-hot) 50%, var(--ember) 70%, transparent); opacity: 1; }
+/* "Ready to move" glow: a fixed shadow on its own layer whose opacity breathes, so the compositor animates it and
+   the panel (scene included) is never re-rastered per frame, as an animated box-shadow would be. */
+.hq::after {
+  content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 1px rgba(255, 59, 74, .32), 0 0 54px -12px rgba(255, 59, 74, .7); transition: opacity .4s var(--ease);
+}
+.hq:not(.is-short)::after { opacity: 1; animation: hqglow 3.4s ease-in-out infinite; will-change: opacity; }
+@keyframes hqglow { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+.hideout-scene {
+  position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 10px; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(55% 75% at 50% 58%, rgba(138, 11, 20, .5), transparent 72%),
+    repeating-linear-gradient(-24deg, rgba(212, 20, 42, .07) 0 14px, transparent 14px 38px),
+    linear-gradient(180deg, #1d1212 0%, #0d0808 62%, #050404 100%);
+  box-shadow: 0 18px 34px -20px #000;
+}
+/* the frame sits over the art: hairline crimson edge and a soft inner shade */
+.hideout-scene::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(212, 20, 42, .4), inset 0 0 0 2px rgba(7, 6, 6, .6), inset 0 0 46px rgba(0, 0, 0, .55); }
+/* Scene art (public/js/hideouts.js via ui.js hideoutScene): the SVG fills its box and crops around the centre.
+   Each picture gets its own compositing layer, so the panel's glow and the live tick never re-raster the art. */
+.scene-art { position: absolute; inset: 0; display: block; transform: translateZ(0); }
+.scene-art > svg { display: block; width: 100%; height: 100%; }
+.hideout-scene__lvl {
+  position: absolute; z-index: 4; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px 5px 7px; border-radius: 4px;
+  font: 600 11px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--bone);
+  background: rgba(7, 6, 6, .78); border: 1px solid rgba(212, 20, 42, .5); box-shadow: 0 4px 14px -6px #000;
+}
+.hideout-scene__lvl .icon { width: 13px; height: 13px; color: var(--ember); }
+.hideout-scene__your { display: none; }
+/* Move-in: the old place fades and drifts back under the new one, which settles in from a push-in with a flash. */
+.hideout-scene.is-arriving > .scene-art:not(.scene-art--out) { animation: scenein 1.3s var(--ease-out) both; }
+.scene-art--out { animation: sceneout 1s ease-in both; }
+.hideout-scene.is-arriving::before {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: radial-gradient(70% 90% at 50% 60%, rgba(255, 217, 210, .5), rgba(255, 59, 74, .2) 45%, transparent 75%);
+  animation: sceneflash 1.4s .15s ease-out both;
+}
+.hideout-scene.is-arriving .hideout-scene__lvl { animation: namein .6s .5s var(--ease-out) both; }
+@keyframes scenein { from { opacity: 0; transform: scale(1.07); } 35% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes sceneout { from { opacity: 1; } to { opacity: 0; transform: scale(.97); } }
+@keyframes sceneflash { from { opacity: 0; } 20% { opacity: 1; } to { opacity: 0; } }
+.hq.is-arriving .hq__name { animation: namein .8s .25s var(--ease-out) both; }
+.hq.is-arriving .hq__thumb .scene-art, .hq.is-arriving .hq__nexttext { animation: namein .7s .45s var(--ease-out) both; }
+@keyframes namein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.hq__body { display: grid; gap: 14px; min-width: 0; }
+.hq__now { display: grid; gap: 6px; min-width: 0; }
+.hq__name { font: italic 900 clamp(28px, 2.6vw, 38px)/1.05 var(--f-display); color: var(--bone); overflow-wrap: anywhere; text-shadow: 0 2px 22px rgba(212, 20, 42, .3); }
+.hq__stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 500 12px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dust); }
+.hq__stats span { display: inline-flex; align-items: center; gap: 6px; }
+.hq__stats .icon { width: 16px; height: 16px; color: var(--crimson); }
+.hq__stats b { color: var(--bone); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.hq__next { display: grid; gap: 14px; padding: 14px; border-radius: 10px; border: 1px dashed rgba(212, 20, 42, .42); background: rgba(7, 6, 6, .55); min-width: 0; transition: border-color .4s; }
+.hq:not(.is-short) .hq__next { border-style: solid; border-color: rgba(255, 59, 74, .5); background: linear-gradient(180deg, rgba(58, 4, 8, .45), rgba(7, 6, 6, .6)); }
+.hq__nexthead { display: flex; align-items: center; gap: 16px; min-width: 0; }
+/* the next place, a small still: dimmed while you save, lit once you can afford it */
+.hq__thumb {
+  position: relative; flex: none; width: 152px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; isolation: isolate;
+  background: #0d0808; box-shadow: 0 0 0 1px rgba(212, 20, 42, .42), 0 12px 22px -14px #000; transition: box-shadow .4s var(--ease);
+}
+.hq__thumb::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(7, 6, 6, .28), rgba(7, 6, 6, .62)); transition: opacity .4s var(--ease); }
+.hq__thumbmedal { position: absolute; z-index: 2; right: 6px; bottom: 6px; }
+/* Fortress tiers look alike at this size: the tier's numeral on a small plate tells them apart */
+.hq__thumbtier {
+  position: absolute; z-index: 2; left: 6px; bottom: 6px; padding: 3px 6px 2px; border-radius: 3px;
+  font: 600 12px/1 var(--f-ui); letter-spacing: .12em; color: var(--white-hot); text-shadow: 0 0 8px rgba(255, 59, 74, .9);
+  background: rgba(7, 6, 6, .82); border: 1px solid rgba(255, 59, 74, .55);
+}
+.hq__thumb .medal--sm { --s: 30px; background: radial-gradient(circle at 50% 35%, #2a1010, #0d0808 70%); }
+.hq:not(.is-short) .hq__thumb { box-shadow: 0 0 0 1px rgba(255, 59, 74, .8), 0 0 24px -6px rgba(255, 59, 74, .65), 0 12px 22px -14px #000; }
+.hq:not(.is-short) .hq__thumb::after { opacity: .25; }
+.hq:not(.is-short) .hq__thumbmedal { color: var(--ember); }
+.hq__nexttext { display: grid; gap: 4px; min-width: 0; }
+.hq__nexttext h3 { font: italic 700 22px/1.1 var(--f-display); color: var(--parchment); overflow-wrap: break-word; }
+.hq:not(.is-short) .hq__nexttext h3 { color: var(--bone); }
+.hq__gains { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.gain { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font: 500 11px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--bone); border: 1px solid rgba(212, 20, 42, .45); background: rgba(58, 4, 8, .35); }
+.gain .icon { width: 13px; height: 13px; color: var(--ember); }
+.hq__buy { display: flex; align-items: flex-end; gap: 16px; min-width: 0; }
+.hq__goal { flex: 1; display: grid; gap: 8px; min-width: 0; }
+.hq__goalhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font: 500 11px/1.2 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
+.hq__goalhead b { color: var(--bone); font-size: 15px; font-weight: 600; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.hq__cost { margin-left: auto; }
+.hq__ready { display: none; align-items: center; gap: 6px; color: var(--bone); font-size: 12.5px; letter-spacing: .16em; }
+.hq__ready .icon { width: 16px; height: 16px; color: var(--ember); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .8)); }
+.hq:not(.is-short) .hq__ready { display: inline-flex; }
+.hq:not(.is-short) .hq__left { display: none; }
+.hq__bar { height: 8px; }
+.hq__move { flex: none; min-width: 150px; }
+.hq:not(.is-short) .hq__move:not(:disabled) { animation: glow 2.2s ease-in-out infinite; }
+
+/* What the next rank opens up: compact icon chips */
+.nextup .section-head p b { color: var(--bone); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nextup__bar { height: 4px; margin: -4px 0 12px; }
+.unlocks { display: flex; flex-wrap: wrap; gap: 6px; }
+.unlock { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-width: 0; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(7, 6, 6, .6); border: 1px solid var(--line-soft); }
+.unlock .medal { --s: 24px; }
+.unlock__name { min-width: 0; font: 500 11.5px/1.15 var(--f-ui); letter-spacing: .07em; text-transform: uppercase; color: var(--parchment); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unlock__kind { flex: none; padding-left: 7px; border-left: 1px solid var(--line-soft); font: 500 9px/1 var(--f-ui); font-style: normal; letter-spacing: .16em; text-transform: uppercase; color: var(--dust); }
+.unlocks__legend { display: flex; align-items: center; gap: 12px; font: 400 14px/1.5 var(--f-type); color: var(--parchment); }
+.unlocks__legend > .icon { width: 30px; height: 30px; flex: none; color: var(--crimson); filter: drop-shadow(0 0 8px rgba(212, 20, 42, .55)); }
+.unlocks__legend b { color: var(--bone); font-family: var(--f-ui); font-weight: 500; }
+
+/* Below two columns, the dashboard panels interleave: jobs, then what comes next, then the rest. */
+@media (max-width: 1100px) {
+  .dash > .col { display: contents; }
+  .dash__ops { order: 1; }
+  .books--solo { order: 2; }
+  .nextup { order: 3; }
+  .tip { order: 4; }
+  .dash__crew { order: 5; }
+  .dash__logs { order: 6; }
+  .dash__wire { order: 7; }
+}
+/* Side by side, the still fills the height of the text beside it (the art crops around its centre). */
+@media (min-width: 1024px) {
+  .hq { align-items: stretch; }
+  .hq__body { align-content: center; }
+  .hq .hideout-scene { aspect-ratio: auto; height: 100%; min-height: 240px; }
+}
+@media (max-width: 1240px) {
+  .hq { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .hq__nexthead { gap: 12px; }
+  .hq__thumb { width: 116px; }
+  .hq__buy { flex-wrap: wrap; }
+  .hq__move { flex: 1 1 100%; }
+}
+/* Narrower screens stack the panel: the scene runs full width as a still with its title card laid over the bottom
+   (a scrim keeps the name readable on any scene), the next place below it. */
+@media (max-width: 1023px) {
+  .hq { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .hq__body { display: contents; }
+  .hideout-scene, .hq__now { grid-area: 1 / 1; }
+  .hideout-scene { aspect-ratio: 2 / 1; }
+  .hq__now {
+    align-self: end; position: relative; z-index: 5; margin: 0 1px 1px; padding: 56px 18px 16px; border-radius: 0 0 9px 9px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(7, 6, 6, 0), rgba(7, 6, 6, .66) 42%, rgba(7, 6, 6, .9));
+  }
+  .hq__now .kicker { display: none; }
+  .hideout-scene__your { display: inline; }
+  .hq__name { text-shadow: 0 2px 14px #000, 0 0 30px rgba(7, 6, 6, .8); }
+  .hq__stats { color: var(--parchment); }
+  .hq__next { grid-area: 2 / 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 14px 20px; }
+  .hq__thumb { width: 144px; }
+}
+@media (max-width: 759px) {
+  .hq { padding: 12px; gap: 12px; }
+  .hideout-scene { aspect-ratio: 4 / 3; }
+  .hq__now { padding: 40px 14px 12px; }
+  .hq__next { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .hq__nexthead { gap: 12px; }
+  .hq__thumb { width: 112px; }
+}
+/* short phones: a wider still and tighter padding, so the whole panel (Move in included) fits between the bars;
+   the hero drops its value split (cash is in the status bar, the rest in the Dossier) so the scene still peeks in */
+@media (max-width: 759px) and (max-height: 640px) {
+  .hero__split { display: none; }
+  .hq { padding: 10px; gap: 10px; }
+  .hideout-scene { aspect-ratio: 16 / 10; }
+  .hq__now { padding: 32px 12px 10px; }
+  .hq__next { padding: 10px; gap: 10px; }
+  .hq__thumb { width: 96px; }
 }
 
 .runs { display: grid; gap: 10px; }
@@ -587,20 +769,15 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
 .tool__body b { font: 500 14px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; }
 .tool__body span { font-size: 12.5px; color: var(--dust); }
 .tool .btn { flex: none; min-width: 140px; }
-.hideoutcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; background: radial-gradient(90% 90% at 100% 0%, rgba(138, 11, 20, .3), transparent 60%), var(--card); }
-.hideoutcard__now, .hideoutcard__next { display: flex; align-items: center; gap: 16px; min-width: 0; flex-wrap: wrap; }
-.hideoutcard h2 { font: italic 900 30px/1.1 var(--f-display); margin-top: 4px; }
-.hideoutcard h3 { font: italic 700 22px/1.1 var(--f-display); margin-top: 4px; color: var(--parchment); }
-.hideoutcard__stats { display: flex; gap: 16px; margin-top: 8px; font: 500 12px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dust); flex-wrap: wrap; }
-.hideoutcard__stats span { display: inline-flex; align-items: center; gap: 6px; }
-.hideoutcard__stats .icon { width: 16px; height: 16px; color: var(--crimson); }
-.hideoutcard__stats b { color: var(--bone); font-size: 15px; }
-.hideoutcard__stats em { font-style: normal; color: var(--ember); }
-.hideoutcard__arrow { display: none; }
-.hideoutcard__next { padding: 14px; border-radius: 10px; border: 1px dashed rgba(212, 20, 42, .4); background: rgba(7, 6, 6, .5); }
-.hideoutcard__next > div:nth-child(2) { flex: 1; min-width: 160px; }
-.hideoutcard__buy { display: flex; align-items: center; gap: 14px; margin-left: auto; }
-.medal--next { opacity: .9; }
+@media (min-width: 1101px) {
+  .view--market .heatcard { grid-template-columns: minmax(240px, .75fr) minmax(0, 2fr); grid-template-areas: 'head head' 'gauge tools'; align-items: center; column-gap: 30px; }
+  .view--market .heatcard > .section-head { grid-area: head; margin-bottom: 0; }
+  .view--market .heatcard__gauge { grid-area: gauge; }
+  .view--market .heatcard__tools { grid-area: tools; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .view--market .tool { flex-wrap: wrap; align-content: space-between; }
+  .view--market .tool__body { flex: 1 1 160px; }
+  .view--market .tool .btn { flex: 1 1 100%; }
+}
 .gears { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
 .gear { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--hi), var(--shadow); transition: border-color .25s, transform .25s var(--ease); }
 .gear:hover:not(.is-locked) { border-color: rgba(212, 20, 42, .45); transform: translateY(-2px); }
@@ -639,7 +816,6 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
   .jailcard__act { width: 100%; justify-content: space-between; }
   .tool { flex-wrap: wrap; }
   .tool .btn { width: 100%; }
-  .hideoutcard__buy { width: 100%; justify-content: space-between; margin-left: 0; }
 }
 
 /* ═════════════════════════════ LEDGER & WIRE ═════════════════════════════ */
@@ -695,7 +871,7 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
 .file__tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 10px 10px 0 0; background: #1f1717; border: 1px solid var(--line); border-bottom: 0; font: 500 11px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--crimson); }
 .file__tab .icon { width: 16px; height: 16px; }
 .file__inner {
-  position: relative; overflow: hidden; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 26px; padding: 24px;
+  position: relative; overflow: hidden; display: grid; grid-template-columns: 200px minmax(0, 1fr) 236px; gap: 26px; padding: 24px;
   border-radius: 0 14px 14px 14px; border: 1px solid var(--line);
   background: radial-gradient(70% 120% at 100% 0%, rgba(138, 11, 20, .25), transparent 60%), linear-gradient(180deg, #1f1717, #130f0f);
   box-shadow: var(--hi), var(--shadow);
@@ -704,6 +880,15 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
 .file__photo .portrait { width: 200px; height: 200px; border: 6px solid #e9e0cf; border-bottom-width: 26px; box-shadow: 0 18px 30px -12px #000; filter: sepia(.15); }
 .file__clip { position: absolute; top: -12px; left: 50%; width: 22px; height: 46px; margin-left: -11px; border-radius: 10px; border: 3px solid #8b7f76; border-bottom-color: transparent; }
 .file__body { display: grid; align-content: start; gap: 8px; min-width: 0; }
+/* "Known residence": a surveillance print of the hideout scene, taped into the file. */
+.file__home { position: relative; z-index: 1; display: grid; gap: 10px; margin: 0; min-width: 0; align-self: end; transform: rotate(1.6deg); }
+.file__print { position: relative; aspect-ratio: 16 / 9; border: 6px solid #e9e0cf; border-radius: 2px; background: #0d0808; box-shadow: 0 18px 30px -12px #000, 0 2px 0 rgba(0, 0, 0, .3); }
+.file__print::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(155deg, rgba(255, 240, 225, .07), transparent 40%), radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(30, 14, 10, .35)); }
+.file__tape { position: absolute; z-index: 2; top: -13px; left: 50%; width: 78px; height: 22px; margin-left: -39px; transform: rotate(-5deg); background: linear-gradient(180deg, rgba(233, 224, 207, .5), rgba(201, 187, 165, .42)); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.file__home figcaption { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 2px 8px; text-align: center; }
+.file__home figcaption .icon { width: 14px; height: 14px; align-self: center; color: var(--crimson); }
+.file__home figcaption span { font: 500 10px/1.2 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--dust); }
+.file__home figcaption b { font: italic 700 16px/1.2 var(--f-display); color: var(--bone); overflow-wrap: break-word; }
 .file__name { font: italic 900 clamp(32px, 4vw, 48px)/1.04 var(--f-display); overflow-wrap: anywhere; }
 .file__type { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 400 14px/1.4 var(--f-type); color: var(--parchment); }
 .file__facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: 8px; border-radius: 8px; overflow: hidden; background: var(--line-soft); border: 1px solid var(--line-soft); }
@@ -747,7 +932,7 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
 .credits p { font-size: 13.5px; color: var(--parchment); line-height: 1.6; }
 .credits a { color: var(--crimson); text-decoration: underline; text-decoration-color: rgba(212, 20, 42, .4); text-underline-offset: 3px; }
 .credits a:hover { color: var(--ember); }
-/* Sound (Dossier and the More sheet): the music toggle and a labelled volume slider */
+/* Sound (Dossier): the music toggle and a labelled volume slider */
 .sound { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 22px; }
 .sound__vol { display: flex; align-items: center; gap: 14px; flex: 1 1 240px; max-width: 460px; min-width: 0; }
 .sound__label { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; font: 500 11px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dust); }
@@ -759,12 +944,31 @@ kbd {
   border: 1px solid var(--line-strong); border-bottom-width: 2px; background: rgba(7, 6, 6, .7);
 }
 @media (max-width: 759px) { .sound .music-btn--wide { flex: 1 1 100%; justify-content: center; } }
+/* Settings (Dossier): sound, then the account buttons, kept out of the in-fiction file header. */
+.settings__group { display: grid; gap: 10px; min-width: 0; }
+.settings__group + .settings__group { margin-top: 16px; padding-top: 16px; border-top: 1px dashed rgba(193, 18, 31, .2); }
+.settings__title { display: flex; align-items: center; gap: 8px; font: 500 12px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--bone); }
+.settings__title .icon { width: 16px; height: 16px; color: var(--crimson); }
+.settings__note { font-size: 13px; line-height: 1.5; color: var(--dust); }
+.settings__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+/* One column: the panels interleave and Settings comes straight after the file, not two screens down. */
+@media (max-width: 1100px) {
+  .dossier-grid > .col { display: contents; }
+  .dossier-grid .settings { order: -1; }
+}
+@media (max-width: 759px) { .settings__actions .btn { flex: 1 1 140px; justify-content: center; } }
 @media (pointer: coarse) { .kbd-hint { display: none; } }
-.back { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font: 500 12px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); width: fit-content; }
-.back .icon { width: 18px; height: 18px; color: var(--crimson); transform: scaleX(-1); }
-.back:hover { color: var(--bone); }
+/* Two columns: the residence print sits under the portrait. */
+@media (max-width: 1199px) {
+  .file__inner { grid-template-columns: 200px minmax(0, 1fr); row-gap: 30px; }
+  .file__body { grid-row: span 2; }
+  .file__home { grid-column: 1; align-self: start; }
+}
 @media (max-width: 860px) {
   .file__inner { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 22px 14px 18px; gap: 16px; }
+  .file__body { grid-row: auto; }
+  .file__body > .kicker { justify-self: center; }
+  .file__home { width: min(100%, 300px); margin-top: 8px; }
   .file__photo .portrait { width: 160px; height: 160px; }
   .file__type, .file__actions { justify-content: center; }
   .file__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; text-align: left; }
@@ -772,21 +976,6 @@ kbd {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .credits__grid { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* ═════════════════════════════ MORE SHEET ═════════════════════════════ */
-.more { display: grid; gap: 16px; }
-.more__title { display: flex; align-items: center; gap: 8px; font: 500 14px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; }
-.more__title .icon { width: 18px; height: 18px; color: var(--crimson); }
-.more__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.more__item { display: grid; justify-items: center; gap: 8px; padding: 18px 8px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font: 500 12px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--parchment); }
-.more__item .icon { width: 30px; height: 30px; color: var(--crimson); }
-.more__item.is-active { border-color: var(--ember); color: var(--bone); }
-.more__sound { display: grid; gap: 6px; padding: 12px 12px 4px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
-.more__sub { display: flex; align-items: center; gap: 8px; font: 500 12px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--parchment); }
-.more__sub .icon { width: 16px; height: 16px; color: var(--crimson); }
-.more__sound .sound { gap: 6px 16px; }
-.more__sound .music-btn--wide { flex: 1 1 100%; justify-content: center; }
-.more__sound .sound__vol { max-width: none; }
 
 /* ═════════════════════════════ DIALOGUE ═════════════════════════════ */
 .modal--dialogue { place-items: end stretch; padding: 0; z-index: 600 !important; }
@@ -993,7 +1182,7 @@ kbd {
 /* ───────────── Money green ─────────────
    Dirty-dollar green on amounts you hold or earn (stash, clean cash, payouts, takes, empire values).
    Prices and costs stay bone so spending reads differently from earning; losses keep their ember red. */
-.sb__value[data-live="stash"], .sb__value[data-live="clean"] { color: var(--cash); text-shadow: 0 0 18px rgba(132, 170, 98, .16); }
+.sb__value[data-live="stash"], .sb__value[data-live="clean"] { color: var(--cash); text-shadow: 0 0 16px var(--cash-haze); }
 .sb__value[data-live].is-rising { color: var(--cash-hot); text-shadow: 0 0 14px var(--cash-glow); }
 .sb__value[data-live].is-falling { color: var(--ember); text-shadow: none; }
 .sb .rate:not(.rate--neg):not(.rate--flat) { color: var(--cash-dim); }
@@ -1001,6 +1190,8 @@ kbd {
 .books__row b:not(.neg) { color: var(--cash); }
 .books__row.is-zero b { color: var(--bone); }
 .books__wash b { color: var(--cash-dim); }
+/* nothing held, nothing earned: "$0" stays bone, without the green glow */
+.sb__value[data-live].is-zero, .hero__split dd.is-zero, .books__wash b.is-zero { color: var(--bone); text-shadow: none; }
 .jstat--pay b, .pv__pay { color: var(--cash); }
-.ostat--pay b { color: var(--cash-hot); text-shadow: 0 0 20px var(--cash-glow); }
-.lrow__score b, .teaser__list b, .split b { color: var(--cash); }
+.ostat--pay b { color: var(--cash); text-shadow: 0 0 22px var(--cash-glow), 0 0 1px var(--cash-hot); }
+.lrow__score b, .teaser__list b, .split li:not(.split__mult) b { color: var(--cash); }

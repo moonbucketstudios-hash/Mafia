@@ -150,6 +150,21 @@ Blood red on black, film-noir mood, the luxury of an old leather ledger. Graphic
 | `--dust` | `#8b7f76` | muted text |
 | `--steel` | `#5c5552` | disabled |
 
+One exception to the red-and-bone palette: **money green**, a fresh banknote, saturated and softly lit, never neon,
+and never mixed up with the reds.
+
+| Token | Value | Use |
+|---|---|---|
+| `--cash` | `#7cd35b` | money you hold or earn: Stash, Clean, empire cash, payouts, takes, Ledger scores, income per hour |
+| `--cash-hot` | `#bff59e` | a counter while it rolls up; the take's highlight |
+| `--cash-dim` | `#63ad4b` | small money: hourly rates, laundering; the start of a savings bar |
+| `--cash-glow` | `rgba(112, 214, 88, .45)` | glow around a big take or a rising counter |
+| `--cash-haze` | `rgba(112, 214, 88, .2)` | resting halo on the status bar's money, the savings bar's edge |
+
+Prices and costs stay bone (spending must read differently from earning) and losses stay ember. An empty amount
+($0 stash, $0 clean, no laundering) is bone too: green is only for money you actually have. `--cash` is 9.8:1
+on a card and 10.7:1 on the status bar, `--cash-dim` 6.6:1 on a card.
+
 No other hues. Success is shown in bone/ivory, danger in ember; the heat gauge runs blood → crimson → ember →
 white-hot.
 
@@ -191,8 +206,9 @@ white-hot.
   audio session is *ambient*: the music mixes with other apps' audio and is silent when the Ring/Silent switch is on
   silent, as background music in a game should be.
 - Controls: a round speaker button (game-icons `sound-on` / `sound-off`) at the end of the status bar (under the
-  Ledger chip on phones) and in the title screen's top corner; a **Sound** panel (toggle + volume slider) in the
-  Dossier and the phone **More** sheet; the **M** key. The button shows what you hear, in three states:
+  Ledger chip on phones) and in the title screen's top corner; the Dossier's **Settings** panel (music toggle + volume
+  slider, next to Sign out and Sign out everywhere; the first panel under the file on phones, top of the right
+  column on desktop); the **M** key. The button shows what you hear, in three states:
   **on** (playing) = ember speaker with a soft glow, `aria-pressed="true"`, "Music on"; **paused** (on, but silent:
   before the first click, after the browser blocked it, or paused by the OS) = a quiet parchment speaker,
   "Music paused", and pressing it starts the music rather than switching it off; **off** = dusty crossed speaker on
@@ -208,25 +224,99 @@ glasses, scars, earrings, pearls) vary by seed, gender and role, so every crew m
 (the Consigliere, Detective Calloway, Nico the fence, Agent Hale…) are hand-tuned variants with signature
 features.
 
+## Hideout scenes
+
+Every hideout has its own illustration, drawn procedurally in the same language as the portraits (deep black
+silhouettes, a blood-red key and rim light, a few warm practical lights, haze, rain or dust, film grain and a
+vignette), 16:9, built by `hideoutSceneSVG(level, { width, height, mood })` in `public/js/hideouts.js`:
+
+1. **Back Alley:** a wet alley looking out to a red-lit street, fire escape, dumpster, steam from a manhole.
+2. **Basement Room:** a bare bulb over a card table, a man in a hat, a barred window at street level.
+3. **Chop Garage:** a sedan up on a lift, a welder throwing sparks, the roll-up door half open on the rain.
+4. **Warehouse:** tall arched windows on a red sky, moonlight shafts, a black sedan idling between crates.
+5. **Social Club:** checkered floor, back bar, a small stage with velvet curtains, a crystal chandelier.
+6. **Penthouse:** floor-to-ceiling glass over the red skyline, the boss with a glass, a grand piano.
+7. **Mansion:** a columned house behind an iron gate, a lit fountain, cypresses, a limousine.
+8. **Compound:** a villa behind razor wire, guard towers with searchlights, armoured SUVs in the rain.
+9. **Island Estate:** three cantilevered glass pavilions stepping down a moonlit headland, an infinity pool on the
+   lowest deck, garden lamps and terrace palms, a lit zig-zag stair to the dock, a yacht at anchor under the moon.
+   The villa sits in the centre band, so it survives every crop (desktop panel, 2:1 tablet, 4:3 phone).
+10. **Fortress I, II, …:** an art-deco tower crowned in red neon over the city, seen from a rooftop. It grows with
+    every tier (taller towards a cap, more setbacks, lit floors and searchlights), and each early tier adds one
+    thing that reads even in the small "Next" still: II a wing tower, III a second wing, IV a star-shaped bastion
+    ring outlined in neon and a patrol helicopter, V a cloud deck and a white-hot crown, VI red banners on the
+    citadel. The tier's Roman numeral burns in red neon over the gate (geometry, not text).
+
+**Moods:** night (default); **raid** (red and blue police lights wash the scene) while you are in jail or at Blazing
+heat or worse; **dawn** (a pale haze) while you lie low. The art never contains text, so it works at any size and
+crops well (the SVG slices around its centre).
+
+Where they appear: the **Your hideout** panel (the current place large, the next one as a small still), and the
+Dossier / public dossier as a taped-in "Known residence" surveillance print. Each scene string is cached per
+level, mood and place, and the morph layer never re-parses it: the live tick and the 10-second refresh leave the
+picture alone. Each picture sits on its own compositing layer, and the "Ready to move" glow animates only the
+opacity of a fixed shadow, so nothing re-rasters the art per frame. `/dev/hideouts.html` (dev mode) previews every
+level and mood.
+
 ## Layout
 
-- **Desktop (≥1024px):** left navigation rail (logo, sections, mini player card), top status bar (Stash, Clean,
-  Heat gauge, Respect/rank progress, Jail/Lay-low chip), content area with card grids.
-- **Mobile (<760px):** compact two-row status bar, bottom tab bar (Hideout, Ops, Crew, Fronts, More), modals as
-  bottom sheets. Every tap target ≥ 44px.
+- **Five sections**, the same on the desktop rail and the phone tab bar, nothing hidden behind a "More" button:
+  **Hideout** (`family-house`) · **Operations**/Ops (`pistol-gun`) · **Crew** (`meeple-group`) · **Business**
+  (`briefcase`: Fronts, Black Market) · **The Ledger**/Ledger (`black-book`: Rankings, The Wire).
+- **Sub-pages:** Business and The Ledger show a segmented bar right under the status bar ("Fronts | Black Market",
+  "Rankings | The Wire"): Oswald caps, icon + label, the active page in bone with an ember icon and a glowing ember
+  underline; on desktop a dim section label leads it. It sticks under the status bar (it scrolls away on phones
+  shorter than 640px), its links are real links with `aria-current="page"`, and it stays put when you switch between
+  the two pages (only the page below animates in).
+- **Your portrait is the way to your Dossier:** the rail's profile card (desktop) and, on phones, a small round
+  portrait with a thin crimson ring at the left of the status bar ("Your dossier"); both light up in ember while the
+  Dossier is open. The rank block in the status bar also leads there. The Dossier's **Settings** panel holds the music
+  controls, Sign out and Sign out everywhere.
+- **Badges:** Operations shows how many jobs are on the clock (ember and pulsing when some are ready to collect).
+  Hideout shows a small pulsing ember dot (no number) while you can afford the next hideout; screen readers hear
+  "you can afford a bigger hideout".
+- **Desktop (≥1024px):** left navigation rail (logo, sections, profile card), top status bar (Stash, Clean,
+  Heat gauge, Respect/rank progress, Jail/Lay-low chip), the sub-page bar when the section has one, content area
+  with card grids. 760–1023px: the rail shrinks to icons.
+- **Mobile (<760px):** compact two-row status bar (your portrait, Stash, Clean, Ledger chip / Heat, Rank, music),
+  bottom tab bar (Hideout, Ops, Crew, Business, Ledger), modals as bottom sheets. Every tap target ≥ 44px.
 
 ## Screens
 
 1. **Title / Sign-in:** rain over a red-lit skyline silhouette, the RED LEDGER logo, "What do they call you?",
    pick your boss portrait from six generated faces, set a password.
-2. **Hideout (dashboard):** boss portrait hero with rank & empire value, active operations with progress, idle
-   income per hour, crew summary, Consigliere tip, The Wire feed.
+2. **Hideout (dashboard):** boss portrait hero with rank & empire value and the hourly books; then **Your hideout**,
+   a wide panel right under the hero. On desktop: on the left the scene of where you live now
+   (`.hideout-scene[data-level]`, see *Hideout scenes*; it fills the height of the text beside it), with a small
+   "Lv N" tag; on the right its name, beds and job slots, then a dashed "Next" box: a small still of the next place
+   (dimmed while you save, lit once you can afford it, its medallion in the corner) and its name, what it adds
+   (+beds, +1 job slot when it changes), the move-in cost, a green savings bar of your cash toward it and
+   **Move in**. Past level 9 the small still carries a plate with the next tier's numeral. Below 1024px the panel
+   stacks: the scene runs full width (2:1 on tablets, 4:3 on phones) with its title card (name, beds, job slots)
+   laid over the bottom on a dark scrim, and the tag reads "Your hideout · Lv N"; the Next box sits below. On phones
+   the hero drops the Ledger-position chip (the status bar already shows it) and its hourly books, which become their
+   own card after the jobs; on phones shorter than 640px the cash split goes too and the panel tightens. The hideout
+   scene starts above the fold on every phone. When you can afford the move the box turns solid, the panel glows ember and says "Ready
+   to move". Moving in crossfades the scenes: the old place fades and drifts back under the new one, which settles
+   in from a slight push-in with a flash of light, while the name and the next place rise in; a toast says "You
+   moved into the …" (named from the server's answer). Only the device that pressed **Move in** plays it; another
+   signed-in device just shows the new place, and a **Move in** pressed there at the old price is refused ("You
+   already moved. Check the new price.") instead of buying a second level. With reduced motion the swap is instant. If the button can no longer be pressed afterwards,
+   keyboard focus moves to the panel. `#/hideout/move` (Crew → Upgrade hideout) scrolls the panel up under the
+   status bar (far enough that **Move in** clears the phone tab bar) and focuses it. Below: active operations, **Next unlocks** (what the next rank opens: jobs, crew roles,
+   fronts, gear and payroll contacts as compact icon chips, plus "N respect to Rank"; past Kingpin a line on Legend
+   tiers raising every payout), Consigliere tip, crew summary, recent business and The Wire. On narrow screens
+   the panels run in that order: jobs, the books (phones), next unlocks, tip, crew, log, Wire.
 3. **Operations:** category tabs; job cards (icon, name, flavor, cost, time, payout, heat, risk meter, required
    crew chips) → crew assignment sheet with live risk/payout preview → running jobs with countdown → collect.
+   With every slot busy, "More slots" leads to the hideout panel (`#/hideout/move`).
 4. **Crew:** roster cards (portrait, name, role, level, skill/loyalty bars, wage, status) with Train / Bonus /
    Fire; **Recruit** tab with candidates.
-5. **Fronts:** business cards with level, income/h, laundering/h, upgrade.
-6. **Black Market:** hideout upgrade, equipment, payroll, heat tools (lay low, grease the precinct).
-7. **The Ledger:** leaderboard with portraits; your row highlighted; click for a public dossier.
-8. **The Wire:** city news.
-9. **Dossier:** your stats, log, credits, sign out.
+5. **Business → Fronts:** business cards with level, income/h, laundering/h, upgrade.
+6. **Business → Black Market:** heat tools (lay low, grease the precinct), bail, equipment, payroll. (The hideout
+   upgrade lives on the Hideout screen only.)
+7. **The Ledger → Rankings:** leaderboard with portraits; your row highlighted; click for a public dossier.
+8. **The Ledger → The Wire:** city news.
+9. **Dossier** (from your portrait): the confidential file (polaroid, facts, a taped-in "Known residence" print of
+   your hideout), your stats, **Settings** (music, sign out, sign out everywhere), log, credits. Public dossiers of other bosses
+   carry the same residence print (with police lights at Blazing heat or worse).

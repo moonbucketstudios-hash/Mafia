@@ -329,7 +329,7 @@ export function musicToggle({ extra = '', key = '', text = false } = {}) {
   return `<button class="${cls('music-btn', extra, t.state)}" type="button" data-act="music"${key ? ` data-key="${esc(key)}"` : ''} aria-pressed="${t.pressed}" aria-label="${t.label}" title="${t.title}"${t.disabled ? ' aria-disabled="true"' : ''}>${icon(t.ic)}${text ? `<span class="music-btn__text">${t.label}</span>` : ''}</button>`;
 }
 
-/** Toggle + labelled volume slider (Dossier → Sound, mobile More sheet). */
+/** Toggle + labelled volume slider (Dossier → Sound). */
 export function musicControls({ extra = '' } = {}) {
   const pct = Math.round(prefs.vol * 100);
   return `<div class="${cls('sound', extra)}">

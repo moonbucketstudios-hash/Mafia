@@ -8,7 +8,10 @@
 //   data-cd="<server ms>"                       countdown text; data-cd-done="Ready"; data-cd-on="run|refresh"
 //                                               data-cd-fmt="clock" for 4:05 style
 //   data-prog="<startMs>:<endMs>"               progress bar (.bar) fill
-//   data-cost="<dollars>"                       button disabled while live cash < cost (data-block="1" = keep disabled)
+//   data-cost="<dollars>"                       button disabled while live cash < cost (data-block="1" = keep disabled);
+//                                               any other element gets .is-short while cash < cost
+//   data-goal="<dollars>"                       progress bar of live cash toward a price (fill + aria-valuenow)
+//   data-goal-left="<dollars>"                  "$1,234" still missing toward a price
 //   data-ago="<server ms>"                      "3m ago" text
 //   data-bail                                   current bail cost text
 import { formatMoney, formatDuration, timeAgo } from '/shared/format.js';
@@ -29,6 +32,8 @@ const IDLE_MS = 250;
  * cannot spend yet (a $3,600 price stays disabled at $3,599.70 instead of showing "$3,600").
  */
 export const liveMoney = (n) => formatMoney(Math.floor(Math.max(0, Number(n) || 0)));
+/** True when liveMoney shows "$0": an empty pocket is not dressed in money green (the counters get .is-zero). */
+export const isZeroMoney = (n) => Math.floor(Math.max(0, Number(n) || 0)) === 0;
 
 /**
  * One scheduler for the frame loop. At most one animation frame or one idle timeout is pending at any time, so
@@ -92,6 +97,7 @@ function frame(ts) {
     const dir = kind === 'heat' ? 0 : Math.sign(target - cur);
     el.classList.toggle('is-rising', dir > 0 && moving);
     el.classList.toggle('is-falling', dir < 0 && moving);
+    if (kind !== 'heat') el.classList.toggle('is-zero', isZeroMoney(cur));
   }
   for (const g of document.querySelectorAll('[data-heat-gauge]')) paintHeat(g, eco.heat);
   // The band name follows the same rounded number the counters show ("25" is Warm, never Cold).
@@ -146,6 +152,17 @@ function second() {
     const short = Number(el.getAttribute('data-cost')) > eco.cash + 1e-6;
     el.classList.toggle('is-short', short);
     if (el.tagName === 'BUTTON') el.disabled = short || el.getAttribute('data-block') === '1';
+  }
+  for (const el of document.querySelectorAll('[data-goal]')) {
+    const goal = Number(el.getAttribute('data-goal'));
+    const p = goal > 0 ? Math.max(0, Math.min(1, eco.cash / goal)) : 1;
+    const i = el.firstElementChild;
+    if (i) i.style.width = `${(p * 100).toFixed(2)}%`;
+    el.setAttribute('aria-valuenow', String(Math.floor(p * 100)));
+  }
+  for (const el of document.querySelectorAll('[data-goal-left]')) {
+    const text = formatMoney(Math.max(0, Math.ceil(Number(el.getAttribute('data-goal-left')) - eco.cash)));
+    if (el.textContent !== text) el.textContent = text;
   }
   const jail = store.view.state.jail;
   if (jail) {

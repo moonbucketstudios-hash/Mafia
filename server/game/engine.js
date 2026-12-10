@@ -689,9 +689,13 @@ export function upgradeFront(state, now, rng = cryptoRandom, { frontId } = {}) {
   });
 }
 
-/** POST /api/hideout/upgrade */
-export function upgradeHideout(state, now, rng = cryptoRandom) {
+/**
+ * POST /api/hideout/upgrade { level? }. `level` is the hideout the client is moving out of: a tab that missed a
+ * move made on another device is refused instead of paying for a place its player never saw.
+ */
+export function upgradeHideout(state, now, rng = cryptoRandom, { level } = {}) {
   return mutate(state, now, rng, (s) => {
+    if (level !== undefined && level !== s.hideout) throw new GameError('You already moved. Check the new price.', 'stale');
     const cost = hideoutInfo(s.hideout).nextCost;
     spend(s, cost, 'the move');
     s.hideout += 1;

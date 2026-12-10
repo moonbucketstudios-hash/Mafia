@@ -3,16 +3,16 @@ import { bailCost } from '/shared/formulas.js';
 import { formatMoney } from '/shared/format.js';
 import { store, setView, serverNow, subscribe, clearSession, economyAt } from './store.js';
 import { get, post, onAuthLost } from './api.js';
-import { icon, toast, openModal, confirmDialog, closeAllModals, hydrateLazy } from './ui.js';
+import { icon, toast, confirmDialog, closeAllModals, hydrateLazy, preloadScenes } from './ui.js';
 import { morph } from './morph.js';
 import { startLive, onExpire, refreshNow } from './live.js';
 import { act, registerActions, installDelegation, setRefresher } from './actions.js';
-import { mountShell, renderShell, setActiveNav, viewRoot, NAV, setNetState } from './shell.js';
+import { mountShell, renderShell, setActiveNav, viewRoot, setNetState } from './shell.js';
 import { startDirector, stopDirector, pump, openSnoozedEvent, onDirectorChange } from './director.js';
 import { renderTitle } from './title.js';
 import { onRemote, clearRemote } from './remote.js';
-import { initMusic, musicControls } from './music.js';
-import { esc, cls } from './util.js';
+import { initMusic } from './music.js';
+import { esc } from './util.js';
 
 import hideout from './views/hideout.js';
 import ops from './views/ops.js';
@@ -39,18 +39,26 @@ let retryTimer = 0;
 const isOutage = (e) => e?.code === 'network' || !e?.status || e.status >= 500 || e.status === 429;
 
 // ───────────────────────────── routing ─────────────────────────────
+/** Old or friendly paths that lead to a page under another name ("#/business" is the Business tab's first page). */
+const ALIASES = { business: 'fronts' };
+// Own keys only: "#/constructor" must not find Object's constructor on the prototype.
+const isView = (name) => Object.hasOwn(VIEWS, name);
+const aliasOf = (name) => (Object.hasOwn(ALIASES, name) ? ALIASES[name] : null);
+
 function parseHash() {
   const parts = (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => {
     try { return decodeURIComponent(p); } catch { return p; }
   });
-  const name = VIEWS[parts[0]] ? parts[0] : 'hideout';
+  const name = isView(parts[0]) ? parts[0] : 'hideout';
   return { name, params: parts.slice(1) };
 }
 
 function route() {
   if (!inGame) return;
+  const alias = aliasOf(parts0());
+  if (alias) history.replaceState(null, '', `#/${alias}`);
   let { name, params } = parseHash();
-  if (!VIEWS[parts0()]) {
+  if (!isView(parts0())) {
     history.replaceState(null, '', '#/hideout');
   } else if (name === 'player' && !params[0]) {
     // "#/player/" names nobody: show The Ledger instead of asking the server for an empty id.
@@ -61,7 +69,7 @@ function route() {
   const changed = !active || active.name !== name || active.params.join('/') !== params.join('/');
   const samePage = active && active.name === name;
   active = { name, view: VIEWS[name], params };
-  setActiveNav(name === 'player' ? 'ledger' : name);
+  setActiveNav(name);
   document.title = `${active.view.title} · RED LEDGER`;
   if (changed) {
     active.view.enter?.(params);
@@ -157,13 +165,14 @@ async function enterGame(me) {
     return;
   }
   clearTimeout(retryTimer);
+  preloadScenes(); // the hideout scenes module, kept off the title screen
   inGame = true;
   failures = 0;
   offline = false;
   setNetState(null);
   mountShell(app);
   setView(data.view);
-  if (!location.hash || !VIEWS[parts0()]) history.replaceState(null, '', '#/hideout');
+  if (!location.hash || !(isView(parts0()) || aliasOf(parts0()))) history.replaceState(null, '', '#/hideout');
   route();
   startLive();
   startPolling();
@@ -221,25 +230,6 @@ onAuthLost(() => {
 });
 
 // ───────────────────────────── global actions ─────────────────────────────
-function openMore() {
-  const items = NAV.filter((n) => n.more);
-  const m = openModal({
-    kind: 'sheet',
-    label: 'More',
-    extra: 'modal--more',
-    html: `<div class="more">
-      <h2 class="more__title">${icon('settings-knobs')}More</h2>
-      <nav class="more__grid">${items.map((n) => `<a class="${cls('more__item', active?.name === n.id && 'is-active')}" href="#/${n.id}" data-modal-close data-focus="${n.focus}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</nav>
-      <section class="more__sound">
-        <h3 class="more__sub">${icon('saxophone')}Sound</h3>
-        ${musicControls()}
-      </section>
-      <button class="btn btn--quiet btn--block" type="button" data-act="signout" data-modal-close>${icon('exit-door')}Sign out</button>
-    </div>`
-  });
-  return m;
-}
-
 async function bailPrompt(el) {
   const v = store.view;
   if (!v?.state.jail || v.state.jail.until <= serverNow()) { refresh(); return; }
@@ -259,7 +249,6 @@ async function bailPrompt(el) {
 
 registerActions({
   'net-retry': () => refresh(),
-  more: () => openMore(),
   signout: () => signOut(),
   'signout-all': (el) => signOutEverywhere(el),
   'bail-prompt': (el) => bailPrompt(el),

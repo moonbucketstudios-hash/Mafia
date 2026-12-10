@@ -44,13 +44,15 @@ export const onResult = (fn) => { resultHandler = fn; };
 /**
  * POST an action. Marks `btn` busy while in flight, applies the returned view, shows an optional success toast
  * and hands `result` to the director. Resolves to the response data, or null on failure (already toasted).
+ * `success` / `successIcon` may be functions of the response data, for toasts that name what the server did.
  */
 export async function act(path, body, { btn = null, success = '', successKind = 'success', successIcon } = {}) {
   if (btn) { btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); }
   try {
     const data = await post(path, body);
     if (data.view) setView(data.view);
-    if (success) toast(success, successKind, { ic: successIcon });
+    const msg = typeof success === 'function' ? success(data) : success;
+    if (msg) toast(msg, successKind, { ic: typeof successIcon === 'function' ? successIcon(data) : successIcon });
     resultHandler(data.result || null, path);
     return data;
   } catch (err) {

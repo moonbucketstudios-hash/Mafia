@@ -237,7 +237,9 @@ export default {
         ${sectionHead('On the clock', {
           ic: 'stopwatch',
           sub: `${state.active.length} of ${slots} slot${slots > 1 ? 's' : ''} in use`,
-          right: ready > 1 ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all">${icon('coins-pile')}Collect all (${ready})</button>` : ''
+          // every slot busy: point at the way to more of them (a bigger hideout)
+          right: ready > 1 ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all">${icon('coins-pile')}Collect all (${ready})</button>`
+            : state.active.length >= slots ? `<a class="btn btn--ghost btn--sm" href="#/hideout/move">${icon('family-house')}More slots</a>` : ''
         })}
         <div class="runs runs--grid">${state.active.slice().sort((a, b) => a.endsAt - b.endsAt).map((r) => runRow(r, v, now)).join('')}</div>
       </section>` : '';

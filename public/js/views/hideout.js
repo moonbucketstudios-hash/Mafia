@@ -1,15 +1,16 @@
-// Hideout dashboard: boss hero, empire value, hourly books, active operations, crew summary, consigliere tip,
-// recent personal log and The Wire.
-import { ROLES, ROLE_ORDER, GAME } from '/shared/data.js';
+// Hideout dashboard: boss hero, your hideout (scene, the next one, saving toward it, Move in), what the next rank
+// unlocks, active operations, crew summary, consigliere tip, recent personal log and The Wire.
+import { ROLES, ROLE_ORDER, GAME, OPS, FRONTS, PAYROLL, UPGRADES, LEGEND, HIDEOUT } from '/shared/data.js';
 import { CONSIGLIERE_TIPS, NPCS } from '/shared/content.js';
-import { crewStatus } from '/shared/formulas.js';
-import { formatMoney } from '/shared/format.js';
-import { esc, cls } from '../util.js';
-import { icon, medal, portrait, npcPortrait, sectionHead, empty } from '../ui.js';
-import { store } from '../store.js';
+import { crewStatus, hideoutInfo, rankTitle, rankIcon } from '/shared/formulas.js';
+import { formatMoney, formatNumber } from '/shared/format.js';
+import { esc, cls, prefersReducedMotion } from '../util.js';
+import { icon, medal, portrait, npcPortrait, sectionHead, empty, bar, hideoutScene } from '../ui.js';
+import { store, economyAt } from '../store.js';
 import { remote } from '../remote.js';
-import { liveMoney } from '../live.js';
-import { runRow, logItem, wireItem } from './common.js';
+import { liveMoney, isZeroMoney } from '../live.js';
+import { act, registerActions } from '../actions.js';
+import { runRow, logItem, wireItem, sceneMood } from './common.js';
 
 function pickTip(v, now) {
   const s = v.state;
@@ -39,9 +40,153 @@ function bookRow(label, ic, value, { neg = false, strong = false } = {}) {
     <b class="${cls(neg && !zero && 'neg')}">${zero ? '—' : esc(formatMoney(neg ? -value : value, { sign: true }))}<small>/h</small></b></li>`;
 }
 
+// ───────────────────────────── your hideout ─────────────────────────────
+// A move-in plays as a short scene swap: the old place fades out under the new one, which settles in from a slight
+// push-in with a flash of light. It plays only on the device that pressed Move in: a move made elsewhere (another
+// tab or phone) is picked up silently by the next sync, and a fresh visit never fakes one.
+const ARRIVE_MS = 1600;
+let seenHideout = { id: '', level: 0, from: 0, until: 0 };
+/** The level this tab is moving out of while its Move in request is in flight, else 0. */
+let movingFrom = 0;
+
+/** The level you just moved out of while the swap plays, else 0. */
+function arrivingFrom(level) {
+  const id = store.me?.playerId || '';
+  const now = Date.now();
+  if (seenHideout.id !== id) seenHideout = { id, level, from: 0, until: 0 };
+  else if (level > seenHideout.level && movingFrom && movingFrom === seenHideout.level) {
+    seenHideout = { id, level, from: seenHideout.level, until: now + ARRIVE_MS };
+    movingFrom = 0;
+  } else if (level !== seenHideout.level) seenHideout = { id, level, from: 0, until: 0 };
+  return now < seenHideout.until ? seenHideout.from : 0;
+}
+
+function hideoutPanel(v, now) {
+  const s = v.state;
+  const h = v.derived.hideout;
+  const nx = hideoutInfo(h.level + 1);
+  const cost = h.nextCost;
+  const cash = economyAt(now).cash;
+  const short = cash < cost;
+  const beds = nx.crewCap - h.crewCap;
+  const slot = nx.opSlots > h.opSlots;
+  const mood = sceneMood(s, now);
+  const from = arrivingFrom(h.level);
+  // The scene box keeps one key across levels, so a move-in morphs it in place: the old picture (same data-pk, so
+  // the same DOM node) is re-classed to fade out and the new one is inserted over it.
+  return `<section class="${cls('panel hq', short && 'is-short', from && 'is-arriving')}" id="hq" tabindex="-1" data-cost="${cost}" data-key="hq" aria-labelledby="hq-title">
+    <div class="${cls('hideout-scene', from && 'is-arriving')}" data-level="${h.level}" data-key="scene" role="img" aria-label="${esc(`Your hideout: the ${h.name}`)}">
+      ${from ? hideoutScene(from, { mood, slot: 'hq', extra: 'scene-art--out' }) : ''}
+      ${hideoutScene(h.level, { mood, slot: 'hq' })}
+      <span class="hideout-scene__lvl" data-key="lvl-${h.level}" aria-hidden="true">${icon(h.icon)}<span class="hideout-scene__your">Your hideout ·</span>Lv ${h.level}</span>
+    </div>
+    <div class="hq__body">
+      <div class="hq__now">
+        <span class="kicker">${icon('family-house')}Your hideout · Level ${h.level}</span>
+        <h2 class="hq__name" id="hq-title">${esc(h.name)}</h2>
+        <p class="hq__stats">
+          <span>${icon('meeple-group')}<b>${s.crew.length} / ${h.crewCap}</b> beds</span>
+          <span>${icon('stopwatch')}<b>${h.opSlots}</b> job slot${h.opSlots > 1 ? 's' : ''}</span>
+        </p>
+      </div>
+      <div class="hq__next">
+        <div class="hq__nexthead">
+          <div class="hq__thumb" aria-hidden="true">
+            ${hideoutScene(nx.level, { slot: 'next' })}
+            ${nx.level > HIDEOUT.names.length ? `<span class="hq__thumbtier">${esc(nx.name.split(' ').pop())}</span>` : ''}
+            ${medal(nx.icon, { size: 'sm', extra: 'hq__thumbmedal' })}
+          </div>
+          <div class="hq__nexttext">
+            <span class="kicker">Next · Level ${nx.level}</span>
+            <h3>${esc(nx.name)}</h3>
+            <p class="hq__gains">
+              <span class="gain">${icon('meeple-group')}+${beds} beds</span>
+              ${slot ? `<span class="gain">${icon('stopwatch')}+1 job slot</span>` : ''}
+            </p>
+          </div>
+        </div>
+        <div class="hq__buy">
+          <div class="hq__goal">
+            <div class="hq__goalhead">
+              <span class="hq__ready">${icon('checked-shield')}Ready to move</span>
+              <span class="hq__left"><b data-goal-left="${cost}">${esc(formatMoney(Math.max(0, Math.ceil(cost - cash))))}</b> to go</span>
+              <span class="hq__cost">Move-in <b>${esc(formatMoney(cost))}</b></span>
+            </div>
+            <span class="bar bar--cash hq__bar" data-goal="${cost}" role="progressbar" aria-label="Cash toward the move-in cost" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(Math.min(1, cash / cost) * 100)}"><i style="width:${(Math.min(1, cash / cost) * 100).toFixed(2)}%"></i></span>
+          </div>
+          <button class="btn btn--primary hq__move" type="button" data-act="hideout-up" data-cost="${cost}">${icon('family-house')}Move in</button>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+// ───────────────────────────── next unlocks ─────────────────────────────
+function unlocksAt(rank) {
+  const chip = (ic, name, kind) => ({ ic, name, kind });
+  return [
+    ...OPS.filter((o) => o.rank === rank).map((o) => chip(o.icon, o.name, 'Job')),
+    ...ROLE_ORDER.filter((r) => ROLES[r].rank === rank).map((r) => chip(ROLES[r].icon, ROLES[r].name, 'Crew')),
+    ...FRONTS.filter((f) => f.rank === rank).map((f) => chip(f.icon, f.name, 'Front')),
+    ...Object.values(UPGRADES).filter((u) => u.rank === rank).map((u) => chip(u.icon, u.name, 'Gear')),
+    ...Object.values(PAYROLL).filter((p) => p.rank === rank).map((p) => chip(p.icon, p.name, 'Payroll'))
+  ];
+}
+
+function unlocksPanel(v) {
+  const r = v.derived.rank;
+  const next = r.index + 1;
+  const need = Math.max(0, Math.ceil(r.next - v.state.respect));
+  const items = unlocksAt(next);
+  const legendBonus = Math.round(GAME.rankPayoutBonus * 100);
+  const body = items.length
+    ? `<ul class="unlocks">${items.map((u) => `<li class="unlock">${medal(u.ic, { size: 'xs' })}<span class="unlock__name">${esc(u.name)}</span><em class="unlock__kind">${esc(u.kind)}</em></li>`).join('')}</ul>`
+    : `<p class="unlocks__legend">${icon(LEGEND.icon)}<span>Nothing left to unlock. Every ${esc(LEGEND.title)} tier adds <b>+${legendBonus}%</b> to every payout, and the city still keeps score.</span></p>`;
+  return `<section class="panel nextup" data-key="nextup">
+    ${sectionHead(items.length ? 'Next unlocks' : 'Beyond the top', {
+      ic: rankIcon(next),
+      sub: `<b>${esc(formatNumber(need))}</b> respect to <b>${esc(rankTitle(next))}</b>`
+    })}
+    ${bar(r.progress, { extra: 'nextup__bar', label: `Respect toward ${rankTitle(next)}` })}
+    ${body}
+  </section>`;
+}
+
+/** "#/hideout/move" (Crew → Upgrade hideout) scrolls to and focuses the hideout panel once per visit. */
+let focusPanel = false;
+
+/**
+ * How far to scroll so the panel sits just under the sticky status bar; on a screen too short for the whole panel,
+ * a little further, so Move in clears the phone tab bar (the scene's top then tucks under the status bar).
+ */
+function panelScroll(panel) {
+  const top = (document.getElementById('statusbar')?.getBoundingClientRect().bottom || 0) + 12;
+  const tb = document.getElementById('tabbar');
+  const tbr = tb?.getBoundingClientRect();
+  const bottom = (tb && tbr.height && getComputedStyle(tb).display !== 'none' ? tbr.top : innerHeight) - 12;
+  let dy = panel.getBoundingClientRect().top - top;
+  const btn = panel.querySelector('.hq__move');
+  if (btn) dy = Math.max(dy, btn.getBoundingClientRect().bottom - bottom);
+  return dy;
+}
+
 export default {
   id: 'hideout',
   title: 'Hideout',
+  enter(params) { focusPanel = params[0] === 'move'; },
+  afterRender(root) {
+    if (!focusPanel) return;
+    focusPanel = false;
+    const panel = root.querySelector('#hq');
+    if (!panel) return;
+    panel.focus({ preventScroll: true });
+    // Scroll once the page has settled: web fonts still loading reflow the hero above (a fallback name can wrap), and
+    // the view's entrance slide would otherwise be counted into the scroll target.
+    const settle = [document.fonts?.ready, ...(root.querySelector('.view')?.getAnimations?.() || []).map((a) => a.finished)];
+    Promise.allSettled(settle.filter(Boolean)).then(() => requestAnimationFrame(() => {
+      if (panel.isConnected) window.scrollBy({ top: panelScroll(panel), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    }));
+  },
   render({ view: v, now }) {
     const s = v.state;
     const d = v.derived;
@@ -63,6 +208,21 @@ export default {
     const roles = ROLE_ORDER.filter((r) => byRole[r]);
     const crewIdle = s.crew.filter((mm) => crewStatus(mm, now) === 'idle').length;
 
+    // The books sit in the hero on wider screens. On phones the hero stays short so your hideout shows on the first
+    // screen, and the books follow as their own card further down (CSS shows one copy or the other).
+    const books = (extra) => `
+        <div class="${cls('books', extra)}">
+          <h2 class="books__title">${icon('black-book')}The books <small>per hour</small></h2>
+          <ul>
+            ${bookRow('Street earnings', 'powder-bag', m.dirtyPerHour)}
+            ${bookRow('Front income', 'shop', m.cleanPerHour)}
+            ${bookRow('Wages', 'expense', m.wagesPerHour, { neg: true })}
+            ${bookRow('Payroll upkeep', 'envelope', m.upkeepPerHour, { neg: true })}
+            ${bookRow('Net', 'coins-pile', m.netPerHour, { strong: true })}
+          </ul>
+          <p class="books__wash">${icon('washing-machine')}Laundering <b class="${cls(m.launderPerHour < 0.5 && 'is-zero')}">${esc(formatMoney(m.launderPerHour))}</b>/h dirty → clean</p>
+        </div>`;
+
     const hero = `
       <section class="hero" data-focus="hideout">
         <div class="hero__blinds" aria-hidden="true"></div>
@@ -78,30 +238,20 @@ export default {
           <div class="hero__chips">
             <a class="pill pill--pos" href="#/ledger">${icon('laurels-trophy')}<span>${d.position ? `#${d.position}` : '—'}${total ? ` <em>of ${total.toLocaleString('en-US')}</em>` : ''} on The Ledger</span></a>
             <span class="pill">${icon('meeple-group')}<span>${s.crew.length} / ${d.hideout.crewCap} crew</span></span>
-            <span class="pill">${icon('stopwatch')}<span>${s.active.length} / ${d.hideout.opSlots} jobs running</span></span>
+            <span class="pill">${icon('stopwatch')}<span>${s.active.length} / ${d.hideout.opSlots} jobs<span class="hero__more"> running</span></span></span>
           </div>
           <dl class="hero__split">
-            <div><dt>Cash</dt><dd data-live="cash">${esc(liveMoney(d.empire.cash))}</dd></div>
+            <div><dt>Cash</dt><dd class="${cls(isZeroMoney(economyAt(now).cash) && 'is-zero')}" data-live="cash">${esc(liveMoney(d.empire.cash))}</dd></div>
             <div><dt>Crew</dt><dd>${esc(formatMoney(d.empire.crew))}</dd></div>
             <div><dt>Fronts</dt><dd>${esc(formatMoney(d.empire.fronts))}</dd></div>
             <div><dt>Property</dt><dd>${esc(formatMoney(d.empire.property))}</dd></div>
           </dl>
         </div>
-        <div class="books">
-          <h2 class="books__title">${icon('black-book')}The books <small>per hour</small></h2>
-          <ul>
-            ${bookRow('Street earnings', 'powder-bag', m.dirtyPerHour)}
-            ${bookRow('Front income', 'shop', m.cleanPerHour)}
-            ${bookRow('Wages', 'expense', m.wagesPerHour, { neg: true })}
-            ${bookRow('Payroll upkeep', 'envelope', m.upkeepPerHour, { neg: true })}
-            ${bookRow('Net', 'coins-pile', m.netPerHour, { strong: true })}
-          </ul>
-          <p class="books__wash">${icon('washing-machine')}Laundering <b>${esc(formatMoney(m.launderPerHour))}</b>/h dirty → clean</p>
-        </div>
+        ${books('books--hero')}
       </section>`;
 
     const ops = `
-      <section class="panel">
+      <section class="panel dash__ops">
         ${sectionHead('On the clock', {
           ic: 'stopwatch',
           sub: `${s.active.length} of ${d.hideout.opSlots} slot${d.hideout.opSlots > 1 ? 's' : ''} in use`,
@@ -121,7 +271,7 @@ export default {
       </section>`;
 
     const crew = `
-      <section class="panel">
+      <section class="panel dash__crew">
         ${sectionHead('The crew', { ic: 'meeple-group', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/crew/recruit">${icon('team-upgrade')}Recruit</a>` })}
         ${roles.length ? `<ul class="roles">${roles.map((r) => `
           <li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${byRole[r].n}</span>
@@ -131,24 +281,41 @@ export default {
       </section>`;
 
     const logs = `
-      <section class="panel">
+      <section class="panel dash__logs">
         ${sectionHead('Recent business', { ic: 'quill-ink', right: '<a class="link" href="#/dossier">Full log</a>' })}
         <ul class="logs">${s.log.slice(0, 7).map((e) => logItem(e, now)).join('')}</ul>
       </section>`;
 
     const meId = store.me?.playerId || '';
     const wireHtml = `
-      <section class="panel">
+      <section class="panel dash__wire">
         ${sectionHead('The Wire', { ic: 'newspaper', right: '<a class="link" href="#/wire">All news</a>' })}
         ${wire?.items ? `<ul class="wires">${wire.items.slice(0, 6).map((it) => wireItem(it, now, { meId })).join('')}</ul>` : '<p class="muted pad">Tuning in…</p>'}
       </section>`;
 
     return `<div class="view view--hideout">
       ${hero}
-      <div class="grid-2">
-        <div class="col">${ops}${logs}</div>
-        <div class="col">${tipCard}${crew}${wireHtml}</div>
+      ${hideoutPanel(v, now)}
+      <div class="grid-2 dash">
+        <div class="col">${ops}${books('books--solo')}${logs}</div>
+        <div class="col">${unlocksPanel(v)}${tipCard}${crew}${wireHtml}</div>
       </div>
     </div>`;
   }
 };
+
+registerActions({
+  'hideout-up': async (el) => {
+    const level = store.view?.state.hideout || 1;
+    // The server refuses the move if this tab is behind (moved on another device), and the toast names the place
+    // the server actually moved you into.
+    const moved = (data) => hideoutInfo(data.view?.state.hideout || level + 1);
+    movingFrom = level;
+    const ok = await act('/hideout/upgrade', { level }, { btn: el, success: (data) => `You moved into the ${moved(data).name}.`, successIcon: (data) => moved(data).icon });
+    movingFrom = 0;
+    // Short of the next move-in, the button disables itself and would drop keyboard focus on the page: hand it to
+    // the panel, whose label now names the new place.
+    const a = document.activeElement;
+    if (ok && (!a || a === document.body || a.disabled)) document.getElementById('hq')?.focus({ preventScroll: true });
+  }
+});

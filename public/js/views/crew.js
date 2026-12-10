@@ -103,7 +103,7 @@ export default {
     </nav>`;
     const cap = `<div class="capacity" title="Crew capacity comes from your hideout">
       ${icon(h.icon)}<span><b>${s.crew.length}</b> / ${h.crewCap} beds</span>${capPips}
-      ${full ? `<a class="link" href="#/market">Upgrade hideout</a>` : ''}</div>`;
+      ${full ? `<a class="link" href="#/hideout/move">Upgrade hideout</a>` : ''}</div>`;
 
     let body;
     if (tab === 'roster') {
@@ -126,7 +126,7 @@ export default {
           <div class="recruit-bar__timer">${icon('hourglass')}<span>New faces in <b data-cd="${s.recruits.refreshAt}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">${clock((s.recruits.refreshAt - now) / 1000)}</b></span></div>
           <button class="btn btn--ghost btn--sm" type="button" data-act="reroll" data-cost="${cost}">${icon('rolling-dices')}Ask around <em>${esc(formatMoney(cost))}</em></button>
         </div>
-        ${full ? `<div class="banner">${medal(h.icon, { size: 'md' })}<div><b>No more beds in the ${esc(h.name)}.</b><span>Your hideout sleeps ${h.crewCap}. Move somewhere bigger to hire more.</span></div><a class="btn btn--primary btn--sm" href="#/market">Upgrade</a></div>` : ''}
+        ${full ? `<div class="banner">${medal(h.icon, { size: 'md' })}<div><b>No more beds in the ${esc(h.name)}.</b><span>Your hideout sleeps ${h.crewCap}. Move somewhere bigger to hire more.</span></div><a class="btn btn--primary btn--sm" href="#/hideout/move">Upgrade</a></div>` : ''}
         ${s.recruits.list.length
           ? `<div class="members">${s.recruits.list.map((c) => candidateCard(c, v, now, full)).join('')}</div>`
           : empty('two-shadows', 'Nobody is looking for work', 'Everyone worth hiring already signed. Ask around, or wait for new faces.')}

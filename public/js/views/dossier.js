@@ -1,14 +1,15 @@
-// Dossier (your own file: stats, log, credits, sign out) and public dossiers of other bosses (#/player/<id>).
+// Dossier (your own file, opened from your portrait: stats, sound, log, credits, sign out) and public dossiers of
+// other bosses (#/player/<id>).
 import { GAME, ROLES, ROLE_ORDER, FRONTS } from '/shared/data.js';
-import { rankIcon } from '/shared/formulas.js';
+import { rankIcon, hideoutInfo } from '/shared/formulas.js';
 import { formatMoney, formatNumber, formatDuration, timeAgo } from '/shared/format.js';
 import { esc, cls } from '../util.js';
-import { icon, medal, portrait, pageHead, sectionHead, empty, bar } from '../ui.js';
+import { icon, medal, portrait, pageHead, sectionHead, empty, bar, hideoutScene } from '../ui.js';
 import { store } from '../store.js';
 import { remote, remoteError, fetchRemote } from '../remote.js';
 import { registerActions } from '../actions.js';
 import { musicControls } from '../music.js';
-import { logItem } from './common.js';
+import { logItem, sceneMood } from './common.js';
 
 const FRONT_BY_ID = Object.fromEntries(FRONTS.map((f) => [f.id, f]));
 
@@ -38,6 +39,17 @@ function statTile(label, value, ic, tone = '') {
 
 const date = (t) => new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
+/**
+ * "Known residence": a surveillance print of the boss's hideout (public/js/hideouts.js), taped into the file.
+ * mood: 'raid' when the place is crawling with cops (jail, Blazing heat or worse), 'dawn' while lying low.
+ */
+function residence(level, name, ic, mood, slot) {
+  return `<figure class="file__home">
+    <div class="file__print" role="img" aria-label="${esc(`Surveillance photo of the ${name}`)}">${hideoutScene(level, { mood, slot })}<span class="file__tape" aria-hidden="true"></span></div>
+    <figcaption>${icon(ic)}<span>Known residence</span><b>${esc(name)}</b></figcaption>
+  </figure>`;
+}
+
 export const dossierView = {
   id: 'dossier',
   title: 'Dossier',
@@ -64,15 +76,14 @@ export const dossierView = {
             </dl>
             <div class="file__actions">
               <a class="btn btn--ghost btn--sm" href="#/player/${encodeURIComponent(store.me?.playerId || '')}">${icon('id-card')}Public dossier</a>
-              <button class="btn btn--quiet btn--sm" type="button" data-act="signout">${icon('exit-door')}Sign out</button>
-              <button class="btn btn--quiet btn--sm" type="button" data-act="signout-all">${icon('exit-door')}Sign out everywhere</button>
             </div>
           </div>
+          ${residence(d.hideout.level, d.hideout.name, d.hideout.icon, sceneMood(s, now), 'dossier')}
           <span class="file__stamp" aria-hidden="true">${st.busts ? 'KNOWN ASSOCIATE' : 'NO RECORD'}</span>
         </div>
       </section>
 
-      <div class="grid-2">
+      <div class="grid-2 dossier-grid">
         <div class="col">
           <section class="panel">
             ${sectionHead('The record', { ic: 'archive-research' })}
@@ -97,17 +108,27 @@ export const dossierView = {
           </section>
         </div>
         <div class="col">
+          <section class="panel settings" id="settings" aria-labelledby="settings-title">
+            <div class="section-head">${medal('settings-knobs', { size: 'sm' })}<div class="section-head__text"><h2 id="settings-title">Settings</h2><p>Sound and account</p></div></div>
+            <div class="settings__group">
+              <h3 class="settings__title">${icon('saxophone')}Sound</h3>
+              <p class="settings__note">An original jazz track, “Smooth Criminals”, plays on a loop.<span class="kbd-hint"> Shortcut: <kbd>M</kbd>.</span></p>
+              ${musicControls()}
+            </div>
+            <div class="settings__group">
+              <h3 class="settings__title">${icon('exit-door')}Account</h3>
+              <div class="settings__actions">
+                <button class="btn btn--ghost btn--sm" type="button" data-act="signout">${icon('exit-door')}Sign out</button>
+                <button class="btn btn--quiet btn--sm" type="button" data-act="signout-all">${icon('padlock')}Sign out everywhere</button>
+              </div>
+            </div>
+          </section>
           <section class="panel">
             ${sectionHead('The log', { ic: 'quill-ink', sub: `Last ${s.log.length} entries` })}
             <ul class="logs logs--long">${s.log.map((e) => logItem(e, now)).join('')}</ul>
           </section>
         </div>
       </div>
-
-      <section class="panel sound-panel" id="sound">
-        ${sectionHead('Sound', { ic: 'saxophone', sub: 'An original jazz track, “Smooth Criminals”, plays on a loop.<span class="kbd-hint"> Shortcut: <kbd>M</kbd>.</span>' })}
-        ${musicControls()}
-      </section>
 
       <section class="panel credits" id="credits">
         ${sectionHead('Credits', { ic: 'scroll-unfurled', sub: `${esc(GAME.name)} is an original game. These people made parts of it possible.` })}
@@ -131,7 +152,7 @@ export const dossierView = {
           </div>
           <div>
             <h3>${icon('two-shadows')}Characters</h3>
-            <p>Every portrait in ${esc(GAME.city)} is drawn procedurally for this game. Names, story and characters are original.</p>
+            <p>Every portrait and every hideout in ${esc(GAME.city)} is drawn procedurally for this game. Names, story and characters are original.</p>
           </div>
         </div>
       </section>
@@ -161,8 +182,8 @@ export const playerView = {
     const roles = ROLE_ORDER.filter((r) => p.crewByRole?.[r]);
     const fronts = (p.fronts || []).filter((f) => FRONT_BY_ID[f.id]);
     const heat = p.heatLevel || { label: 'Cold', id: 'cold' };
+    // No in-page back link: the Ledger's sub-page bar (Rankings | The Wire) sits right above the file.
     return `<div class="view view--player">
-      <a class="back" href="#/ledger">${icon('direction-signs')}The Ledger</a>
       <section class="file">
         <div class="file__tab">${icon('open-folder')}Public dossier${isMe ? ' · You' : ''}</div>
         <div class="file__inner">
@@ -178,6 +199,7 @@ export const playerView = {
               <div><dt>Last seen</dt><dd>${esc(timeAgo(p.lastActive, now))}</dd></div>
             </dl>
           </div>
+          ${p.hideout ? residence(p.hideout.level, p.hideout.name, p.hideout.icon || hideoutInfo(p.hideout.level).icon, ['blazing', 'federal'].includes(heat.id) ? 'raid' : 'night', 'profile') : ''}
           <span class="file__stamp" aria-hidden="true">${p.stats.busts ? 'KNOWN ASSOCIATE' : 'NO RECORD'}</span>
         </div>
       </section>

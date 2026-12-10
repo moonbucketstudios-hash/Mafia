@@ -495,7 +495,7 @@ export function createApp({
   action('/crew/bonus', engine.bonusCrew, (b) => ({ crewId: str(b.crewId) }));
   action('/fronts/buy', engine.buyFront, (b) => ({ frontId: str(b.frontId) }));
   action('/fronts/upgrade', engine.upgradeFront, (b) => ({ frontId: str(b.frontId) }));
-  action('/hideout/upgrade', engine.upgradeHideout);
+  action('/hideout/upgrade', engine.upgradeHideout, (b) => ({ level: Number.isSafeInteger(b.level) ? b.level : undefined }));
   action('/upgrades/buy', engine.buyUpgrade, (b) => ({ upgradeId: str(b.upgradeId) }));
   action('/payroll/hire', engine.hirePayroll, (b) => ({ payrollId: str(b.payrollId) }));
   action('/payroll/drop', engine.dropPayroll, (b) => ({ payrollId: str(b.payrollId) }));

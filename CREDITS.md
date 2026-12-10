@@ -32,6 +32,11 @@ for use in RED LEDGER.
 
 All character portraits are generated procedurally by `public/js/portraits.js`, written for this game.
 
+## Hideout scenes
+
+The hideout illustrations (Back Alley through Island Estate, and the Fortress tiers) are original procedural art,
+generated as SVG by `public/js/hideouts.js`, written for this game. They use no images, fonts or outside assets.
+
 ## Everything else
 
 Game design, code, writing and characters are original to RED LEDGER.

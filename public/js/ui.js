@@ -47,6 +47,56 @@ export function portrait(who, { size = 120, mood, slot = '', extra = '', lazy = 
   return `<span class="${cls('portrait', extra)}" data-pk="${key}"${aria}>${svg}</span>`;
 }
 
+// ───────────────────────────── hideout scenes ─────────────────────────────
+// hideoutSceneSVG costs 4–20 ms and ~20–30 KB a scene, so each (level, mood, size, slot) is drawn once and the
+// string reused. The wrapper carries a data-pk, so morph.js never walks into the SVG on a re-render: the live
+// tick and the 10 s refresh leave a scene alone, and only a new level, mood or size swaps it. `slot` keeps
+// scenes that can share a page (your hideout, the next one's thumbnail, a dossier photo) on separate strings, so
+// their SVG ids never collide.
+// The scene module (/js/hideouts.js, the largest script) is not part of the start-up graph: the title screen never
+// shows a scene. preloadScenes() fetches it once the player is in; until it lands, hideoutScene() returns an empty
+// placeholder (the frame's own dark gradient shows) that is filled in place when the module arrives.
+const scache = new Map();
+let sceneSVG = null;  // hideoutSceneSVG once the module has loaded
+let sceneLoad = null; // the pending import
+const sceneKey = (lv, md, width, height, slot) => `hs.${lv}.${md}.${width}x${height}.${slot}`;
+
+function drawScene(key, lv, md, width, height) {
+  let svg = scache.get(key);
+  if (!svg) {
+    svg = sceneSVG(lv, { width, height, mood: md });
+    scache.set(key, svg);
+    if (scache.size > 40) scache.delete(scache.keys().next().value);
+  }
+  return svg;
+}
+
+/** Starts loading the scene module (idempotent) and fills any placeholders already on the page when it lands. */
+export function preloadScenes() {
+  sceneLoad ||= import('./hideouts.js').then((m) => {
+    sceneSVG = m.hideoutSceneSVG;
+    for (const el of document.querySelectorAll('.scene-art[data-scene]')) {
+      if (el.firstChild) continue;
+      const [lv, md, width, height] = el.getAttribute('data-scene').split('.');
+      el.innerHTML = drawScene(el.getAttribute('data-pk'), Number(lv), md, Number(width), Number(height));
+    }
+  }).catch((e) => {
+    sceneLoad = null; // try again on the next render
+    console.warn('[scenes] could not load', e);
+  });
+  return sceneLoad;
+}
+
+/** The hideout scene for `level` inside a <span class="scene-art">, sized by CSS (the SVG fills its box). */
+export function hideoutScene(level, { mood = 'night', width = 640, height = 360, slot = '', extra = '' } = {}) {
+  const lv = Math.max(1, Math.floor(Number(level)) || 1);
+  const md = mood === 'raid' || mood === 'dawn' ? mood : 'night';
+  const key = sceneKey(lv, md, width, height, slot);
+  if (!sceneSVG) preloadScenes();
+  const svg = sceneSVG ? drawScene(key, lv, md, width, height) : '';
+  return `<span class="${cls('scene-art', extra)}" data-pk="${key}" data-scene="${lv}.${md}.${width}.${height}" aria-hidden="true">${svg}</span>`;
+}
+
 export function npcPortrait(npcId, { size = 200, mood, extra = '', label = '' } = {}) {
   const key = `npc.${npcId}.${size}.${mood || ''}`;
   const svg = portraitMarkup(key, () => npcPortraitSVG(npcId, { size, mood }));

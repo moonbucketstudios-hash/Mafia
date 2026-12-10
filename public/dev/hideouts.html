@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RED LEDGER · hideout lab</title>
+<style>
+  :root { --ink: #070606; --blood: #8a0b14; --crimson: #d4142a; --bone: #ece3d3; --dust: #8b7f76; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--bone); font: 13px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    padding: 12px 20px; background: rgba(7, 6, 6, .94); border-bottom: 1px solid rgba(212, 20, 42, .35); }
+  h1 { margin: 0 12px 0 0; font-size: 16px; letter-spacing: .18em; text-transform: uppercase; color: var(--crimson); }
+  h2 { margin: 28px 20px 10px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--dust); font-weight: 600; }
+  select, input { font: inherit; color: var(--bone); background: #140c0c; border: 1px solid rgba(212, 20, 42, .5);
+    border-radius: 4px; padding: 6px 12px; }
+  label { display: inline-flex; gap: 6px; align-items: center; color: var(--dust); }
+  input[type=number] { width: 90px; }
+  .stats { margin-left: auto; color: var(--dust); font-variant-numeric: tabular-nums; }
+  .grid { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 20px; align-items: flex-start; }
+  figure { margin: 0; }
+  .frame { border-radius: 6px; overflow: hidden; border: 1px solid rgba(212, 20, 42, .25); line-height: 0; }
+  .frame svg { display: block; }
+  figcaption { margin-top: 4px; color: var(--dust); font-size: 11px; }
+  figcaption b { color: var(--bone); font-weight: 600; }
+  .over { outline: 2px solid #ffb000; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hideout lab</h1>
+  <label>mood
+    <select id="mood"><option value="night">night</option><option>raid</option><option>dawn</option></select>
+  </label>
+  <label>level <input id="level" type="number" min="1" value="10"></label>
+  <span class="stats" id="stats"></span>
+</header>
+
+<h2>Every scene · 640 × 360</h2>
+<div class="grid" id="large"></div>
+<h2>Card size · 320 × 180</h2>
+<div class="grid" id="card"></div>
+<h2>Thumbnail · 160 × 90</h2>
+<div class="grid" id="thumb"></div>
+<h2>Any level · banner crops (slice)</h2>
+<div class="grid" id="crops"></div>
+
+<script type="module" src="/dev/hideouts.js"></script>
+</body>
+</html>

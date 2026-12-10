@@ -24,8 +24,9 @@ If this document and the code disagree, fix the code (or, if the contract is wro
 |---|---|
 | Foundation (already written) | `shared/data.js`, `shared/formulas.js`, `shared/format.js`, `scripts/*`, `public/assets/*`, `public/css/fonts.css`, `docs/*` |
 | Server | `server/**`, `test/**`, `Dockerfile`, `.dockerignore`, deploy files |
-| Client | `public/index.html`, `public/css/app.css` (and other new css files), `public/js/**` **except** `public/js/portraits.js` (this includes the music player `public/js/music.js`) |
+| Client | `public/index.html`, `public/css/app.css` (and other new css files), `public/js/**` **except** `public/js/portraits.js` and `public/js/hideouts.js` (this includes the music player `public/js/music.js`) |
 | Portraits | `public/js/portraits.js`, `public/dev/portraits.html` + `public/dev/portraits.js` (dev preview page, served only in dev mode) |
+| Hideout scenes | `public/js/hideouts.js`, `public/dev/hideouts.html` + `public/dev/hideouts.js` (dev preview page, served only in dev mode), `test/hideouts.test.js` |
 | Writing | `shared/content.js` (characters, tutorial, tips, title quotes), `server/game/story.js` (`EVENTS`, `OUTCOME_LINES`) |
 
 Foundation files may receive bug fixes from anyone, but keep exported names and semantics stable and mention
@@ -79,7 +80,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/crew/bonus` | `{ crewId }` | `{ view }` |
 | `POST /api/fronts/buy` | `{ frontId }` | `{ view }` |
 | `POST /api/fronts/upgrade` | `{ frontId }` | `{ view }` |
-| `POST /api/hideout/upgrade` | | `{ view }` |
+| `POST /api/hideout/upgrade` | `{ level? }` (the level the client is moving from) | `{ view }`; a `level` that is no longer the player's hideout (another device moved first) is refused: `400 code:"stale"` |
 | `POST /api/upgrades/buy` | `{ upgradeId }` | `{ view }` |
 | `POST /api/payroll/hire` | `{ payrollId }` | `{ view }` |
 | `POST /api/payroll/drop` | `{ payrollId }` | `{ view }` |
@@ -317,9 +318,24 @@ line, a Wire `join` post.
     `role` may be any ROLES id, `'boss'`, or undefined.
   - `npcPortraitSVG(npcId, { size } = {}) → string` for every key of `NPCS` in `shared/content.js`.
   - `PORTRAIT_VERSION` (string).
+- `public/js/hideouts.js` (Hideout scenes owner) exports:
+  - `hideoutSceneSVG(level, { width = 640, height = 360, mood = 'night' } = {}) → string` — a complete, original
+    procedural `<svg>` of the hideout at that level: 1 Back Alley … 9 Island Estate, then Fortress I, II, … (10+),
+    which escalates with the tier. viewBox `0 0 640 360`, `preserveAspectRatio="xMidYMid slice"` (any box crops
+    around the centre). `mood`: `'night'`, `'raid'` (police lights), `'dawn'` (pale haze); anything else is night.
+    Pure and deterministic apart from a per-call id prefix (several scenes can share a page). No text, images,
+    scripts, styles or external URLs; at most 30 KB a scene (enforced by `test/hideouts.test.js`). Odd levels (0,
+    negative, NaN, strings) draw level 1; huge levels are capped at 99999.
+  - `HIDEOUT_SCENE_VERSION` (string).
+  The client never calls it directly in views: `hideoutScene(level, { mood, width, height, slot, extra })` in
+  `public/js/ui.js` caches the string per (level, mood, size, slot) and wraps it in `<span class="scene-art"
+  data-pk data-scene>`, so `morph()` skips the SVG on re-renders. Use a distinct `slot` for each place a scene can
+  appear on one page (`hq`, `next`, `dossier`, `profile`), so two copies never share SVG ids. `hideouts.js` is not
+  part of the title screen: `preloadScenes()` (ui.js, called when the game starts) imports it on demand and fills any
+  empty `.scene-art[data-scene]` placeholder rendered before it arrived.
 - `public/js/music.js` (Client owner) is the background music player: `initMusic()` (once, at startup),
   `musicToggle({ extra, key, text })` and `musicControls()` (HTML builders for the toggle button and the
-  Sound panel; the markup always reflects the current state, so `morph()` re-renders stay correct),
+  Dossier's Settings panel, `#settings`; the markup always reflects the current state, so `morph()` re-renders stay correct),
   `setMusic(on)`, `toggleMusic()`, `setMusicVolume(v)`, `musicStatus()` → `'off' | 'waiting' | 'playing' |
   'unavailable'` (also mirrored on `<html data-music>`). The preference is `localStorage['rl.music'] = { on, vol }`
   (default `{ on: true, vol: 0.35 }`). Nothing is created or downloaded before the first user gesture, or ever while
@@ -327,9 +343,26 @@ line, a Wire `join` post.
   not with modifier keys). The toggle is pressed only while the music plays; in `'waiting'` (on but silent) it reads
   "Music paused" and a press starts the music instead of switching it off. After the OS pauses the element, only the
   toggle, **M**, the Media Session or a hidden-to-visible cycle resume it (not any other gesture).
-- Everything else in `public/js/` belongs to the Client owner. Routes are hash based: `#/hideout`, `#/ops`,
-  `#/ops/<category>`, `#/crew`, `#/crew/recruit`, `#/fronts`, `#/market`, `#/ledger`, `#/wire`, `#/dossier`,
-  `#/player/<id>`.
+- Everything else in `public/js/` belongs to the Client owner. Routes are hash based: `#/hideout`,
+  `#/hideout/move` (scrolls to and focuses the hideout panel, `#hq`), `#/ops`, `#/ops/<category>`, `#/crew`,
+  `#/crew/recruit`, `#/fronts`, `#/market`, `#/ledger`, `#/wire`, `#/dossier`, `#/player/<id>`; `#/business` is an
+  alias that is rewritten to `#/fronts`; anything else goes to `#/hideout`.
+- Navigation (`NAV` in `public/js/shell.js`): five sections, the same on the desktop rail and the phone tab bar:
+  `hideout` (`#/hideout`), `ops` (`#/ops…`), `crew` (`#/crew…`), `business` (`#/fronts`, `#/market`) and `ledger`
+  (`#/ledger`, `#/wire`, `#/player/<id>`). Business and The Ledger have a sub-page bar (`#subnav`) under the status
+  bar; links carry `aria-current="page"`. The Dossier has no tab: it opens from your portrait (rail profile card,
+  the phone status bar's `.status-me`) and the status bar's rank block. Tutorial focus keys (`data-focus`, see
+  `TUTORIAL` in `shared/content.js`): `status-cash`, `status-heat` (status bar), `operations`, `crew`, `fronts`
+  (the Business tab), `ledger` (The Ledger tab), plus `hideout`, `business`, `market`, `wire`.
+- Hideout scenes in the client (`sceneMood(state, now)` in `public/js/views/common.js` picks the mood: `'raid'` in
+  jail or at Blazing+ heat, `'dawn'` while laying low, else `'night'`):
+  - Hideout screen, `#hq` panel: `.hideout-scene[data-level]` holds the current scene (key `scene`, stable across
+    levels); `.hq__thumb` holds the next level's scene (always night; past level 9 a `.hq__thumbtier` plate names
+    the tier, e.g. "II"). A move-in keeps the old picture for ~1.6 s as `.scene-art--out` under the new one
+    (crossfade) only on the device that pressed **Move in**; other devices pick up the new level silently. With
+    reduced motion the swap is instant. The success toast names the place from the server's answer.
+  - Dossier and public dossier (`#/dossier`, `#/player/<id>`): `.file__home`, a "Known residence" print of the
+    boss's current hideout (`profile.hideout.level`; a public dossier shows `'raid'` at Blazing or Federal heat).
 
 ## 7. Database
 

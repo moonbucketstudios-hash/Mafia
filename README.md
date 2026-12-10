@@ -22,17 +22,27 @@ Blood red on black. No walking around. Just you, your crew, and the cops.
   wages. They level up forever.
 - **Dirty vs clean money:** fronts (Laundromat → Media Empire) earn clean income and launder your stash so the
   cops cannot seize it.
-- **Hideout, equipment and payroll:** expand your crew capacity and run more jobs at once; buy burner phones,
-  scanners, fake IDs, a hidden vault, armored cars; put a beat cop, a detective, a captain, a judge or a senator
-  on the payroll.
+- **Your hideout:** move from a Back Alley to a Basement Room, a Chop Garage, a Warehouse… up to an Island Estate,
+  then an endless line of Fortresses. Every place has its own noir illustration (lit by police lights when the
+  heat is on), right on the Hideout screen with the next place, your savings toward it and **Move in**. Each move
+  adds beds for your crew and, every other level, another job slot.
+- **Equipment and payroll** (Business → Black Market): buy burner phones, scanners, fake IDs, a hidden vault,
+  armored cars; put a beat cop, a detective, a captain, a judge or a senator on the payroll.
 - **Dialogue events** with recurring characters: Detective Calloway, Nico the fence, reporter Lena Price,
   Don Vescari, Agent Hale of the FBI, Cousin Tony…
 - **Endless progression:** ranks from Street Rat to Kingpin, then Legend I, II, III… Front and hideout levels
   never cap.
-- **Online:** accounts, a global leaderboard, public dossiers, and **The Wire**, a live city news feed.
+- **Five sections, nothing hidden:** Hideout, Ops, Crew, Business (Fronts, Black Market) and The Ledger (Rankings,
+  The Wire), the same on desktop and phone; your portrait opens your Dossier.
+- **Online:** accounts, a global leaderboard, public dossiers (with a surveillance photo of each boss's hideout),
+  and **The Wire**, a live city news feed.
 - **Music:** an original jazz track, “Smooth Criminals”, loops quietly under the whole game. On by default; the
   speaker button in the status bar (or on the title screen) and the **M** key switch it off and on, and
-  Dossier → Sound sets the volume. The choice is remembered, and with the music off the track is never downloaded.
+  Dossier → Settings sets the volume. The choice is remembered, and with the music off the track is never downloaded.
+
+Every hideout, from the Back Alley to the Fortress tiers, has its own scene:
+
+![The hideout scenes, Back Alley to Fortress](docs/screenshots/hideouts.jpg)
 
 ## Run it locally
 
@@ -122,7 +132,8 @@ Either attach a persistent volume mounted at `/app/data` (for SQLite), or add a 
   (authoritative) and the browser (previews). Everything in it is public. **Balance lives in `shared/data.js`.**
 - `server/` — Express 5 API, game engine, dialogue events and their odds (`server/game/story.js`, never served), SQLite/Postgres storage, sessions, leaderboard, The Wire.
 - `public/` — the browser client: vanilla ES modules, no build step. Character portraits are generated in
-  `public/js/portraits.js`; the background music player is `public/js/music.js`. Self-hosted assets live in
+  `public/js/portraits.js` and the hideout scenes in `public/js/hideouts.js` (previews at `/dev/portraits.html` and
+  `/dev/hideouts.html` with `RL_DEV=1`); the background music player is `public/js/music.js`. Self-hosted assets live in
   `public/assets/` (icon sprite, fonts, and the music in `public/assets/audio/`).
 - `docs/DESIGN.md` — game and visual design. `docs/CONTRACT.md` — API, state and engine rules.
 

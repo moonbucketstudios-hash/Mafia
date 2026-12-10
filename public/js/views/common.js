@@ -1,9 +1,20 @@
-// Building blocks shared by several views: crew status, role badges, running-op rows, log and Wire entries.
+// Building blocks shared by several views: crew status, role badges, running-op rows, log and Wire entries, the
+// mood of a hideout scene.
 import { ROLES } from '/shared/data.js';
 import { OPS_BY_ID, crewStatus, crewDisplayName } from '/shared/formulas.js';
 import { formatDuration, timeAgo } from '/shared/format.js';
 import { esc, cls, clock } from '../util.js';
 import { icon, medal, portrait, bar } from '../ui.js';
+
+/**
+ * Mood of a hideout scene (hideoutSceneSVG): police lights while you are inside or the heat is Blazing or worse,
+ * a pale dawn while you lie low, night otherwise.
+ */
+export function sceneMood(s, now) {
+  if ((s.jail && s.jail.until > now) || (s.heat || 0) >= 75) return 'raid';
+  if (s.layLowUntil && s.layLowUntil > now) return 'dawn';
+  return 'night';
+}
 
 export const ROLE_TONE = { lookout: '', dealer: '', muscle: '', driver: '', gunrunner: '', cook: '', accountant: '', lawyer: 'bone', hacker: '', triggerman: 'ember' };
 

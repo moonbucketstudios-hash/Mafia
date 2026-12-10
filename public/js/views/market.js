@@ -1,11 +1,12 @@
-// Black Market: hideout upgrades, equipment, people on the payroll, heat tools (lay low, grease the precinct), bail.
+// Black Market (Business → Black Market): heat tools (lay low, grease the precinct), bail, equipment, people on the
+// payroll. The hideout upgrade lives on the Hideout screen.
 import { GAME, UPGRADES, PAYROLL } from '/shared/data.js';
 import { NPCS } from '/shared/content.js';
-import { hideoutInfo, upgradeCost, rankTitle, bribeCost, bailCost, heatLevel } from '/shared/formulas.js';
+import { upgradeCost, rankTitle, bribeCost, bailCost, heatLevel } from '/shared/formulas.js';
 import { formatMoney, formatPercent } from '/shared/format.js';
 import { esc, cls, clock } from '../util.js';
 import { icon, medal, npcPortrait, pageHead, sectionHead, heatGauge, confirmDialog } from '../ui.js';
-import { store, economyAt } from '../store.js';
+import { economyAt } from '../store.js';
 import { act, registerActions } from '../actions.js';
 
 const EFFECT_TEXT = {
@@ -37,8 +38,6 @@ export default {
   render({ view: v, now }) {
     const s = v.state;
     const rankIndex = v.derived.rank.index;
-    const h = v.derived.hideout;
-    const nx = hideoutInfo(h.level + 1);
     const eco = economyAt(now);
     const jailed = s.jail && s.jail.until > now;
     const low = s.layLowUntil && s.layLowUntil > now;
@@ -88,23 +87,6 @@ export default {
         </div>
       </section>`;
 
-    const hideout = `
-      <section class="panel hideoutcard">
-        <div class="hideoutcard__now">
-          ${medal(h.icon, { size: 'xl' })}
-          <div><span class="kicker">Your hideout · Level ${h.level}</span><h2>${esc(h.name)}</h2>
-            <p class="hideoutcard__stats"><span>${icon('meeple-group')}<b>${h.crewCap}</b> crew</span><span>${icon('stopwatch')}<b>${h.opSlots}</b> job slot${h.opSlots > 1 ? 's' : ''}</span></p></div>
-        </div>
-        <div class="hideoutcard__arrow" aria-hidden="true">${icon('direction-signs')}</div>
-        <div class="hideoutcard__next">
-          ${medal(nx.icon, { size: 'lg', extra: 'medal--next' })}
-          <div><span class="kicker">Move up · Level ${nx.level}</span><h3>${esc(nx.name)}</h3>
-            <p class="hideoutcard__stats"><span>${icon('meeple-group')}<b>${nx.crewCap}</b> crew <em>+${nx.crewCap - h.crewCap}</em></span><span>${icon('stopwatch')}<b>${nx.opSlots}</b> slot${nx.opSlots > 1 ? 's' : ''}${nx.opSlots > h.opSlots ? ' <em>+1</em>' : ''}</span></p></div>
-          <div class="hideoutcard__buy"><div class="price"><span>Move-in cost</span><b>${esc(formatMoney(h.nextCost))}</b></div>
-            <button class="btn btn--primary" type="button" data-act="hideout-up" data-cost="${h.nextCost}">${icon('family-house')}Move in</button></div>
-        </div>
-      </section>`;
-
     const equip = Object.entries(UPGRADES).map(([id, def]) => {
       const level = s.upgrades[id] || 0;
       const cost = upgradeCost(id, level);
@@ -142,9 +124,9 @@ export default {
     }).join('');
 
     return `<div class="view view--market">
-      ${pageHead('Black Market', { kicker: 'Everything has a price', ic: 'swap-bag', sub: 'A bigger hideout, better gear and friends in high places. Money spent here keeps you out of the newspapers.' })}
+      ${pageHead('Black Market', { kicker: 'Everything has a price', ic: 'swap-bag', sub: 'Better gear, friends in high places and a quiet word at the precinct. Money spent here keeps you out of the newspapers.' })}
       ${jail}
-      <div class="grid-2 grid-2--even">${heatTools}${hideout}</div>
+      ${heatTools}
       <section>${sectionHead('Equipment', { ic: 'gears', sub: 'Five levels each. Bought once, works forever.' })}<div class="gears">${equip}</div></section>
       <section>${sectionHead('The payroll', { ic: 'police-badge', sub: 'An envelope up front and a little every hour. Drop them any time; the first envelope is not refunded.' })}<div class="pays">${payroll}</div></section>
     </div>`;
@@ -152,10 +134,6 @@ export default {
 };
 
 registerActions({
-  'hideout-up': (el) => {
-    const nx = hideoutInfo((store.view?.state.hideout || 1) + 1);
-    act('/hideout/upgrade', {}, { btn: el, success: `You moved into the ${nx.name}.`, successIcon: nx.icon });
-  },
   gear: (el) => act('/upgrades/buy', { upgradeId: el.dataset.id }, { btn: el, success: `${UPGRADES[el.dataset.id]?.name || 'Equipment'} upgraded.`, successIcon: UPGRADES[el.dataset.id]?.icon }),
   'payroll-hire': (el) => act('/payroll/hire', { payrollId: el.dataset.id }, { btn: el, success: `The ${PAYROLL[el.dataset.id]?.name || 'contact'} is on your payroll.`, successIcon: 'envelope' }),
   'payroll-drop': async (el) => {

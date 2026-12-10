@@ -513,6 +513,14 @@ describe('economy actions', () => {
     assert.equal(hideoutInfo(2).opSlots, 2);
   });
 
+  test('hideout upgrade: refuses a move made from a stale level (another device moved first)', () => {
+    const s = rich();
+    assert.equal(E.upgradeHideout(s, T0, seededRandom(1), { level: 1 }).state.hideout, 2);
+    const moved = E.upgradeHideout(s, T0, seededRandom(1)).state;
+    throwsGame(() => E.upgradeHideout(moved, T0, seededRandom(1), { level: 1 }), /already moved/);
+    assert.equal(moved.hideout, 2);
+  });
+
   test('equipment: rank gated, levels up to max', () => {
     let s = rich();
     for (let l = 0; l < UPGRADES.burners.max; l++) {
