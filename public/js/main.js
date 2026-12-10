@@ -10,6 +10,7 @@ import { act, registerActions, installDelegation, setRefresher } from './actions
 import { mountShell, renderShell, setActiveNav, viewRoot, setNetState } from './shell.js';
 import { startDirector, stopDirector, pump, openSnoozedEvent, onDirectorChange } from './director.js';
 import { renderTitle } from './title.js';
+import { requireAge } from './agegate.js';
 import { onRemote, clearRemote } from './remote.js';
 import { initMusic } from './music.js';
 import { esc } from './util.js';
@@ -183,6 +184,8 @@ window.addEventListener('focus', () => {
 
 // ───────────────────────────── sign in / out ─────────────────────────────
 async function enterGame(me) {
+  // A browser still signed in skips the title screen, not the 18+ question (agegate.js).
+  await requireAge(app);
   store.me = me;
   let data;
   try {

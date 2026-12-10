@@ -354,12 +354,12 @@ function figureDefs() {
   </defs>`;
 }
 
-const revealImage = (href) => `<image href="${href}" x="${REVEAL_BOX.x}" y="${REVEAL_BOX.y}" width="${REVEAL_BOX.w}" height="${REVEAL_BOX.h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#fy-reveal-clip)"/>`;
+const revealImageTag = (href) => `<image href="${href}" x="${REVEAL_BOX.x}" y="${REVEAL_BOX.y}" width="${REVEAL_BOX.w}" height="${REVEAL_BOX.h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#fy-reveal-clip)"/>`;
 /** The reveal layer: plain skin with soft shading, or the owner's image clipped to the same area. */
 function revealLayer(href) {
   const d = smooth(TORSO, true, 0.9);
   const body = href
-    ? revealImage(href)
+    ? revealImageTag(href)
     : `<path d="${d}" fill="url(#fy-torso)"/><path d="${d}" fill="url(#fy-torso-v)"/>
        <path d="${d}" fill="url(#fy-cyl)"/>
        <path d="M234 268C232 300 236 336 248 370" stroke="${C.neon}" stroke-opacity=".45" stroke-width="2.4" fill="none" filter="url(#fy-blur1)"/>
@@ -426,7 +426,7 @@ function loadImage(src) {
  * Escape ends it early. Resolves when it has closed.
  * @param {{ censor?: boolean, revealImage?: string, hold?: number }} [opts]
  */
-export function playFlash({ censor = FLASH.censor, revealImage = FLASH.revealImage, hold = HOLD_MS } = {}) {
+export function playFlash({ censor = FLASH.censor, revealImage: imagePath = FLASH.revealImage, hold = HOLD_MS } = {}) {
   const still = prefersReducedMotion();
   const m = openModal({
     kind: 'flash',
@@ -439,10 +439,10 @@ export function playFlash({ censor = FLASH.censor, revealImage = FLASH.revealIma
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const end = () => { if (m.open) m.close('done'); };
   // the owner's image, if there is one, replaces the plain reveal shape as soon as it is known
-  findRevealImage(revealImage).then((src) => (src ? loadImage(src) : null)).then((src) => {
+  findRevealImage(imagePath).then((src) => (src ? loadImage(src) : null)).then((src) => {
     const layer = m.panel.querySelector('#flash-reveal');
     if (!src || !layer || !m.open) return;
-    layer.innerHTML = revealImage(src);
+    layer.innerHTML = revealImageTag(src);
   });
   const startHold = () => {
     scene.classList.add('is-held');

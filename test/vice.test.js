@@ -419,11 +419,29 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     assert.match(art, /PAID IN FULL/);
     assert.doesNotMatch(art, /\son[a-z]+="/, 'no inline handlers (CSP)');
   });
+
+  test("playFlash's options never shadow a helper its body calls (the owner's reveal image swap)", () => {
+    const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
+    const helpers = new Set([...art.matchAll(/^(?:const|function|let)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]));
+    const sig = art.match(/export function playFlash\(\{([^}]*)\}/);
+    assert.ok(sig, 'playFlash takes an options object');
+    // the local names bound by the destructuring: "a = x" binds a, "a: b = x" binds b
+    const locals = sig[1].split(',').map((p) => p.split('=')[0].trim()).map((p) => (p.includes(':') ? p.split(':')[1] : p).trim()).filter(Boolean);
+    const body = art.slice(sig.index);
+    for (const name of locals) {
+      if (!helpers.has(name)) continue;
+      assert.doesNotMatch(body, new RegExp(`\\b${name}\\(`), `"${name}" is both an option and a helper called in playFlash`);
+    }
+    assert.match(body, /layer\.innerHTML = revealImageTag\(src\)/, 'the swap draws the <image> through the helper');
+  });
 });
 
 describe('the age gate', () => {
-  const src = readFileSync(new URL('../public/js/title.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/js/agegate.js', import.meta.url), 'utf8');
+  const title = readFileSync(new URL('../public/js/title.js', import.meta.url), 'utf8');
+  const main = readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
   test('the title screen asks before anyone can sign up, and remembers the answer', () => {
+    assert.match(title, /if \(!ageConfirmed\(\)\) askAge\(app\)/);
     assert.match(src, /Adults only\./);
     assert.match(src, /RED LEDGER contains blood, vice and adult language\./);
     assert.match(src, /I'm 18 or older/);
@@ -431,6 +449,14 @@ describe('the age gate', () => {
     assert.match(src, /'rl\.age18'/);
     assert.match(src, /about:blank/);
     assert.doesNotMatch(src, /\son[a-z]+="/, 'no inline handlers (CSP)');
+  });
+
+  test('a browser that is still signed in is asked too, before the game mounts', () => {
+    const enter = main.slice(main.indexOf('async function enterGame('));
+    const ask = enter.indexOf('await requireAge(app)');
+    assert.ok(ask > 0, 'enterGame waits for the age gate');
+    assert.ok(ask < enter.indexOf('mountShell(app)'), 'before the shell is mounted');
+    assert.ok(ask < enter.indexOf("get('/state'"), 'before any game state is fetched');
   });
 });
 
