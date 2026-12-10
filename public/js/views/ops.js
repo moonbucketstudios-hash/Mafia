@@ -101,9 +101,9 @@ function shortfallAction(sf, phone) {
   if (sf.kind === 'hire') {
     const label = sf.owned ? `Hire ${sf.more} more ${name}` : `Hire ${sf.need > 1 ? `${sf.need}× ` : ''}${name}`;
     const why = sf.owned ? `Needs ${sf.need} ${name}; you have ${sf.owned}.` : '';
-    // Recruits are found by phone (its Recruits app): before the burner the button says so.
+    // Hiring takes a phone (the Crew page's Recruit tab): before the burner the button says so.
     if (!phone) return `<a class="btn btn--ghost btn--block" href="#/phone">${icon('smartphone')}Get a burner to recruit</a><p class="job__why">${esc(`Needs ${sf.need > 1 ? `${sf.need} ` : 'a '}${name}.`)}</p>`;
-    return `<a class="btn btn--ghost btn--block" href="#/phone/recruits">${icon('smartphone')}${esc(label)}</a>${why ? `<p class="job__why">${esc(why)}</p>` : ''}`;
+    return `<a class="btn btn--ghost btn--block" href="#/crew/recruit">${icon('team-upgrade')}${esc(label)}</a>${why ? `<p class="job__why">${esc(why)}</p>` : ''}`;
   }
   const l = SHORT_LABEL[sf.kind];
   return `<button class="btn btn--ghost btn--block" type="button" disabled>${icon(l.ic)}${esc(l.text(name))}</button>
@@ -538,7 +538,7 @@ function openPlanner(opId, from = null) {
     morph(crewHost, `${reqLine}
       ${idle.length ? `<ul class="picks">${idle.map((x) => crewRow(x, picked, required, state, op, now)).join('')}</ul>`
         : `<p class="muted pad">${state.crew.some(worksJobs) ? 'Nobody is free right now.' : 'You work alone for now. Hire a crew to lower the risk and raise the take.'} ${hasPhone(state)
-          ? '<a class="link" href="#/phone/recruits" data-modal-close>Find recruits</a>'
+          ? '<a class="link" href="#/crew/recruit" data-modal-close>Find recruits</a>'
           : '<a class="link" href="#/phone" data-modal-close>Get a burner to recruit</a>'}</p>`}
       ${away.length ? `<p class="plan__away">${icon('stopwatch')}${away.length} busy, jailed or laid up</p>` : ''}`);
     morph(pvHost, previewHtml(state, op, picked, now));

@@ -1,6 +1,6 @@
-// Routing after the restructure: the five sections (Hideout · Ops · Crew · Business · Ledger), the phone as a status-bar
-// button with five apps, every old address redirecting to where its page lives now, and every link pointing at a
-// current route.
+// Routing after the restructure: the five sections (Hideout · Ops · Crew · Business · Ledger), the phone as the
+// handset in your pocket with five apps, every old address redirecting to where its page lives now, and every link
+// pointing at a current route.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -23,7 +23,7 @@ describe('routes: old addresses redirect', () => {
     assert.equal(aliasOf(hash('#/phone/jobs/drugs')), '#/ops/drugs');
     assert.equal(aliasOf(hash('#/phone/jobs/street')), '#/ops/street');
     assert.equal(aliasOf(hash('#/phone/crew')), '#/crew');
-    assert.equal(aliasOf(hash('#/phone/crew/recruit')), '#/phone/recruits', 'recruiting is still a phone call');
+    assert.equal(aliasOf(hash('#/phone/crew/recruit')), '#/phone/recruits', 'inside the phone, recruiting stays a phone app');
     assert.equal(aliasOf(hash('#/phone/fronts')), '#/fronts');
     assert.equal(aliasOf(hash('#/phone/market')), '#/market');
     assert.equal(aliasOf(hash('#/phone/ledger')), '#/ledger');
@@ -33,13 +33,20 @@ describe('routes: old addresses redirect', () => {
   test('the Street and the older tabs land on Operations, Fronts and the Ledger', () => {
     assert.equal(aliasOf(hash('#/street')), '#/ops/street');
     assert.equal(aliasOf(hash('#/business')), '#/fronts');
-    assert.equal(aliasOf(hash('#/crew/recruit')), '#/phone/recruits');
     assert.equal(aliasOf(hash('#/crew/anything')), '#/crew');
     assert.equal(aliasOf(hash('#/player')), '#/ledger', 'a dossier without a name goes to the rankings');
   });
 
+  test('recruiting outside the phone lands on the Crew page\'s Recruit tab', () => {
+    for (const h of ['#/crew/recruits', '#/crew/recruit/abc', '#/recruit', '#/recruits', '#/recruits/abc']) {
+      assert.equal(aliasOf(hash(h)), '#/crew/recruit', h);
+    }
+    assert.equal(aliasOf(hash('#/crew/recruit')), null, 'the tab is a current route');
+    assert.equal(aliasOf(hash('#/phone/recruits')), null, 'and so is the phone app');
+  });
+
   test('current routes and the phone apps that stayed are left alone', () => {
-    for (const h of ['#/hideout', '#/ops', '#/ops/heists', '#/crew', '#/fronts', '#/market', '#/ledger', '#/wire',
+    for (const h of ['#/hideout', '#/ops', '#/ops/heists', '#/crew', '#/crew/recruit', '#/fronts', '#/market', '#/ledger', '#/wire',
       '#/player/abc', '#/dossier', '#/phone', '#/phone/msgs', '#/phone/msgs/ferro', '#/phone/recruits', '#/phone/wire',
       '#/phone/contacts', '#/phone/settings']) {
       assert.equal(aliasOf(hash(h)), null, h);
@@ -76,14 +83,15 @@ describe('routes: the navigation', () => {
     assert.doesNotMatch(nav, /phone/, 'the phone is not a tab');
   });
 
-  test('the phone is a button in the status bar (and on the rail), with its unread badge and the buzz', () => {
-    assert.match(shell, /<a class="\$\{cls\('sb-phone'[^`]*href="#\/phone" data-key="sb-phone" data-focus="phone"/);
-    assert.match(shell, /\$\{pos\}\s*\$\{phoneBtn\}\s*\$\{musicToggle/, 'between the position chip and the music');
-    assert.match(shell, /data-key="nav-phone"/);
+  test('the phone is the handset in your pocket (and a rail entry), not a status-bar icon; a text buzzes both', () => {
+    assert.match(shell, /<div class="pocket" id="pocket"><\/div>/, 'the pocket sits after the tab bar');
+    assert.doesNotMatch(shell, /sb-phone|phoneBtn/, 'no tiny button in the status bar');
+    assert.match(shell, /\$\{pos\}\s*\$\{musicToggle/, 'the position chip, then the music');
+    assert.match(shell, /class="\$\{cls\('rail__link rail__link--phone'[^`]*isBuzzing\(\) && 'is-buzzing'\)\}" href="#\/phone" data-key="nav-phone" data-sfx="open"/);
     assert.match(shell, /badge badge--hot[^`]*\$\{unread > 99 \? '99\+' : unread\}/);
-    assert.match(shell, /querySelectorAll\('\[data-key="sb-phone"\], \[data-key="nav-phone"\]'\)/, 'a text buzzes the button');
+    assert.match(read('public/js/pocket.js'), /<a class="\$\{cls\('hs'[^`]*href="#\/phone" data-key="hs" data-focus="phone" data-sfx="open"/);
     const phone = read('public/js/views/phone.js');
-    assert.match(phone, /\} else buzzPhone\(\);/, 'off the phone, new texts buzz it');
+    assert.match(phone, /\} else buzzPhone\(fresh\);/, 'off the phone, new texts buzz it');
   });
 
   test('the phone remembers the page it was opened over and goes back there', () => {
@@ -127,17 +135,27 @@ describe('routes: every link points at a current place', () => {
     assert.equal(textHref('nowhere'), '');
   });
 
-  test('the tutorial points at the Ops tab and the phone button, and ends on the Street racket', () => {
+  test('the tutorial points at the Ops tab and the phone in your pocket, and ends on the Street racket', () => {
     assert.equal(TUTORIAL.find((s) => /Start on the street/.test(s.text)).focus, 'operations');
     assert.equal(TUTORIAL[TUTORIAL.length - 1].focus, 'phone');
     const shell = read('public/js/shell.js');
     assert.match(shell, /focus: 'operations street'/);
+    assert.match(read('public/js/pocket.js'), /data-key="hs" data-focus="phone"/, 'the handset is the spotlight target');
+    assert.doesNotMatch(shell, /data-key="nav-phone" data-focus/, 'and only the handset: one target per key');
     assert.match(read('public/js/dialogue.js'), /location\.hash = '#\/ops\/street'/);
   });
 
-  test('the Crew page sends you to the phone to recruit; running jobs link to the card on Ops', () => {
+  test('recruiting is the Crew page\'s Recruit tab (and still a phone app); running jobs link to the card on Ops', () => {
     const crew = read('public/js/views/crew.js');
-    assert.match(crew, /class="btn btn--primary recruit-call__btn" href="#\/phone\/recruits"/);
+    assert.doesNotMatch(crew, /recruit-call|Find recruits/, 'no big card sending you off to the phone');
+    assert.match(crew, /tabOf\(params\) === 'recruit'/);
+    // Every link to recruiting outside the phone goes to the tab; inside the phone, to the app.
+    for (const f of clientFiles()) {
+      if (f === 'public/js/routes.js' || f === 'public/js/views/phone.js') continue;
+      read(f).split('\n').forEach((l, i) => assert.doesNotMatch(l, /href="#\/phone\/recruits"/, `${f}:${i + 1}`));
+    }
+    assert.match(read('public/js/views/hideout.js'), /href="#\/crew\/recruit"/);
+    assert.match(read('public/js/views/ops.js'), /href="#\/crew\/recruit"/);
     const ops = read('public/js/views/ops.js');
     // the clock first: hero, then On the clock (or its slim idle line), then the rackets
     const order = ['${pageHead(\'Operations\'', '${clockCard}', '<nav class="cats"'].map((k) => ops.indexOf(k));

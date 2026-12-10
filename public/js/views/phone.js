@@ -1,5 +1,5 @@
-// The Phone: the burner in your pocket (docs/PHONE.md). Not a tab: the phone button in the status bar (and the rail on
-// desktop) opens it over the page you were on, and Back / Esc / "Put it away" return there. One view,
+// The Phone: the burner in your pocket (docs/PHONE.md). Not a tab: the handset in your pocket (pocket.js; and the rail
+// on desktop) opens it over the page you were on, and Back / Esc / "Put away" return there. One view,
 // #/phone[/<app>[/…]]:
 //   - before the burner: the "No phone" screen at Two-Tone's pawn counter, one button to buy it;
 //   - the first time after: a short boot sequence (black glass, SIM found, the apps pop in, the first text);
@@ -438,8 +438,8 @@ const bootHtml = () => `<div class="phboot" data-key="ph-boot" data-act="phone-b
 </div>`;
 
 /**
- * New texts arrived (main.js, after each view). On the phone a banner drops in; anywhere else the phone button in the
- * status bar (and the rail) buzzes.
+ * New texts arrived (main.js, after each view). On the phone a banner drops in; anywhere else the handset in your
+ * pocket buzzes and slides a bubble out (shell.js buzzPhone, pocket.js).
  */
 export function phoneNotify(fresh) {
   if (!fresh?.length || boot) return;
@@ -450,7 +450,7 @@ export function phoneNotify(fresh) {
     // texts landing in the thread on screen need no banner
     const unseen = fresh.filter((t) => !(here.app === 'msgs' && messagesApp.thread === t.from));
     if (unseen.length) showBanner(unseen);
-  } else buzzPhone();
+  } else buzzPhone(fresh);
 }
 
 // ───────────────────────────── desktop: the handset fits the stage ─────────────────────────────

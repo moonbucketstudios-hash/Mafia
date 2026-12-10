@@ -2,8 +2,9 @@
 
 The phone is the burner in your pocket. A new boss starts with no phone and works the street by hand. The first
 burner ($600 at Two-Tone's pawn counter) opens the real business: the rackets past the street, recruits, the Black
-Market and fronts. The phone itself is a round button in the status bar (and a **Phone** entry on the desktop rail)
-that opens the handset over whatever page you were on. It holds what a phone is for:
+Market and fronts. The phone itself is a handset sticking out of your pocket, part of the game's furniture: at the
+right end of the tab bar on phones, in the bottom-right corner on a desk (with a **Phone** entry on the desktop rail
+too). It opens the phone over whatever page you were on. It holds what a phone is for:
 - **Messages**: texts from the Consigliere and Two-Tone;
 - **Recruits**: who is looking for work, and hiring them;
 - **The Wire**: the city's news;
@@ -41,10 +42,10 @@ The reference art code for the wallpaper and the burner is in Appendix B, so not
 
 | Moment | What the player sees | Why |
 |---|---|---|
-| **Arrival** ($300, Street Rat) | Five sections: Hideout · Ops · Crew · Business · Ledger. The phone button in the status bar carries a small padlock. The Consigliere's short tutorial: the stash, Operations, heat, "get a burner". | A noob throwing weed on a corner. One clear goal. |
-| **Street hustle** (1–3 min) | Operations opens on the Street racket (Lift Some Wallets, Sell Dime Bags). The other racket tiles read "Burner", and their jobs show "Get a burner first". Operations, Crew, Fronts and the Black Market show a savings banner to $600; the Hideout's crew card becomes "Get a burner". The phone button opens the "No phone" screen: a dead burner on Two-Tone's counter and one button. The Black Market's Burner Phones card sells it too. | The first purchase is a real goal, not a tax. |
+| **Arrival** ($300, Street Rat) | Five sections: Hideout · Ops · Crew · Business · Ledger. The handset in the pocket at the end of the tab bar is dead: dark glass, a padlock and Two-Tone's $600 ticket on a string. The Consigliere's short tutorial: the stash, Operations, heat, "get a burner". | A noob throwing weed on a corner. One clear goal. |
+| **Street hustle** (1–3 min) | Operations opens on the Street racket (Lift Some Wallets, Sell Dime Bags). The other racket tiles read "Burner", and their jobs show "Get a burner first". Operations, Crew (its Recruit tab), Fronts and the Black Market show a savings banner to $600; the Hideout's crew card becomes "Get a burner". The dead handset opens the "No phone" screen: a dead burner on Two-Tone's counter and one button. The Black Market's Burner Phones card sells it too. | The first purchase is a real goal, not a tax. |
 | **Buy a burner** ($600) | About 3 s boot: black glass, logo, "NO SIM", then "SIM found · CARMINE TEL", then the widgets rise, the dock pops in and the first text from the Consigliere arrives. | The "unlock the phone" moment the owner asked for. |
-| **With the burner** (Street Rat) | The rest of the business opens on its pages: Two-Tone's errand in Narcotics ("Carry a Package for Two-Tone", rank 0, no crew), **Find recruits** on the Crew page, the Black Market's gear. The phone's home: the Recruits, On the clock, Messages and The Wire widgets over a dock of Messages, Recruits, Contacts and Settings. Contacts: "Opens at Hustler". | The burner is the key to the business; the phone stays a phone. |
+| **With the burner** (Street Rat) | The rest of the business opens on its pages: Two-Tone's errand in Narcotics ("Carry a Package for Two-Tone", rank 0, no crew), the Crew page's **Recruit** tab (the same candidates as the phone's Recruits app), the Black Market's gear. The phone's home: the Recruits, On the clock, Messages and The Wire widgets over a dock of Messages, Recruits, Contacts and Settings. Contacts: "Opens at Hustler". | The burner is the key to the business; the phone stays a phone. |
 | **Runner** (60 respect) | Fronts and the first jobs of Narcotics and Arms open; Nightlife waits for Roxie's word (250 respect, then her offer on Pell Avenue). Texts arrive, each with a button to the page or racket it talks about ("Open Fronts", "Open Narcotics"). | Each new system is introduced by a text, in the Consigliere's voice. |
 | **Hustler and up** | Contacts (payroll) unlocks. Every rank sends a short congratulation that names what just opened. | Rank-ups get a beat on the phone too. |
 
@@ -55,7 +56,7 @@ breaks a player. Legacy players are grandfathered on the server (section 9).
 
 ## 2. Information architecture
 
-### 2.1 Sections and the phone button
+### 2.1 Sections and the phone in your pocket
 
 Five sections, the same on the mobile tab bar and the desktop rail (`NAV` in `public/js/shell.js`):
 
@@ -63,20 +64,26 @@ Five sections, the same on the mobile tab bar and the desktop rail (`NAV` in `pu
 |---|---|---|---|---|---|
 | **Hideout** | `family-house` | `#/hideout` | | The pulsing ember dot when the next hideout is affordable and not yet seen (`rl.hqSeen`). | `hideout` |
 | **Operations** ("Ops" on the tab bar) | `pistol-gun` | `#/ops[/<racket>]` | | An ember count of **ready runs** (every racket). If none are ready, a grey count of runs on the clock. | `operations street` |
-| **Crew** | `fedora-crew` | `#/crew` | | | `crew` |
+| **Crew** | `fedora-crew` | `#/crew`, `#/crew/recruit` | Roster · Recruit | The **Recruit** tab counts the candidates looking for work (a red pill, "4 looking for work" for screen readers). | `crew` (the tabs: `crew`, `crew-recruit`) |
 | **Business** | `briefcase` | `#/fronts`, `#/market` | Fronts · Black Market | | `business fronts market` |
 | **The Ledger** ("Ledger") | `black-book` | `#/ledger`, `#/wire`, `#/player/<id>` | Rankings · The Wire | | `ledger wire` |
 
 The sub-pages show as a segmented bar under the status bar (`renderSubnav`). The phone is **not** a section:
-- **The status-bar button** (`.sb-phone`, `data-key="sb-phone"`): a 40px round button with a red ring and the
-  `smartphone` glyph in ember, between the Ledger position chip and the music button. On phones it is 36px and ends
-  the status bar's top row (a 44px hit area on coarse pointers). While the phone is open it lights white-hot with an
-  ember ring; before the burner it is plain (parchment glyph, no glow) with a padlock disc on its corner.
-- **The rail entry** (desktop): "Phone", under a thin separator after the five sections (`data-key="nav-phone"`).
-- Both carry the phone's badge (2.5), `data-focus="phone"` for the tutorial, and the `open` sound
-  (`data-sfx="open"`). Their `aria-label` says "Phone", "Phone, 2 unread texts" or "Phone, locked: buy a burner".
-- On a phone (< 760px) with a burner, the phone route hides the status bar, so the button is not on screen while
-  the phone is open. The tab bar stays, with no section lit, and the home screen has its own way back.
+- **The handset in your pocket** (`public/js/pocket.js`, drawn into `#pocket` by `renderShell`; section 3.6): a
+  burner sticking out of a jacket pocket, lit red, with "PHONE" under it. On phones it takes a 76px slot at the
+  right end of the tab bar (the five tabs make room) and reaches about 48px above it; on a desk it sits in a stitched
+  patch pocket in the bottom-right corner of the viewport. Its screen counts the unread texts, or shows a chat glyph.
+  Before the burner it is a dead handset with Two-Tone's $600 ticket, and it leads to his counter (`#/phone`).
+  It carries `data-focus="phone"` for the tutorial and the `open` sound (`data-sfx="open"`); its `aria-label` says
+  "Phone, no new texts", "Phone, 2 unread texts" or "Phone, locked: buy a burner for $600".
+- **The rail entry** (desktop): "Phone", under a thin separator after the five sections (`data-key="nav-phone"`),
+  with the phone's badge (2.5) and the `open` sound. It stays as a second door; the spotlight uses the handset.
+- **While the phone is open** the pocket is empty. On phones its slot becomes **Put away** (a down chevron, lit like
+  the tab of the page you are on, `data-sfx="close"`, "Put the phone away: back to Recruit"), which goes back to the
+  page underneath; the phone route hides the status bar, and the tab bar stays with no section lit. On a desk the
+  pocket hides (the phone has its own "Esc · Back to …" hint).
+- The status bar has **no** phone button any more (the owner: a tiny icon at the top right read as a settings
+  button, not as part of the game).
 
 **The way back.** The shell remembers the last page that was not the phone (`phoneReturn()` in `shell.js`: its hash
 and short name, such as "Black Market", "The Wire", "Dossier" or "Ops"). The home screen's top-left link ("‹ Black
@@ -96,7 +103,8 @@ The Dossier keeps no tab. It opens from:
 |---|---|
 | `#/hideout`, `#/hideout/move` | Hideout |
 | `#/ops[/<racket>]` | Operations (`views/ops.js`). `racket` ∈ street, drugs, arms, rackets, heists, vice (Nightlife: the id is still `vice`). The default is the last one visited, else the Street. |
-| `#/crew` | The crew (`views/crew.js`) |
+| `#/crew` | Crew: the Roster (`views/crew.js`) |
+| `#/crew/recruit` | Crew: the **Recruit** tab, the same calling around as the phone's Recruits app (`recruitBody`) |
 | `#/fronts`, `#/market` | Business: Fronts (`views/fronts.js`), Black Market (`views/market.js`) |
 | `#/ledger`, `#/wire` | The Ledger: Rankings and The Wire (`views/ledger.js`) |
 | `#/player/<id>` | A boss's public dossier, in The Ledger section (`views/dossier.js`) |
@@ -115,11 +123,12 @@ The Dossier keeps no tab. It opens from:
 |---|---|
 | `#/street` | `#/ops/street` |
 | `#/business` | `#/fronts` |
-| `#/crew/recruit` | `#/phone/recruits` |
+| `#/crew/recruits`, `#/crew/recruit/<anything>` | `#/crew/recruit` |
+| `#/recruit`, `#/recruits` | `#/crew/recruit` |
 | `#/crew/<anything else>` | `#/crew` |
 | `#/player` (no id) | `#/ledger` |
 | `#/phone/jobs[/<racket>]` | `#/ops[/<racket>]` |
-| `#/phone/crew` / `#/phone/crew/recruit` | `#/crew` / `#/phone/recruits` |
+| `#/phone/crew` / `#/phone/crew/recruit` | `#/crew` / `#/phone/recruits` (inside the phone, recruiting stays a phone app) |
 | `#/phone/fronts`, `#/phone/market` | `#/fronts`, `#/market` |
 | `#/phone/ledger[/<id>]` | `#/ledger`, or `#/player/<id>` |
 | anything unknown | `#/hideout` |
@@ -129,6 +138,11 @@ requested app opens, so a deep link such as `#/phone/recruits` survives the whol
 
 **Links inside views** use the canonical hashes, so nothing bounces through an alias. A test
 (`test/routes.test.js`) fails if a client file other than `routes.js` links to a retired hash.
+
+**Two doors to recruiting.** Links outside the phone (the Hideout's crew card, the Ops shortfall "Hire", the
+planner's "Find recruits", an empty roster) go to the Crew page's Recruit tab, `#/crew/recruit`. Links inside the
+phone (the Recruits widget and dock icon, the Consigliere's "Find recruits" text) go to the app, `#/phone/recruits`.
+`test/routes.test.js` fails if a client file outside the phone links to `#/phone/recruits`.
 
 ### 2.3 Apps
 
@@ -192,9 +206,16 @@ The burner gates the business, not the pages: every section opens before the bur
   Red stays for real blocks (rank, jail, laying low).
 - **Collect all** collects every ready run. The server's optional `cats` filter (section 10) is kept for old
   clients; no caller sends it today.
-- **Crew** (`#/crew`): the roster as big cards (Train, Bonus, Fire; Delia has her own card with "Part ways"), the
-  beds meter, and a red **Find recruits** call that opens the phone's Recruits app. Before the burner it is a burner
-  banner instead: "Nobody hires a stranger they cannot call."
+- **Crew**, two tabs in the sub-page bar, **Roster | Recruit**:
+  - **Roster** (`#/crew`): the roster as big cards (Train, Bonus, Fire; Delia has her own card with "Part ways") and
+    the beds meter. No recruiting card any more: an empty roster says "No crew yet" with **Meet the candidates** →
+    `#/crew/recruit` (before the burner, "Two-Tone's counter" → `#/phone`).
+  - **Recruit** (`#/crew/recruit`, "Recruit" in the page head, the beds on its right): the same calling around as the
+    phone's Recruits app, drawn by the same renderer (`recruitBody(v, now, { frame })` in `views/crew.js`): "New
+    faces in 4:12" with a ghost **Ask around $X**, the full-hideout banner, the candidate cards with a red **Hire**,
+    and the roles that will not work for you yet. Its tab carries the candidate count.
+  - Before the burner the Recruit tab is the way to one: the burner savings banner ("Nobody hires a stranger they
+    cannot call. With a burner, new faces are one call away.") and a dimmed "4 faces looking for work" card. No Hire.
 - **Business**: **Fronts** (before the burner a front for sale reads "Burner first") and the **Black Market** (jail
   card, heat card with Lay low and Grease, equipment). Before the burner the Burner Phones card sells the phone
   itself (`data-act="phone-buy"`, the boot plays in the handset) and everything else reads "Burner first". The payroll
@@ -209,18 +230,24 @@ The burner gates the business, not the pages: every section opens before the bur
 |---|---|
 | Ops tab / rail | `ready` (all rackets) in ember. Otherwise `running` in grey. Otherwise nothing. |
 | Hideout tab / rail | The affordable-and-unseen hideout dot. |
-| Phone button and rail entry | Locked: a padlock disc. Unlocked: `unread` texts in ember ("99+" past 99). Otherwise nothing. |
+| The handset in your pocket | Its lit screen: `unread` in big white-hot digits over "TEXTS" ("99+" past 99), and the screen breathes. None unread: a chat glyph. Locked: dead glass, a padlock and the $600 ticket. |
+| Phone rail entry (desktop) | Locked: a padlock disc. Unlocked: `unread` texts in ember ("99+" past 99). Otherwise nothing. |
+| Crew's Recruit tab | The number of candidates looking for work. |
 | Messages dock icon | `unread` in ember. |
 | Messages widget | "3 new" in its head. |
 
-Screen readers hear "2 ready to collect" through `sr-only` text, and the phone button's `aria-label` counts the
-unread texts.
+Screen readers hear "2 ready to collect" through `sr-only` text, and the handset's `aria-label` counts the unread
+texts ("Phone, 2 unread texts").
 
-**Off-phone buzz.** When a new text arrives while you are not on the phone route (`buzzPhone()` in `shell.js`):
-- the button's glyph shakes (±9°, 3 cycles of 140ms) and an ember ring pulses out of it (.9s); the rail entry's
-  glyph shakes too;
+**Off-phone buzz.** When a new text arrives while you are not on the phone route (`buzzPhone(fresh)` in
+`shell.js`, `pocketRing` in `pocket.js`; section 3.6):
+- the handset shakes in time with the `buzz` sound (two bursts over 620ms, the sound's two pulses and its tail),
+  jumps further out of the pocket and slides a **bubble** out beside it for 4 s: the sender's face, first name and
+  first words ("3 new texts · Nico: Police scanner…" when several land). Tapping the bubble opens the thread
+  (Messages, for several senders). The rail entry's glyph shakes too;
 - the `buzz` sound plays (a phone vibrating on a desk), where the phone route plays the `text` ping instead;
-- no animation under reduced motion.
+- a polite announcement: "New text on your phone." / "3 new texts on your phone.";
+- under reduced motion: no shake and no jump; the handset's rim glows bright while the bubble is out.
 
 On the phone route, a notification banner shows instead (section 7.2).
 
@@ -353,31 +380,54 @@ This keeps around 1,000 SVG nodes out of the DOM. morph never diffs them, the br
 - **Locked**: no colour, the glyph in steel, a 20px padlock disc on the corner, the label at .62.
 - **Dock**: frosted (`rgba(30,28,26,.44)`, `blur(30px) saturate(1.6)`), no outline, a 1px top highlight.
 
-### 3.6 The phone button
+### 3.6 The phone in your pocket
 
-The phone is not a tab, so it has no hero in the tab bar (the first version raised a 60px Phone circle out of the
-middle of a three-tab bar). It is a button in the status bar, the place a player looks for money and heat, and a
-plain rail link on desktop (2.1).
+The owner found the old status-bar button "way too small … more like a settings button". The phone is now a big,
+characterful handset that is part of the scene: a burner sticking out of a jacket pocket, lit red, labelled PHONE.
+It is not a tab, so the tab bar still has no hero; it is a pocket at the end of it. `public/js/pocket.js` draws it
+(`pocketHtml(view, { onPhone, back })`) into `<div class="pocket" id="pocket">`, mounted after the tab bar and
+redrawn by `renderShell` on every store update. CSS in `public/css/phone.css` ("the phone in your pocket").
 
-```css
-.sb-phone { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-  color: var(--ember); border: 1px solid rgba(255, 59, 74, .45);
-  background: radial-gradient(circle at 50% 30%, rgba(138, 11, 20, .45), rgba(7, 6, 6, .7) 70%);
-  box-shadow: 0 0 14px -6px rgba(255, 59, 74, .7); }
-.sb-phone > .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 4px rgba(255, 59, 74, .55)); }
-.sb-phone.is-active { color: var(--white-hot); border-color: var(--ember);
-  box-shadow: 0 0 0 2px rgba(255, 59, 74, .25), 0 0 20px -4px rgba(255, 59, 74, .85); }
-.sb-phone.is-locked { color: var(--parchment); border-color: var(--line); background: rgba(7, 6, 6, .6); box-shadow: none; }
-.sb-phone > .badge { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; font-size: 10px; }
-.sb-phone > .tab__lock { position: absolute; top: -5px; right: -6px; width: 18px; height: 18px; }   /* 10px padlock */
-.sb-phone.is-buzzing { animation: buzzring .9s var(--ease-out) 1; }           /* an ember ring pulses out */
-.sb-phone.is-buzzing > .icon { animation: buzz 140ms ease-in-out 3; }         /* ±9°, a phone on a table */
-```
+**Anatomy** (`.hs`, one link, `data-key="hs"`): `.hs__win` is the window the handset shows through, cut at the
+pocket's mouth; `.hs__dev` is the handset (a dark body with a 1.5px ember rim and a red glow, volume and power keys,
+tilted −7°), with `.hs__scr` (a red radial screen, a camera notch, a glare) showing the unread count (`.hs__n`, 30px,
+white-hot glow, "TEXTS" under it) or a chat glyph; `.hs__lip` is the welt in front (dark leather with a dashed red
+stitch); `.hs__label` says PHONE.
 
-On phones the status bar's top row is `brand stash clean pos phone` and its second row `heat heat rank rank music`:
-the button (36px) ends the top row, above the music button. On coarse pointers an `::after` grows its hit area to
-44px. On the rail, a `.rail__sep` hairline sits between the five sections and the Phone link; a locked Phone link
-shows its glyph in steel and the padlock disc on the right.
+| | Phones (< 760px) | Desk (≥ 760px) |
+|---|---|---|
+| Where | A 76px slot at the right end of the tab bar (`.tabbar { padding-right: var(--pk-w) }`), a hairline separating it from the tabs. The handset reaches 48px above the bar. | A stitched patch pocket (`.hs::after`, `::before` for the stitching) 28px from the right, 22px from the bottom of the viewport. |
+| Handset | 58 × 108px, 84px out of the pocket | 84 × 158px, 122px out, the count 40px |
+| At 360px | 68px slot, 54 × 100px handset, 42px rise | |
+| The bubble | To the left of the slot, above the tab bar, up to 300px wide, one line of text | To the left of the handset, 320px wide, two lines |
+| On the phone route | The slot becomes **Put away** (`.hs--away`: a down chevron, an ember bar like the active tab, "Put away", or "Back" at Two-Tone's counter); it goes back to the page underneath (`phoneReturn()`) with the `close` sound. | Hidden (`.route-phone .pocket { display: none }`); the stage has its own way back. |
+
+The link's box reaches up over the whole handset, so all of it is the hit area and the tutorial's spotlight frames
+all of it.
+
+**States.**
+- `.has-news`: unread texts; the screen breathes (2.4s).
+- `.is-buzzing` (620ms, `BUZZ_MS`): the `hs-buzz` keyframes, ±4° and ±1.5px in two bursts timed to the buzz sound's
+  pulses (0–0.19 s and 0.28–0.47 s), then a settle. A second batch while the first is out starts the shake over.
+- `.is-ringing` (while the bubble is out): the handset jumps 14px (18px on a desk) further out of the pocket.
+- `.is-locked` (before the burner): grey rim, desaturated body, dead glass with a padlock, and a pawn ticket
+  (`.hs__tag`, "$600" in typewriter type on a manila tag, on a string from the handset's corner).
+- Hover (devices that hover) and keyboard focus raise it 5px; focus adds a white-hot and ember ring and underlines
+  the label. `:active` presses it 2px back in.
+
+**The bubble** (`.pkb`, `data-key="pkb-<text id>"`, a link): the sender's portrait (40px, 46px on a desk, ember
+ring), the first name or "3 new texts", an "N new" pill when one sender sent several, "now", and the first words
+(prefixed "Nico:" when several senders). It opens `#/phone/msgs/<thread>` (one sender) or `#/phone/msgs`, with the
+`open` sound. It pops out of the handset (.42s), stays 4 s (`BUBBLE_MS`), and slides back in (.34s). Opening the
+phone clears it (`pocketQuiet()`).
+
+**Layers.** `.pocket` is `position: fixed; z-index: 72`: over the tab bar (70), under the sheets and modals (400+),
+the dialogue (600) and the toasts, so events, outcomes, the bail sheet and the planner always cover it. On phones
+toasts sit above the handset. Every page keeps its last card clear of it: the content's bottom padding is the tab
+bar plus the rise plus 22px on phones, 190px on a desk.
+
+**The rail** (desktop) keeps its **Phone** entry under a `.rail__sep` hairline after the five sections: a steel
+glyph and the padlock disc before the burner, the unread badge after, and a shake when a text lands.
 
 ### 3.7 An open app
 
@@ -527,7 +577,8 @@ widgets: the status bar shows them on every page, and every app's header carries
   "Everyone worth hiring already signed."
 - **Foot**: `hourglass` "New faces 4:12" (`data-cd` on the recruit refresh) on the left; the beds on the right
   ("3/6 beds", ember when full).
-- **Tap target**: `#/phone/recruits`. The Crew page's red **Find recruits** leads to the same app.
+- **Tap target**: `#/phone/recruits`. Outside the phone the same list is the Crew page's **Recruit** tab
+  (`#/crew/recruit`).
 
 ### 4.2 On the clock (2×2)
 
@@ -599,7 +650,7 @@ Burner Phones card sends the same action and then opens `#/phone`, so the boot p
 Other places that point here before the burner:
 - **Hideout**: "The crew" panel is replaced by a **Get a burner** card: `smartphone` medal, "No phone, no crew.
   Nobody hires a stranger they cannot call.", the same goal bar, and a button → `#/phone`.
-- **Operations, Crew, Fronts, Black Market**: the burner banner ("A burner is $600 · $188 to go", a line on what it
+- **Operations, Crew's Recruit tab, Fronts, Black Market**: the burner banner ("A burner is $600 · $188 to go", a line on what it
   opens) and, where a deal needs the phone, a ghost "Get a burner first" or "Burner first" → `#/phone` (2.4).
 - **The planner's Recruit link** reads "Get a burner to recruit" → `#/phone`.
 - **Consigliere tips**: before the phone, the Hideout tip pool is `nophone` plus `heat` plus `jail` only (section 8).
@@ -616,12 +667,12 @@ whole content area on mobile and the device screen on desktop.
 
 | t (s) | Beat |
 |---|---|
-| 0.00 | The purchase succeeds. The phone button's padlock disc pops off (scale 1 → 0, 180ms). The surface is black glass: `#000` with a faint 118° glare. |
+| 0.00 | The purchase succeeds. The handset in the pocket comes alive (lit screen, red rim), and the rail entry's padlock disc pops off (scale 1 → 0, 180ms). The surface is black glass: `#000` with a faint 118° glare. |
 | 0.15–0.90 | The `gun-rose` mark fades and scales in (.96 → 1) at the centre, with the RED LEDGER wordmark under it (Playfair italic 900 24px, RED in crimson). Below, "NO SIM" in Oswald 500 12.5px .2em, parchment. A 1px hairline fills under it. |
 | 0.90–1.60 | "NO SIM" cross-fades to **"CARMINE TEL"** in bone, with four signal bars that fill one by one (150ms apart). The strip's bars light too, then the battery appears. |
 | 1.70–2.40 | The wallpaper fades in behind (500ms) while the boot screen fades out (from 1.85s). The clock appears. |
 | 1.95–2.50 | Widgets rise 12px and fade in, staggered 60ms, under the fading boot screen (the skyline never sits there alone). The dock comes last and its icons pop in (scale .6 → 1, fade, staggered 35ms, `--ease-out`). |
-| 3.20 | The **first text** drops in as a notification banner (section 7.2), with a 60ms vibration (where the browser allows it after a tap) and the two-note `text` ping of the sound effects (`sfx.js`, when they are on; docs/DESIGN.md "Sound"). The Messages badge counts up, and the phone button's badge with it. |
+| 3.20 | The **first text** drops in as a notification banner (section 7.2), with a 60ms vibration (where the browser allows it after a tap) and the two-note `text` ping of the sound effects (`sfx.js`, when they are on; docs/DESIGN.md "Sound"). The Messages badge counts up, and the handset's screen with it. |
 
 - **Skip**: a "Skip" text button (bottom right, 44px target). Any click, tap or key also jumps to the final frame.
 - **Reduced motion**: there is no sequence. The home screen renders immediately, with the banner shown statically.
@@ -767,8 +818,9 @@ block also stays. The rank text adds what opened.
 | 4 | `status-heat` | Every job warms the room. The hotter you run, the likelier the handcuffs. Let it cool, and vary your work: the same job three times running is not a habit. It is a confession. |
 | 5 | `phone` | And get yourself a burner. Two-Tone sells them over his counter: six hundred, cash, no questions. In this city the work, the people and the market all come through a phone. Until you have one, you are a rumor. |
 
-- `operations` sits on the Ops tab (mobile) and the rail link (desktop); `phone` on the status bar's phone button
-  (mobile) and the rail's Phone entry (desktop). `spotlight()` picks the first visible one.
+- `operations` sits on the Ops tab (mobile) and the rail link (desktop); `phone` on the handset in your pocket
+  (the dead one with the $600 ticket, at the end of the tab bar on phones and in the corner on a desk). The rail's
+  Phone entry carries no focus key, so the spotlight frames the handset. `spotlight()` picks the first visible one.
 - The tutorial runs before the phone exists, and the status bar is visible on every route the HUD shows, so
   `status-cash` and `status-heat` resolve.
 - Players with `flags.tutorialDone` never see it again.
@@ -855,15 +907,18 @@ if (!s.flags.phoneChecked) {
   - `Esc` handling is in section 3.7.
 - **Locked states.**
   - Locked tiles: "Contacts, locked until Hustler".
-  - The locked phone button and rail entry: "Phone, locked: buy a burner".
+  - The locked handset: "Phone, locked: buy a burner for $600"; the rail entry: "Phone, locked: buy a burner".
   - The disabled buy button keeps `aria-disabled` and its price, and the goal bar is a `progressbar` with a label.
-- **Badges** have `sr-only` text. New texts are announced politely, and only on the phone route.
-- **Targets**: tiles 60px, back 44px, whole widgets, the phone button 44px on coarse pointers (an `::after` around the
-  36px disc), and every chip ≥ 44px tall on coarse pointers, as now.
+- **Badges** have `sr-only` text. New texts are announced politely: on the phone route by the banner, off it by the
+  handset ("New text on your phone.").
+- **Targets**: tiles 60px, back 44px, whole widgets, the whole handset (a 76px-wide slot on phones, reaching over the handset), and every chip
+  ≥ 44px tall on coarse pointers, as now.
 - **Contrast.** Labels on the wallpaper carry a dark text-shadow and sit over the darkest band. Widget text is on
   ≥ .58 glass over a near-black wallpaper, so everything stays ≥ 4.5:1.
 - **Reduced motion** (`prefers-reduced-motion: reduce`):
-  - no boot sequence, tile pop, unlock glow, banner slide, phone-button buzz, app open/close zoom or page slide;
+  - no boot sequence, tile pop, unlock glow, banner slide, app open/close zoom or page slide;
+  - the handset does not shake or jump when a text lands; its rim glows bright while the bubble is out, and the
+    screen stops breathing;
   - live counters still change value but do not roll (as today).
 - **Forced colours**: tiles, widgets and the dock get a 1px `CanvasText` border.
 
@@ -1023,12 +1078,12 @@ changed, and why:
    sub-page bar for Business (Fronts · Black Market) and The Ledger (Rankings · The Wire). The Street is no longer a
    section of its own: it is the first racket on Operations again, and Pell Avenue closes its page. `#/street` →
    `#/ops/street`.
-2. **The phone is a button, not a tab.** It sits in the status bar, beside the Ledger chip and the music, where a
-   player already looks for money and heat; on desktop it also has a rail entry under the sections. A raised hero tab
-   was too loud for something that now holds texts and recruits. The tab bar has no hero.
+2. **The phone is not a tab.** It first sat in the status bar as a round button beside the Ledger chip; on desktop
+   it also has a rail entry under the sections. A raised hero tab was too loud for something that now holds texts
+   and recruits. The tab bar has no hero. (Since replaced by the handset in your pocket: 13.3.)
 3. **Five apps: Messages, Recruits, The Wire, Contacts, Settings.** They are what a phone is for. Recruiting stays on
-   the phone ("you call around on your burner"), so the Crew page's red **Find recruits** opens the Recruits app; the
-   roster itself is a page. The payroll stays in Contacts (envelopes are arranged by phone), and the Black Market
+   the phone ("you call around on your burner"), so the Crew page's red **Find recruits** opened the Recruits app;
+   the roster itself is a page. (Recruiting is a Crew tab again as well: 13.3.) The payroll stays in Contacts (envelopes are arranged by phone), and the Black Market
    shows a card that opens it. The Wire is both: a page under The Ledger and a phone app with its widget. Jobs, Crew,
    Black Market, Fronts and The Ledger left the phone and are pages again.
 4. **The burner gates the business, not the pages.** Every page opens before the burner and says what it is waiting
@@ -1045,10 +1100,28 @@ changed, and why:
    and `Esc` return there, and the desktop hint names it.
 8. **Old addresses and old texts keep working.** `aliasOf()` rewrites every retired phone hash to its page,
    `textHref()` turns a text's `app` and `cat` into a link, and `validateContent` in `server/game/events.js` checks
-   both. `test/routes.test.js` pins the aliases, the nav, the phone button and badge, the apps, the texts' links, the
-   tutorial focus and the order of the Operations page.
+   both. `test/routes.test.js` pins the aliases, the nav, the phone's entry points and badge, the apps, the texts'
+   links, the tutorial focus and the order of the Operations page.
 9. **Blood Noir is back.** The neutral restyle that went with the hub is reversed (docs/DESIGN.md, "Palette"), keeping
    its legibility gains.
+
+### 13.3 The phone in your pocket, and Recruit back on the Crew page
+
+The owner: "The phone button is way too small. It looks like its not part of the game, but more like a settings
+button as its just a tiny icon at the top right." And: "make it easier to find recruits. Like earlier, it was a tab
+inside the crew. But still keep it on the phone as well."
+
+1. **The handset in your pocket** (3.6) replaces the status-bar button: a lit burner sticking out of a pocket at the
+   end of the tab bar on phones and in the bottom-right corner on a desk, with the unread count on its screen, a
+   shake in time with the buzz sound and a bubble with the sender's face when a text lands, a dead handset with
+   Two-Tone's $600 ticket before the burner, and "Put away" in its slot while the phone is out. The status bar's top
+   row on phones is `brand stash clean pos music`.
+2. **Crew: Roster | Recruit.** The Crew page has two tabs in the sub-page bar, like Business and The Ledger. The
+   Recruit tab (`#/crew/recruit`) and the phone's Recruits app share one renderer (`recruitBody`); the tab counts the
+   candidates. The big "Find recruits" card on the roster is gone. Before the burner the tab shows the existing
+   burner banner. Links outside the phone lead to the tab, links inside it to the app (2.2).
+3. `test/pocket.test.js` renders the handset (locked, unread, read, put away, the bubble) and both Crew tabs from
+   real views; `test/routes.test.js` pins the recruit routes and aliases and the two doors.
 
 ---
 

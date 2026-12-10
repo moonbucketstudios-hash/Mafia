@@ -739,10 +739,6 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
 .member.is-jailed .member__face .portrait { filter: grayscale(.4); }
 .member.is-disloyal { border-color: rgba(255, 59, 74, .5); }
 .member--cand { border-style: solid; }
-.recruit-bar { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); background: rgba(10, 7, 7, .7); }
-.recruit-bar__timer { display: inline-flex; align-items: center; gap: 8px; font: 500 12.5px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dust); }
-.recruit-bar__timer .icon { width: 18px; height: 18px; color: var(--crimson); }
-.recruit-bar__timer b { color: var(--bone); font-size: 15px; font-variant-numeric: tabular-nums; }
 .locked-roles { padding: 16px; border-radius: 10px; border: 1px dashed rgba(92, 85, 82, .45); display: grid; gap: 12px; }
 .locked-roles .kicker { color: var(--dust); }
 .locked-roles ul { display: flex; flex-wrap: wrap; gap: 10px 18px; }
@@ -762,25 +758,6 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
   .member__actions .btn { letter-spacing: .08em; }
 }
 
-/* "Find recruits": the call from the Crew page to the phone's Recruits app */
-.recruit-call {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px 16px; padding: 14px 16px; border-radius: 12px;
-  border: 1px solid rgba(212, 20, 42, .45); background: linear-gradient(100deg, rgba(90, 6, 14, .55), rgba(18, 12, 12, .92) 62%);
-  box-shadow: var(--hi), 0 18px 40px -26px rgba(212, 20, 42, .7);
-}
-.recruit-call__text { display: grid; gap: 5px; min-width: 0; }
-.recruit-call__text b { font: italic 700 19px/1.15 var(--f-display); color: var(--bone); }
-.recruit-call__text span { font-size: 13.5px; line-height: 1.45; color: var(--parchment); }
-.recruit-call__text span b { font: 500 14px/1 var(--f-ui); font-style: normal; color: var(--bone); font-variant-numeric: tabular-nums; }
-.recruit-call__btn { min-width: 190px; }
-.recruit-call__n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 4px; padding: 0 6px; border-radius: 11px; font: 600 12px/1 var(--f-ui); font-style: normal; color: var(--blood-900); background: var(--bone); }
-@media (max-width: 759px) {
-  .recruit-call { grid-template-columns: auto minmax(0, 1fr); padding: 12px; gap: 12px; }
-  .recruit-call > .medal { --s: 48px; }
-  .recruit-call__btn { grid-column: 1 / -1; width: 100%; }
-  .recruit-call__text b { font-size: 17px; }
-}
-
 /* Delia (a story member): her own card, a warmer frame, no level or XP; Bonus is her red button */
 .member--story { border-color: rgba(255, 59, 74, .5); background: radial-gradient(120% 90% at 0% 0%, rgba(90, 6, 14, .5), transparent 55%), var(--card); box-shadow: var(--hi), var(--shadow), 0 0 34px -16px rgba(255, 59, 74, .55); }
 .member--story .member__face .portrait { filter: saturate(1.08) contrast(1.04); }
@@ -788,7 +765,8 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
 .member__actions--story .member__fire { width: auto !important; padding: 0 12px !important; }
 .member__actions--story .member__fire-label { display: inline !important; }
 
-/* the phone's Recruits app: calling around, then the candidates as the roster's big cards */
+/* Calling around (crew.js recruitBody): the Crew page's Recruit tab and the phone's Recruits app; the candidates are
+   the roster's big cards */
 .view--recruits { display: grid; gap: 14px; }
 .rcall { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--pg-bg, #181716); }
 .rcall__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -797,6 +775,17 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
 .rcall__timer b { font: 600 14px/1 var(--f-ui); color: var(--bone); font-variant-numeric: tabular-nums; }
 .rcall .capacity { padding: 6px 10px; font-size: 11px; width: auto; }
 .rcall .capacity b { font-size: 14px; }
+/* on the Crew page: one bar, the timer on the left and Ask around on the right (the beds are in the page head) */
+.rcall--page { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); background: rgba(10, 7, 7, .7); }
+.rcall--page .rcall__timer { font: 500 12.5px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dust); }
+.rcall--page .rcall__timer .icon { width: 18px; height: 18px; color: var(--crimson); }
+.rcall--page .rcall__timer b { font-size: 15px; }
+.view--crew-recruit .banner--compact, .view--crew-recruit .banner--burner { margin: 0; }
+/* the Recruit tab before the burner: who would take your call */
+.recruit-gate { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 12px; border: 1px dashed var(--line); background: rgba(15, 12, 12, .55); }
+.recruit-gate > div { display: grid; gap: 5px; min-width: 0; }
+.recruit-gate b { font: italic 700 19px/1.2 var(--f-display); color: var(--bone); }
+.recruit-gate span { font-family: var(--f-type); font-size: 14px; line-height: 1.45; color: var(--parchment); }
 .members--phone { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .members--phone .member { grid-template-columns: 116px minmax(0, 1fr); }
 .members--phone .member__face .portrait { min-height: 164px; }

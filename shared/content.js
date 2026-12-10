@@ -26,7 +26,7 @@ export const NPCS = {
 // First-login walkthrough, spoken by the consigliere. `focus` names a UI area the client may highlight
 // (status-cash | street | status-heat | phone | hideout | operations | crew | fronts | market | ledger | wire).
 // A new boss has no phone yet: the walkthrough teaches the stash, Operations (the Street racket), heat and the burner
-// (the phone button in the status bar). Crew, fronts and The Ledger are taught later by the Consigliere's texts.
+// (the handset in the pocket at the end of the tab bar). Crew, fronts and The Ledger are taught later by the Consigliere's texts.
 export const TUTORIAL = [
   { npc: 'consigliere', text: 'Your uncle left you his name, his enemies and his debts. I was his consigliere. Now, God help us both, I am yours. Sit. Listen. I only say things once.' },
   { npc: 'consigliere', text: 'This is your stash. Dirty money, and not much of it. Every family in Port Carmine started with less. The ones that lasted learned to count.', focus: 'status-cash' },
