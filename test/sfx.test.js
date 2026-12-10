@@ -159,6 +159,8 @@ describe('sfx: reports, results, the phone', () => {
     assert.equal(effectsSound(['+$200'], { cash: 90_000 }), 'coins');
     assert.equal(effectsSound(['Heat +8']), 'sting');
     assert.equal(effectsSound(['Vinnie is gone']), 'sting');
+    assert.equal(effectsSound(['Delia Ashe left Port Carmine']), 'sting', 'a story character walking out');
+    assert.equal(effectsSound(['Delia joins your crew']), null);
     assert.equal(effectsSound(['-$500', 'Heat -10']), null);
     assert.equal(effectsSound([]), null);
     assert.equal(effectsSound(undefined), null);

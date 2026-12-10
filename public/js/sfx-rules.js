@@ -107,7 +107,7 @@ export function effectsSound(effects, { cash = 0 } = {}) {
   if (list.some((t) => /^Promoted\b/.test(t))) return 'rankup';
   const gain = list.map(moneyGain).filter((n) => n > 0).reduce((s, n) => s + n, 0);
   if (gain) return bigPayout(gain, cash) ? 'cash' : 'coins';
-  if (list.some((t) => /^Heat \+|is gone|laid up/.test(t))) return 'sting';
+  if (list.some((t) => /^Heat \+|is gone|laid up| left [A-Z]/.test(t))) return 'sting'; // … left Port Carmine
   return null;
 }
 
