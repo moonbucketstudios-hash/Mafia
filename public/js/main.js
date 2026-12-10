@@ -1,5 +1,5 @@
 // RED LEDGER browser client entry: boot, sign-in, the app shell, hash routing, polling and global actions.
-import { bailCost, hasPhone, phoneAppRank, JOB_CATS } from '/shared/formulas.js';
+import { bailCost } from '/shared/formulas.js';
 import { formatMoney } from '/shared/format.js';
 import { store, setView, serverNow, subscribe, clearSession, economyAt } from './store.js';
 import { get, post, onAuthLost } from './api.js';
@@ -15,18 +15,26 @@ import { onRemote, clearRemote } from './remote.js';
 import { initMusic } from './music.js';
 import { initSfx, sfxTexts } from './sfx.js';
 import { esc } from './util.js';
+import { aliasOf } from './routes.js';
 
 import { deliverTexts } from './phonebook.js';
 
 import hideout from './views/hideout.js';
-import { streetView } from './views/ops.js';
+import ops from './views/ops.js';
+import crew from './views/crew.js';
+import fronts from './views/fronts.js';
+import market from './views/market.js';
+import { ledgerView, wireView } from './views/ledger.js';
 import phone, { setPhoneRerender, phoneNotify } from './views/phone.js';
 import { phoneHost } from './views/phone-kit.js';
-import { dossierView } from './views/dossier.js';
+import { dossierView, playerView } from './views/dossier.js';
 
-// Three sections (Hideout, the Phone, the Street) and the Dossier. Crew, Jobs, the Black Market, Fronts, The Ledger
-// and The Wire are apps inside the phone (#/phone/<app>).
-const VIEWS = { hideout, street: streetView, phone, dossier: dossierView };
+// Five sections (Hideout, Operations, Crew, Business: Fronts and the Black Market, The Ledger: Rankings and The Wire),
+// the Dossier, and the phone (#/phone/<app>: Messages, Recruits, The Wire, Contacts, Settings), opened from the status
+// bar's phone button.
+const VIEWS = {
+  hideout, ops, crew, fronts, market, ledger: ledgerView, wire: wireView, player: playerView, phone, dossier: dossierView
+};
 const POLL_MS = 10_000;
 
 const app = document.getElementById('app');
@@ -45,32 +53,7 @@ const isOutage = (e) => e?.code === 'network' || !e?.status || e.status >= 500 |
 // ───────────────────────────── routing ─────────────────────────────
 // Own keys only: "#/constructor" must not find Object's constructor on the prototype.
 const isView = (name) => Object.hasOwn(VIEWS, name);
-const OLD_ROUTES = new Set(['ops', 'crew', 'fronts', 'business', 'market', 'ledger', 'wire', 'player']);
 
-/**
- * Old pages that became phone apps keep working: their hashes are rewritten (with their params) to where the page
- * lives now. Returns the new hash, or null when the path is current. Before the burner a phone hash shows the
- * "No phone" screen and keeps the URL, so a deep link survives the purchase.
- */
-function aliasOf(parts) {
-  const [name, ...rest] = parts;
-  if (!OLD_ROUTES.has(name)) return null;
-  const tail = rest.map(encodeURIComponent).join('/');
-  const v = store.view;
-  switch (name) {
-    case 'ops':
-      if (rest[0] === 'street') return '#/street';
-      if (JOB_CATS.includes(rest[0])) return `#/phone/jobs/${rest[0]}`;
-      return v && hasPhone(v.state) && v.derived.rank.index >= phoneAppRank('jobs') ? '#/phone/jobs' : '#/street';
-    case 'crew': return `#/phone/crew${tail ? `/${tail}` : ''}`;
-    case 'fronts': case 'business': return '#/phone/fronts';
-    case 'market': return '#/phone/market';
-    case 'ledger': return '#/phone/ledger';
-    case 'wire': return '#/phone/wire';
-    case 'player': return rest[0] ? `#/phone/ledger/${encodeURIComponent(rest[0])}` : '#/phone/ledger';
-    default: return null;
-  }
-}
 const hashParts = () => (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map((p) => {
   try { return decodeURIComponent(p); } catch { return p; }
 });
@@ -298,8 +281,9 @@ registerActions({
   'open-event': () => openSnoozedEvent()
 });
 
-// Esc steps back inside the phone: from a page to its app, from an app to the home screen. Not while a dialogue or
-// sheet is open (they close on Esc themselves) or while typing.
+// Esc steps back: inside the phone from a page to its app, from an app to the home screen and from there to the page the
+// phone was opened over; a public dossier goes back to the rankings. Not while a dialogue or sheet is open (they close
+// on Esc themselves) or while typing.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !inGame || !active || e.defaultPrevented || modalOpen()) return;
   const t = e.target;

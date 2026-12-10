@@ -179,7 +179,7 @@ let focusPanel = false;
 
 /**
  * How far to scroll so the panel sits just under the sticky status bar; on a screen too short for the whole panel,
- * a little further, so Move in clears the phone tab bar (the scene's top then tucks under the status bar).
+ * a little further, so Move in clears the bottom tab bar (the scene's top then tucks under the status bar).
  */
 function panelScroll(panel) {
   const top = (document.getElementById('statusbar')?.getBoundingClientRect().bottom || 0) + 12;
@@ -219,8 +219,7 @@ export default {
     const top = remote('ledgerTop');
     const total = top?.total;
     const wire = remote('wire');
-    // Before the burner the phone's apps (crew, the Ledger, the Wire, Jobs) are out of reach: their links point at
-    // the street or the burner, or are plain text.
+    // Before the burner the crew card becomes the way to one (Two-Tone's counter); everything else links to its page.
     const phone = hasPhone(s);
     const work = workRoute(v);
 
@@ -262,7 +261,7 @@ export default {
             <b class="hero__num" data-live="empire">${esc(formatMoney(d.empire.total))}</b>
           </div>
           <div class="hero__chips">
-            ${phone ? '<a class="pill pill--pos" href="#/phone/ledger">' : '<span class="pill pill--pos">'}${icon('laurels-trophy')}<span>${d.position ? `#${d.position}` : '—'}${total ? ` <em>of ${total.toLocaleString('en-US')}</em>` : ''} on The Ledger</span>${phone ? '</a>' : '</span>'}
+            <a class="pill pill--pos" href="#/ledger">${icon('laurels-trophy')}<span>${d.position ? `#${d.position}` : '—'}${total ? ` <em>of ${total.toLocaleString('en-US')}</em>` : ''} on The Ledger</span></a>
             <span class="pill">${icon('fedora-crew')}<span>${bedsUsed(s)} / ${d.hideout.crewCap} crew</span></span>
             <span class="pill">${icon('stopwatch')}<span>${s.active.length} / ${d.hideout.opSlots} jobs<span class="hero__more"> running</span></span></span>
           </div>
@@ -281,7 +280,10 @@ export default {
         ${sectionHead('On the clock', {
           ic: 'stopwatch',
           sub: `${s.active.length} of ${d.hideout.opSlots} slot${d.hideout.opSlots > 1 ? 's' : ''} in use`,
-          right: ready > 1 ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all">${icon('coins-pile')}Collect all (${ready})</button>` : `<a class="btn btn--ghost btn--sm" href="${work}">${icon('pistol-gun')}Plan a job</a>`
+          // The full card lives at the top of Operations: running jobs link there.
+          right: ready > 1 ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect-all">${icon('coins-pile')}Collect all (${ready})</button>`
+            : s.active.length ? `<a class="btn btn--ghost btn--sm" href="${work}">${icon('stopwatch')}Operations</a>`
+            : `<a class="btn btn--ghost btn--sm" href="${work}">${icon('pistol-gun')}Plan a job</a>`
         })}
         ${s.active.length ? `<div class="runs">${s.active.slice().sort((a, b) => a.endsAt - b.endsAt).map((r) => runRow(r, v, now)).join('')}</div>`
           : empty('pistol-gun', 'Nothing on the clock', 'Idle hands make no money. Pick a job and put it in motion.', `<a class="btn btn--primary" href="${work}">${icon('pistol-gun')}Find work</a>`)}
@@ -308,7 +310,7 @@ export default {
         </div>
       </section>` : `
       <section class="panel dash__crew">
-        ${sectionHead('The crew', { ic: 'fedora-crew', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/phone/crew/recruit">${icon('team-upgrade')}Recruit</a>` })}
+        ${sectionHead('The crew', { ic: 'fedora-crew', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/phone/recruits">${icon('team-upgrade')}Recruit</a>` })}
         ${roles.length ? `<ul class="roles">${roles.map((r) => `
           <li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${byRole[r].n}</span>
             <span class="roles__name">${esc(roleCount(r, byRole[r].n))}</span>
@@ -325,8 +327,8 @@ export default {
     const meId = store.me?.playerId || '';
     const wireHtml = `
       <section class="panel dash__wire">
-        ${sectionHead('The Wire', { ic: 'newspaper', right: phone ? '<a class="link" href="#/phone/wire">All news</a>' : '' })}
-        ${wire?.items ? `<ul class="wires">${wire.items.slice(0, 6).map((it) => wireItem(it, now, { meId, link: phone })).join('')}</ul>` : '<p class="muted pad">Tuning in…</p>'}
+        ${sectionHead('The Wire', { ic: 'newspaper', right: '<a class="link" href="#/wire">All news</a>' })}
+        ${wire?.items ? `<ul class="wires">${wire.items.slice(0, 6).map((it) => wireItem(it, now, { meId })).join('')}</ul>` : '<p class="muted pad">Tuning in…</p>'}
       </section>`;
 
     return `<div class="view view--hideout">

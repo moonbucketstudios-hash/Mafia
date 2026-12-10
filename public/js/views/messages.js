@@ -8,12 +8,15 @@ import { icon, npcPortrait } from '../ui.js';
 import { notice } from './phone-kit.js';
 import { inbox, markRead } from '../phonebook.js';
 import { phoneTime } from '../live.js';
+import { textHref } from '../routes.js';
 
-/** Where a text's button leads, with the app's glyph. */
+/** A text's button: the glyph and default label of where it leads (routes.js textHref says where that is). */
 const CTA = {
-  jobs: ['pistol-gun', 'Open Jobs'],
-  crew: ['fedora-crew', 'Open Crew'],
-  market: ['swap-bag', 'Open Black Market'],
+  ops: ['pistol-gun', 'Open Operations'],
+  jobs: ['pistol-gun', 'Open Operations'],
+  crew: ['fedora-crew', 'Open the crew'],
+  recruits: ['fedora-crew', 'Find recruits'],
+  market: ['swap-bag', 'Open the Black Market'],
   fronts: ['shop', 'Open Fronts'],
   contacts: ['id-card', 'Open Contacts'],
   ledger: ['black-book', 'Open The Ledger'],
@@ -55,10 +58,11 @@ function readOpenThread() {
 
 function bubble(t, showTime) {
   const cta = t.app && CTA[t.app];
+  const href = cta ? textHref(t.app, t.cat) : '';
   // the last bubble of a run (the one that shows the time) gets the tail
   return `<div class="${cls('bubble', showTime && 'has-tail', fresh.has(t.id) && 'is-new')}" data-key="bubble-${esc(t.id)}">
     <p>${esc(t.text)}</p>
-    ${cta ? `<a class="bubble__act" href="#/phone/${t.app}">${icon(cta[0])}${esc(t.label || cta[1])}</a>` : ''}
+    ${href ? `<a class="bubble__act" href="${href}">${icon(cta[0])}${esc(t.label || cta[1])}</a>` : ''}
     ${showTime ? `<time>${esc(phoneTime(new Date(t.at)))}</time>` : ''}
   </div>`;
 }

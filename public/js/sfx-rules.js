@@ -112,7 +112,7 @@ export function effectsSound(effects, { cash = 0 } = {}) {
 }
 
 // ───────────────────────────── the phone ─────────────────────────────
-/** The phone app in a URL's hash: '' for the home screen, 'jobs' for #/phone/jobs/…, null off the phone. */
+/** The phone app in a URL's hash: '' for the home screen, 'msgs' for #/phone/msgs/…, null off the phone. */
 export function phoneApp(url) {
   const hash = String(url ?? '').split('#')[1] ?? '';
   const parts = hash.split('/').filter(Boolean);

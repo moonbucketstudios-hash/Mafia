@@ -1,0 +1,42 @@
+// Routing tables with no browser or /shared dependencies (main.js uses them; test/routes.test.js pins them).
+/**
+ * Old addresses keep working: the phone once held Jobs, Crew, Fronts, the Black Market and The Ledger, and before that
+ * the Street had its own tab. Their hashes are rewritten (with their params) to where each page lives now. Returns the
+ * new hash, or null when the path is current. Before the burner a phone hash shows the "No phone" screen and keeps
+ * the URL, so a deep link (#/phone/recruits) survives the purchase.
+ */
+export function aliasOf(parts) {
+  const [name, ...rest] = parts;
+  const tail = (list) => (list.length ? `/${list.map(encodeURIComponent).join('/')}` : '');
+  switch (name) {
+    case 'street': return '#/ops/street';
+    case 'business': return '#/fronts';
+    case 'crew': return rest[0] === 'recruit' ? '#/phone/recruits' : rest.length ? '#/crew' : null;
+    case 'player': return rest[0] ? null : '#/ledger';
+    case 'phone': {
+      const [app, ...sub] = rest;
+      switch (app) {
+        case 'jobs': return `#/ops${tail(sub.slice(0, 1))}`;
+        case 'crew': return sub[0] === 'recruit' ? '#/phone/recruits' : '#/crew';
+        case 'fronts': return '#/fronts';
+        case 'market': return '#/market';
+        case 'ledger': return sub[0] ? `#/player${tail(sub.slice(0, 1))}` : '#/ledger';
+        default: return null;
+      }
+    }
+    default: return null;
+  }
+}
+
+/** Where a phone text's button leads (shared/content.js PHONE_TEXTS `app`, and `cat` for a racket on Operations). */
+export function textHref(app, cat = '') {
+  switch (app) {
+    case 'ops': case 'jobs': return cat ? `#/ops/${encodeURIComponent(cat)}` : '#/ops';
+    case 'crew': return '#/crew';
+    case 'fronts': return '#/fronts';
+    case 'market': return '#/market';
+    case 'ledger': return '#/ledger';
+    case 'recruits': case 'msgs': case 'wire': case 'contacts': case 'settings': return `#/phone/${app}`;
+    default: return '';
+  }
+}

@@ -31,7 +31,9 @@ const TUTORIAL_FOCUS = ['hideout', 'operations', 'street', 'phone', 'crew', 'fro
 const TIP_WHEN = ['heat', 'jail', 'nocrew', 'nofront', 'richstash', 'nophone', 'any'];
 // Phone texts (shared/content.js PHONE_TEXTS): when a text arrives, and the app its button opens.
 const TEXT_WHEN = /^(boot|legacy|jail|legend|crew:\d+|heat:\d+|rank:\d+)$/;
-const PHONE_APPS = ['jobs', 'crew', 'market', 'msgs', 'fronts', 'contacts', 'ledger', 'wire', 'settings'];
+// Where a text's button may lead: a page (ops, crew, fronts, market, ledger) or a phone app (recruits, msgs, wire,
+// contacts, settings); 'jobs' is the old name of 'ops'. `cat` (a racket) only goes with ops.
+const PHONE_APPS = ['ops', 'jobs', 'crew', 'recruits', 'market', 'msgs', 'fronts', 'contacts', 'ledger', 'wire', 'settings'];
 const LOW_LOYALTY = 30;
 const RECENT_EVENTS = 4;
 
@@ -260,6 +262,7 @@ export function listContentErrors(content = CONTENT) {
       if (!isStr(t?.text)) err(at, 'missing text');
       if (!TEXT_WHEN.test(String(t?.when))) err(at, `unknown when "${t?.when}"`);
       if (t?.app !== undefined && !PHONE_APPS.includes(t.app)) err(at, `unknown app "${t.app}"`);
+      if (t?.cat !== undefined && (!['ops', 'jobs'].includes(t.app) || !CATEGORY_IDS.has(t.cat))) err(at, `unknown racket "${t.cat}"`);
     }
   }
   if (TITLE_QUOTES !== undefined && (!Array.isArray(TITLE_QUOTES) || !TITLE_QUOTES.every(isStr))) err('TITLE_QUOTES', 'must be an array of strings');

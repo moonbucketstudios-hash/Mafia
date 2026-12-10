@@ -1,193 +1,185 @@
-// Crew (a phone app): the roster as rows (face, role, level, where they are, loyalty) that open a sheet with the meters and
-// Train / Bonus / Fire, and the Recruit tab (candidates with a red Hire pill, the refresh timer, ask around, locked roles).
-// A story member (Delia: ROLES[role].story) is on the roster with her own row and sheet (no level, XP or Train; her cut
-// instead of a wage; "Part ways" instead of Fire) and never on the Recruit tab.
+// Crew (#/crew): the roster as big cards (portrait, role, status, skill / loyalty / XP bars, what they bring, wage)
+// with Train / Bonus / Fire, the beds meter and the payday summary. Hiring is a phone call: the red "Find recruits"
+// opens the phone's Recruits app (recruitsApp below: candidate cards with a red Hire, the refresh timer, ask around,
+// the roles that will not work for you yet). A story member (Delia: ROLES[role].story) has her own card (no level, XP
+// or Train; her own hours and her cut; Bonus is the main action; "Part ways" instead of Fire) and is never a recruit.
 import { ROLES, ROLE_ORDER, HIRE_ROLES, GAME } from '/shared/data.js';
 import {
   crewStatus, crewWage, hireCost, trainCost, bonusCost, xpForNext, crewDisplayName, rankTitle, crewPassive, theHideout,
-  isStoryMember, bedsUsed
+  isStoryMember, bedsUsed, hasPhone
 } from '/shared/formulas.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, clock } from '../util.js';
-import { icon, portrait, confirmDialog, toast } from '../ui.js';
+import { icon, medal, portrait, bar, pageHead, empty, confirmDialog, toast } from '../ui.js';
 import { serverNow, economyAt, store } from '../store.js';
 import { act, registerActions } from '../actions.js';
-import { moodFor, nameHtml } from './common.js';
-import { row, group, glyph, face, pill, notice, segmented, minibar, stats, liveSheet, phoneHost } from './phone-kit.js';
+import { statusChip, moodFor, nameHtml } from './common.js';
+import { burnerBanner } from './ops.js';
+import { phoneHost } from './phone-kit.js';
 
 /** XP counts in the narrow meter column: digits up to 9,999, then 12.3K / 781M style (no "$"). */
 const xpNum = (n) => (Math.abs(n) < 10_000 ? formatNumber(n) : formatMoney(n, { compactFrom: 10_000 }).replace('$', ''));
 
-function effectLine(role) {
-  const r = ROLES[role];
-  return esc(r.desc);
+function meter(label, value, { tone = '', max = 100, text = '' } = {}) {
+  const val = text || String(Math.round(value));
+  return `<div class="meter"><span class="meter__label">${esc(label)}</span>${bar(value / max, { tone, label })}<b class="meter__val" title="${esc(val)}">${esc(val)}</b></div>`;
 }
 
-/** Where a member is right now, in a few words (a countdown where there is one). */
-function statusText(m, v, now) {
-  const st = crewStatus(m, now);
-  const cd = (t, on = 'refresh') => `<span data-cd="${t}" data-cd-fmt="clock" data-cd-on="${on}" data-cd-done="…">${clock((t - now) / 1000)}</span>`;
-  if (st === 'jailed') return `<span class="is-bad">Jailed</span> ${cd(m.jailUntil)}`;
-  if (st === 'hurt') return `<span class="is-bad">Laid up</span> ${cd(m.hurtUntil)}`;
-  if (st === 'busy') {
-    const run = v.state.active.find((r) => r.runId === m.runId);
-    return run && run.endsAt > now ? `On a job ${cd(run.endsAt, 'run')}` : 'Job done';
-  }
-  if (ROLES[m.role]?.onRetainer) return 'On retainer';
-  // Story crew keep their own hours: never "Idle", never on a job.
-  if (ROLES[m.role]?.story) return esc(ROLES[m.role].status || 'Her own hours');
-  return 'Idle';
+/** Beds: one pip per bed while that stays readable; bigger hideouts get a gauge (the numbers say the rest). */
+export function bedsMeter(v, { link = true } = {}) {
+  const h = v.derived.hideout;
+  const beds = bedsUsed(v.state); // story members keep their own rooms
+  const full = beds >= h.crewCap;
+  const pips = h.crewCap <= 12
+    ? `<span class="capacity__pips">${Array.from({ length: h.crewCap }, (_, i) => `<i class="${i < beds ? 'on' : ''}"></i>`).join('')}</span>`
+    : `<span class="capacity__meter" aria-hidden="true"><i style="width:${Math.min(100, (beds / Math.max(1, h.crewCap)) * 100).toFixed(1)}%"></i></span>`;
+  return `<div class="${cls('capacity', full && 'is-full')}" title="Crew capacity comes from your hideout">
+    ${icon(h.icon)}<span><b>${beds}</b> / ${h.crewCap} beds</span>${pips}
+    ${full && link ? '<a class="link" href="#/hideout/move">Upgrade hideout</a>' : ''}</div>`;
 }
 
-const loyaltyTone = (n) => (n < 30 ? 'ember' : n < 55 ? 'warn' : '');
-
-/** A bar with its figure, for a sheet's meters. */
-const meterRow = (key, ic, label, p, text, tone = '') => row({
-  key, lead: glyph(ic, 'dim'), title: esc(label),
-  value: `<span class="pmeter">${minibar(p, { tone, label })}<b>${esc(text)}</b></span>`
-});
-
-/** The roster's row: face, name, role · level · where they are, loyalty as a small bar. */
-function memberRow(m, v, now) {
-  const r = ROLES[m.role];
-  return row({
-    key: `mem-${m.id}`, act: 'crew-open', data: { id: m.id }, extra: cls('prow--person', crewStatus(m, now) !== 'idle' && 'is-away'),
-    lead: face(portrait(m, { size: 76, slot: 'roster', mood: moodFor(m, now) })),
-    title: nameHtml(m),
-    sub: `${esc(r.name)}${isStoryMember(m) ? '' : ` · Lv ${m.level}`} · ${statusText(m, v, now)}`,
-    value: `<span class="ploy" title="Loyalty ${Math.round(m.loyalty)}">${minibar(m.loyalty / 100, { tone: loyaltyTone(m.loyalty), label: 'Loyalty' })}</span>`
-  });
-}
-
-/** A crew member's sheet: meters, what they bring, Train (red), Bonus, Fire (a story member: no XP or Train, Part ways). */
-function memberSheet(id) {
-  const v = store.view;
-  const m = v?.state.crew.find((x) => x.id === id);
-  if (!m) return null;
-  const now = serverNow();
+function memberCard(m, v, now) {
   const r = ROLES[m.role];
   const st = crewStatus(m, now);
   const busy = st === 'busy';
   const tc = trainCost(m);
   const bc = bonusCost(m);
   const need = xpForNext(m.level);
+  const loyTone = m.loyalty < 30 ? 'ember' : m.loyalty < 55 ? 'crimson' : 'bone';
   const p = crewPassive(m);
   const story = isStoryMember(m);
   const perks = [];
-  if (p.dirty) perks.push(row({ key: 'mp-dirty', lead: glyph('money-stack', 'cash'), title: `${esc(formatMoney(p.dirty))}/h ${story ? 'from her book' : 'while idle'}`, sub: 'Dirty money, straight into the stash' }));
-  if (p.launder) perks.push(row({ key: 'mp-wash', lead: glyph('washing-machine', 'cash'), title: `Launders ${esc(formatMoney(p.launder))}/h`, sub: 'Through your fronts' }));
-  if (p.heatDecay) perks.push(row({ key: 'mp-heat', lead: glyph('thermometer-hot'), title: `−${p.heatDecay.toFixed(2)} heat/min`, sub: 'Keeps the street cool' }));
-  perks.push(row({ key: 'mp-wage', lead: glyph('expense'), title: story ? 'Her cut' : 'Wage', value: `${esc(formatMoney(crewWage(m)))}/h` }));
+  if (p.dirty) perks.push(`${icon('money-stack')}${esc(formatMoney(p.dirty))}/h ${story ? 'from her book' : 'while idle'}`);
+  if (p.launder) perks.push(`${icon('washing-machine')}Launders ${esc(formatMoney(p.launder))}/h`);
+  if (p.heatDecay) perks.push(`${icon('thermometer-hot')}−${p.heatDecay.toFixed(2)} heat/min`);
   const leave = story ? 'Part ways' : 'Fire';
-  return `<header class="psheet__head">
-      ${face(portrait(m, { size: 152, slot: 'sheet', mood: moodFor(m, now), label: crewDisplayName(m) }), 'pface--xl')}
-      <h2 class="psheet__title">${nameHtml(m)}</h2>
-      <p class="psheet__sub">${icon(r.icon)}${esc(r.name)}${story ? '' : ` · Level ${m.level}`}</p>
-      <p class="psheet__status">${statusText(m, v, now)}</p>
-    </header>
-    ${group([
-      meterRow('mm-skill', 'muscle-up', 'Skill', m.skill / 100, String(Math.round(m.skill))),
-      meterRow('mm-loy', 'hand-ok', 'Loyalty', m.loyalty / 100, String(Math.round(m.loyalty)), loyaltyTone(m.loyalty)),
-      story ? '' : meterRow('mm-xp', 'star-medal', 'Experience', Math.min(1, m.xp / need), `${xpNum(Math.floor(m.xp))}/${xpNum(need)}`)
-    ], { key: 'm-meters' })}
-    ${group(perks, { key: 'm-perks', foot: esc(r.desc) })}
-    <div class="psheet__actions">
-      ${story ? '' : pill(`Train <em>${esc(formatMoney(tc))}</em>`, { act: 'train', data: { id: m.id }, cost: tc, block: busy, ic: 'team-upgrade', title: busy ? 'Back from the job first' : `Train to level ${m.level + 1}`, extra: 'pbtn--lg' })}
-      ${pill(`Bonus <em>${esc(formatMoney(bc))}</em>`, { act: 'bonus', data: { id: m.id }, cost: bc, block: m.loyalty >= 100, tone: story ? 'primary' : 'ghost', ic: 'pay-money', title: `+${GAME.bonusLoyalty} loyalty`, extra: 'pbtn--lg' })}
+  // A story member is not trained: the envelope is how you keep her, so Bonus is her red button.
+  const bonus = `<button class="${cls('btn btn--sm', story ? 'btn--primary' : 'btn--ghost')}" type="button" data-act="bonus" data-id="${esc(m.id)}" data-cost="${bc}" ${m.loyalty >= 100 ? 'data-block="1" disabled' : ''} title="+${GAME.bonusLoyalty} loyalty">${icon('pay-money')}<span>Bonus</span><em>${esc(formatMoney(bc))}</em></button>`;
+  return `<article class="${cls('member', `is-${st}`, story && 'member--story', m.loyalty < 30 && 'is-disloyal')}" data-key="mem-${esc(m.id)}">
+    <div class="member__face">${portrait(m, { size: 152, slot: 'roster', mood: moodFor(m, now), label: crewDisplayName(m) })}
+      ${story ? '' : `<span class="member__lv" title="Level">${m.level}</span>`}</div>
+    <div class="member__body">
+      <span class="role-tag">${icon(r.icon)}${esc(r.name)}</span>
+      <h3 class="member__name">${nameHtml(m)}</h3>
+      ${statusChip(m, v, now)}
+      <div class="member__meters">
+        ${meter('Skill', m.skill, { tone: 'bone' })}
+        ${meter('Loyalty', m.loyalty, { tone: loyTone })}
+        ${story ? '' : meter('XP', Math.min(m.xp, need), { max: need, text: `${xpNum(Math.floor(m.xp))}/${xpNum(need)}`, tone: 'xp' })}
+      </div>
+      <p class="member__perk">${perks.length ? perks.join('<span class="dot">·</span>') : esc(r.desc)}</p>
+      <div class="member__wage">${icon('expense')}<span>${story ? 'Her cut' : 'Wage'}</span><b>${esc(formatMoney(crewWage(m)))}/h</b></div>
     </div>
-    ${pill(leave, { act: 'fire', data: { id: m.id }, tone: 'danger', disabled: busy, aria: `${leave === 'Fire' ? 'Fire' : 'Part ways with'} ${crewDisplayName(m)}`, extra: 'pbtn--lg pbtn--block', ic: 'exit-door' })}`;
+    <footer class="${cls('member__actions', story && 'member__actions--story')}">
+      ${story ? '' : `<button class="btn btn--ghost btn--sm" type="button" data-act="train" data-id="${esc(m.id)}" data-cost="${tc}" ${busy ? 'data-block="1" disabled' : ''} title="Train to level ${m.level + 1}">${icon('team-upgrade')}<span>Train</span><em>${esc(formatMoney(tc))}</em></button>`}
+      ${bonus}
+      <button class="btn btn--quiet btn--sm member__fire" type="button" data-act="fire" data-id="${esc(m.id)}" ${busy ? 'disabled' : ''} aria-label="${story ? 'Part ways with' : 'Fire'} ${esc(crewDisplayName(m))}" title="${story ? 'Part ways with' : 'Fire'} ${esc(crewDisplayName(m))}">${icon('exit-door')}<span class="member__fire-label">${leave}</span></button>
+    </footer>
+  </article>`;
 }
 
-/** A candidate's row: face, name, role · level · wage, and a red Hire pill with the signing fee. */
-function candidateRow(c, v, full) {
+/** A candidate (the phone's Recruits app): the same card as the roster's, with the signing fee and a red Hire. */
+export function candidateCard(c, v, full) {
   const r = ROLES[c.role];
   const price = hireCost(c, bedsUsed(v.state));
   const wage = crewWage({ ...c, wageMult: 1 });
-  return row({
-    key: `cand-${c.id}`, act: 'cand-open', data: { id: c.id }, chev: false, extra: 'prow--person',
-    lead: face(portrait({ seed: c.seed, gender: c.gender, role: c.role }, { size: 76, slot: 'cand' })),
-    title: nameHtml(c),
-    sub: `${esc(r.name)} · Lv ${c.level} · ${esc(formatMoney(wage))}/h`,
-    trail: pill(`Hire <em>${esc(formatMoney(price))}</em>`, { act: 'hire', data: { id: c.id }, cost: price, block: full, aria: `Hire ${crewDisplayName(c)} for ${formatMoney(price)}`, title: full ? 'No free beds' : '' })
-  });
+  return `<article class="member member--cand" data-key="cand-${esc(c.id)}">
+    <div class="member__face">${portrait({ seed: c.seed, gender: c.gender, role: c.role }, { size: 152, slot: 'cand', label: crewDisplayName(c) })}
+      <span class="member__lv" title="Level">${c.level}</span></div>
+    <div class="member__body">
+      <span class="role-tag">${icon(r.icon)}${esc(r.name)}</span>
+      <h3 class="member__name">${nameHtml(c)}</h3>
+      <p class="member__desc">${esc(r.desc)}</p>
+      <div class="member__meters">
+        ${meter('Skill', c.skill, { tone: 'bone' })}
+        ${meter('Loyalty', c.loyalty, { tone: c.loyalty < 55 ? 'crimson' : 'bone' })}
+      </div>
+      <div class="member__wage">${icon('expense')}<span>Wage</span><b>${esc(formatMoney(wage))}/h</b></div>
+    </div>
+    <footer class="member__actions member__actions--hire">
+      <div class="price"><span>Signing fee</span><b data-cost="${price}">${esc(formatMoney(price))}</b></div>
+      <button class="btn btn--primary" type="button" data-act="hire" data-id="${esc(c.id)}" ${full ? 'data-block="1" disabled title="No free beds"' : `data-cost="${price}"`} aria-label="Hire ${esc(crewDisplayName(c))} for ${esc(formatMoney(price))}">${icon('shaking-hands')}Hire</button>
+    </footer>
+  </article>`;
 }
 
-/** A candidate's sheet: who they are, what they bring, Hire. */
-function candidateSheet(id) {
-  const v = store.view;
-  const c = v?.state.recruits.list.find((x) => x.id === id);
-  if (!c) return null;
-  const r = ROLES[c.role];
-  const full = bedsUsed(v.state) >= v.derived.hideout.crewCap;
-  const price = hireCost(c, bedsUsed(v.state));
-  const wage = crewWage({ ...c, wageMult: 1 });
-  return `<header class="psheet__head">
-      ${face(portrait({ seed: c.seed, gender: c.gender, role: c.role }, { size: 152, slot: 'cand-sheet', label: crewDisplayName(c) }), 'pface--xl')}
-      <h2 class="psheet__title">${nameHtml(c)}</h2>
-      <p class="psheet__sub">${icon(r.icon)}${esc(r.name)} · Level ${c.level}</p>
-    </header>
-    <p class="psheet__text">${effectLine(c.role)}</p>
-    ${group([
-      meterRow('cm-skill', 'muscle-up', 'Skill', c.skill / 100, String(Math.round(c.skill))),
-      meterRow('cm-loy', 'hand-ok', 'Loyalty', c.loyalty / 100, String(Math.round(c.loyalty)), loyaltyTone(c.loyalty)),
-      row({ key: 'cm-wage', lead: glyph('expense', 'dim'), title: 'Wage', value: `${esc(formatMoney(wage))}/h` })
-    ], { key: 'c-meters' })}
-    <div class="psheet__actions">${pill(`Hire <em>${esc(formatMoney(price))}</em>`, { act: 'hire', data: { id: c.id }, cost: price, block: full, ic: 'shaking-hands', extra: 'pbtn--lg pbtn--block' })}</div>
-    ${full ? `<p class="psheet__note">${icon('padlock')}No free beds. A bigger hideout sleeps more.</p>` : ''}`;
+/**
+ * "Find recruits": the way from the Crew page to the phone's Recruits app (a call around town). Before the burner it is
+ * the way to the burner instead.
+ */
+function recruitCall(v, now) {
+  const s = v.state;
+  const n = s.recruits.list.length;
+  if (!hasPhone(s)) return burnerBanner({ text: 'Nobody hires a stranger they cannot call. With a burner, new faces are one call away.' });
+  const fresh = `<b data-cd="${s.recruits.refreshAt}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">${clock((s.recruits.refreshAt - now) / 1000)}</b>`;
+  return `<section class="recruit-call" data-key="recruit-call" data-focus="recruits">
+    ${medal('smartphone', { size: 'lg' })}
+    <div class="recruit-call__text">
+      <b>${n ? `${n} ${n === 1 ? 'face' : 'faces'} looking for work` : 'Nobody is looking for work right now'}</b>
+      <span>You call around on your burner: who is free, who is good, who keeps quiet. New faces in ${fresh}.</span>
+    </div>
+    <a class="btn btn--primary recruit-call__btn" href="#/phone/recruits">${icon('fedora-crew')}<span>Find recruits</span>${n ? `<em class="recruit-call__n">${n}</em>` : ''}</a>
+  </section>`;
 }
 
 export default {
   id: 'crew',
   title: 'Crew',
-  render({ view: v, now, params = [] }) {
-    const tab = params[0] === 'recruit' ? 'recruit' : 'roster';
+  render({ view: v, now }) {
+    const s = v.state;
+    const phone = hasPhone(s);
+    const sorted = s.crew.slice().sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || b.level - a.level);
+    const count = (st) => s.crew.filter((m) => crewStatus(m, now) === st).length;
+    const body = s.crew.length
+      ? `<div class="crew-sum">
+          <span>${icon('expense')}Payday <b>${esc(formatMoney(v.derived.mods.wagesPerHour))}</b>/h</span>
+          <span>${icon('hand-ok')}<b>${s.crew.filter((m) => !isStoryMember(m) && crewStatus(m, now) === 'idle').length}</b> idle</span>
+          <span>${icon('stopwatch')}<b>${count('busy')}</b> on jobs</span>
+          <span>${icon('handcuffs')}<b>${count('jailed')}</b> jailed</span>
+        </div>
+        <div class="members">${sorted.map((m) => memberCard(m, v, now)).join('')}</div>`
+      : empty('fedora-crew', 'No crew yet', phone
+        ? 'Every boss needs people. A lookout keeps you out of jail; a dealer earns while you sleep. Call around and meet the candidates.'
+        : 'Every boss needs people, and people need a number to call. Get a burner first.',
+      phone ? `<a class="btn btn--primary" href="#/phone/recruits">${icon('fedora-crew')}Find recruits</a>` : `<a class="btn btn--ghost" href="#/phone">${icon('smartphone')}Two-Tone's counter</a>`);
+    return `<div class="view view--crew">
+      ${pageHead('The Crew', { kicker: 'Loyalty is bought one envelope at a time', ic: 'fedora-crew', right: bedsMeter(v) })}
+      ${recruitCall(v, now)}
+      ${body}
+    </div>`;
+  }
+};
+
+/**
+ * The phone's Recruits app: calling around. Who is free (big candidate cards with a red Hire), when new faces turn
+ * up, a round of drinks to ask around now, and the roles that will not work for you yet.
+ */
+export const recruitsApp = {
+  id: 'recruits',
+  title: 'Recruits',
+  render({ view: v, now }) {
     const s = v.state;
     const h = v.derived.hideout;
-    const beds = bedsUsed(s); // story members keep their own rooms
-    const full = beds >= h.crewCap;
+    const full = bedsUsed(s) >= h.crewCap;
     const rankIndex = v.derived.rank.index;
-    const segs = segmented([
-      { href: '#/phone/crew', key: 'seg-roster', label: `Roster <span class="seg__n">${s.crew.length}</span>`, active: tab === 'roster' },
-      { href: '#/phone/crew/recruit', key: 'seg-recruit', label: `Recruit <span class="seg__n">${s.recruits.list.length}</span>`, active: tab === 'recruit' }
-    ], { label: 'Crew', key: 'crew-seg', focus: 'crew' });
-    const moreBeds = full ? `<a class="plink" href="#/hideout/move">${icon(h.icon)}Move somewhere bigger for more beds</a>` : '';
-
-    let body;
-    if (tab === 'roster') {
-      const sorted = s.crew.slice().sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || b.level - a.level);
-      const count = (st) => s.crew.filter((m) => crewStatus(m, now) === st).length;
-      const away = s.crew.length - count('idle');
-      const idle = s.crew.filter((m) => !isStoryMember(m) && crewStatus(m, now) === 'idle').length;
-      body = s.crew.length
-        ? `${stats([
-            { value: `${beds}<i>/${h.crewCap}</i>`, label: 'Beds', tone: full ? 'full' : '' },
-            { value: esc(formatMoney(v.derived.mods.wagesPerHour)), label: 'Payday /h' },
-            { value: String(idle), label: 'Idle' },
-            { value: String(away), label: count('jailed') ? `Away · ${count('jailed')} jailed` : 'Away' }
-          ], { key: 'crew-stats' })}
-          ${group(sorted.map((m) => memberRow(m, v, now)), { head: 'Your crew', key: 'g-roster', foot: moreBeds })}`
-        : notice({ key: 'crew-none', ic: 'fedora-crew', title: 'No crew yet', text: 'Every boss needs people. A lookout keeps you out of jail; a dealer earns while you sleep.', action: pill('Meet the candidates', { href: '#/phone/crew/recruit' }) });
-    } else {
-      const locked = HIRE_ROLES.filter((r) => ROLES[r].rank > rankIndex);
-      const cost = v.derived.rerollCost;
-      const fresh = `New faces in <b data-cd="${s.recruits.refreshAt}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">${clock((s.recruits.refreshAt - now) / 1000)}</b>`;
-      body = `
-        ${full ? notice({ key: 'crew-full', ic: h.icon, title: `No more beds in ${esc(theHideout(h.name))}.`, text: `Your hideout sleeps ${h.crewCap}. Move somewhere bigger to hire more.`, action: pill('Find a bigger place', { href: '#/hideout/move', tone: 'ghost' }) }) : ''}
-        ${s.recruits.list.length
-          ? group(s.recruits.list.map((c) => candidateRow(c, v, full)), { head: 'Looking for work', right: `<span class="pslots">${fresh}</span>`, key: 'g-cands' })
-          : notice({ key: 'cands-none', ic: 'two-shadows', title: 'Nobody is looking for work', text: `Everyone worth hiring already signed. Ask around, or wait: ${fresh}.` })}
-        ${group(row({
-          key: 'reroll', lead: glyph('rolling-dices'), title: 'Ask around', sub: 'A round of drinks brings new faces now',
-          trail: pill(`<em>${esc(formatMoney(cost))}</em>`, { act: 'reroll', cost, tone: 'ghost', aria: `Ask around for ${formatMoney(cost)}` })
-        }), { key: 'g-reroll' })}
-        ${locked.length ? group(locked.map((r) => row({
-          key: `lr-${r}`, dim: true, lead: glyph(ROLES[r].icon, 'dim'), title: esc(ROLES[r].name),
-          trail: `<span class="plock">${icon('padlock')}${esc(rankTitle(ROLES[r].rank))}</span>`
-        })), { head: 'Not yet willing to work for you', key: 'g-locked' }) : ''}`;
-    }
-    return `<div class="view view--crew view--phone">
-      ${segs}
-      ${body}
+    const locked = HIRE_ROLES.filter((r) => ROLES[r].rank > rankIndex);
+    const cost = v.derived.rerollCost;
+    const timer = `<b data-cd="${s.recruits.refreshAt}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">${clock((s.recruits.refreshAt - now) / 1000)}</b>`;
+    return `<div class="view view--recruits">
+      <section class="rcall" data-key="rcall">
+        <div class="rcall__top">
+          <span class="rcall__timer">${icon('hourglass')}<span>New faces in ${timer}</span></span>
+          ${bedsMeter(v, { link: false })}
+        </div>
+        <button class="btn btn--ghost btn--sm btn--block" type="button" data-act="reroll" data-cost="${cost}">${icon('rolling-dices')}Ask around <em>${esc(formatMoney(cost))}</em></button>
+      </section>
+      ${full ? `<div class="banner banner--compact" data-key="r-full">${medal(h.icon, { size: 'md' })}<div><b>No more beds in ${esc(theHideout(h.name))}.</b><span>Your hideout sleeps ${h.crewCap}. Move somewhere bigger to hire more.</span></div><a class="btn btn--primary btn--sm" href="#/hideout/move">Upgrade</a></div>` : ''}
+      ${s.recruits.list.length
+        ? `<div class="members members--phone">${s.recruits.list.map((c) => candidateCard(c, v, full)).join('')}</div>`
+        : empty('two-shadows', 'Nobody is looking for work', 'Everyone worth hiring already signed. Ask around, or wait for new faces.')}
+      ${locked.length ? `<div class="locked-roles"><span class="kicker">${icon('padlock')}Not yet willing to work for you</span>
+        <ul>${locked.map((r) => `<li data-key="lr-${r}">${medal(ROLES[r].icon, { size: 'sm', extra: 'medal--locked' })}<span><b>${esc(ROLES[r].name)}</b><em>${esc(rankTitle(ROLES[r].rank))}</em></span></li>`).join('')}</ul></div>` : ''}
+      <p class="rcall__foot">${icon('fedora-crew')}Your people are on the <a class="link" href="#/crew">Crew</a> page.</p>
     </div>`;
   }
 };
@@ -197,14 +189,6 @@ function member(id) {
 }
 
 registerActions({
-  'crew-open': (el) => {
-    const m = member(el.dataset.id);
-    if (m) liveSheet({ from: el, label: crewDisplayName(m), extra: 'modal--person', draw: () => memberSheet(m.id) });
-  },
-  'cand-open': (el) => {
-    const c = store.view?.state.recruits.list.find((x) => x.id === el.dataset.id);
-    if (c) liveSheet({ from: el, label: crewDisplayName(c), extra: 'modal--person', draw: () => candidateSheet(c.id) });
-  },
   train: async (el) => {
     const m = member(el.dataset.id);
     if (!m) return;

@@ -1,41 +1,64 @@
-// Fronts (a phone app): legitimate businesses that earn clean income and launder dirty cash. What they bring in, then
-// owned rows (a red Upgrade pill), for sale (a red Buy pill) and the next few that will not deal with you yet.
+// Fronts (#/fronts, Business): legitimate businesses that earn clean income and launder dirty cash. Owned, for sale
+// and locked, as big cards with their income and laundering. Deals are made by phone: before the burner a front for
+// sale shows the way to one instead of Buy.
 import { FRONTS, FRONT_SCALING } from '/shared/data.js';
-import { frontIncome, frontLaunder, frontUpgradeCost, rankTitle } from '/shared/formulas.js';
+import { frontIncome, frontLaunder, frontUpgradeCost, rankTitle, hasPhone } from '/shared/formulas.js';
 import { formatMoney } from '/shared/format.js';
-import { esc } from '../util.js';
-import { icon } from '../ui.js';
-import { row, group, glyph, pill, notice, stats } from './phone-kit.js';
+import { esc, cls } from '../util.js';
+import { icon, medal, pageHead, sectionHead } from '../ui.js';
 import { act, registerActions } from '../actions.js';
+import { burnerBanner } from './ops.js';
 
-/** A front you own: what it earns and washes, and a red Upgrade pill with the renovation's price. */
-function ownedRow(def, f) {
+function levelPips(level) {
+  const n = Math.min(level, 10);
+  const pips = Array.from({ length: n }, () => '<i></i>').join('');
+  return `<span class="lvl" title="Level ${level}"><span class="lvl__pips">${pips}</span><b>Lv ${level}</b></span>`;
+}
+
+function ownedCard(def, f) {
   const inc = frontIncome(def, f.level);
   const wash = frontLaunder(def, f.level);
   const next = frontUpgradeCost(def, f.level);
-  return row({
-    key: `front-${def.id}`, extra: 'prow--front',
-    lead: glyph(def.icon, 'cash'),
-    title: `${esc(def.name)} <span class="plevel">Lv ${f.level}</span>`,
-    sub: `<b class="jpay">${esc(formatMoney(inc))}/h</b> clean · washes ${esc(formatMoney(wash))}/h`,
-    sub2: `Next: ${esc(formatMoney(frontIncome(def, f.level + 1)))}/h · ${esc(formatMoney(frontLaunder(def, f.level + 1)))}/h washed`,
-    trail: pill(`Upgrade <em>${esc(formatMoney(next))}</em>`, { act: 'front-upgrade', data: { id: def.id }, cost: next, aria: `Upgrade ${def.name} for ${formatMoney(next)}` })
-  });
+  return `<article class="front is-owned" data-key="front-${def.id}">
+    <div class="front__sign">${medal(def.icon, { size: 'xl' })}<span class="front__open">Open</span></div>
+    <div class="front__body">
+      <div class="front__title"><h3>${esc(def.name)}</h3>${levelPips(f.level)}</div>
+      <p class="front__desc">${esc(def.desc)}</p>
+      <dl class="front__nums">
+        <div><dt>${icon('receive-money')}Clean income</dt><dd>${esc(formatMoney(inc))}<small>/h</small></dd></div>
+        <div><dt>${icon('washing-machine')}Launders</dt><dd>${esc(formatMoney(wash))}<small>/h</small></dd></div>
+      </dl>
+      <p class="front__next">${icon('team-upgrade')}<span>Next level: <b>${esc(formatMoney(frontIncome(def, f.level + 1)))}</b>/h income, <b>${esc(formatMoney(frontLaunder(def, f.level + 1)))}</b>/h laundering</span></p>
+    </div>
+    <footer class="front__foot">
+      <div class="price"><span>Renovate</span><b data-cost="${next}">${esc(formatMoney(next))}</b></div>
+      <button class="btn btn--primary" type="button" data-act="front-upgrade" data-id="${def.id}" data-cost="${next}">${icon('crane')}Upgrade</button>
+    </footer>
+  </article>`;
 }
 
-/** A front for sale (a red Buy pill) or one that will not deal with you yet (dimmed, the rank it opens at). */
-function shopRow(def, rankIndex) {
+function shopCard(def, rankIndex, phone) {
   const locked = rankIndex < def.rank;
-  return row({
-    key: `front-${def.id}`, dim: locked, extra: 'prow--front',
-    lead: glyph(def.icon, locked ? 'dim' : ''),
-    title: esc(def.name),
-    sub: `${esc(formatMoney(def.income))}/h clean · washes ${esc(formatMoney(def.launder))}/h${def.heatDecay ? ` · −${def.heatDecay} heat/min` : ''}`,
-    sub2: locked ? '' : esc(def.desc),
-    trail: locked
-      ? `<span class="plock">${icon('padlock')}${esc(rankTitle(def.rank))}</span>`
-      : pill(`Buy <em>${esc(formatMoney(def.cost))}</em>`, { act: 'front-buy', data: { id: def.id }, cost: def.cost, aria: `Buy ${def.name} for ${formatMoney(def.cost)}` })
-  });
+  return `<article class="${cls('front', locked ? 'is-locked' : 'is-forsale')}" data-key="front-${def.id}">
+    <div class="front__sign">${medal(def.icon, { size: 'xl', extra: locked ? 'medal--locked' : '' })}<span class="front__open">${locked ? 'Closed' : 'For sale'}</span></div>
+    <div class="front__body">
+      <div class="front__title"><h3>${esc(def.name)}</h3></div>
+      <p class="front__desc">${esc(def.desc)}</p>
+      <dl class="front__nums">
+        <div><dt>${icon('receive-money')}Clean income</dt><dd>${esc(formatMoney(def.income))}<small>/h</small></dd></div>
+        <div><dt>${icon('washing-machine')}Launders</dt><dd>${esc(formatMoney(def.launder))}<small>/h</small></dd></div>
+      </dl>
+      ${def.heatDecay ? `<p class="front__next">${icon('newspaper')}<span>Also cools your heat by ${def.heatDecay}/min</span></p>` : ''}
+    </div>
+    <footer class="front__foot">
+      ${locked
+        ? `<div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(def.rank))}</b></span></div>`
+        : !phone ? `<div class="price"><span>Asking</span><b>${esc(formatMoney(def.cost))}</b></div>
+           <a class="btn btn--ghost btn--sm" href="#/phone">${icon('smartphone')}Burner first</a>`
+        : `<div class="price"><span>Asking</span><b data-cost="${def.cost}">${esc(formatMoney(def.cost))}</b></div>
+           <button class="btn btn--primary" type="button" data-act="front-buy" data-id="${def.id}" data-cost="${def.cost}">${icon('shaking-hands')}Buy</button>`}
+    </footer>
+  </article>`;
 }
 
 export default {
@@ -43,6 +66,7 @@ export default {
   title: 'Fronts',
   render({ view: v }) {
     const s = v.state;
+    const phone = hasPhone(s);
     const m = v.derived.mods;
     const rankIndex = v.derived.rank.index;
     const owned = FRONTS.filter((d) => s.fronts[d.id]?.level > 0);
@@ -52,22 +76,24 @@ export default {
     // Only nag about dirty money once something can wash it: with no front owned the alarm would read "2767+ hours".
     const stashHeavy = owned.length > 0 && s.stash > m.launderPerHour * 2 && s.stash > 2000;
     const firstFrontRank = owned.length || forSale.length ? -1 : Math.min(...FRONTS.map((d) => d.rank));
-    const growth = Math.round((FRONT_SCALING.incomeGrowth - 1) * 100);
-    return `<div class="view view--fronts view--phone" data-focus="fronts">
-      ${stats([
-        { value: `${esc(formatMoney(m.cleanPerHour))}<i>/h</i>`, label: 'Clean income', tone: m.cleanPerHour >= 0.5 ? 'cash' : '' },
-        { value: `${esc(formatMoney(m.launderPerHour))}<i>/h</i>`, label: 'Laundering', tone: m.launderPerHour >= 0.5 ? 'cash' : '' },
-        { value: String(owned.length), label: owned.length === 1 ? 'Front' : 'Fronts' }
-      ], { key: 'fr-stats' })}
-      <p class="pcaption">Fronts earn clean money and wash your stash every hour. The police cannot seize what is already clean.</p>
-      ${stashHeavy ? notice({ key: 'fr-heavy', ic: 'washing-machine', title: 'Too much dirty money on hand.', text: `Your stash would take ${Math.max(1, Math.round(s.stash / Math.max(1, m.launderPerHour)))}+ hours to wash. More fronts, or a bookkeeper, would keep it safe.` }) : ''}
-      ${firstFrontRank >= 0 ? notice({ key: 'fr-none', ic: 'padlock', title: 'No front will take your money yet.', text: `Every dollar you hold stays dirty for now. Fronts open up at ${esc(rankTitle(firstFrontRank))}.`, action: pill('Earn respect', { href: '#/street', tone: 'ghost' }) }) : ''}
-      ${group(owned.map((d) => ownedRow(d, s.fronts[d.id])), { head: 'Your businesses', key: 'g-owned', right: `<span class="pslots">${owned.length} open</span>` })}
-      ${group([...forSale.map((d) => shopRow(d, rankIndex)), ...locked.map((d) => shopRow(d, rankIndex))], {
-        head: owned.length ? 'On the market' : forSale.length ? 'Buy your first front' : 'Coming up', key: 'g-market',
-        foot: [forSale.length ? `Level 1 on purchase, upgradable forever (+${growth}% per level).` : 'Nothing else for sale at your rank.',
-          hiddenLocked > 0 ? `${hiddenLocked} bigger business${hiddenLocked > 1 ? 'es' : ''} will talk to you once you have climbed higher.` : ''].filter(Boolean).join(' ')
+    return `<div class="view view--fronts">
+      ${pageHead('Fronts', {
+        kicker: 'Clean books, dirty back rooms',
+        ic: 'shop',
+        sub: 'Fronts earn clean money and wash your stash every hour. The police cannot seize what is already clean.',
+        right: `<div class="wash" data-focus="fronts">
+          <div>${icon('receive-money')}<span>Clean income</span><b>${esc(formatMoney(m.cleanPerHour))}<small>/h</small></b></div>
+          <div>${icon('washing-machine')}<span>Laundering</span><b>${esc(formatMoney(m.launderPerHour))}<small>/h</small></b></div>
+        </div>`
       })}
+      ${!phone && forSale.length ? burnerBanner({ text: 'A seller wants a number to call back. Buy a burner, then buy a business.' }) : ''}
+      ${stashHeavy ? `<div class="banner">${medal('washing-machine', { size: 'md' })}<div><b>Too much dirty money on hand.</b><span>Your stash would take ${Math.max(1, Math.round(s.stash / Math.max(1, m.launderPerHour)))}+ hours to wash. More fronts, or a bookkeeper, would keep it safe.</span></div></div>` : ''}
+      ${firstFrontRank >= 0 ? `<div class="banner">${medal('padlock', { size: 'md' })}<div><b>No front will take your money yet.</b><span>Every dollar you hold stays dirty for now. Fronts open up at ${esc(rankTitle(firstFrontRank))}.</span></div><a class="btn btn--ghost btn--sm" href="#/ops">Earn respect</a></div>` : ''}
+      ${owned.length ? `<section>${sectionHead('Your businesses', { ic: 'hanging-sign', sub: `${owned.length} open for business` })}<div class="fronts">${owned.map((d) => ownedCard(d, s.fronts[d.id])).join('')}</div></section>` : ''}
+      <section>${sectionHead(owned.length ? 'On the market' : forSale.length ? 'Buy your first front' : 'Coming up', { ic: 'shop', sub: forSale.length ? `Level 1 on purchase, upgradable forever (+${Math.round((FRONT_SCALING.incomeGrowth - 1) * 100)}% per level).` : 'Nothing else for sale at your rank.' })}
+        <div class="fronts">${forSale.map((d) => shopCard(d, rankIndex, phone)).join('')}${locked.map((d) => shopCard(d, rankIndex, phone)).join('')}</div>
+        ${hiddenLocked > 0 ? `<p class="muted more-locked">${icon('padlock')}${hiddenLocked} bigger business${hiddenLocked > 1 ? 'es' : ''} will talk to you once you have climbed higher.</p>` : ''}
+      </section>
     </div>`;
   }
 };

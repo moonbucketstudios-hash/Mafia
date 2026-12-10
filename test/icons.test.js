@@ -46,14 +46,16 @@ describe('icons', () => {
     for (const [name, f] of named) assert.ok(ids.has(name), `${f} names "${name}", which is not in the sprite`);
   });
 
-  test("the phone's apps each have a glyph, and Crew and Messages have their own", () => {
+  test("the phone's apps each have a glyph, and Recruits (the crew's fedora) and Messages have their own", () => {
     const phone = read('public/js/views/phone.js');
     const apps = phone.slice(phone.indexOf('export const APPS'), phone.indexOf('};', phone.indexOf('export const APPS')));
     const glyphs = [...apps.matchAll(/ic: '([a-z0-9-]+)'/g)].map((m) => m[1]);
-    assert.equal(glyphs.length, 9, 'nine apps');
+    assert.equal(glyphs.length, 5, 'five apps: Messages, Recruits, The Wire, Contacts, Settings');
     for (const g of glyphs) assert.ok(ids.has(g), g);
-    assert.match(apps, /crew: \{[^}]*ic: 'fedora-crew'/);
+    assert.match(apps, /recruits: \{[^}]*ic: 'fedora-crew'/);
     assert.match(apps, /msgs: \{[^}]*ic: 'chat-bubble'/);
+    // the Crew tab wears the same fedora
+    assert.match(read('public/js/shell.js'), /id: 'crew', label: 'Crew', icon: 'fedora-crew'/);
     // a drawn glyph, not an empty symbol
     for (const g of ['fedora-crew', 'chat-bubble']) {
       const sym = sprite.match(new RegExp(`<symbol id="gi-${g}"[^>]*>([\\s\\S]*?)</symbol>`))[1];

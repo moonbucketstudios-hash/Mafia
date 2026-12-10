@@ -1,12 +1,15 @@
-// Black Market (a phone app): heat as one card (number, band, bar, lay low, grease the precinct), bail and equipment rows. The people on the
-// payroll (payrollSection) live in the phone's Contacts app; the hideout upgrade lives on the Hideout screen.
+// Black Market (#/market, Business): heat tools (lay low, grease the precinct), bail and equipment as cards with level
+// pips. Deals are made by phone: before the burner the Burner Phones card sells the phone itself and the rest waits for
+// it (lay low and bail never do). The people on the payroll (payrollSection, phone rows) live in the phone's Contacts
+// app; the hideout upgrade lives on the Hideout screen.
 import { GAME, UPGRADES, PAYROLL } from '/shared/data.js';
 import { NPCS } from '/shared/content.js';
-import { upgradeCost, rankTitle, bribeCost, bailCost, heatLevel } from '/shared/formulas.js';
+import { upgradeCost, rankTitle, bribeCost, bailCost, heatLevel, hasPhone } from '/shared/formulas.js';
 import { formatMoney, formatPercent } from '/shared/format.js';
 import { esc, cls, clock } from '../util.js';
-import { icon, npcPortrait, heatGauge, confirmDialog } from '../ui.js';
-import { row, group, glyph, face, pill, notice, card, pips, phoneHost } from './phone-kit.js';
+import { icon, medal, npcPortrait, pageHead, sectionHead, heatGauge, confirmDialog } from '../ui.js';
+import { row, group, face, pill, phoneHost } from './phone-kit.js';
+import { burnerBanner } from './ops.js';
 import { economyAt } from '../store.js';
 import { act, registerActions } from '../actions.js';
 
@@ -29,11 +32,18 @@ function payrollEffects(def) {
   return out.map((t) => esc(t)).join('<i class="dot">·</i>');
 }
 
+const burnerFirst = `<a class="btn btn--ghost btn--sm" href="#/phone">${icon('smartphone')}Burner first</a>`;
+
+function pips(level, max) {
+  return `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+
 export default {
   id: 'market',
   title: 'Black Market',
   render({ view: v, now }) {
     const s = v.state;
+    const phone = hasPhone(s);
     const rankIndex = v.derived.rank.index;
     const eco = economyAt(now);
     const jailed = s.jail && s.jail.until > now;
@@ -44,60 +54,93 @@ export default {
     // A lay-low promised in a dialogue cannot be ended early; ending a chosen one early gives back the heat it shed.
     const locked = low && s.layLowLockedUntil > now;
     const giveBack = Math.round(s.layLowBonus || 0);
-    const cd = (t) => `<span data-cd="${t}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((t - now) / 1000)}</span>`;
-
-    const jail = jailed ? notice({
-      key: 'm-jail', ic: 'imprisoned', tone: 'bad', title: 'You are in jail',
-      text: `County lock-up · ${esc(s.jail.reason || 'Booked')}. Released in <b data-cd="${s.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">${clock((s.jail.until - now) / 1000)}</b>. Bail gets cheaper the longer you sit.`,
-      action: pill(`Post bail <em data-bail>${esc(formatMoney(bailCost(s.jail, now)))}</em>`, { act: 'bail-prompt', ic: 'padlock-open' })
-    }) : '';
-
-    // Heat: the number, its band, the bar, and the two ways down.
-    const layLow = locked
-      ? pill(`Promised · ${cd(s.layLowUntil)}`, { tone: 'ghost', ic: 'padlock', disabled: true, title: 'You promised to stay dark' })
-      : low ? pill(`End early · ${cd(s.layLowUntil)}`, { act: 'laylow-off', tone: 'ghost', ic: 'stopwatch' })
-      : pill('Lay low', { act: 'laylow-on', tone: 'ghost', ic: 'shadow-follower', disabled: heat < 1 });
-    const grease = pill(heat < 5 ? 'Nobody is looking' : `Grease <em>${esc(formatMoney(bribe))}</em>`, { act: 'bribe', cost: bribe, block: heat < 5, ic: 'envelope', aria: heat < 5 ? 'Grease the precinct: nobody is looking' : `Grease the precinct for ${formatMoney(bribe)}` });
-    const lowNote = locked
+    const lowText = locked
       ? `You promised to stay dark. Heat cools ${GAME.layLowDecayMult}× faster once every job is back in.`
       : low
-        ? `Laying low: heat cools ${GAME.layLowDecayMult}× faster once every job is back in.${giveBack >= 1 ? ` Ending early puts back the ${giveBack} heat shed so far.` : ' Ending early gives back the extra heat.'}`
-        : `Lay low: ${GAME.layLowMinutes} minutes off the street, heat cools ${GAME.layLowDecayMult}× faster, no new jobs. Grease the precinct: heat −${GAME.bribeHeatDrop} at once.`;
-    const heatCard = card(`
-      <div class="pheat__top">
-        <span class="pheat__num"><b data-live="heat">${Math.round(heat)}</b><i>/100</i></span>
-        <span class="pheat__band"><b data-heat-label>${esc(lvl.label)}</b><span>${esc(lvl.desc)}</span></span>
-      </div>
-      ${heatGauge(heat, { extra: 'heat--big' })}
-      <div class="pheat__acts">${layLow}${grease}</div>
-      <p class="pheat__note">${lowNote}</p>`, { key: 'm-heat', extra: 'pheat', label: 'Heat' });
+        ? `Heat cools ${GAME.layLowDecayMult}× faster once every job is back in.${giveBack >= 1 ? ` Ending early puts back the ${giveBack} heat shed so far.` : ' Ending early gives back the extra heat.'}`
+        : `${GAME.layLowMinutes} minutes off the street. Heat cools ${GAME.layLowDecayMult}× faster once every job is back in; no new jobs meanwhile.`;
 
-    const gear = Object.entries(UPGRADES).map(([id, def]) => {
+    const jail = jailed ? `
+      <section class="panel jailcard">
+        ${medal('imprisoned', { size: 'xl', tone: 'ember' })}
+        <div class="jailcard__body">
+          <span class="kicker">County lock-up · ${esc(s.jail.reason || 'Booked')}</span>
+          <h2>You are in jail</h2>
+          <p>Released in <b data-cd="${s.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">${clock((s.jail.until - now) / 1000)}</b>. Bail gets cheaper the longer you sit.</p>
+        </div>
+        <div class="jailcard__act"><div class="price"><span>Bail</span><b data-bail>${esc(formatMoney(bailCost(s.jail, now)))}</b></div>
+          <button class="btn btn--primary btn--lg" type="button" data-act="bail-prompt">${icon('padlock-open')}Post bail</button></div>
+      </section>` : '';
+
+    const heatTools = `
+      <section class="panel heatcard" data-focus="market">
+        ${sectionHead('Heat', { ic: 'flame', sub: esc(lvl.desc) })}
+        <div class="heatcard__gauge"><b data-live="heat">${Math.round(heat)}</b><span>/ 100 · <em data-heat-label>${esc(lvl.label)}</em></span>${heatGauge(heat, { extra: 'heat--big' })}</div>
+        <div class="heatcard__tools">
+          <div class="tool">
+            ${medal('shadow-follower', { size: 'md' })}
+            <div class="tool__body"><b>Lay low</b><span>${lowText}</span></div>
+            ${low && locked
+              ? `<button class="btn btn--ghost" type="button" disabled title="You promised to stay dark">${icon('padlock')}<span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((s.layLowUntil - now) / 1000)}</span> · Promised</button>`
+              : low
+              ? `<button class="btn btn--ghost" type="button" data-act="laylow-off">${icon('stopwatch')}<span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((s.layLowUntil - now) / 1000)}</span> · End</button>`
+              : `<button class="btn btn--ghost" type="button" data-act="laylow-on" ${heat < 1 ? 'disabled' : ''}>${icon('shadow-follower')}Lay low</button>`}
+          </div>
+          <div class="tool">
+            ${medal('pay-money', { size: 'md' })}
+            <div class="tool__body"><b>Grease the precinct</b><span>A folded newspaper on the right desk. Heat −${GAME.bribeHeatDrop} at once.</span></div>
+            ${!phone ? burnerFirst : `<button class="btn btn--primary" type="button" data-act="bribe" ${heat < 5 ? 'data-block="1" disabled' : ''} data-cost="${bribe}">${icon('envelope')}<span>${heat < 5 ? 'Nobody is looking' : esc(formatMoney(bribe))}</span></button>`}
+          </div>
+        </div>
+      </section>`;
+
+    const equip = Object.entries(UPGRADES).map(([id, def]) => {
       const level = s.upgrades[id] || 0;
       const cost = upgradeCost(id, level);
-      const isLocked = rankIndex < def.rank;
+      const locked = rankIndex < def.rank;
       const maxed = cost === null;
-      const effect = maxed ? `Now: ${EFFECT_TEXT[id](level)}` : `${level ? 'Next' : 'Level 1'}: ${EFFECT_TEXT[id](level + 1)}`;
-      let trail;
-      if (isLocked) trail = `<span class="plock">${icon('padlock')}${esc(rankTitle(def.rank))}</span>`;
-      else if (maxed) trail = `<span class="plock plock--done">${icon('checked-shield')}Maxed</span>`;
-      else trail = pill(`Buy <em>${esc(formatMoney(cost))}</em>`, { act: 'gear', data: { id, level }, cost, aria: `Buy ${def.name} level ${level + 1} for ${formatMoney(cost)}` });
-      return row({
-        key: `gear-${id}`, dim: isLocked, extra: 'prow--gear',
-        lead: glyph(def.icon, isLocked ? 'dim' : ''),
-        title: `${esc(def.name)}${pips(level, def.max)}`,
-        sub: esc(effect),
-        trail
-      });
-    });
+      // Before the burner the Burner Phones card sells the phone (the boot plays in the handset); the rest waits.
+      const buy = !phone && id === 'burners'
+        ? `<button class="btn btn--primary btn--sm" type="button" data-act="phone-buy" data-cost="${cost}">${icon('smartphone')}Buy a burner</button>`
+        : !phone ? burnerFirst
+        : `<button class="btn btn--primary btn--sm" type="button" data-act="gear" data-id="${id}" data-level="${level}" data-cost="${cost}">${icon('swap-bag')}Buy</button>`;
+      return `<article class="${cls('gear', locked && 'is-locked', maxed && 'is-max')}" data-key="gear-${id}">
+        <div class="gear__head">${medal(def.icon, { size: 'lg', extra: locked ? 'medal--locked' : '' })}<div><h3>${esc(def.name)}</h3>${pips(level, def.max)}</div></div>
+        <p class="gear__desc">${esc(def.desc)}</p>
+        <p class="gear__fx">${level ? `<span class="now">Now: ${esc(EFFECT_TEXT[id](level))}</span>` : ''}${!maxed ? `<span class="next">${level ? 'Next' : 'Level 1'}: ${esc(EFFECT_TEXT[id](level + 1))}</span>` : ''}</p>
+        <footer class="gear__foot">${locked
+          ? `<div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(def.rank))}</b></span></div>`
+          : maxed ? `<span class="maxed">${icon('checked-shield')}Fully kitted out</span>`
+          : `<div class="price"><span>Level ${level + 1}</span><b data-cost="${cost}">${esc(formatMoney(cost))}</b></div>${buy}`}</footer>
+      </article>`;
+    }).join('');
 
-    return `<div class="view view--market view--phone" data-focus="market">
+    return `<div class="view view--market">
+      ${pageHead('Black Market', { kicker: 'Everything has a price', ic: 'swap-bag', sub: 'Better gear and a quiet word at the precinct. Money spent here keeps you out of the newspapers.' })}
       ${jail}
-      ${heatCard}
-      ${group(gear, { head: 'Equipment', key: 'g-gear', foot: 'Five levels each. Bought once, works forever.' })}
+      ${!phone ? burnerBanner({ text: 'The man behind the counter sells to numbers he knows. The burner is the first thing he sells you.' }) : ''}
+      ${heatTools}
+      <section>${sectionHead('Equipment', { ic: 'gears', sub: 'Five levels each. Bought once, works forever.' })}<div class="gears">${equip}</div></section>
+      ${phone ? payrollLink(v) : ''}
     </div>`;
   }
 };
+
+/** The payroll is kept in the burner's Contacts: a card here says who is paid and opens it. */
+function payrollLink(v) {
+  const s = v.state;
+  const paid = Object.keys(PAYROLL).filter((id) => s.payroll[id]);
+  const upkeep = paid.reduce((t, id) => t + PAYROLL[id].upkeep, 0);
+  const faces = Object.entries(PAYROLL).slice(0, 4).map(([id, def]) => `<span class="${cls('paylink__face', s.payroll[id] && 'is-on')}">${npcPortrait(def.npc, { size: 44 })}</span>`).join('');
+  return `<a class="panel paylink" href="#/phone/contacts" data-key="paylink">
+    ${medal('police-badge', { size: 'md' })}
+    <span class="paylink__body"><span class="kicker">The payroll</span>
+      <b>${paid.length ? `${paid.length} on the payroll · ${esc(formatMoney(upkeep))}/h` : 'Nobody on the payroll yet'}</b>
+      <span>A cop, a judge, a fixer: envelopes are handed out from your burner's Contacts.</span></span>
+    <span class="paylink__faces" aria-hidden="true">${faces}</span>
+    <span class="paylink__go">${icon('smartphone')}Contacts</span>
+  </a>`;
+}
 
 /** The people on the payroll (the phone's Contacts app): an envelope up front, upkeep every hour. */
 export function payrollSection(v) {

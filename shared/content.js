@@ -25,12 +25,12 @@ export const NPCS = {
 
 // First-login walkthrough, spoken by the consigliere. `focus` names a UI area the client may highlight
 // (status-cash | street | status-heat | phone | hideout | operations | crew | fronts | market | ledger | wire).
-// A new boss has no phone yet: the walkthrough teaches the stash, the street, heat and the burner. Crew, fronts and
-// The Ledger are taught later by the Consigliere's texts on the phone (PHONE_TEXTS).
+// A new boss has no phone yet: the walkthrough teaches the stash, Operations (the Street racket), heat and the burner
+// (the phone button in the status bar). Crew, fronts and The Ledger are taught later by the Consigliere's texts.
 export const TUTORIAL = [
   { npc: 'consigliere', text: 'Your uncle left you his name, his enemies and his debts. I was his consigliere. Now, God help us both, I am yours. Sit. Listen. I only say things once.' },
   { npc: 'consigliere', text: 'This is your stash. Dirty money, and not much of it. Every family in Port Carmine started with less. The ones that lasted learned to count.', focus: 'status-cash' },
-  { npc: 'consigliere', text: 'Start on the street. Lift some wallets, sell a few dime bags. Every job takes time and pays only when you collect it. Patience is cheaper than bail.', focus: 'street' },
+  { npc: 'consigliere', text: 'Start on the street. Lift some wallets, sell a few dime bags. Every job takes time and pays only when you collect it. Patience is cheaper than bail.', focus: 'operations' },
   { npc: 'consigliere', text: 'Every job warms the room. The hotter you run, the likelier the handcuffs. Let it cool, and vary your work: the same job three times running is not a habit. It is a confession.', focus: 'status-heat' },
   { npc: 'consigliere', text: 'And get yourself a burner. Two-Tone sells them over his counter: six hundred, cash, no questions. In this city the work, the people and the market all come through a phone. Until you have one, you are a rumor.', focus: 'phone' }
 ];
@@ -42,25 +42,27 @@ export const TUTORIAL = [
 //   'heat:N'    heat >= N                                       'jail'     in a cell
 //   'legend'    one text per Legend tier reached (id legend.<tier>)
 // `from` is a thread: 'ferro' (the Consigliere) or 'nico' (Two-Tone). `app` + `label` make a button that opens that
-// phone app. A grandfathered boss gets the 'legacy' text and finds everything already true in the history, read.
+// place: a page (ops, crew, fronts, market, ledger; `cat` picks a racket on Operations) or a phone app (recruits,
+// contacts, wire); public/js/routes.js textHref. A grandfathered boss gets the 'legacy' text and finds everything
+// already true in the history, read.
 export const PHONE_TEXTS = [
   { id: 'boot.1', from: 'ferro', when: 'boot', text: 'New number. Good. I have it, and nobody else needs to.' },
   { id: 'boot.2', from: 'ferro', when: 'boot', text: 'This phone is how business finds you now: work, people, the market. Lose it and you lose all three.' },
-  { id: 'crew.1', from: 'ferro', when: 'boot', app: 'crew', label: 'Open Crew', text: 'A boss without a crew is a thief with ambitions. A Lookout keeps you out of handcuffs; a Dealer earns while you sleep. Pay them every hour. Unpaid crew have long memories.' },
-  { id: 'nico.1', from: 'nico', when: 'boot', app: 'jobs', label: 'Open Jobs', text: 'Two-Tone. Burner\'s clean, prepaid, no name. First favor: a package needs to cross town tonight, no questions, cash when it lands. It\'s in your Jobs.' },
-  { id: 'legacy', from: 'ferro', when: 'legacy', text: 'Your uncle never trusted telephones. Neither do I. But the city moved on, so we move with it. Everything you run is on this phone now: the work, the crew, the market. Read it.' },
+  { id: 'crew.1', from: 'ferro', when: 'boot', app: 'recruits', label: 'Find recruits', text: 'A boss without a crew is a thief with ambitions. A Lookout keeps you out of handcuffs; a Dealer earns while you sleep. Pay them every hour. Unpaid crew have long memories.' },
+  { id: 'nico.1', from: 'nico', when: 'boot', app: 'ops', cat: 'drugs', label: 'Open Narcotics', text: 'Two-Tone. Burner\'s clean, prepaid, no name. First favor: a package needs to cross town tonight, no questions, cash when it lands. Look under Narcotics.' },
+  { id: 'legacy', from: 'ferro', when: 'legacy', text: 'Your uncle never trusted telephones. Neither do I. But the city moved on, so we move with it. The work, the people and the market call this number now. Keep it on you.' },
   { id: 'ledger.1', from: 'ferro', when: 'crew:1', app: 'ledger', label: 'Open The Ledger', text: 'The Ledger ranks every boss in this city by what their empire is worth: cash, crew, fronts, property. Today your name is somewhere near the bottom. I am an old man. Do not make me wait.' },
-  { id: 'market.1', from: 'ferro', when: 'heat:35', app: 'market', label: 'Open Black Market', text: 'You are getting warm. Two ways to cool a room: lay low and let the city forget you, or put a folded newspaper on the right desk at the precinct. Both are in the Black Market.' },
-  { id: 'jail.1', from: 'ferro', when: 'jail', app: 'market', label: 'Open Black Market', text: 'They let you keep the phone? Good. A cell stops new jobs, not business. Collect what is finished, pay your people, and decide what your time is worth.' },
-  { id: 'rank.1a', from: 'ferro', when: 'rank:1', app: 'jobs', label: 'Open Jobs', text: 'Runner. They say your name on the corners now. People will call with real work: product, iron, the avenue. It is all in Jobs. Bring the right crew.' },
+  { id: 'market.1', from: 'ferro', when: 'heat:35', app: 'market', label: 'Open the Black Market', text: 'You are getting warm. Two ways to cool a room: lay low and let the city forget you, or put a folded newspaper on the right desk at the precinct. Both are in the Black Market.' },
+  { id: 'jail.1', from: 'ferro', when: 'jail', app: 'market', label: 'Open the Black Market', text: 'They let you keep the phone? Good. A cell stops new jobs, not business. Collect what is finished, pay your people, and decide what your time is worth.' },
+  { id: 'rank.1a', from: 'ferro', when: 'rank:1', app: 'ops', label: 'Open Operations', text: 'Runner. They say your name on the corners now. People will call with real work: product, iron, the avenue. It is all in Operations. Bring the right crew.' },
   { id: 'rank.1b', from: 'ferro', when: 'rank:1', app: 'fronts', label: 'Open Fronts', text: 'Dirty money is borrowed money. The police can take every dollar under your mattress. A laundromat is cheaper than a lawyer. Buy one, and wash.' },
-  { id: 'nico.2', from: 'nico', when: 'rank:1', app: 'market', label: 'Open Black Market', text: 'Police scanner and some IDs that\'ll pass a squint. Fell off a truck. You\'re big enough to buy now.' },
+  { id: 'nico.2', from: 'nico', when: 'rank:1', app: 'market', label: 'Open the Black Market', text: 'Police scanner and some IDs that\'ll pass a squint. Fell off a truck. You\'re big enough to buy now.' },
   { id: 'rank.2a', from: 'ferro', when: 'rank:2', app: 'contacts', label: 'Open Contacts', text: 'Hustler. Some of the police already know your face, which means some of them can be bought. Officer Kowalski has three kids and two mortgages. I put his number in your Contacts.' },
-  { id: 'rank.2b', from: 'ferro', when: 'rank:2', app: 'jobs', label: 'Open Jobs', text: 'Protection, cards and loans: the rackets are open to you. Steadier money, fewer sirens. Some jobs now want a Muscle. Hire one before you need one.' },
-  { id: 'nico.3', from: 'nico', when: 'rank:2', app: 'market', label: 'Open Black Market', text: 'Hidden vault, goes behind a bookcase. Cops never move the books.' },
-  { id: 'rank.3', from: 'ferro', when: 'rank:3', app: 'jobs', label: 'Open Jobs', text: 'Associate. The families have started to notice. There are vaults in this city that open for the right Hacker. Look under Heists.' },
+  { id: 'rank.2b', from: 'ferro', when: 'rank:2', app: 'ops', cat: 'rackets', label: 'Open Rackets', text: 'Protection, cards and loans: the rackets are open to you. Steadier money, fewer sirens. Some jobs now want a Muscle. Hire one before you need one.' },
+  { id: 'nico.3', from: 'nico', when: 'rank:2', app: 'market', label: 'Open the Black Market', text: 'Hidden vault, goes behind a bookcase. Cops never move the books.' },
+  { id: 'rank.3', from: 'ferro', when: 'rank:3', app: 'ops', cat: 'heists', label: 'Open Heists', text: 'Associate. The families have started to notice. There are vaults in this city that open for the right Hacker. Look under Heists.' },
   { id: 'rank.4', from: 'ferro', when: 'rank:4', app: 'contacts', label: 'Open Contacts', text: 'Soldier. Detective Calloway buys her own coffee. Mostly. For the right envelope, files get lost. Her number is in your Contacts.' },
-  { id: 'nico.4', from: 'nico', when: 'rank:4', app: 'market', label: 'Open Black Market', text: 'Armored cars. Steel\'s cheaper than lawyers. Thursday.' },
+  { id: 'nico.4', from: 'nico', when: 'rank:4', app: 'market', label: 'Open the Black Market', text: 'Armored cars. Steel\'s cheaper than lawyers. Thursday.' },
   { id: 'rank.5', from: 'ferro', when: 'rank:5', text: 'Enforcer. People cross the street when they see you coming. Good. Make sure none of them cross you.' },
   { id: 'rank.6', from: 'ferro', when: 'rank:6', app: 'contacts', label: 'Open Contacts', text: 'Capo. You have people who answer to you, and people who answer to them. Captain Dolan will take a meeting now. He is not cheap. Neither is a raid.' },
   { id: 'rank.7', from: 'ferro', when: 'rank:7', text: 'Underboss. Somewhere across town, Don Vescari is reading your name in the paper. Let him read.' },

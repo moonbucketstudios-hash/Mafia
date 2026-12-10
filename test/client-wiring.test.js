@@ -15,10 +15,10 @@ describe('client wiring', () => {
     assert.match(line, /renderView\(\)/);
   });
 
-  test("the tutorial's last button ends on the Street; Skip leaves the player where they are", () => {
+  test("the tutorial's last button ends on the Street racket of Operations; Skip leaves the player where they are", () => {
     const dlg = src('dialogue.js');
     assert.match(dlg, /const finish = async \(toWork = false\)/);
-    assert.match(dlg, /if \(toWork && .*\) location\.hash = '#\/street'/);
+    assert.match(dlg, /if \(toWork && .*\) location\.hash = '#\/ops\/street'/);
     assert.match(dlg, /if \(i >= steps\.length\) finish\(true\)/);
     assert.match(dlg, /dataset\.tut === 'skip'\) \{ finish\(\); return; \}/);
   });

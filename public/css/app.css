@@ -738,6 +738,7 @@ section > .section-head { margin-top: 6px; }
   .sb .medal { display: none; }
   .sb--rank { display: none; }
   .content { padding: 22px 20px 64px; }
+  .subnav__in { padding: 0 20px; }
 }
 
 /* phones: compact two-row status bar + bottom tab bar */
@@ -746,7 +747,7 @@ section > .section-head { margin-top: 6px; }
   .shell { display: block; }
   .rail { display: none; }
   .statusbar {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto; grid-template-areas: 'brand stash clean pos pos' 'heat heat rank rank music';
+    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto; grid-template-areas: 'brand stash clean pos phone' 'heat heat rank rank music';
     gap: 8px 10px; padding: calc(8px + env(safe-area-inset-top)) 12px 10px;
   }
   /* your portrait opens the Dossier */
@@ -776,16 +777,22 @@ section > .section-head { margin-top: 6px; }
   .schip { min-height: 36px; padding: 0 12px; }
   .sb-chips .schip { flex: 1 0 auto; justify-content: center; }
   .statusbar > .schip--pos { grid-area: pos; align-self: center; justify-self: end; margin: 0; min-width: 44px; justify-content: center; }
-  /* The music toggle: under the Ledger chip, no taller than the heat/rank row (its touch area is grown below). */
-  .statusbar > .sb-music { grid-area: music; align-self: center; justify-self: end; width: 32px; height: 32px; margin: -5px 0; }
+  /* The phone beside the Ledger chip, the music under it: round, no taller than their rows (touch areas grown below). */
+  .statusbar > .sb-phone { grid-area: phone; align-self: center; justify-self: end; width: 36px; height: 36px; margin: 0; }
+  .sb-phone > .icon { width: 19px; height: 19px; }
+  .statusbar > .sb-music { grid-area: music; align-self: center; justify-self: end; width: 32px; height: 32px; margin: -5px 2px; }
   .sb-music .icon { width: 17px; height: 17px; }
   .netbar { top: calc(100% + 6px); white-space: nowrap; font-size: 10.5px; letter-spacing: .06em; }
   .netbar em { display: none; }
   .content { padding: 16px 12px calc(96px + env(safe-area-inset-bottom)); }
+  /* the sub-page bar: two halves, no section label */
+  .subnav__in { padding: 0 8px; gap: 0; }
+  .subnav__section { display: none; }
+  .subnav__link { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 8px; font-size: 12px; letter-spacing: .13em; }
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
-    display: grid; grid-template-columns: repeat(3, 1fr);
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
     background: linear-gradient(180deg, rgba(15, 12, 12, .94), rgba(7, 6, 6, .98));
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border-top: 1px solid var(--line);
@@ -813,6 +820,15 @@ section > .section-head { margin-top: 6px; }
   .page-head__right { margin-left: 0; width: 100%; }
   .panel { padding: 14px 12px 12px; }
   .section-head { flex-wrap: wrap; }
+}
+
+/* short phones: the sub-page bar scrolls away with the page instead of sticking */
+@media (max-width: 759px) and (max-height: 640px) { .subnav { position: relative; top: auto; } }
+
+/* The narrowest phones: five tab labels still fit (BUSINESS is the longest). */
+@media (max-width: 379px) {
+  .tab__label { font-size: 10px; letter-spacing: .08em; }
+  .statusbar { column-gap: 8px; }
 }
 
 /* Touch screens: every control gets a hit area at least 44px tall (WCAG target size). An invisible ::after grows

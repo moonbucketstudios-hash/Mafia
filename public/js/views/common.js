@@ -89,7 +89,7 @@ const WIRE_HOT = new Set(['raid', 'bust', 'leader', 'blood']);
 export const wireHot = (kind) => WIRE_HOT.has(kind);
 export const wireIcon = (kind) => WIRE_ICONS[kind] || 'newspaper';
 
-/** A Wire item; it links to the boss's public dossier in the phone (`link: false` before the burner). */
+/** A Wire item; it links to the boss's public dossier (#/player/<id>; `link: false` for plain text). */
 export function wireItem(it, now, { meId = '', link = true } = {}) {
   const hot = wireHot(it.kind);
   const inner = `${medal(WIRE_ICONS[it.kind] || 'newspaper', { size: 'sm', tone: hot ? 'ember' : '' })}
@@ -97,7 +97,7 @@ export function wireItem(it, now, { meId = '', link = true } = {}) {
     <span class="wire__text">${esc(it.text)}</span></span>
     <time class="wire__time" data-ago="${it.t}">${esc(timeAgo(it.t, now))}</time>`;
   return it.playerId && link
-    ? `<li data-key="w${esc(it.id)}"><a class="${cls('wire', hot && 'wire--hot')}" href="#/phone/ledger/${encodeURIComponent(it.playerId)}">${inner}</a></li>`
+    ? `<li data-key="w${esc(it.id)}"><a class="${cls('wire', hot && 'wire--hot')}" href="#/player/${encodeURIComponent(it.playerId)}">${inner}</a></li>`
     : `<li data-key="w${esc(it.id)}"><div class="${cls('wire', hot && 'wire--hot')}">${inner}</div></li>`;
 }
 

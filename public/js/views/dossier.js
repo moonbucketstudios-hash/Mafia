@@ -1,6 +1,6 @@
 // Dossier (your own file, opened from your portrait: stats, sound, log, credits, sign out) and public dossiers of
-// other bosses (#/phone/ledger/<id>, inside the phone's Ledger app). The Settings panel is shared with the phone's
-// Settings app (settingsPanel).
+// other bosses (#/player/<id>, under the Ledger tab). The Settings panel is shared with the phone's Settings app
+// (settingsPanel).
 import { GAME, ROLES, ROLE_ORDER, FRONTS } from '/shared/data.js';
 import { rankIcon, hideoutInfo, roleCount, theHideout, hasPhone } from '/shared/formulas.js';
 import { formatMoney, formatNumber, formatDuration, timeAgo } from '/shared/format.js';
@@ -97,7 +97,7 @@ export const dossierView = {
               <div><dt>Best empire</dt><dd>${esc(formatMoney(st.bestScore || 0))}</dd></div>
             </dl>
             ${hasPhone(s) ? `<div class="file__actions">
-              <a class="btn btn--ghost btn--sm" href="#/phone/ledger/${encodeURIComponent(store.me?.playerId || '')}">${icon('id-card')}Public dossier</a>
+              <a class="btn btn--ghost btn--sm" href="#/player/${encodeURIComponent(store.me?.playerId || '')}">${icon('id-card')}Public dossier</a>
             </div>` : ''}
           </div>
           ${residence(d.hideout.level, d.hideout.name, d.hideout.icon, sceneMood(s, now), 'dossier')}
@@ -172,6 +172,8 @@ export const dossierView = {
 export const playerView = {
   id: 'player',
   title: 'Dossier',
+  /** Esc goes back to the rankings. */
+  parentRoute: () => '#/ledger',
   enter(params) { if (params[0]) fetchRemote('player', params[0]); },
   render({ params, now }) {
     const id = params[0] || '';
@@ -182,16 +184,16 @@ export const playerView = {
       // Only a 404 means "nobody by that name"; anything else is the line, not the file.
       const missing = err.status === 404 || err.status === 400;
       return `<div class="view view--player">${missing
-        ? empty('magnifying-glass', 'No file on that name', err.message || 'Nobody by that name in this city.', '<a class="btn btn--ghost" href="#/phone/ledger">Back to The Ledger</a>')
+        ? empty('magnifying-glass', 'No file on that name', err.message || 'Nobody by that name in this city.', '<a class="btn btn--ghost" href="#/ledger">Back to The Ledger</a>')
         : empty('radio-tower', 'Could not pull the file', 'The line to the records room went dead. Try again in a moment.',
-          `<div class="empty__actions"><button class="btn btn--primary" type="button" data-act="player-retry" data-id="${esc(id)}">${icon('radio-tower')}Try again</button><a class="btn btn--ghost" href="#/phone/ledger">Back to The Ledger</a></div>`)}</div>`;
+          `<div class="empty__actions"><button class="btn btn--primary" type="button" data-act="player-retry" data-id="${esc(id)}">${icon('radio-tower')}Try again</button><a class="btn btn--ghost" href="#/ledger">Back to The Ledger</a></div>`)}</div>`;
     }
     const p = data.profile;
     const isMe = p.playerId === store.me?.playerId;
     const roles = ROLE_ORDER.filter((r) => p.crewByRole?.[r]);
     const fronts = (p.fronts || []).filter((f) => FRONT_BY_ID[f.id]);
     const heat = p.heatLevel || { label: 'Cold', id: 'cold' };
-    // No in-page back link: the Ledger app's header has one (back to the rankings).
+    // No in-page back link: the Ledger's sub-page bar (Rankings | The Wire) sits right above the file.
     return `<div class="view view--player">
       <section class="file">
         <div class="file__tab">${icon('open-folder')}Public dossier${isMe ? ' · You' : ''}</div>
