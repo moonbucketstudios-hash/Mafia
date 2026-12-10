@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 import { SOUNDS, SOUND_NAMES, renderSound, soundLength, prng } from '../public/js/sfx-synth.js';
 import {
-  SFX_KEY, SFX_DEFAULT, loadSfxPrefs, saveSfxPrefs, clickSound, outcomeSounds, effectsSound, moneyGain, bigPayout,
-  phoneApp, phoneTransition, textSound, TypingGate, STAMP_AT
+  SFX_KEY, SFX_DEFAULT, loadSfxPrefs, saveSfxPrefs, CLICKABLE, clickSound, outcomeSounds, effectsSound, moneyGain,
+  bigPayout, phoneApp, phoneTransition, textSound, TypingGate, STAMP_AT
 } from '../public/js/sfx-rules.js';
 import { boot } from './http-helpers.js';
 
@@ -115,6 +115,8 @@ describe('sfx: clicks', () => {
     assert.equal(clickSound(el({ 'data-act': 'plan' }, 'btn btn--ghost btn--accent btn--block')), 'press');
     assert.equal(clickSound(el({}, 'pill pill--primary')), 'press', 'the phone\'s primary pill');
     assert.equal(clickSound(el({}, 'pill pill--ghost')), 'tap');
+    assert.equal(clickSound(el({}, 'pbtn pbtn--primary pbtn--stretch')), 'press', 'the phone kit\'s pill button');
+    assert.equal(clickSound(el({}, 'pbtn pbtn--ghost')), 'tap');
     assert.equal(clickSound(el({}, 'btn btn--danger')), 'press');
     assert.equal(clickSound(el({}, 'btn btn--primary btn--lg nophone__cta')), 'press');
     assert.equal(clickSound(el({}, 'btn btn--primary', { disabled: true })), 'deny');
@@ -122,6 +124,7 @@ describe('sfx: clicks', () => {
     assert.equal(clickSound(el({ 'aria-busy': 'true' }, 'btn btn--primary')), 'deny');
     assert.equal(clickSound(el({}, 'btn btn--primary is-busy')), 'deny');
     assert.equal(clickSound(el({ role: 'button' }, 'card')), 'tap');
+    for (const sel of ['button', '[data-act]', '[role="button"]', 'a.btn', 'a.pill', 'a.pbtn']) assert.ok(CLICKABLE.split(', ').includes(sel), sel);
   });
 
   test('silent controls and controls with their own sound', () => {

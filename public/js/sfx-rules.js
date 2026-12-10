@@ -31,7 +31,7 @@ export function saveSfxPrefs(storage, prefs) {
 
 // ───────────────────────────── clicks ─────────────────────────────
 /** What the click listener looks for: buttons, delegated actions, ARIA buttons and links dressed as buttons. */
-export const CLICKABLE = 'button, [data-act], [role="button"], a.btn, a.pill, [data-sfx]';
+export const CLICKABLE = 'button, [data-act], [role="button"], a.btn, a.pill, a.pbtn, [data-sfx]';
 /** Actions whose result plays a richer sound of its own (the operation report after a collect). */
 const SELF_SOUNDING = new Set(['collect', 'collect-all']);
 /** Class names that mark the primary action: btn--primary, pill--primary, btn--accent, btn--danger, nophone__cta… */
