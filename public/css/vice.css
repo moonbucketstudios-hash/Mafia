@@ -66,6 +66,27 @@
   .agegate, .agegate.is-leaving { animation: none; }
 }
 
-/* Pell Avenue at the end of the Street (ops.js pellAvenue): find Roxie on demand from Runner on */
+/* ═════════════════════════════ PELL AVENUE (ops.js pellAvenue) ═════════════════════════════
+   The way into the Vice racket: a bar toward the respect Roxie wants (VICE_RESPECT), then "Find Roxie" for her offer,
+   then Roxie on demand. At the end of the Street from Runner on, and at the top of the Vice tab while it is shut. */
 .banner--avenue { margin-top: 18px; }
+.banner--avenue-top { margin-top: 0; }
 .banner--avenue button[disabled] { opacity: .55; }
+.banner--avenue.is-shut > .medal { opacity: .75; }
+.banner--avenue.is-ready { border-color: rgba(255, 59, 74, .6); box-shadow: 0 0 26px -8px rgba(255, 59, 74, .5); }
+.banner--avenue .avenue__need {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px;
+  font: 500 12px/1.2 var(--f-ui); letter-spacing: .06em; color: var(--bone); font-variant-numeric: tabular-nums;
+}
+.banner--avenue .avenue__need > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: inherit; font-size: inherit; }
+.banner--avenue .avenue__need .icon { width: 12px; height: 12px; flex: none; color: var(--crimson); }
+.banner--avenue .avenue__need em { flex: none; font-style: normal; color: var(--dust); }
+.avenue__bar { margin-top: 5px; }
+
+/* The Vice tile before Roxie's word (ops.js tabs): the lock, and how far off she is */
+.cat__roxie { min-width: 0; font: 500 11px/1 var(--f-ui); letter-spacing: .04em; color: var(--dust); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.cat__roxie.is-ready { color: var(--ember); }
+/* six tiles in one row leave no room for the word: "Roxie · 180/250" (screen readers still hear "respect") */
+@media (min-width: 1024px) {
+  .cat__unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

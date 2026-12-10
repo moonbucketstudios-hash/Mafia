@@ -1,15 +1,15 @@
 // Operations (#/ops[/<racket>]): every racket on one page, as tiles (the Street first, open from the first minute; the
 // others need a burner, since that work comes in by phone, and open by rank). Job cards with live risk, the crew
 // assignment sheet with a live preview, the jobs on the clock with countdowns and collect / collect all. The Street
-// tab ends on Pell Avenue.
-import { GAME, OPS, ROLES, CATEGORIES } from '/shared/data.js';
+// tab ends on Pell Avenue; Vice opens on Roxie's word (VICE_RESPECT), and until then its tab starts there.
+import { GAME, OPS, ROLES, CATEGORIES, VICE_RESPECT } from '/shared/data.js';
 import {
   OPS_BY_ID, CATEGORIES_BY_ID, opPreview, validateOp, opCrewSlots, crewStatus, crewQuality, crewPassive, rankTitle, heatRiskMult,
-  hasPhone, STREET_CATS, upgradeCost, worksJobs
+  hasPhone, STREET_CATS, upgradeCost, worksJobs, viceOpen, roxieReady, VICE_LOCKED
 } from '/shared/formulas.js';
-import { formatMoney, formatDuration, formatPercent } from '/shared/format.js';
+import { formatMoney, formatDuration, formatPercent, formatNumber } from '/shared/format.js';
 import { esc, cls, clock, prefersReducedMotion } from '../util.js';
-import { icon, medal, portrait, riskMeter, riskBand, pageHead, sectionHead, openModal, chip, toast } from '../ui.js';
+import { icon, medal, portrait, riskMeter, riskBand, pageHead, sectionHead, openModal, chip, toast, bar } from '../ui.js';
 import { store, serverNow, liveState, subscribe, economyAt } from '../store.js';
 import { act, registerActions } from '../actions.js';
 import { morph } from '../morph.js';
@@ -158,10 +158,15 @@ function jobState(op, v, state, now) {
 
 const payRange = (p) => `${esc(formatMoney(p.payMin))}–${esc(formatMoney(p.payMax))}`;
 
+/** Roxie has not given her word: the Vice racket's jobs stay locked (formulas.validateOp says the same to the server). */
+const viceShut = (op, state) => op.cat === 'vice' && !viceOpen(state);
+
 function jobCard(op, v, state, now, rankIndex) {
-  const locked = rankIndex < op.rank;
+  const short = rankIndex < op.rank;
+  const roxie = viceShut(op, state);
   const cat = CATEGORIES_BY_ID[op.cat];
-  if (locked) {
+  if (short || roxie) {
+    const needs = [roxie && "Roxie's word", short && rankTitle(op.rank)].filter(Boolean).map((t) => `<b>${esc(t)}</b>`).join(' and ');
     return `<article class="job is-locked" data-key="job-${op.id}">
       <div class="job__head">${medal(op.icon, { size: 'md', extra: 'medal--locked' })}<div class="job__title"><h3>${esc(op.name)}</h3><span class="job__cat">${esc(cat.name)}</span></div></div>
       <p class="job__desc">${esc(op.desc)}</p>
@@ -169,7 +174,7 @@ function jobCard(op, v, state, now, rankIndex) {
         <div><dt>Payout</dt><dd>${esc(formatMoney(op.pay[0]))}–${esc(formatMoney(op.pay[1]))}</dd></div>
         <div><dt>Time</dt><dd>${esc(formatDuration(op.time))}</dd></div>
       </dl>
-      <div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(op.rank))}</b></span></div>
+      <div class="job__lock"${roxie ? ` title="${esc(VICE_LOCKED)}"` : ''}>${icon('padlock')}<span>Requires ${needs}</span></div>
     </article>`;
   }
   const j = jobState(op, v, state, now);
@@ -264,21 +269,36 @@ export function burnerBanner({ text = 'The real work, the crew and the black mar
     <a class="btn btn--ghost btn--sm" href="#/phone" data-cost="${cost}">${icon('smartphone')}<span>The burner</span></a></div>`;
 }
 
+/** "Roxie · 180/250 respect": how far the boss is from Roxie talking business. */
+const roxieCount = (state) => `${formatNumber(Math.min(Math.floor(state.respect || 0), VICE_RESPECT))}/${formatNumber(VICE_RESPECT)}`;
+
 /**
- * Pell Avenue, at the end of the Street from Runner on: go and find Roxie instead of waiting for her to turn up. She is
- * back on the avenue half an hour after each visit (state.roxieAt, the server's rule); the countdown re-renders the card.
+ * Pell Avenue: the way into the Vice racket, then Roxie on demand. Before VICE_RESPECT a line and a bar toward it and no
+ * button; from there "Find Roxie" brings her offer (server/game/story.js roxie_offer); once she has given her word,
+ * a tip, a favour or a warning every half hour (state.roxieAt, the server's rule; the countdown re-renders the card).
+ * At the end of the Street from Runner on; at the top of the Vice tab while the racket is shut.
  */
-function pellAvenue(v, state, now, rankIndex) {
-  if (rankIndex < 1) return '';
+function pellAvenue(v, state, now, { onVice = false } = {}) {
+  const open = viceOpen(state);
+  if (!open && !roxieReady(state)) {
+    const line = onVice ? VICE_LOCKED : 'The women here pick who keeps their corners safe, and Roxie does the talking. She does not talk business with a nobody.';
+    const left = Math.max(0, VICE_RESPECT - Math.floor(state.respect || 0));
+    return `<div class="${cls('banner banner--avenue is-shut', onVice && 'banner--avenue-top')}" data-key="pell-avenue">${medal('high-heel', { size: 'md' })}
+    <div><b>Pell Avenue</b><span>${esc(line)}</span>
+      <span class="avenue__need"><span>${icon('padlock')}Roxie · ${roxieCount(state)} respect</span><em>${esc(formatNumber(left))} to go</em></span>
+      ${bar((state.respect || 0) / VICE_RESPECT, { tone: 'ember', extra: 'avenue__bar', label: `Respect toward Roxie's word: ${roxieCount(state)}` })}</div></div>`;
+  }
   const away = (state.roxieAt || 0) > now;
   const busy = !!v.event || !!(state.jail && state.jail.until > now);
   const line = away
     ? `Roxie is off the avenue. Back in <span data-cd="${state.roxieAt}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>.`
-    : busy ? 'Roxie is working the corner under the Hotel Marlowe sign. Settle what is waiting on you first.'
-      : 'Roxie is working the corner under the Hotel Marlowe sign. Cash only, three seconds, no refunds.';
-  return `<div class="banner banner--avenue" data-key="pell-avenue">${medal('high-heel', { size: 'md', tone: 'ember' })}
-    <div><b>Pell Avenue</b><span>${line}</span></div>
-    <button class="btn btn--ghost btn--sm" type="button" data-act="roxie-visit"${away || busy ? ' disabled' : ''}>${icon('high-heel')}<span>Find Roxie</span></button></div>`;
+    : busy ? 'Roxie is on her corner under the Hotel Marlowe sign. Settle what is waiting on you first.'
+      : open ? 'Roxie is on her corner under the Hotel Marlowe sign. She hears everything on the avenue, and some of it is for you.'
+        : 'Roxie has been asking about you. The avenue needs someone to keep its corners safe, and your name came up.';
+  const ready = !open && !away && !busy;
+  return `<div class="${cls('banner banner--avenue', onVice && 'banner--avenue-top', ready && 'is-ready')}" data-key="pell-avenue">${medal('high-heel', { size: 'md', tone: 'ember' })}
+    <div><b>${open ? 'Pell Avenue' : "Pell Avenue · Roxie's word"}</b><span>${line}</span></div>
+    <button class="${cls('btn btn--sm', ready ? 'btn--primary' : 'btn--ghost')}" type="button" data-act="roxie-visit"${away || busy ? ' disabled' : ''}>${icon('high-heel')}<span>Find Roxie</span></button></div>`;
 }
 
 const COUNT = (n) => COUNT_WORDS[n] || String(n);
@@ -314,17 +334,21 @@ export default {
     const slots = v.derived.hideout.opSlots;
     const ready = state.active.filter((r) => r.endsAt <= now + 500).length;
 
-    // One tile per racket: open ones count their jobs, the rest name what opens them (a rank, or a burner).
+    // One tile per racket: open ones count their jobs, the rest name what opens them (a rank, a burner, or for Vice
+    // Roxie's word, with the respect she wants).
     const tabs = CATEGORIES.map((c) => {
       const ops = OPS.filter((o) => o.cat === c.id);
       const open = ops.filter((o) => o.rank <= rankIndex).length;
       const needsPhone = !phone && byPhone(c.id);
-      const locked = !open || needsPhone;
-      const sub = !open
+      const shut = c.id === 'vice' && !viceOpen(state);
+      const locked = !open || needsPhone || shut;
+      const sub = shut
+        ? `<span class="cat__need">${icon('padlock')}Roxie's word</span><span class="${cls('cat__roxie', roxieReady(state) && 'is-ready')}">${roxieReady(state) ? 'Find Roxie' : `Roxie · ${roxieCount(state)}<span class="cat__unit"> respect</span>`}</span>`
+        : !open
         ? `<span class="cat__need">${icon('padlock')}<span class="sr-only">Opens at </span>${esc(rankTitle(Math.min(...ops.map((o) => o.rank))))}</span>`
         : needsPhone ? `<span class="cat__need">${icon('smartphone')}<span class="sr-only">Needs a </span>Burner</span>`
         : `<span class="cat__count">${open}/${ops.length} jobs<span class="sr-only"> open</span></span>`;
-      return `<a class="${cls('cat', c.id === cat && 'is-active', locked && 'is-locked')}" href="#/ops/${c.id}" data-key="cat-${c.id}"${c.id === cat ? ' aria-current="page"' : ''}>
+      return `<a class="${cls('cat', c.id === cat && 'is-active', locked && 'is-locked')}" href="#/ops/${c.id}" data-key="cat-${c.id}"${c.id === cat ? ' aria-current="page"' : ''}${shut ? ` title="${esc(VICE_LOCKED)}"` : ''}>
         ${medal(locked ? 'padlock' : c.icon, { size: 'sm' })}<span class="cat__text"><span class="cat__name">${esc(c.name)}</span>${sub}</span></a>`;
     }).join('');
 
@@ -360,8 +384,9 @@ export default {
       <nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
       <p class="cat-desc">${medal(c.icon, { size: 'xs' })}<span>${esc(c.desc)}</span></p>
       ${phoneNote}
+      ${cat === 'vice' && !viceOpen(state) ? pellAvenue(v, state, now, { onVice: true }) : ''}
       <div class="jobs">${jobs}</div>
-      ${cat === 'street' ? pellAvenue(v, state, now, rankIndex) : ''}
+      ${cat === 'street' && rankIndex >= 1 ? pellAvenue(v, state, now) : ''}
     </div>`;
   }
 };

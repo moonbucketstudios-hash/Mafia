@@ -10,7 +10,7 @@
 // only grows, the earliest arrival time wins), so two tabs cannot undo each other. The per-boss maps have no
 // prototype: a boss may be called "__proto__".
 import { PHONE_TEXTS } from '/shared/content.js';
-import { hasPhone } from '/shared/formulas.js';
+import { hasPhone, roxieReady } from '/shared/formulas.js';
 import { RANKS } from '/shared/data.js';
 import { store, setView } from './store.js';
 import { post } from './api.js';
@@ -157,6 +157,7 @@ function triggered(t, view, rec) {
     case 'heat': return (s.heat || 0) >= n;
     case 'jail': return !!(s.jail && s.jail.until > view.now);
     case 'legend': return legendTier(view) >= n;
+    case 'roxie': return roxieReady(s);
     default: return false;
   }
 }

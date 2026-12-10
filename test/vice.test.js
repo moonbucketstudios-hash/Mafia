@@ -612,6 +612,28 @@ describe(`Roxie: the way into the Vice racket`, () => {
     assert.match(joined, /unknown key "scene"/);
     assert.equal(EV.SCENES, undefined);
   });
+
+  test('the browser shows the lock: the Vice tile, the job cards, Pell Avenue, Next unlocks, a text and a promotion', () => {
+    const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    const ops = src('public/js/views/ops.js');
+    assert.match(ops, /viceOpen\(state\)/, 'the tile and the cards read the same verdict as the server');
+    assert.match(ops, /Roxie's word/);
+    assert.match(ops, /Roxie · \$\{roxieCount\(state\)\}/, 'the tile and the avenue count the respect toward her');
+    assert.match(ops, /VICE_LOCKED/, 'the Vice tab gives the reason the server gives');
+    assert.match(ops, /roxieReady\(state\)/);
+    assert.match(src('public/js/views/hideout.js'), /o\.cat !== 'vice'/, 'Next unlocks does not promise vice jobs by rank');
+    assert.match(src('public/js/phonebook.js'), /case 'roxie': return roxieReady\(s\)/);
+    const dialogue = src('public/js/dialogue.js');
+    assert.match(dialogue, /res\.unlock === 'vice'/);
+    assert.match(dialogue, /The new name on Pell Avenue/);
+    // the Consigliere's text arrives when she will talk, and its button opens the Vice tab (where Find Roxie is)
+    const text = SHARED_CONTENT.PHONE_TEXTS.find((t) => t.when === 'roxie');
+    assert.ok(text);
+    assert.equal(text.app, 'ops');
+    assert.equal(text.cat, 'vice');
+    assert.doesNotMatch(JSON.stringify(SHARED_CONTENT.PHONE_TEXTS), /\bpimp/i);
+    assert.doesNotMatch(SHARED_CONTENT.PHONE_TEXTS.find((t) => t.id === 'rank.1a').text, /vice|women/i, 'Runner no longer promises the avenue');
+  });
 });
 
 describe('the flash scene is gone', () => {

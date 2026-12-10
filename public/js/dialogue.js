@@ -5,7 +5,7 @@ import { ROLES } from '/shared/data.js';
 import { crewDisplayName } from '/shared/formulas.js';
 import { formatMoney } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from './util.js';
-import { icon, npcPortrait, portrait, openModal } from './ui.js';
+import { icon, medal, npcPortrait, portrait, openModal, toast } from './ui.js';
 import { post } from './api.js';
 import { setView, subscribe, economyAt } from './store.js';
 import { refreshAfterError } from './actions.js';
@@ -149,7 +149,7 @@ function effectChip(text) {
   const t = String(text);
   let tone = '';
   if (/^-\$|^Heat \+|^Jail|is gone|laid up|loyalty -|Respect -/.test(t)) tone = 'bad';
-  else if (/^\+\$|^Heat -|^Respect \+|loyalty \+|payout|Promoted/.test(t)) tone = 'good';
+  else if (/^\+\$|^Heat -|^Respect \+|loyalty \+|payout|Promoted|racket open$/.test(t)) tone = 'good';
   return `<span class="${cls('fx', tone && `fx--${tone}`)}">${esc(t)}</span>`;
 }
 
@@ -287,10 +287,12 @@ export function playEvent(ev) {
     syncOptions(opts, cur, economyAt().cash);
   });
 
+  let unlocked = null; // a choice that opened a racket (Roxie's word: result.unlock 'vice') gets a toast on the way out
   return new Promise((resolve) => {
     m.closed.then((value) => {
       document.removeEventListener('keydown', onKey);
       unsub();
+      if (unlocked === 'vice') toast('The Vice racket is open. Pell Avenue says your name now.', 'success', { ic: 'high-heel', ms: 5200 });
       resolve(value ?? 'closed');
     });
     m.panel.addEventListener('click', async (e) => {
@@ -324,8 +326,14 @@ export function playEvent(ev) {
       opts.classList.remove('is-choosing');
       const header = m.panel.querySelector('.dlg__header');
       if (header) header.innerHTML = `<span class="dlg__case dlg__case--result">${icon('wax-seal')}${esc(res.title || 'What happened')}</span>`;
+      unlocked = res.unlock || null;
+      // Roxie's word reads as a promotion: the outcome card's gold medal and the rank-up sound (sfx-rules effectsSound).
+      const promo = res.unlock === 'vice'
+        ? `<div class="rankup dlg__promo" hidden>${medal('high-heel', { size: 'lg', tone: 'gold' })}<div><span class="kicker">Promotion</span><b>The new name on Pell Avenue</b><span>Roxie gave you her word. The Vice racket is open.</span></div></div>`
+        : '';
       opts.innerHTML = `
         <div class="dlg__chosen">${icon('quill-ink')}<span>${esc(b.querySelector('.dlg-opt__label')?.textContent || '')}</span></div>
+        ${promo}
         <div class="dlg__fx" hidden>${(res.effects || []).map(effectChip).join('')}</div>
         <div class="dlg__nav dlg__foot"><button class="btn btn--primary" type="button" data-continue>Continue</button></div>`;
       m.panel.scrollTop = 0;
@@ -335,6 +343,8 @@ export function playEvent(ev) {
       t2.done.then(() => {
         const fx = opts.querySelector('.dlg__fx');
         if (fx && fx.children.length) { fx.hidden = false; fx.classList.add('is-in'); }
+        const card = opts.querySelector('.dlg__promo');
+        if (card) card.hidden = false;
         sfxEffects(res.effects);
         if (!opts.contains(document.activeElement)) focusIn(m, opts.querySelector('[data-continue]'));
       });

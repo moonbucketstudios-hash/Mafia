@@ -104,7 +104,7 @@ export function moneyGain(text) {
 export function effectsSound(effects, { cash = 0 } = {}) {
   const list = Array.isArray(effects) ? effects.map(String) : [];
   if (list.some((t) => /^Jail\b/.test(t))) return 'busted';
-  if (list.some((t) => /^Promoted\b/.test(t))) return 'rankup';
+  if (list.some((t) => /^Promoted\b| racket open$/.test(t))) return 'rankup'; // a promotion, or Roxie's word (Vice)
   const gain = list.map(moneyGain).filter((n) => n > 0).reduce((s, n) => s + n, 0);
   if (gain) return bigPayout(gain, cash) ? 'cash' : 'coins';
   if (list.some((t) => /^Heat \+|is gone|laid up| left [A-Z]/.test(t))) return 'sting'; // … left Port Carmine

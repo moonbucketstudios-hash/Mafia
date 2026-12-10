@@ -1,8 +1,8 @@
 // Hideout dashboard: boss hero, your hideout (scene, the next one, saving toward it, Move in), what the next rank
 // unlocks, active operations, crew summary, consigliere tip, recent personal log and The Wire.
-import { ROLES, ROLE_ORDER, HIRE_ROLES, GAME, OPS, FRONTS, PAYROLL, UPGRADES, LEGEND, HIDEOUT } from '/shared/data.js';
+import { ROLES, ROLE_ORDER, HIRE_ROLES, GAME, OPS, FRONTS, PAYROLL, UPGRADES, LEGEND, HIDEOUT, RANKS, VICE_RESPECT } from '/shared/data.js';
 import { CONSIGLIERE_TIPS, NPCS } from '/shared/content.js';
-import { crewStatus, hideoutInfo, rankTitle, rankIcon, roleCount, theHideout, hasPhone, upgradeCost, isStoryMember, bedsUsed } from '/shared/formulas.js';
+import { crewStatus, hideoutInfo, rankTitle, rankIcon, roleCount, theHideout, hasPhone, upgradeCost, isStoryMember, bedsUsed, viceOpen } from '/shared/formulas.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from '../util.js';
 import { icon, medal, portrait, npcPortrait, sectionHead, empty, bar, hideoutScene } from '../ui.js';
@@ -130,11 +130,19 @@ function hideoutPanel(v, now) {
 }
 
 // ───────────────────────────── next unlocks ─────────────────────────────
-/** What reaching `rank` opens, one of each kind first (a job, a role, a front, gear, payroll), then the rest. */
-function unlocksAt(rank) {
+// The rank whose respect gets Roxie to talk business (VICE_RESPECT): until she gives her word the Vice jobs open on it.
+const ROXIE_RANK = RANKS.findIndex((r) => r.respect >= VICE_RESPECT);
+
+/**
+ * What reaching `rank` opens, one of each kind first (a job, a role, a front, gear, payroll), then the rest. Before
+ * Roxie's word the Vice jobs are not a rank's to give: her rank lists "Roxie's word" instead.
+ */
+function unlocksAt(rank, vice) {
   const chip = (ic, name, kind) => ({ ic, name, kind });
+  const jobs = OPS.filter((o) => o.rank === rank && (vice || o.cat !== 'vice')).map((o) => chip(o.icon, o.name, 'Job'));
+  if (!vice && rank === ROXIE_RANK) jobs.unshift(chip('high-heel', "Roxie's word", 'Vice'));
   const kinds = [
-    OPS.filter((o) => o.rank === rank).map((o) => chip(o.icon, o.name, 'Job')),
+    jobs,
     HIRE_ROLES.filter((r) => ROLES[r].rank === rank).map((r) => chip(ROLES[r].icon, ROLES[r].name, 'Crew')),
     FRONTS.filter((f) => f.rank === rank).map((f) => chip(f.icon, f.name, 'Front')),
     Object.values(UPGRADES).filter((u) => u.rank === rank).map((u) => chip(u.icon, u.name, 'Gear')),
@@ -153,7 +161,7 @@ function unlocksPanel(v) {
   const r = v.derived.rank;
   const next = r.index + 1;
   const need = Math.max(0, Math.ceil(r.next - v.state.respect));
-  const items = unlocksAt(next);
+  const items = unlocksAt(next, viceOpen(v.state));
   const legendBonus = Math.round(GAME.rankPayoutBonus * 100);
   // one spare slot is not worth a "+1 more": the cap only bites when at least two would hide
   const cut = unlocksOpenFor === next || items.length <= UNLOCKS_SHOWN + 1 ? items.length : UNLOCKS_SHOWN;
