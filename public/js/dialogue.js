@@ -17,6 +17,7 @@ export function typewriter(el, text, { cps = 75 } = {}) {
   let resolve;
   const done = new Promise((r) => { resolve = r; });
   el.setAttribute('aria-label', text);
+  el.classList.remove('is-typed'); // a new line is not typed yet (the tutorial's Continue completes it first)
   const textNode = document.createElement('span');
   const caret = document.createElement('span');
   caret.className = 'tw-caret';
