@@ -68,14 +68,18 @@ export const wireView = {
     if (!data) body = err ? empty('hazard-sign', 'The line is dead', 'Could not reach The Wire. Try again in a moment.') : '<div class="loading">Tuning in…</div>';
     else if (!data.items.length) body = empty('newspaper', 'Quiet night', 'Nothing on The Wire yet. Make some news.');
     else body = `<ul class="wires wires--page">${data.items.map((it) => wireItem(it, now, { meId })).join('')}</ul>`;
-    return `<div class="view view--wire" data-focus="wire">
-      ${pageHead('The Wire', {
+    // In the phone the app header carries the title: the refresh is a small icon at the end of the kicker line.
+    const head = frame === 'phone'
+      ? `<div class="wire__bar"><p class="kicker">Port Carmine after dark</p>
+          <button class="btn btn--ghost btn--sm btn--icon" type="button" data-act="wire-refresh" aria-label="Refresh The Wire" title="Refresh">${icon('radio-tower')}</button></div>`
+      : pageHead('The Wire', {
         kicker: 'Port Carmine after dark',
         ic: 'newspaper',
         sub: 'Arrivals, promotions, heists, vice and bloodshed, busts and raids, as the street tells it.',
-        right: `<button class="btn btn--ghost btn--sm" type="button" data-act="wire-refresh">${icon('radio-tower')}Refresh</button>`,
-        bare: frame === 'phone'
-      })}
+        right: `<button class="btn btn--ghost btn--sm" type="button" data-act="wire-refresh">${icon('radio-tower')}Refresh</button>`
+      });
+    return `<div class="view view--wire" data-focus="wire">
+      ${head}
       <div class="newsprint">${body}</div>
     </div>`;
   }

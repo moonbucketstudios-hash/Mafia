@@ -276,7 +276,16 @@ a.wdg:active { transform: scale(.985); }
 .wallet__i--cash b.is-falling { color: var(--ember); }
 .wallet__i--heat b { color: var(--bone); font-weight: 600; }
 .wallet__i--heat .icon { color: var(--ember); }
-@container screen (max-width: 379px) { .wallet__i--clean { display: none; } }
+/* a narrow phone keeps all three figures: tighter gaps, and the title loses its glyph (the home icon named it) */
+@container screen (max-width: 379px) {
+  .wallet { gap: 7px; font-size: 12.5px; letter-spacing: 0; }
+  .wallet__i { gap: 3px; }
+  .wallet__i .icon { width: 12px; height: 12px; }
+  .app__title { font-size: 15.5px; letter-spacing: .1em; }
+  .app__title .icon { display: none; }
+}
+.wire__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: -4px; }
+.wire__bar .kicker { margin: 0; }
 
 .app__body { padding: 14px 12px calc(var(--tb-h, 66px) + 40px); }
 .app__body > .view { gap: 14px; }
@@ -357,10 +366,15 @@ a.wdg:active { transform: scale(.985); }
 .contact__text em { font: 500 10.5px/1 var(--f-ui); font-style: normal; letter-spacing: .18em; text-transform: uppercase; color: var(--dust); }
 .thread { display: grid; gap: 6px; padding: 4px 2px 8px; }
 .thread__day { justify-self: center; margin: 10px 0 4px; font: 500 10px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dust); }
-.bubble { justify-self: start; max-width: 86%; padding: 10px 14px 9px; border-radius: 20px 20px 20px 7px; background: linear-gradient(180deg, #1f1d1c, #181716); box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .08), inset 0 1px 0 rgba(236, 227, 211, .06); }
+.bubble { position: relative; justify-self: start; max-width: calc(86% - 6px); margin-left: 6px; padding: 10px 14px 9px; border-radius: 20px 20px 20px 7px; background: linear-gradient(180deg, #1f1d1c, #181716); box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .08), inset 0 1px 0 rgba(236, 227, 211, .06); }
+.bubble.has-tail { border-bottom-left-radius: 4px; }
+/* the tail: a curl from the bubble's lower-left corner out to a point on the baseline */
+.bubble.has-tail::before { content: ''; position: absolute; left: -8px; bottom: 0; width: 18px; height: 18px; background: #181716; clip-path: path('M0 18 C5 17.5 8 13 8 2 L18 2 L18 18 Z'); }
 .bubble p { font: 400 14.5px/1.42 var(--f-body); color: var(--bone); }
 .bubble time { display: block; margin-top: 5px; font: 400 10.5px/1 var(--f-body); color: var(--dust); text-align: right; }
-.bubble.is-new { box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .14), inset 2px 0 0 var(--ember); }
+/* a text you have not seen yet: a brighter edge, no red (red is the unread dot's) */
+.bubble.is-new { background: linear-gradient(180deg, #252321, #1a1918); box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .2), inset 0 1px 0 rgba(236, 227, 211, .1); }
+.bubble.is-new.has-tail::before { background: #1a1918; }
 .bubble__act { display: inline-flex; align-items: center; gap: 7px; margin-top: 9px; padding: 8px 12px; min-height: 34px; border-radius: 999px; font: 500 11.5px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--bone); background: rgba(7, 7, 7, .55); box-shadow: inset 0 0 0 1px var(--line-strong); transition: box-shadow .2s; }
 .bubble__act:hover { box-shadow: inset 0 0 0 1px rgba(255, 59, 74, .55); }
 .bubble__act .icon { width: 14px; height: 14px; color: var(--ember); }

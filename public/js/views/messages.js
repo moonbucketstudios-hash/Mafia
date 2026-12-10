@@ -54,7 +54,8 @@ function readOpenThread() {
 
 function bubble(t, showTime) {
   const cta = t.app && CTA[t.app];
-  return `<div class="${cls('bubble', fresh.has(t.id) && 'is-new')}" data-key="bubble-${esc(t.id)}">
+  // the last bubble of a run (the one that shows the time) gets the tail
+  return `<div class="${cls('bubble', showTime && 'has-tail', fresh.has(t.id) && 'is-new')}" data-key="bubble-${esc(t.id)}">
     <p>${esc(t.text)}</p>
     ${cta ? `<a class="bubble__act" href="#/phone/${t.app}">${icon(cta[0])}${esc(t.label || cta[1])}</a>` : ''}
     ${showTime ? `<time>${esc(phoneTime(new Date(t.at)))}</time>` : ''}

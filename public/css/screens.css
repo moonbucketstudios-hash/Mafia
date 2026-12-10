@@ -992,7 +992,8 @@ kbd {
   .dossier-grid .settings { order: -1; }
 }
 @media (max-width: 759px) { .settings__actions .btn { flex: 1 1 140px; justify-content: center; } }
-@media (pointer: coarse) { .kbd-hint { display: none; } }
+/* no keyboard to speak of: touch screens and phone-sized windows */
+@media (pointer: coarse), (hover: none), (max-width: 759px) { .kbd-hint { display: none; } }
 /* Two columns: the residence print sits under the portrait. */
 @media (max-width: 1199px) {
   .file__inner { grid-template-columns: 200px minmax(0, 1fr); row-gap: 30px; }
