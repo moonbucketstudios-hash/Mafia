@@ -1251,7 +1251,10 @@ const NPC_LOOKS = {
   doctor: { seed: 1714, g: 'm', face: { age: 0.8, jawK: 0.76, turn: 0.2 }, hair: 'bald', hairColor: 'dark', facial: 'stubble', hat: 'none', out: { kind: 'scrubs' }, acc: { headlamp: true, maskDown: true }, light: 'l' },
   // Odette Marchand: early fifties, dark hair swept back into a chignon with a silver streak, oxblood lipstick, black velvet
   // under a fur stole, garnet drops, a cigarette in a long holder and a smile that already knows your price.
-  madam: { seed: 1815, g: 'f', face: { age: 0.6, hw: 28.2, jawK: 0.66, turn: -0.2, smile: 0.35, smirk: 1.2, browTilt: 0.6, lipDark: true }, hair: 'chignon', hairColor: 'dark', streak: 'l', hat: 'none', out: { kind: 'velvet' }, acc: { holder: true, lipstick: true, drops: true }, light: 'r', bg: { haze: true, bokeh: true, blinds: false, rain: false } }
+  madam: { seed: 1815, g: 'f', face: { age: 0.6, hw: 28.2, jawK: 0.66, turn: -0.2, smile: 0.35, smirk: 1.2, browTilt: 0.6, lipDark: true }, hair: 'chignon', hairColor: 'dark', streak: 'l', hat: 'none', out: { kind: 'velvet' }, acc: { holder: true, lipstick: true, drops: true }, light: 'r', bg: { haze: true, bokeh: true, blinds: false, rain: false } },
+  // Roxie: mid-thirties, a sleek black bob with a blunt fringe, red lipstick and hoop earrings, a trench coat with the
+  // collar up against the rain on Pell Avenue, and a grin that has heard every line twice.
+  roxie: { seed: 1916, g: 'f', face: { age: 0.36, hw: 27.6, jawK: 0.7, turn: 0.16, smile: 0.8, smirk: 0.9, browTilt: 0.5 }, hair: 'bob', hairColor: 'dark', hat: 'none', out: { kind: 'trench', tie: null }, acc: { lipstick: true, hoops: true }, light: 'l', bg: { rain: true, haze: true, blinds: false, bokeh: true } }
 };
 
 function npcTraits(id) {

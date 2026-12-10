@@ -120,6 +120,9 @@ export function normalizeState(s) {
   s.flags = { tutorialDone: false, ...(s.flags || {}) };
   s.recentEvents = s.recentEvents || [];
   s.storyFlags = Array.isArray(s.storyFlags) ? s.storyFlags.filter((f) => typeof f === 'string') : [];
+  // When each repeatable event with a cooldown may come back (event id → ms); server-only like recentEvents.
+  const cds = s.eventCooldowns && typeof s.eventCooldowns === 'object' && !Array.isArray(s.eventCooldowns) ? s.eventCooldowns : {};
+  s.eventCooldowns = Object.fromEntries(Object.entries(cds).filter(([, t]) => Number.isFinite(t)));
   s.seq = s.seq || 1;
   // Crew assigned to runs that no longer exist are freed.
   const runIds = new Set(s.active.map((r) => r.runId));
@@ -285,6 +288,7 @@ function housekeeping(s, now, rng, ctx) {
   for (const opId of Object.keys(s.pattern)) if (patternRuns(s, opId, now) <= 0) delete s.pattern[opId];
   // Buffs past their expiresAt are gone (older saves have none and keep theirs).
   s.buffs = s.buffs.filter((b) => buffActive(b, now));
+  for (const [id, until] of Object.entries(s.eventCooldowns || {})) if (until <= now) delete s.eventCooldowns[id];
   if (s.jail && s.jail.until <= now) {
     addLog(s, 'jail', 'Released from County. Time served, debt paid, lesson noted.', s.jail.until);
     s.jail = null;

@@ -18,7 +18,8 @@ export const NPCS = {
   cousin: { name: 'Cousin Tony', title: 'Family. Unfortunately.', blurb: 'Every scheme is a sure thing. None of them ever are.' },
   judge: { name: 'Judge Harlan Pike', title: 'Superior Court', blurb: 'Believes in second chances. Especially paid ones.' },
   doctor: { name: 'Doc Amsel', title: 'Back-room Surgeon', blurb: `Lost his license in '09. Never lost a patient who paid.` },
-  madam: { name: 'Odette Marchand', title: 'Madam of the Lantern House', blurb: 'Silver at the temples, never raises her voice. Keeps a ledger thicker than yours.' }
+  madam: { name: 'Odette Marchand', title: 'Madam of the Lantern House', blurb: 'Silver at the temples, never raises her voice. Keeps a ledger thicker than yours.' },
+  roxie: { name: 'Roxie', title: 'Works Pell Avenue', blurb: 'Fifteen years on the Avenue, a laugh you can hear from the docks, and the last word in every argument.' }
 };
 
 // First-login walkthrough, spoken by the consigliere. `focus` names a UI area the client may highlight

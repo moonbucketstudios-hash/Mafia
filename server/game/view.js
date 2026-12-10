@@ -10,9 +10,9 @@ import { eventView } from './events.js';
  * @param {{ position?: number|null }} [extras]
  */
 export function buildView(state, now, extras = {}) {
-  // `event` is exposed in its sanitized form below; recentEvents and storyFlags are server bookkeeping (story flags
-  // would reveal which dialogue branches are still to come).
-  const { event, recentEvents, storyFlags, ...rest } = state;
+  // `event` is exposed in its sanitized form below; recentEvents, eventCooldowns and storyFlags are server bookkeeping
+  // (story flags would reveal which dialogue branches are still to come).
+  const { event, recentEvents, eventCooldowns, storyFlags, ...rest } = state;
   const publicState = structuredClone(rest);
   const rank = rankForRespect(state.respect || 0);
   const heat = state.heat || 0;

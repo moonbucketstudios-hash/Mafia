@@ -18,8 +18,10 @@ export const OUTCOME_TOKENS = ['op', 'payout', 'crew'];
 const WHEN_KEYS = ['heatMin', 'heatMax', 'role', 'minCrew', 'lowLoyalty', 'cashMin', 'front', 'flag', 'noFlag'];
 const EFFECT_KEYS = ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew', 'jail', 'layLow', 'buff', 'news', 'flag'];
 const CREW_TARGET_EFFECTS = ['crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew'];
-const OPTION_KEYS = ['id', 'label', 'hint', 'cost', 'requires', 'outcomes', 'boost'];
-const EVENT_KEYS = ['id', 'npc', 'weight', 'minRank', 'when', 'title', 'text', 'options'];
+const OPTION_KEYS = ['id', 'label', 'hint', 'cost', 'requires', 'outcomes', 'boost', 'scene'];
+const EVENT_KEYS = ['id', 'npc', 'weight', 'minRank', 'cooldown', 'when', 'title', 'text', 'options'];
+/** Full-screen illustrations the client can play after an option (option.scene, passed on in the choice result). */
+export const SCENES = ['flash'];
 const OUTCOME_KEYS = ['chance', 'text', 'effects'];
 const BUFF_KEYS = ['kind', 'value', 'cat', 'uses', 'label'];
 const TUTORIAL_FOCUS = ['hideout', 'operations', 'crew', 'fronts', 'market', 'ledger', 'wire', 'status-heat', 'status-cash'];
@@ -107,6 +109,7 @@ export function listContentErrors(content = CONTENT) {
     if (e.npc !== 'crew' && !npcIds.has(e.npc)) err(at, `unknown npc "${e.npc}"`);
     if (!isNum(e.weight) || e.weight <= 0) err(at, 'weight must be a positive number');
     if (!Number.isInteger(e.minRank) || e.minRank < 0) err(at, 'minRank must be an integer >= 0');
+    if (e.cooldown !== undefined && (!isNum(e.cooldown) || e.cooldown <= 0)) err(at, 'cooldown must be a positive number of minutes');
     if (!isStr(e.title)) err(at, 'missing title');
     else checkTokens(at + ' title', e.title, EVENT_TOKENS);
     if (!isStr(e.text)) err(at, 'missing text');
@@ -150,6 +153,7 @@ export function listContentErrors(content = CONTENT) {
         else checkTokens(oat + ' hint', o.hint, EVENT_TOKENS);
       }
       if (o.cost !== undefined && (!isNum(o.cost) || o.cost < 0)) err(oat, 'cost must be a number >= 0');
+      if (o.scene !== undefined && !SCENES.includes(o.scene)) err(oat, `unknown scene "${o.scene}"`);
       if (o.requires !== undefined) {
         if (!o.requires || typeof o.requires !== 'object') err(oat, 'requires must be an object');
         else {
@@ -301,6 +305,7 @@ export function hasFlag(state, name) {
 export function isEligible(def, state, now) {
   const rank = rankForRespect(state.respect || 0).index;
   if (rank < (def.minRank || 0)) return false;
+  if (def.cooldown && (state.eventCooldowns?.[def.id] || 0) > now) return false;
   const w = def.when || {};
   const heat = state.heat || 0;
   const crew = state.crew || [];
@@ -362,6 +367,8 @@ export function spawnEvent(state, now, rng, eventId = null) {
   if (!inst) return null;
   state.event = inst;
   state.recentEvents = [def.id, ...(state.recentEvents || []).filter((id) => id !== def.id)].slice(0, RECENT_EVENTS);
+  // A repeatable event with a cooldown cannot come back (by chance) until it has passed.
+  if (def.cooldown) state.eventCooldowns = { ...(state.eventCooldowns || {}), [def.id]: now + def.cooldown * MIN };
   state.stats.eventsSeen = (state.stats.eventsSeen || 0) + 1;
   return inst;
 }
@@ -455,7 +462,7 @@ const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
  *   gameError(message) → Error to throw for 400s
  *   addLog(kind, text), post(kind, text), nextId(prefix), onRespectChange(before)
  *   removeMember(id) → removes a crew member from the crew and any run
- * Returns { title, text, effects }.
+ * Returns { title, text, effects } plus `scene` when the option plays a full-screen illustration (option.scene).
  */
 export function applyChoice(state, now, rng, optionId, hooks) {
   const inst = state.event;
@@ -575,5 +582,5 @@ export function applyChoice(state, now, rng, optionId, hooks) {
 
   state.event = null;
   hooks.addLog('event', `${title}: ${text}`);
-  return { title, text, effects };
+  return opt.scene ? { title, text, effects, scene: opt.scene } : { title, text, effects };
 }
