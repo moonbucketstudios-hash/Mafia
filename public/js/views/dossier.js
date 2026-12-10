@@ -157,6 +157,7 @@ export const dossierView = {
           <div>
             <h3>${icon('saxophone')}Music</h3>
             <p>“Smooth Criminals”, an original track supplied by the game's owner and made with Suno. All rights reserved by the owner.</p>
+            <p>The sound effects are original, synthesized in code for this game.</p>
           </div>
           <div>
             <h3>${icon('two-shadows')}Characters</h3>

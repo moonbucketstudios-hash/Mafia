@@ -57,6 +57,9 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
 - **Music:** an original jazz track, “Smooth Criminals”, loops quietly under the whole game. On by default; the
   speaker button in the status bar (or on the title screen) and the **M** key switch it off and on, and
   Dossier → Settings (or the phone's Settings app) sets the volume. The choice is remembered, and with the music off the track is never downloaded.
+- **Sound effects:** original sounds synthesized in code (taps, the phone, the typewriter, the register, the sting,
+  promotions, and a siren and cell door when you are busted). On by default; Dossier → Settings (or the phone's
+  Settings app) has their own switch and volume, under the music's. They never touch the music.
 
 You start on the street with empty pockets. Save $600 for Two-Tone's burner and it boots into the hub of your
 empire: live widgets on the home screen and an app for every side of the business.
@@ -222,7 +225,8 @@ export const FLASH = {
 - `server/` — Express 5 API, game engine, dialogue events and their odds (`server/game/story.js`, never served), SQLite/Postgres storage, sessions, leaderboard, The Wire.
 - `public/` — the browser client: vanilla ES modules, no build step. Character portraits are generated in
   `public/js/portraits.js` and the hideout scenes in `public/js/hideouts.js` (previews at `/dev/portraits.html`,
-  `/dev/hideouts.html` and `/dev/flash.html` with `RL_DEV=1`); the background music player is `public/js/music.js`. Self-hosted assets live in
+  `/dev/hideouts.html` and `/dev/flash.html` with `RL_DEV=1`); the background music player is `public/js/music.js`, the sound effects `public/js/sfx.js` (synthesized
+  by `public/js/sfx-synth.js`; `node scripts/render-sfx.mjs [dir]` writes them as WAV files). Self-hosted assets live in
   `public/assets/` (icon sprite, fonts, and the music in `public/assets/audio/`).
 - `docs/DESIGN.md` — game and visual design. `docs/CONTRACT.md` — API, state and engine rules.
 
@@ -230,4 +234,4 @@ export const FLASH = {
 
 Icons by [game-icons.net](https://game-icons.net) (Lorc, Delapouite & contributors), CC BY 3.0. Fonts under the
 SIL Open Font License. Music: “Smooth Criminals”, an original track supplied by the game's owner (made with Suno,
-all rights reserved). See [CREDITS.md](CREDITS.md).
+all rights reserved). Sound effects: original, synthesized for the game. See [CREDITS.md](CREDITS.md).
