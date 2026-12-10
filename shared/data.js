@@ -111,12 +111,12 @@ export const ROLES = {
     passive: { dirty: 70 }
   },
   muscle: {
-    name: 'Muscle', icon: 'fist', rank: 1, hire: 650, wage: 14,
+    name: 'Muscle', plural: 'Muscle', icon: 'fist', rank: 1, hire: 650, wage: 14,
     desc: 'Breaks fingers, not promises. Needed for rackets and heists; keeps jobs from going sideways.',
     effects: { payout: { rackets: 0.12, heists: 0.08, street: 0.05 }, botch: { all: -0.3 } }
   },
   driver: {
-    name: 'Wheelman', icon: 'steering-wheel', rank: 2, hire: 1000, wage: 18,
+    name: 'Wheelman', plural: 'Wheelmen', icon: 'steering-wheel', rank: 2, hire: 1000, wage: 18,
     desc: 'Fast car, faster exit. Shortens jobs and gets the crew out before the cuffs come out.',
     effects: { time: { all: -0.12 }, risk: { all: -0.06 }, arrest: { all: -0.25 } }
   },
@@ -149,7 +149,7 @@ export const ROLES = {
     effects: { risk: { heists: -0.15, all: -0.04 }, payout: { heists: 0.1 } }
   },
   triggerman: {
-    name: 'Triggerman', icon: 'crosshair', rank: 6, hire: 30000, wage: 250,
+    name: 'Triggerman', plural: 'Triggermen', icon: 'crosshair', rank: 6, hire: 30000, wage: 250,
     desc: 'A professional. Big payouts on heavy jobs, and the whole city hears about it.',
     effects: { payout: { heists: 0.15, rackets: 0.15, arms: 0.08 }, botch: { all: -0.4 }, respect: { all: 0.25 } }
   }

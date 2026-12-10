@@ -49,6 +49,42 @@ export function clearSession() {
  * Interpolates the passive economy (same order of operations as the server tick) from the last view to `t`.
  * @returns {{ stash:number, clean:number, heat:number, cash:number }}
  */
+// ───────── the Hideout dot is news, not a permanent light ─────────
+// It shows the first time each next hideout level becomes affordable and goes out once the player has had the
+// hideout panel on screen while able to afford that level. Kept per boss name in localStorage 'rl.hqSeen'
+// (in memory only when storage is blocked).
+const HQ_SEEN_KEY = 'rl.hqSeen';
+let hqSeenMem = null;
+function readHqSeen() {
+  if (hqSeenMem) return hqSeenMem;
+  try { hqSeenMem = JSON.parse(window.localStorage.getItem(HQ_SEEN_KEY) || 'null'); } catch { hqSeenMem = null; }
+  if (!hqSeenMem || typeof hqSeenMem !== 'object') hqSeenMem = {};
+  return hqSeenMem;
+}
+/** The highest "next level" this boss has already been shown as affordable (0 = none). */
+export function hideoutSeenLevel() {
+  const who = store.view?.state?.name;
+  return (who && Number(readHqSeen()[who])) || 0;
+}
+let hqNews = { level: 0, at: 0 }; // the offer that just turned from news into seen, for the panel's short pulse
+/** True for half a minute after `level` was first seen as affordable: the panel keeps pulsing that long. */
+export function hideoutNews(level) {
+  return hqNews.level === level && Date.now() - hqNews.at < 30_000;
+}
+/** Marks `level` as seen; returns true when that is news (the dot should go out now). */
+export function markHideoutSeen(level) {
+  const who = store.view?.state?.name;
+  if (!who || hideoutSeenLevel() >= level) return false;
+  hqNews = { level, at: Date.now() };
+  const seen = readHqSeen();
+  seen[who] = level;
+  // Keep the record small: a device rarely hosts more than a handful of bosses.
+  const names = Object.keys(seen);
+  if (names.length > 8) for (const n of names.slice(0, names.length - 8)) delete seen[n];
+  try { window.localStorage.setItem(HQ_SEEN_KEY, JSON.stringify(seen)); } catch { /* private mode: memory only */ }
+  return true;
+}
+
 export function economyAt(t = serverNow()) {
   const v = store.view;
   if (!v) return { stash: 0, clean: 0, heat: 0, cash: 0 };

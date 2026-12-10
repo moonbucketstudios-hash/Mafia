@@ -162,7 +162,12 @@ and never mixed up with the reds.
 | `--cash-haze` | `rgba(112, 214, 88, .2)` | resting halo on the status bar's money, the savings bar's edge |
 
 Prices and costs stay bone (spending must read differently from earning) and losses stay ember. An empty amount
-($0 stash, $0 clean, no laundering) is bone too: green is only for money you actually have. `--cash` is 9.8:1
+($0 stash, $0 clean, no laundering) is bone too: green is only for money you actually have. Money moving from the
+Stash to Clean through the laundry is a transfer, not a loss: the Stash's hourly rate shows in dust while laundering
+explains most of its fall (red returns when wages are what drain it). The live counters flash only on a real change of
+fortune (a payout, a purchase, a seizure, bail: anything arriving as a new server snapshot beyond the drift they were
+already showing); the steady drift of laundering, front income, wages and cooling heat ticks in place in the resting
+colour, so a stash that launders all day stays green. `--cash` is 9.8:1
 on a card and 10.7:1 on the status bar, `--cash-dim` 6.6:1 on a card.
 
 No other hues. Success is shown in bone/ivory, danger in ember; the heat gauge runs blood → crimson → ember →
@@ -273,8 +278,11 @@ level and mood.
   Dossier is open. The rank block in the status bar also leads there. The Dossier's **Settings** panel holds the music
   controls, Sign out and Sign out everywhere.
 - **Badges:** Operations shows how many jobs are on the clock (ember and pulsing when some are ready to collect).
-  Hideout shows a small pulsing ember dot (no number) while you can afford the next hideout; screen readers hear
-  "you can afford a bigger hideout".
+  Hideout shows a small pulsing ember dot (no number) when the next hideout becomes affordable; screen readers hear
+  "you can afford a bigger hideout". The dot is news, not a permanent light: it goes out once the Your hideout panel
+  has been on screen while you could afford that level (remembered per boss in localStorage `rl.hqSeen`), and comes
+  back only for the next level. The panel's ember glow pulses for half a minute after that first sight, then sits
+  lit without pulsing.
 - **Desktop (≥1024px):** left navigation rail (logo, sections, profile card), top status bar (Stash, Clean,
   Heat gauge, Respect/rank progress, Jail/Lay-low chip), the sub-page bar when the section has one, content area
   with card grids. 760–1023px: the rail shrinks to icons.

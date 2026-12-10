@@ -1,7 +1,7 @@
 // Dossier (your own file, opened from your portrait: stats, sound, log, credits, sign out) and public dossiers of
 // other bosses (#/player/<id>).
 import { GAME, ROLES, ROLE_ORDER, FRONTS } from '/shared/data.js';
-import { rankIcon, hideoutInfo } from '/shared/formulas.js';
+import { rankIcon, hideoutInfo, roleCount, theHideout } from '/shared/formulas.js';
 import { formatMoney, formatNumber, formatDuration, timeAgo } from '/shared/format.js';
 import { esc, cls } from '../util.js';
 import { icon, medal, portrait, pageHead, sectionHead, empty, bar, hideoutScene } from '../ui.js';
@@ -45,7 +45,7 @@ const date = (t) => new Date(t).toLocaleDateString('en-US', { year: 'numeric', m
  */
 function residence(level, name, ic, mood, slot) {
   return `<figure class="file__home">
-    <div class="file__print" role="img" aria-label="${esc(`Surveillance photo of the ${name}`)}">${hideoutScene(level, { mood, slot })}<span class="file__tape" aria-hidden="true"></span></div>
+    <div class="file__print" role="img" aria-label="${esc(`Surveillance photo of ${theHideout(name)}`)}">${hideoutScene(level, { mood, slot })}<span class="file__tape" aria-hidden="true"></span></div>
     <figcaption>${icon(ic)}<span>Known residence</span><b>${esc(name)}</b></figcaption>
   </figure>`;
 }
@@ -216,7 +216,7 @@ export const playerView = {
         </div>
         <div class="col">
           <section class="panel">${sectionHead('Known associates', { ic: 'meeple-group', sub: `${p.crewCount} on the books` })}
-            ${roles.length ? `<ul class="roles">${roles.map((r) => `<li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${p.crewByRole[r]}</span><span class="roles__name">${esc(ROLES[r].name)}${p.crewByRole[r] > 1 ? 's' : ''}</span></li>`).join('')}</ul>` : '<p class="muted pad">Works alone. For now.</p>'}
+            ${roles.length ? `<ul class="roles">${roles.map((r) => `<li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${p.crewByRole[r]}</span><span class="roles__name">${esc(roleCount(r, p.crewByRole[r]))}</span></li>`).join('')}</ul>` : '<p class="muted pad">Works alone. For now.</p>'}
           </section>
           <section class="panel">${sectionHead('Businesses', { ic: 'shop', sub: `${fronts.length} front${fronts.length === 1 ? '' : 's'}` })}
             ${fronts.length ? `<ul class="biz">${fronts.map((f) => `<li>${medal(FRONT_BY_ID[f.id].icon, { size: 'sm' })}<span class="biz__name">${esc(FRONT_BY_ID[f.id].name)}</span><b>Lv ${f.level}</b></li>`).join('')}</ul>` : '<p class="muted pad">No legitimate business. Yet.</p>'}

@@ -67,7 +67,9 @@ export default {
     const forSale = FRONTS.filter((d) => !s.fronts[d.id]?.level && d.rank <= rankIndex);
     const locked = FRONTS.filter((d) => !s.fronts[d.id]?.level && d.rank > rankIndex).slice(0, 3);
     const hiddenLocked = FRONTS.filter((d) => !s.fronts[d.id]?.level && d.rank > rankIndex).length - locked.length;
-    const stashHeavy = s.stash > m.launderPerHour * 2 && s.stash > 2000;
+    // Only nag about dirty money once something can wash it: with no front owned the alarm would read "2767+ hours".
+    const stashHeavy = owned.length > 0 && s.stash > m.launderPerHour * 2 && s.stash > 2000;
+    const firstFrontRank = owned.length || forSale.length ? -1 : Math.min(...FRONTS.map((d) => d.rank));
     return `<div class="view view--fronts">
       ${pageHead('Fronts', {
         kicker: 'Clean books, dirty back rooms',
@@ -79,8 +81,9 @@ export default {
         </div>`
       })}
       ${stashHeavy ? `<div class="banner">${medal('washing-machine', { size: 'md' })}<div><b>Too much dirty money on hand.</b><span>Your stash would take ${Math.max(1, Math.round(s.stash / Math.max(1, m.launderPerHour)))}+ hours to wash. More fronts, or a bookkeeper, would keep it safe.</span></div></div>` : ''}
+      ${firstFrontRank >= 0 ? `<div class="banner">${medal('padlock', { size: 'md' })}<div><b>No front will take your money yet.</b><span>Every dollar you hold stays dirty for now. Fronts open up at ${esc(rankTitle(firstFrontRank))}.</span></div><a class="btn btn--ghost btn--sm" href="#/ops">Earn respect</a></div>` : ''}
       ${owned.length ? `<section>${sectionHead('Your businesses', { ic: 'hanging-sign', sub: `${owned.length} open for business` })}<div class="fronts">${owned.map((d) => ownedCard(d, s.fronts[d.id])).join('')}</div></section>` : ''}
-      <section>${sectionHead(owned.length ? 'On the market' : 'Buy your first front', { ic: 'shop', sub: forSale.length ? `Level 1 on purchase, upgradable forever (+${Math.round((FRONT_SCALING.incomeGrowth - 1) * 100)}% per level).` : 'Nothing else for sale at your rank.' })}
+      <section>${sectionHead(owned.length ? 'On the market' : forSale.length ? 'Buy your first front' : 'Coming up', { ic: 'shop', sub: forSale.length ? `Level 1 on purchase, upgradable forever (+${Math.round((FRONT_SCALING.incomeGrowth - 1) * 100)}% per level).` : 'Nothing else for sale at your rank.' })}
         <div class="fronts">${forSale.map((d) => shopCard(d, rankIndex)).join('')}${locked.map((d) => shopCard(d, rankIndex)).join('')}</div>
         ${hiddenLocked > 0 ? `<p class="muted more-locked">${icon('padlock')}${hiddenLocked} bigger business${hiddenLocked > 1 ? 'es' : ''} will talk to you once you have climbed higher.</p>` : ''}
       </section>

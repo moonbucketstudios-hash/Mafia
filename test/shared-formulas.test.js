@@ -300,3 +300,25 @@ describe('heat and bust risk (shared with the ops heat banner)', () => {
     assert.ok(Math.abs(hot / cold - F.heatRiskMult(60) / F.heatRiskMult(20)) < 1e-9, `${hot} / ${cold}`);
   });
 });
+
+describe('names in sentences', () => {
+  test('roleCount uses irregular plurals and the singular for one', async () => {
+    const { roleCount } = await import('../shared/formulas.js');
+    assert.equal(roleCount('driver', 3), 'Wheelmen');
+    assert.equal(roleCount('triggerman', 2), 'Triggermen');
+    assert.equal(roleCount('muscle', 4), 'Muscle');
+    assert.equal(roleCount('lookout', 2), 'Lookouts');
+    assert.equal(roleCount('driver', 1), 'Wheelman');
+  });
+  test('theHideout drops the article for numbered Fortress levels', async () => {
+    const { theHideout } = await import('../shared/formulas.js');
+    assert.equal(theHideout(hideoutInfo(4).name), 'the Warehouse');
+    assert.equal(theHideout(hideoutInfo(HIDEOUT.names.length + 3).name), 'Fortress III');
+  });
+  test('endSentence never doubles a period', async () => {
+    const { endSentence } = await import('../shared/format.js');
+    assert.equal(endSentence('Construction Co.'), 'Construction Co.');
+    assert.equal(endSentence('the Pizzeria'), 'the Pizzeria.');
+    assert.ok(FRONTS.some((f) => f.name.endsWith('.')), 'a front name still ends in a period, so the helper matters');
+  });
+});

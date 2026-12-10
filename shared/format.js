@@ -55,3 +55,9 @@ export function timeAgo(ts, now) {
   if (s < 86400) return `${Math.round(s / 3600)}h ago`;
   return `${Math.round(s / 86400)}d ago`;
 }
+
+/** Ends a sentence after a name without doubling its period: "a new Construction Co." keeps one dot. */
+export function endSentence(text) {
+  const t = String(text);
+  return /[.!?]$/.test(t) ? t : `${t}.`;
+}

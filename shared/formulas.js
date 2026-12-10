@@ -139,6 +139,12 @@ export function bonusCost(m) {
 export function xpForNext(level) {
   return Math.round(40 * 1.75 ** (level - 1));
 }
+/** "3 Wheelmen", "2 Muscle", "1 Lookout": role names with their irregular plurals. */
+export function roleCount(roleId, n) {
+  const r = ROLES[roleId];
+  const name = r ? r.name : String(roleId);
+  return n === 1 ? name : (r?.plural || `${name}s`);
+}
 export function crewDisplayName(m) {
   return m.nick ? `${m.name.split(' ')[0]} "${m.nick}" ${m.name.split(' ').slice(1).join(' ')}`.trim() : m.name;
 }
@@ -154,6 +160,10 @@ export function hideoutInfo(level) {
     opSlots: 1 + Math.floor(level / 2),
     nextCost: Math.round(HIDEOUT.baseCost * HIDEOUT.costGrowth ** (level - 1))
   };
+}
+/** A hideout as a sentence names it: "the Warehouse", but plain "Fortress III" for the numbered towers. */
+export function theHideout(name) {
+  return /^Fortress\b/.test(String(name)) ? String(name) : `the ${name}`;
 }
 export function hideoutInvested(level) {
   let sum = 0;

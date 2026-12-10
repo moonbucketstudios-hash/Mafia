@@ -12,11 +12,12 @@
 //                                               any other element gets .is-short while cash < cost
 //   data-goal="<dollars>"                       progress bar of live cash toward a price (fill + aria-valuenow)
 //   data-goal-left="<dollars>"                  "$1,234" still missing toward a price
+//   data-hq-next="<level>"                      hideout panel: once affordable on screen, the nav dot goes out
 //   data-ago="<server ms>"                      "3m ago" text
 //   data-bail                                   current bail cost text
 import { formatMoney, formatDuration, timeAgo } from '/shared/format.js';
 import { heatLevel, bailCost } from '/shared/formulas.js';
-import { store, serverNow, economyAt } from './store.js';
+import { store, serverNow, economyAt, markHideoutSeen } from './store.js';
 import { prefersReducedMotion, clock } from './util.js';
 
 const shown = new WeakMap();
@@ -73,31 +74,64 @@ function formatLive(kind, value) {
   return liveMoney(value);
 }
 
+/**
+ * Counters only flash (and roll) on a jump: a payout, a purchase, a seizure, a bail. Those arrive as a new server
+ * view. The steady drift between views (laundering, front income, wages, heat cooling) is predicted locally by
+ * economyAt and ticks in place in its resting colour, so a stash that launders all day stays money-green instead of
+ * sitting in the red "falling" flash.
+ *
+ * Per element: cur (shown), last (target at the previous frame), rate (drift per second seen while the view stayed
+ * the same), dir and until (the flash).
+ */
+const FLASH_MS = 900;
+let lastView = null;
+
 function frame(ts) {
   rafId = 0;
   if (document.hidden || !store.view) return;
-  const dt = lastFrame ? Math.min(0.25, (ts - lastFrame) / 1000) : 0.016;
+  const gap = lastFrame ? (ts - lastFrame) / 1000 : 0;
+  const dt = gap ? Math.min(0.25, gap) : 0.016;
   lastFrame = ts;
+  const viewChanged = store.view !== lastView;
+  lastView = store.view;
   const eco = economyAt(serverNow());
   const reduce = prefersReducedMotion();
   let moving = false;
   for (const el of document.querySelectorAll('[data-live]')) {
     const kind = el.getAttribute('data-live');
     const target = liveTarget(kind, eco);
-    let cur = shown.get(el);
-    if (cur === undefined || reduce) cur = target;
-    else {
-      const diff = target - cur;
-      if (Math.abs(diff) < 0.5) cur = target;
-      else { cur += diff * Math.min(1, dt * 7); moving = true; }
+    let s = shown.get(el);
+    if (!s || reduce) {
+      s = { cur: target, last: target, rate: 0, dir: 0, until: 0 };
+      shown.set(el, s);
+    } else {
+      const step = target - s.last;
+      if (!viewChanged) {
+        if (gap > 0) s.rate = step / gap; // same snapshot: whatever moved is drift
+      } else {
+        // A new snapshot: anything well beyond the drift we were already showing is a real change of fortune.
+        // The tolerance absorbs the 10 s refresh re-syncing a drifting counter (clock offset, rounding).
+        const unexpected = step - s.rate * gap;
+        const tol = Math.max(1, Math.abs(s.rate) * 0.5, Math.abs(target) * 1e-6);
+        if (Math.abs(unexpected) >= tol) { s.dir = Math.sign(unexpected); s.until = ts + FLASH_MS; }
+      }
+      if (ts < s.until) {
+        // Roll toward the new figure while the flash lasts, then land on it.
+        const diff = target - s.cur;
+        s.cur = Math.abs(diff) < 0.5 ? target : s.cur + diff * Math.min(1, dt * 7);
+        moving = true;
+      } else {
+        s.cur = target;
+        s.dir = 0;
+      }
     }
-    shown.set(el, cur);
-    const text = formatLive(kind, cur);
+    s.last = target;
+    const text = formatLive(kind, s.cur);
     if (el.textContent !== text) el.textContent = text;
-    const dir = kind === 'heat' ? 0 : Math.sign(target - cur);
-    el.classList.toggle('is-rising', dir > 0 && moving);
-    el.classList.toggle('is-falling', dir < 0 && moving);
-    if (kind !== 'heat') el.classList.toggle('is-zero', isZeroMoney(cur));
+    const dir = kind === 'heat' ? 0 : s.dir;
+    el.classList.toggle('is-rising', dir > 0);
+    el.classList.toggle('is-falling', dir < 0);
+    if (kind !== 'heat') el.classList.toggle('is-zero', isZeroMoney(s.cur));
   }
   for (const g of document.querySelectorAll('[data-heat-gauge]')) paintHeat(g, eco.heat);
   // The band name follows the same rounded number the counters show ("25" is Warm, never Cold).
@@ -152,6 +186,12 @@ function second() {
     const short = Number(el.getAttribute('data-cost')) > eco.cash + 1e-6;
     el.classList.toggle('is-short', short);
     if (el.tagName === 'BUTTON') el.disabled = short || el.getAttribute('data-block') === '1';
+  }
+  // The hideout panel is on screen and the next move is affordable: the Hideout nav dot has done its job.
+  const hq = document.querySelector('[data-hq-next]');
+  if (hq && !document.hidden && !hq.classList.contains('is-short') && markHideoutSeen(Number(hq.getAttribute('data-hq-next')))) {
+    for (const dot of document.querySelectorAll('.navdot')) dot.remove();
+    hq.classList.add('is-news'); // it became affordable on screen: give it its moment
   }
   for (const el of document.querySelectorAll('[data-goal]')) {
     const goal = Number(el.getAttribute('data-goal'));

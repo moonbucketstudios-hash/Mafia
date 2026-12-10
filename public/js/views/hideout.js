@@ -2,11 +2,11 @@
 // unlocks, active operations, crew summary, consigliere tip, recent personal log and The Wire.
 import { ROLES, ROLE_ORDER, GAME, OPS, FRONTS, PAYROLL, UPGRADES, LEGEND, HIDEOUT } from '/shared/data.js';
 import { CONSIGLIERE_TIPS, NPCS } from '/shared/content.js';
-import { crewStatus, hideoutInfo, rankTitle, rankIcon } from '/shared/formulas.js';
+import { crewStatus, hideoutInfo, rankTitle, rankIcon, roleCount, theHideout } from '/shared/formulas.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from '../util.js';
 import { icon, medal, portrait, npcPortrait, sectionHead, empty, bar, hideoutScene } from '../ui.js';
-import { store, economyAt } from '../store.js';
+import { store, economyAt, hideoutSeenLevel, hideoutNews } from '../store.js';
 import { remote } from '../remote.js';
 import { liveMoney, isZeroMoney } from '../live.js';
 import { act, registerActions } from '../actions.js';
@@ -34,10 +34,11 @@ function pickTip(v, now) {
   return any[Math.floor(now / 90_000) % any.length];
 }
 
-function bookRow(label, ic, value, { neg = false, strong = false } = {}) {
+// neg: a cost shown as a minus (value is positive); loss: a signed value that went below zero (the net).
+function bookRow(label, ic, value, { neg = false, loss = false, strong = false } = {}) {
   const zero = Math.abs(value) < 0.5;
   return `<li class="${cls('books__row', strong && 'books__row--net', zero && 'is-zero')}">${icon(ic)}<span>${esc(label)}</span>
-    <b class="${cls(neg && !zero && 'neg')}">${zero ? '—' : esc(formatMoney(neg ? -value : value, { sign: true }))}<small>/h</small></b></li>`;
+    <b class="${cls((neg || loss) && !zero && 'neg')}">${zero ? '—' : esc(formatMoney(neg ? -value : value, { sign: true }))}<small>/h</small></b></li>`;
 }
 
 // ───────────────────────────── your hideout ─────────────────────────────
@@ -74,8 +75,11 @@ function hideoutPanel(v, now) {
   const from = arrivingFrom(h.level);
   // The scene box keeps one key across levels, so a move-in morphs it in place: the old picture (same data-pk, so
   // the same DOM node) is re-classed to fade out and the new one is inserted over it.
-  return `<section class="${cls('panel hq', short && 'is-short', from && 'is-arriving')}" id="hq" tabindex="-1" data-cost="${cost}" data-key="hq" aria-labelledby="hq-title">
-    <div class="${cls('hideout-scene', from && 'is-arriving')}" data-level="${h.level}" data-key="scene" role="img" aria-label="${esc(`Your hideout: the ${h.name}`)}">
+  // The glow pulses only while this offer is news (not seen yet, or first seen in the last half minute); on later
+  // visits a ready panel just sits lit.
+  const news = !short && (hideoutSeenLevel() < h.level + 1 || hideoutNews(h.level + 1));
+  return `<section class="${cls('panel hq', short && 'is-short', from && 'is-arriving', news && 'is-news')}" id="hq" tabindex="-1" data-cost="${cost}" data-hq-next="${h.level + 1}" data-key="hq" aria-labelledby="hq-title">
+    <div class="${cls('hideout-scene', from && 'is-arriving')}" data-level="${h.level}" data-key="scene" role="img" aria-label="${esc(`Your hideout: ${theHideout(h.name)}`)}">
       ${from ? hideoutScene(from, { mood, slot: 'hq', extra: 'scene-art--out' }) : ''}
       ${hideoutScene(h.level, { mood, slot: 'hq' })}
       <span class="hideout-scene__lvl" data-key="lvl-${h.level}" aria-hidden="true">${icon(h.icon)}<span class="hideout-scene__your">Your hideout ·</span>Lv ${h.level}</span>
@@ -218,7 +222,7 @@ export default {
             ${bookRow('Front income', 'shop', m.cleanPerHour)}
             ${bookRow('Wages', 'expense', m.wagesPerHour, { neg: true })}
             ${bookRow('Payroll upkeep', 'envelope', m.upkeepPerHour, { neg: true })}
-            ${bookRow('Net', 'coins-pile', m.netPerHour, { strong: true })}
+            ${bookRow('Net', 'coins-pile', m.netPerHour, { strong: true, loss: m.netPerHour < 0 })}
           </ul>
           <p class="books__wash">${icon('washing-machine')}Laundering <b class="${cls(m.launderPerHour < 0.5 && 'is-zero')}">${esc(formatMoney(m.launderPerHour))}</b>/h dirty → clean</p>
         </div>`;
@@ -275,7 +279,7 @@ export default {
         ${sectionHead('The crew', { ic: 'meeple-group', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/crew/recruit">${icon('team-upgrade')}Recruit</a>` })}
         ${roles.length ? `<ul class="roles">${roles.map((r) => `
           <li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${byRole[r].n}</span>
-            <span class="roles__name">${esc(ROLES[r].name)}${byRole[r].n > 1 ? 's' : ''}</span>
+            <span class="roles__name">${esc(roleCount(r, byRole[r].n))}</span>
             <span class="roles__idle">${byRole[r].idle} idle</span></li>`).join('')}</ul>`
           : `<p class="muted pad">You are a crew of one. Lookouts keep you out of jail; dealers earn while you sleep.</p>`}
       </section>`;
@@ -311,7 +315,7 @@ registerActions({
     // the server actually moved you into.
     const moved = (data) => hideoutInfo(data.view?.state.hideout || level + 1);
     movingFrom = level;
-    const ok = await act('/hideout/upgrade', { level }, { btn: el, success: (data) => `You moved into the ${moved(data).name}.`, successIcon: (data) => moved(data).icon });
+    const ok = await act('/hideout/upgrade', { level }, { btn: el, success: (data) => `You moved into ${theHideout(moved(data).name)}.`, successIcon: (data) => moved(data).icon });
     movingFrom = 0;
     // Short of the next move-in, the button disables itself and would drop keyboard focus on the page: hand it to
     // the panel, whose label now names the new place.

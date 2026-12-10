@@ -5,9 +5,9 @@ import { GAME, ROLES, ROLE_ORDER, UPGRADES, PAYROLL } from '../../shared/data.js
 import {
   OPS_BY_ID, FRONTS_BY_ID, clamp, rankForRespect, rankTitle, rankScale, bribeCost, rerollCost,
   crewStatus, crewDisplayName, hireCost, trainCost, bonusCost, xpForNext, hideoutInfo, upgradeCost, frontUpgradeCost,
-  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME
+  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME, theHideout
 } from '../../shared/formulas.js';
-import { formatMoney, formatDuration } from '../../shared/format.js';
+import { formatMoney, formatDuration, endSentence } from '../../shared/format.js';
 import { OUTCOME_LINES } from './story.js';
 import { cryptoRandom, randInt, pick, weightedPick } from './rng.js';
 import { generateName } from './names.js';
@@ -662,13 +662,13 @@ export function buyFront(state, now, rng = cryptoRandom, { frontId } = {}) {
   return mutate(state, now, rng, (s, ctx) => {
     const def = own(FRONTS_BY_ID, frontId);
     if (!def) throw new GameError('No such business.');
-    if (s.fronts[def.id]?.level) throw new GameError(`You already own the ${def.name}.`);
+    if (s.fronts[def.id]?.level) throw new GameError(`You already own ${endSentence(`the ${def.name}`)}`);
     requireRank(s, def.rank);
     spend(s, def.cost, `the ${def.name}`);
     s.fronts[def.id] = { level: 1, invested: def.cost };
     addLog(s, 'front', `You bought the ${def.name} for ${formatMoney(def.cost)}. Clean books, dirty back room.`, now);
     if (def.rank >= 5) {
-      ctx.posts.push({ kind: 'front', text: `${s.name} cut the ribbon on a new ${def.name}. Smiles for the cameras, cash in the back.` });
+      ctx.posts.push({ kind: 'front', text: `${s.name} cut the ribbon on a new ${endSentence(def.name)} Smiles for the cameras, cash in the back.` });
     }
     return null;
   });
@@ -700,7 +700,7 @@ export function upgradeHideout(state, now, rng = cryptoRandom, { level } = {}) {
     spend(s, cost, 'the move');
     s.hideout += 1;
     const info = hideoutInfo(s.hideout);
-    addLog(s, 'upgrade', `You moved into the ${info.name}. Room for ${info.crewCap} crew and ${info.opSlots} job${info.opSlots > 1 ? 's' : ''} at once.`, now);
+    addLog(s, 'upgrade', `You moved into ${theHideout(info.name)}. Room for ${info.crewCap} crew and ${info.opSlots} job${info.opSlots > 1 ? 's' : ''} at once.`, now);
     return null;
   });
 }

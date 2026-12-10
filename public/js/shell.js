@@ -3,7 +3,7 @@
 // The status bar's numbers are live (rolling counters, heat gauge, countdown chips) via live.js.
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { heatLevel } from '/shared/formulas.js';
-import { store, serverNow, economyAt } from './store.js';
+import { store, serverNow, economyAt, hideoutSeenLevel } from './store.js';
 import { esc, cls } from './util.js';
 import { icon, medal, portrait, bar, heatGauge } from './ui.js';
 import { morph } from './morph.js';
@@ -100,6 +100,7 @@ function renderNav() {
     if (id === 'ops' && ready) return `<span class="badge badge--hot" title="${ready} ready to collect">${ready}<span class="sr-only"> ready to collect</span></span>`;
     if (id === 'ops' && v.state.active.length) return `<span class="badge" title="${v.state.active.length} on the clock">${v.state.active.length}<span class="sr-only"> on the clock</span></span>`;
     if (id === 'hideout') {
+      if (hideoutSeenLevel() >= h.level + 1) return '';
       return `<span class="${cls('navdot', !canMove && 'is-short')}" data-cost="${h.nextCost}" data-key="dot-${id}" title="You can afford a bigger hideout"><span class="sr-only">, you can afford a bigger hideout</span></span>`;
     }
     return '';
@@ -157,8 +158,11 @@ export function hourlyFlow() {
   return { stash: b.stash - a.stash, clean: b.clean - a.clean };
 }
 
-function rate(n) {
+// wash: the stash is shrinking only because fronts move it into clean money. That is a transfer, not a loss, so
+// it is not painted in the red of a real loss.
+function rate(n, { wash = false } = {}) {
   if (Math.abs(n) < 0.5) return '<span class="rate rate--flat">steady</span>';
+  if (wash && n < 0) return `<span class="rate rate--wash" title="Being washed into clean money">${esc(formatMoney(n, { sign: true }))}/h</span>`;
   return `<span class="${cls('rate', n < 0 && 'rate--neg')}">${esc(formatMoney(n, { sign: true }))}/h</span>`;
 }
 
@@ -170,6 +174,10 @@ function renderStatus() {
   const now = serverNow();
   const eco = economyAt(now);
   const flow = hourlyFlow();
+  // Most of what leaves the stash is going to the laundry (clean grows by it), so the stash's minus is a transfer.
+  // When wages are what drains it, the red stays.
+  const washed = Math.max(0, flow.clean - d.mods.cleanPerHour);
+  const washing = flow.stash < 0 && washed >= 0.5 * -flow.stash;
   const r = d.rank;
   const heatLvl = heatLevel(Math.round(Math.max(0, Math.min(100, eco.heat))));
   const chips = [];
@@ -188,7 +196,7 @@ function renderStatus() {
     <a class="${cls('status-me', current === 'dossier' && 'is-active')}" href="#/dossier" aria-label="Your dossier" title="Your dossier" data-key="sb-me"${current === 'dossier' ? ' aria-current="page"' : ''}>${portrait({ ...s.avatar, role: 'boss' }, { size: 64, slot: 'sb', extra: 'status-me__face' })}</a>
     <div class="sb sb--stash" data-focus="status-cash" data-key="sb-stash" title="Dirty cash: the police can seize part of it on a bust">
       ${medal('money-stack', { size: 'sm' })}
-      <div class="sb__text"><span class="sb__label">Stash <em>dirty</em></span><b class="${cls('sb__value', isZeroMoney(eco.stash) && 'is-zero')}" data-live="stash">${esc(liveMoney(eco.stash))}</b>${rate(flow.stash)}</div>
+      <div class="sb__text"><span class="sb__label">Stash <em>dirty</em></span><b class="${cls('sb__value', isZeroMoney(eco.stash) && 'is-zero')}" data-live="stash">${esc(liveMoney(eco.stash))}</b>${rate(flow.stash, { wash: washing })}</div>
     </div>
     <div class="sb sb--clean" data-focus="status-cash" data-key="sb-clean" title="Clean money: untouchable">
       ${medal('bank', { size: 'sm', tone: 'bone' })}
