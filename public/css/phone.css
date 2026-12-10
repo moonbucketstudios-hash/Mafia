@@ -192,7 +192,7 @@ a.wdg:active { transform: scale(.985); }
 /* The Wire */
 .wdg--wire { grid-column: span 3; align-self: start; height: 81px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; margin: 0 6px 0 4px; padding: 9px 12px 9px 9px; border-radius: 20px; }
 .wwire__body { min-width: 0; }
-.wwire__mast { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(160deg, #c9bca5, #8f826c); color: #171412; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 6px 14px -6px #000; }
+.wwire__mast { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(170deg, #2a2725, #121110); color: var(--parchment); box-shadow: inset 0 1px 0 rgba(236, 227, 211, .16), inset 0 0 0 1px rgba(236, 227, 211, .1), 0 6px 14px -6px #000; }
 .wwire__mast .icon { width: 26px; height: 26px; }
 .wwire__kick { display: flex; gap: 6px; font: 500 10px/1 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--ember); white-space: nowrap; overflow: hidden; }
 .wwire__kick time { color: var(--dust); letter-spacing: .1em; }
@@ -206,36 +206,34 @@ a.wdg:active { transform: scale(.985); }
   position: relative; display: grid; place-items: center; width: var(--ph-app); height: var(--ph-app); border-radius: var(--ph-r-app);
   background:
     radial-gradient(90% 70% at 50% 0%, rgba(236, 227, 211, .14), transparent 60%),
-    radial-gradient(70% 60% at 50% 62%, color-mix(in srgb, var(--acc) 16%, transparent), transparent 72%),
     linear-gradient(170deg, #2a2725 0%, #171514 55%, #0c0b0b 100%);
   box-shadow:
     inset 0 1px 0 rgba(236, 227, 211, .2), inset 0 0 0 1px rgba(236, 227, 211, .09),
     inset 0 -12px 18px rgba(0, 0, 0, .45), 0 12px 22px -12px rgba(0, 0, 0, .95);
   transition: transform .18s var(--ease), box-shadow .2s var(--ease);
 }
-.app-ic__tile .icon { width: 31px; height: 31px; color: var(--acc); filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)) drop-shadow(0 0 10px color-mix(in srgb, var(--acc) 30%, transparent)); }
+.app-ic__tile .icon { width: calc(var(--ph-app) * .52); height: calc(var(--ph-app) * .52); color: var(--acc); filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)) drop-shadow(0 0 10px color-mix(in srgb, var(--acc) 22%, transparent)); }
 .app-ic:hover .app-ic__tile { box-shadow: inset 0 1px 0 rgba(236, 227, 211, .28), inset 0 0 0 1px rgba(236, 227, 211, .18), inset 0 -12px 18px rgba(0, 0, 0, .45), 0 12px 22px -12px rgba(0, 0, 0, .95); }
 .app-ic:active .app-ic__tile { transform: scale(.94); }
 .app-ic:focus-visible { outline: none; }
 .app-ic:focus-visible .app-ic__tile { outline: 2px solid var(--ember); outline-offset: 3px; }
 .app-ic__label { max-width: 100%; font: 500 11.5px/1.1 var(--f-body); letter-spacing: .01em; color: #eee5d6; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app-ic .badge { position: absolute; top: -6px; left: calc(50% + 18px); min-width: 21px; height: 21px; border: 2px solid #0b0a0a; background: var(--ember); color: #1a0204; font-size: 11px; box-shadow: 0 0 10px rgba(255, 59, 74, .55); }
-/* accents: one per app, only from the palette */
+.app-ic .badge { position: absolute; top: -6px; left: calc(50% + var(--ph-app) * .3); min-width: 21px; height: 21px; border: 2px solid #0b0a0a; background: var(--ember); color: #1a0204; font-size: 11px; box-shadow: 0 0 10px rgba(255, 59, 74, .55); }
+/* one tile for every app (dark glass); the accent is only the glyph's colour, from the palette */
 .app--jobs .app-ic__tile { --acc: var(--ember); }
 .app--crew .app-ic__tile { --acc: var(--bone); }
-.app--market .app-ic__tile { --acc: #e8dccb; }
+.app--market .app-ic__tile { --acc: var(--bone); }
 .app--msgs .app-ic__tile { --acc: var(--bone); }
 .app--fronts .app-ic__tile { --acc: var(--cash); }
 .app--contacts .app-ic__tile { --acc: var(--parchment); }
-.app--ledger .app-ic__tile { --acc: var(--white-hot); }
-.app--settings .app-ic__tile { --acc: var(--dust); background: radial-gradient(90% 70% at 50% 0%, rgba(236, 227, 211, .1), transparent 60%), linear-gradient(170deg, #1d1b1a, #0b0a0a); }
-.app--wire .app-ic__tile { --acc: #16120f; background: radial-gradient(90% 70% at 40% 0%, rgba(255, 255, 255, .32), transparent 60%), linear-gradient(170deg, #cdc0a9, #9f917a 70%, #7d715e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -10px 16px rgba(60, 48, 34, .35), 0 12px 22px -12px rgba(0, 0, 0, .95); }
-.app--wire .app-ic__tile .icon { filter: none; }
+.app--ledger .app-ic__tile { --acc: var(--bone); }
+.app--wire .app-ic__tile { --acc: var(--parchment); }
+.app--settings .app-ic__tile { --acc: var(--dust); }
 /* locked: no colour, a padlock on the corner */
 .app-ic.is-locked .app-ic__tile { background: linear-gradient(170deg, #1a1817, #0c0b0b); box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .07), 0 10px 18px -12px #000; }
 .app-ic.is-locked .app-ic__tile .icon { color: var(--steel); opacity: .55; filter: none; }
 .app-ic.is-locked .app-ic__label { color: var(--dust); }
-.app-ic__lock { position: absolute; top: -5px; left: calc(50% + 19px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #0d0c0c; color: var(--parchment); box-shadow: 0 0 0 1px rgba(236, 227, 211, .3), 0 2px 6px #000; }
+.app-ic__lock { position: absolute; top: -5px; left: calc(50% + var(--ph-app) * .32); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #0d0c0c; color: var(--parchment); box-shadow: 0 0 0 1px rgba(236, 227, 211, .3), 0 2px 6px #000; }
 .app-ic__lock .icon { width: 11px; height: 11px; }
 /* the unlock moment: the padlock pops off, the tile glows once */
 .app-ic.is-unlocking .app-ic__lock { animation: lockpop .22s var(--ease) forwards; }
