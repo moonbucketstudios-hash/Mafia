@@ -18,10 +18,8 @@ export const OUTCOME_TOKENS = ['op', 'payout', 'crew'];
 const WHEN_KEYS = ['heatMin', 'heatMax', 'role', 'minCrew', 'lowLoyalty', 'cashMin', 'front', 'flag', 'noFlag'];
 const EFFECT_KEYS = ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew', 'jail', 'layLow', 'buff', 'news', 'flag', 'joinCrew'];
 const CREW_TARGET_EFFECTS = ['crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew'];
-const OPTION_KEYS = ['id', 'label', 'hint', 'cost', 'requires', 'outcomes', 'boost', 'scene'];
+const OPTION_KEYS = ['id', 'label', 'hint', 'cost', 'requires', 'outcomes', 'boost'];
 const EVENT_KEYS = ['id', 'npc', 'weight', 'minRank', 'cooldown', 'when', 'title', 'text', 'options'];
-/** Full-screen illustrations the client can play after an option (option.scene, passed on in the choice result). */
-export const SCENES = ['flash'];
 const OUTCOME_KEYS = ['chance', 'text', 'effects'];
 const STORY_CREW_KEYS = ['role', 'gender', 'seed', 'skill', 'loyalty', 'walkout', 'fired'];
 /** Tokens allowed in STORY_CREW lines (filled by the engine, outside any event). */
@@ -183,7 +181,6 @@ export function listContentErrors(content = CONTENT) {
         else checkTokens(oat + ' hint', o.hint, EVENT_TOKENS);
       }
       if (o.cost !== undefined && (!isNum(o.cost) || o.cost < 0)) err(oat, 'cost must be a number >= 0');
-      if (o.scene !== undefined && !SCENES.includes(o.scene)) err(oat, `unknown scene "${o.scene}"`);
       if (o.requires !== undefined) {
         if (!o.requires || typeof o.requires !== 'object') err(oat, 'requires must be an object');
         else {
@@ -537,7 +534,7 @@ export function storyMember(state, key, now, nextId) {
  *   gameError(message) → Error to throw for 400s
  *   addLog(kind, text), post(kind, text), nextId(prefix), onRespectChange(before)
  *   removeMember(id) → removes a crew member from the crew and any run
- * Returns { title, text, effects } plus `scene` when the option plays a full-screen illustration (option.scene).
+ * Returns { title, text, effects }.
  */
 export function applyChoice(state, now, rng, optionId, hooks) {
   const inst = state.event;
@@ -665,5 +662,5 @@ export function applyChoice(state, now, rng, optionId, hooks) {
 
   state.event = null;
   hooks.addLog('event', `${title}: ${text}`);
-  return opt.scene ? { title, text, effects, scene: opt.scene } : { title, text, effects };
+  return { title, text, effects };
 }

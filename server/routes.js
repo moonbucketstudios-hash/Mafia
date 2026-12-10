@@ -601,12 +601,6 @@ export function createApp({
   if (!dev) app.use('/dev', (req, res) => res.status(404).type('text/plain').send('Not found'));
   app.use('/shared', express.static(SHARED_DIR, { index: false, setHeaders: staticHeaders }));
   app.use(express.static(PUBLIC_DIR, { index: 'index.html', setHeaders: staticHeaders }));
-  // Optional owner art (public/assets/art, e.g. the flash scene's video or reveal image): the client probes for it once,
-  // so a missing file answers 204 No Content instead of a 404 the browser would log as an error.
-  app.use('/assets/art', (req, res, next) => {
-    if ((req.method !== 'GET' && req.method !== 'HEAD') || !['.webp', '.png', '.jpg', '.jpeg', '.mp4', '.webm'].includes(extname(req.path).toLowerCase())) return next();
-    res.set('Cache-Control', 'no-store').status(204).end();
-  });
 
   // SPA fallback: extension-less GETs outside /api get the app shell (routing is hash based anyway).
   app.use((req, res, next) => {

@@ -130,9 +130,7 @@ operations are how you rise.
   sets its terms; she does not escape, she quits. No scene shows sex, coercion or violence against her, and every
   line about her is checked against ownership words in `test/delia.test.js`.
 - **Repeatable encounters** carry a cooldown (server-side, per event), so a light scene stays a rare treat: Roxie,
-  fifteen years on Pell Avenue, offers a three-second look under her coat for the price of a cheap street job (no
-  heat, next to no respect). Paying plays a full-screen scene before her closing line (an option's `scene`; the
-  flash scene and its owner switches are described in the README).
+  fifteen years on Pell Avenue, falls into step beside you now and then with a word and a laugh (free, no heat).
 - **Payout buffs** from dialogues (a tip-off, a discount, a blind eye) last 24 hours. All buffs on one job add up
   to at most +100%; buffs that do not fit under that cap wait for the next job. A buff for "any job" ignores jobs
   that are small change at your rank (under 5% of the best job you have unlocked).
@@ -165,10 +163,7 @@ and bad decisions. The agreed lines, for every writer and every future feature:
   in the harbor, blood on the floor, a chalk outline); prostitution as one of the city's vice rackets (women on
   the Avenue, a cathouse, a high-end escort ring, a madam, blackmail photographs of a john who is a judge or a
   councilman); a burlesque club; adult language, in character and with restraint; drugs and guns.
-- **Out:** sex acts on screen, and nudity anywhere but the one flash scene (Roxie on Pell Avenue, an adult, opens her
-  coat for a few seconds when the player pays her: the owner's own video, `public/assets/art/flash.mp4`, plays there;
-  the drawn fallback shows a plain skin-tone torso with no anatomical detail and an optional PAID IN FULL stamp;
-  README "Owner notes: the flash scene"); sexual violence of any kind; anything involving minors (every sex worker
+- **Out:** sex acts on screen; nudity of any kind; sexual violence of any kind; anything involving minors (every sex worker
   and every character is an adult, and nobody is described as young or girlish in a sexual way); trafficking or
   forced prostitution as something the player runs (the vice racket is run with adult workers who set their own
   rates; exploitation exists only as something villains do, which the player can fight, expose or blackmail);

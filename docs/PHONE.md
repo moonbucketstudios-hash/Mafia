@@ -479,7 +479,7 @@ At 760–1023px the rail shrinks to icons (84px), and the stage still fits a 414
 than ≈756px, the screen height floors at 560px and the page scrolls.
 
 **Sheets from the phone live in the handset.** The alerts opened from an app (the payroll's Drop, Sign out) rise
-inside the device's screen. Outcomes, dialogue events and the flash scene stay
+inside the device's screen. Outcomes and dialogue events stay
 page-level above the phone, with their existing sizing, focus trap and sheet behaviour.
 
 ### 3.9 Type summary
@@ -993,7 +993,7 @@ phone as it is. Section 13.2 lists the restructure on top of it. Where they disa
 5. **The desktop device screen is a fixed 390px wide** (height fits the window), not a scaled-down page. App views
    therefore need container queries (Appendix A). This is the main implementation cost.
 6. **Sheets opened in the phone stay in the handset on desktop** (the planner, crew sheets, the alerts an app
-   raises). Outcomes, dialogue events and the flash scene stay page-level: they are the game talking, not the
+   raises). Outcomes and dialogue events stay page-level: they are the game talking, not the
    phone.
 7. **Optional `cats` filter on collect-all**, so "Collect all" on Street and in Jobs only takes its own runs. The home
    widget still collects everything.

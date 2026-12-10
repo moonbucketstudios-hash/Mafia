@@ -306,7 +306,7 @@ describe(`Odette Marchand's arc (story flags)`, () => {
   });
 });
 
-describe('Roxie on Pell Avenue (the flash scene)', () => {
+describe('Roxie on Pell Avenue', () => {
   const def = () => CONTENT.EVENTS.find((e) => e.id === 'pell_avenue_flash');
   const runner = (extra = {}) => newState({ respect: rankThreshold(1), stash: 5000, heat: 10, ...extra });
 
@@ -366,32 +366,15 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     assert.equal(view.state.eventCooldowns, undefined);
   });
 
-  test('sending her away is free; the look costs a cheap street job, scales with rank and plays the scene', () => {
+  test('a free, harmless street moment: no cost, no heat, nothing on screen but her line', () => {
     const shown = E.devEvent(runner(), T0, seededRandom(1), { eventId: 'pell_avenue_flash' });
-    shown.view = buildView(shown.state, T0);
-    assert.equal(shown.view.event.options[0].id, 'wave');
-    assert.equal(shown.view.event.options[0].cost, 0);
-    const look = shown.view.event.options[1];
-    assert.equal(look.id, 'flash');
-    assert.equal(look.cost, def().options[1].cost * 2, 'Runner pays base × 2');
-    assert.ok(look.cost <= OPS_BY_ID.pickpocket.pay[1] * 2, 'about one cheap street job');
-    assert.ok(shown.view.event.text.includes(formatMoney(look.cost)), '{amount} is her price');
-    assert.equal(JSON.stringify(shown.view).includes('scene'), false, 'the scene is not announced in the view');
-
+    const view = buildView(shown.state, T0);
+    assert.deepEqual(view.event.options.map((o) => o.cost), view.event.options.map(() => 0));
     const waved = E.chooseEvent(shown.state, T0, seededRandom(1), { optionId: 'wave' });
     assert.deepEqual(waved.result.effects, []);
-    assert.equal(waved.result.scene, undefined);
+    assert.deepEqual(Object.keys(waved.result).sort(), ['effects', 'text', 'title']);
     assert.equal(waved.state.stash, shown.state.stash);
-
-    const paid = E.chooseEvent(shown.state, T0, seededRandom(1), { optionId: 'flash' });
-    assert.equal(paid.result.scene, 'flash');
-    assert.equal(paid.state.stash, shown.state.stash - look.cost);
-    assert.equal(paid.state.heat, shown.state.heat, 'no heat');
-    assert.ok(paid.state.respect - shown.state.respect <= 1, 'next to no respect');
-    assert.ok(paid.result.text.length > 0 && paid.result.text.length <= 160, 'a short closing line');
-
-    const boss = E.devEvent(newState({ respect: rankThreshold(8), stash: 1e9 }), T0, seededRandom(1), { eventId: 'pell_avenue_flash' });
-    assert.equal(buildView(boss.state, T0).event.options[1].cost, def().options[1].cost * 2 ** 8);
+    assert.equal(waved.state.heat, shown.state.heat);
   });
 
   test('repeatable, with a long cooldown that stays on the server', () => {
@@ -407,7 +390,7 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
       assert.equal(EV.isEligible(e, s, T0 + e.cooldown * 60_000 - 1), false);
       assert.equal(EV.isEligible(e, s, T0 + e.cooldown * 60_000), true, 'back once the cooldown has passed');
       assert.equal(buildView(s, T0).state.eventCooldowns, undefined, 'the view never shows cooldowns');
-      // the dev endpoint can always call her (the scene is reachable for testing)
+      // the dev endpoint can always call her (handy for testing)
       const again = E.devEvent(s, T0 + 60_000, seededRandom(1), { eventId: 'pell_avenue_flash' });
       assert.equal(again.state.event.id, 'pell_avenue_flash');
       // expired cooldowns are dropped; old saves without the field load cleanly
@@ -421,58 +404,41 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     }
   });
 
-  test('the validator knows scenes and cooldowns', () => {
+  test('the validator knows cooldowns, and an option can no longer carry a scene', () => {
     const bad = [{
       id: 'x', npc: 'roxie', weight: 1, minRank: 0, cooldown: -5, title: 't', text: 't',
-      options: [{ id: 'a', label: 'a', scene: 'striptease', outcomes: [{ chance: 1, text: 'z' }] }]
+      options: [{ id: 'a', label: 'a', scene: 'flash', outcomes: [{ chance: 1, text: 'z' }] }]
     }];
     const joined = EV.listContentErrors({ ...CONTENT, EVENTS: bad }).join('\n');
     assert.match(joined, /cooldown must be a positive number/);
-    assert.match(joined, /unknown scene "striptease"/);
-    assert.deepEqual(EV.SCENES, ['flash']);
+    assert.match(joined, /unknown key "scene"/);
+    assert.equal(EV.SCENES, undefined);
   });
+});
 
-  test("the owner's video: configured files exist, and the drawn scene stays the fallback", async () => {
-    const { FLASH } = await import('../public/js/flash-config.js');
-    const pub = (p) => new URL('../public' + p, import.meta.url);
-    for (const key of ['video', 'poster', 'videoWide']) {
-      if (FLASH[key]) assert.ok(existsSync(pub(FLASH[key])), `${key} ${FLASH[key]} is in public/`);
+describe('the flash scene is gone', () => {
+  const root = (p) => new URL('../' + p, import.meta.url);
+  test('no event option plays a scene or offers a look', () => {
+    for (const e of CONTENT.EVENTS) {
+      for (const o of e.options) {
+        assert.equal(o.scene, undefined, `${e.id}.${o.id}`);
+        assert.notEqual(o.id, 'flash', `${e.id} has a flash option`);
+      }
+      assert.doesNotMatch(`${e.title} ${e.text} ${e.options.map((o) => `${o.label} ${o.hint || ''}`).join(' ')}`, /buys a look|three seconds|under (her|my) coat/i, e.id);
     }
-    if (FLASH.video) assert.match(FLASH.video, /^\/assets\/art\/[\w-]+\.(mp4|webm)$/);
-    const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
-    assert.match(art, /export async function playFlash/);
-    assert.match(art, /if \(src\) \{\s*const \{ v, failed \} = await playVideo\(src\);\s*if \(!failed\) return v;\s*\}\s*return playDrawn\(opts\);/,
-      'no video file, or one that fails before it starts → the drawn scene');
-    assert.match(art, /addEventListener\('error', fail\)/, 'a broken file closes instead of trapping the player');
-    assert.match(art, /const fail = \(\) => \{ if \(!started\) failed = true; end\(\); \}/, 'a failure before the first frame hands over to the drawing');
-    assert.match(art, /setTimeout\(\(\) => \{ if \(video\.paused \|\| video\.readyState < 2\) fail\(\); \}, 8000\)/, 'a video that never starts does too');
-    assert.match(art, /video\.muted = !prefs\.on/, 'sound only when the music is on');
   });
 
-  test('the censor is one owner switch and the owner image slot sits in one place', () => {
-    const cfg = readFileSync(new URL('../public/js/flash-config.js', import.meta.url), 'utf8');
-    assert.match(cfg, /censor:\s*(true|false),/);
-    assert.match(cfg, /revealImage:\s*'\/assets\/art\/flash-reveal\.webp'/);
-    const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
-    assert.match(art, /id="flash-reveal" data-layer="reveal"/);
-    assert.match(art, /id="flash-censor"/);
-    assert.match(art, /PAID IN FULL/);
-    assert.doesNotMatch(art, /\son[a-z]+="/, 'no inline handlers (CSP)');
-  });
-
-  test("the drawn scene's options never shadow a helper its body calls (the owner's reveal image swap)", () => {
-    const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
-    const helpers = new Set([...art.matchAll(/^(?:const|function|let)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]));
-    const sig = art.match(/function playDrawn\(\{([^}]*)\}/);
-    assert.ok(sig, 'playDrawn (the drawn scene behind playFlash) takes an options object');
-    // the local names bound by the destructuring: "a = x" binds a, "a: b = x" binds b
-    const locals = sig[1].split(',').map((p) => p.split('=')[0].trim()).map((p) => (p.includes(':') ? p.split(':')[1] : p).trim()).filter(Boolean);
-    const body = art.slice(sig.index);
-    for (const name of locals) {
-      if (!helpers.has(name)) continue;
-      assert.doesNotMatch(body, new RegExp(`\\b${name}\\(`), `"${name}" is both an option and a helper called in playDrawn`);
+  test('its code, art, video, dev lab and styles are deleted', () => {
+    for (const p of ['public/js/flash.js', 'public/js/flash-config.js', 'public/dev/flash.html', 'public/dev/flash.js',
+      'public/assets/art/flash.mp4', 'public/assets/art/flash-poster.jpg', 'public/assets/art/flash-reveal.webp']) {
+      assert.equal(existsSync(root(p)), false, `${p} still exists`);
     }
-    assert.match(body, /layer\.innerHTML = revealImageTag\(src\)/, 'the swap draws the <image> through the helper');
+    const dialogue = readFileSync(root('public/js/dialogue.js'), 'utf8');
+    assert.doesNotMatch(dialogue, /flash|res\.scene/);
+    const css = readFileSync(root('public/css/vice.css'), 'utf8');
+    assert.doesNotMatch(css, /flash|fx-(open|shut|buzz|splash)/);
+    const routes = readFileSync(root('server/routes.js'), 'utf8');
+    assert.doesNotMatch(routes, /assets\/art|\.mp4|\.webm/);
   });
 });
 

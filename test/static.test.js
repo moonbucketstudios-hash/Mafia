@@ -80,23 +80,19 @@ describe('static: the phone', () => {
   });
 });
 
-describe('static: optional owner art', () => {
+describe('static: the flash scene is gone', () => {
   let ctx;
   before(async () => { ctx = await boot(); });
   after(() => ctx.close());
 
-  test('a missing image in /assets/art answers 204 (nothing to log), anything else missing is still a 404', async () => {
-    for (const method of ['HEAD', 'GET']) {
-      const res = await fetch(ctx.base + '/assets/art/flash-reveal.webp', { method });
-      assert.equal(res.status, 204, method);
-      assert.equal(res.headers.get('cache-control'), 'no-store');
-      assert.equal((await res.arrayBuffer()).byteLength, 0);
-    }
-    for (const path of ['/assets/art/flash-reveal.PNG', '/assets/art/flash-reveal.jpg', '/assets/art/missing.mp4', '/assets/art/missing.webm']) assert.equal((await fetch(ctx.base + path, { method: 'HEAD' })).status, 204, path);
-    for (const path of ['/assets/art/notes.txt', '/assets/nope.webp', '/assets/art/x.svg']) {
-      const res = await fetch(ctx.base + path);
-      assert.equal(res.status, 404, path);
-      await res.arrayBuffer();
+  test('its video, poster, reveal image, code and dev lab are not served (a plain 404, no quiet 204)', async () => {
+    for (const path of ['/assets/art/flash.mp4', '/assets/art/flash-poster.jpg', '/assets/art/flash-reveal.webp', '/assets/art/missing.webm',
+      '/js/flash.js', '/js/flash-config.js', '/dev/flash.html', '/dev/flash.js']) {
+      for (const method of ['HEAD', 'GET']) {
+        const res = await fetch(ctx.base + path, { method });
+        assert.equal(res.status, 404, `${method} ${path}`);
+        await res.arrayBuffer();
+      }
     }
   });
 });

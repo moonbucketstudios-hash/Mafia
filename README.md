@@ -45,9 +45,7 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   own: she works for herself, under your protection, on her terms. Take her on and she is the one crew member no
   recruiter can find (Courtesan: never on your jobs, her book pays you a cut every hour). Keep your end or she
   leaves town on the morning express, and does not come back.
-- **Adults only:** a first visit opens on an 18+ age gate. Clean violent jobs leave blood on the operation report,
-  and Roxie, who has worked Pell Avenue for fifteen years, sometimes falls into step beside you with an offer: three
-  seconds under her coat, for the price of a cheap street job (see the owner notes below).
+- **Adults only:** a first visit opens on an 18+ age gate. Clean violent jobs leave blood on the operation report.
 - **Endless progression:** ranks from Street Rat to Kingpin, then Legend I, II, III… Front and hideout levels
   never cap.
 - **Five sections:** Hideout · Ops · Crew · Business (Fronts, Black Market) · Ledger (Rankings, The Wire), the same
@@ -186,55 +184,14 @@ About `TRUST_PROXY`: the rate limits key on the client's IP address. If players 
 Either attach a persistent volume mounted at `/app/data` (for SQLite), or add a PostgreSQL database and set
 `DATABASE_URL`. Set `NODE_ENV=production`. Put it behind HTTPS (all three do this for you).
 
-## Owner notes: the flash scene
-
-Pay Roxie on Pell Avenue (event `pell_avenue_flash`, from Runner on, back at most every six hours) and a full-screen
-scene plays before her closing line.
-
-**The owner's video (what plays now).** `public/assets/art/flash.mp4` (832 × 1504, 8 s, with its first frame as
-`flash-poster.jpg`) plays start to finish, then her closing line follows. Its sound plays when the game's music is
-on (at the music volume) and is muted otherwise. A tap, any key or Escape ends it early. On a wide screen the portrait
-video stands in the middle with feathered sides. To change it, replace the file (any MP4/H.264 with AAC sound works;
-a quick re-encode for the web: `ffmpeg -i in.mp4 -map_metadata -1 -c:v libx264 -crf 21 -preset slow -pix_fmt yuv420p
--c:a aac -b:a 96k -movflags +faststart public/assets/art/flash.mp4`). A landscape version for computers can go in
-`videoWide` in `public/js/flash-config.js`. Set `video: ''` there to go back to the drawn scene, which is also what
-plays if the file is ever missing or broken.
-
-**The drawn scene (the fallback).** A rainy night under the buzzing HOTEL sign, her trench coat folding open on its
-side seams, three seconds (a thin red timer counts them), then it fades. A tap, any key or Escape ends it early;
-with reduced motion the coat is simply open for the three seconds. The art is procedural SVG in
-`public/js/flash.js`; the switches are in `public/js/flash-config.js`:
-
-```js
-export const FLASH = {
-  censor: false,                              // the red "PAID IN FULL" stamp bar across her chest (true = on)
-  revealImage: '/assets/art/flash-reveal.webp', // optional image for the torso layer ('' = never look)
-  video: '/assets/art/flash.mp4',              // the owner's video; plays instead of the drawing ('' = the drawing)
-  poster: '/assets/art/flash-poster.jpg',      // shown while the video loads
-  videoWide: ''                                // optional landscape video for wide screens
-};
-```
-
-- **The reveal layer** is `<g id="flash-reveal" data-layer="reveal">` inside the figure SVG (viewBox 0 0 600 1000):
-  a plain skin-tone torso with soft shading only, from the base of the neck to the waistband (about x 220–380,
-  y 220–454, the `TORSO` outline in `flash.js`).
-- **Your own image:** drop `flash-reveal.webp` (or `.png` / `.jpg`, same name) into `public/assets/art/`. The game
-  asks for it once per visit and, if it is there, draws it in the reveal layer, cropped to that outline
-  (`preserveAspectRatio="xMidYMid slice"` over a 160 × 234 box, so a portrait-shaped image about 2:3 fits best).
-  While no file is there, the server answers the check with 204 No Content, so nothing is logged in the console.
-- **The censor** is its own element, `<g id="flash-censor">`, drawn on top of the reveal layer. It is currently switched
-  off; set `censor: true` to bring it back.
-- **Testing it:** with `RL_DEV=1`, open `/dev/flash.html` (stills with and without the censor, and a Play button),
-  or call her in a running game with `POST /api/dev/event { "eventId": "pell_avenue_flash" }` (at Runner or above).
-
 ## How it's built
 
 - `shared/` — game data, formulas and client-safe content (characters, tutorial, tips), used by both the server
   (authoritative) and the browser (previews). Everything in it is public. **Balance lives in `shared/data.js`.**
 - `server/` — Express 5 API, game engine, dialogue events and their odds (`server/game/story.js`, never served), SQLite/Postgres storage, sessions, leaderboard, The Wire.
 - `public/` — the browser client: vanilla ES modules, no build step. Character portraits are generated in
-  `public/js/portraits.js` and the hideout scenes in `public/js/hideouts.js` (previews at `/dev/portraits.html`,
-  `/dev/hideouts.html` and `/dev/flash.html` with `RL_DEV=1`); the background music player is `public/js/music.js`, the sound effects `public/js/sfx.js` (synthesized
+  `public/js/portraits.js` and the hideout scenes in `public/js/hideouts.js` (previews at `/dev/portraits.html` and
+  `/dev/hideouts.html` with `RL_DEV=1`); the background music player is `public/js/music.js`, the sound effects `public/js/sfx.js` (synthesized
   by `public/js/sfx-synth.js`; `node scripts/render-sfx.mjs [dir]` writes them as WAV files). Self-hosted assets live in
   `public/assets/` (icon sprite, fonts, and the music in `public/assets/audio/`).
 - `docs/DESIGN.md` — game and visual design, the five sections and their pages. `docs/PHONE.md` — the burner:

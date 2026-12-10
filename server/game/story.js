@@ -34,7 +34,6 @@ Event definition schema (interpreted by server/game/events.js):
                              joinCrew?: STORY_CREW key (that story member joins the crew: never via the recruit
                                     pool, never twice at once; see STORY_CREW below) } }],
     boost?: { role: roleId, per: 0.1 }   first outcome's chance +per for each idle member of role (max 0.95)
-    scene?: 'flash'                      the client plays this full-screen illustration before the outcome line
   }]
 }
 
@@ -65,8 +64,7 @@ Content rating: RED LEDGER is an adults-only (18+) game. Agreed lines for every 
   blackmail photographs of a judge or a councilman); burlesque; drugs and guns; adult language, with restraint.
 - A woman in the trade who works with the player (Delia) chose the work and sets its terms: the player sells
   protection, never her. No ownership words (yours, belongs, property, keep her), no "escape": she quits and leaves.
-- OUT: sex acts on screen, and nudity beyond the one censored flash scene (Roxie's coat: a plain skin-tone torso
-  with no anatomical detail under a PAID IN FULL stamp; README "Owner notes: the flash scene"); sexual violence of any kind; anything involving minors (every worker and every
+- OUT: sex acts on screen; nudity of any kind; sexual violence of any kind; anything involving minors (every worker and every
   character is an adult; nobody is ever described as young or girlish in a sexual way); trafficking or forced
   prostitution as something the player does (villains do it; the player can fight it, expose it, or blackmail the
   men behind it); slurs; lingering anatomical gore.
@@ -202,18 +200,15 @@ export const EVENTS = [
     ]
   },
 
-  // Roxie: a light, repeatable street encounter (not part of any arc). The flash option plays the full-screen
-  // flash scene (public/js/flash.js) before her closing line. She introduces herself on the first collect once a boss
-  // reaches Runner (engine.js firstMeeting); after that the long cooldown keeps her a rare treat.
+  // Roxie: a light, repeatable street encounter (not part of any arc). She introduces herself on the first collect
+  // once a boss reaches Runner (engine.js firstMeeting); after that the long cooldown keeps her a rare face.
   {
     id: 'pell_avenue_flash', npc: 'roxie', weight: 6, minRank: 1, cooldown: 360,
-    title: 'Three Seconds on Pell Avenue',
-    text: `A woman in a belted trench coat falls into step beside you under the Hotel Marlowe sign. "Roxie. Fifteen years on this avenue, sugar, and you look like you need cheering up. {amount} buys a look. Three seconds. No touching, no refunds."`,
+    title: 'A Face on Pell Avenue',
+    text: `A woman in a belted trench coat falls into step beside you under the Hotel Marlowe sign. "Roxie. Fifteen years on this avenue, sugar, and I know every face on it. Yours is new. Try not to get it broken."`,
     options: [
-      { id: 'wave', label: 'Send her on her way', hint: 'No harm done',
-        outcomes: [{ chance: 1, text: `"Your loss, sugar." Roxie blows you a kiss and strolls back up the avenue, and the cabbies on the corner honk for her like it is a parade.` }] },
-      { id: 'flash', label: 'Pay for the three seconds', hint: 'Cheap thrills', cost: 25, scene: 'flash',
-        outcomes: [{ chance: 1, text: `Roxie belts the coat, tucks your money in her boot and winks. "Pleasure doing business. Tell your friends, sugar. The avenue is open all night."`, effects: { respect: 1 } }] }
+      { id: 'wave', label: 'Tip your hat and walk on', hint: 'No harm done',
+        outcomes: [{ chance: 1, text: `Roxie laughs, the one they hear down at the docks, and strolls back up the avenue. The cabbies on the corner honk for her like it is a parade.` }] }
     ]
   },
 
