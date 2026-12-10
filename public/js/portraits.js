@@ -348,20 +348,24 @@ function render(T, size, mood, framing) {
 
   // ── background ──
   const bgx = 100 + T.bg.gx;
+  // a cooler night: charcoal / cold blue-grey backdrop (the 'hot' and 'cold' moods keep their own), with red kept to
+  // one distant neon glow on the light side, the source of the red rim
+  const night = !cold && mood !== 'hot', NB = '#c3ccd6';
   {
-    const hotM = mood === 'hot', base = hotM ? C.b700 : '#240406';
-    add('bg', `<rect width="200" height="200" fill="${rad('bg', bgx + 14, 70, 150, st(0, cold ? '#5a5251' : hotM ? C.b500 : C.b600) + st(0.22, cold ? '#1d1919' : hotM ? C.b700 : '#320408') + st(0.56, base) + st(1, C.ink))}"/>`);
+    const hotM = mood === 'hot', base = hotM ? C.b700 : night ? '#101215' : '#240406';
+    add('bg', `<rect width="200" height="200" fill="${rad('bg', bgx + 14, 70, 150, st(0, cold ? '#5a5251' : hotM ? C.b500 : '#3a4149') + st(0.22, cold ? '#1d1919' : hotM ? C.b700 : '#1a1d21') + st(0.56, base) + st(1, C.ink))}"/>`);
+    if (night) add('bg', `<circle cx="194" cy="12" r="42" fill="${bbr('ng', st(0, C.crimson, 0.28) + st(1, C.crimson, 0))}"/>`);
   }
   if (T.bg.blinds) {
     const g = T.bg.bGap;
-    grads.bp = `<pattern id="${I('bp')}" width="10" height="${n(g)}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n(-T.bg.bAng * 60)})"><path d="M0 0h10v${n(g * 0.42)}H0z" fill="${cold ? C.bone : C.ember}"/></pattern>`;
-    add('bg', `<path d="M40 0H200V150Z" fill="${U('bp')}" opacity=".12"/>`);
+    grads.bp = `<pattern id="${I('bp')}" width="10" height="${n(g)}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n(-T.bg.bAng * 60)})"><path d="M0 0h10v${n(g * 0.42)}H0z" fill="${cold ? C.bone : night ? NB : C.ember}"/></pattern>`;
+    add('bg', `<path d="M40 0H200V150Z" fill="${U('bp')}" opacity="${night ? '.06' : '.12'}"/>`);
   }
   if (T.bg.bokeh) {
-    const g = bbr('bk', st(0, cold ? C.bone : C.ember, 0.35) + st(1, C.crimson, 0));
+    const g = bbr('bk', st(0, cold ? C.bone : C.ember, 0.35) + st(1, C.crimson, 0)), gc = night ? bbr('bc', st(0, NB, 0.15) + st(1, NB, 0)) : g;
     for (let i = 0; i < 5; i++) {
       const x = RR.p(0.5) ? RR.r(4, 48) : RR.r(152, 196), y = RR.r(10, 120), r = RR.r(4, 13);
-      add('bg', `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${g}"/>`);
+      add('bg', `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${i ? gc : g}"/>`);
     }
   }
   if (T.bg.haze && !lite) add('bg', `<ellipse cx="${n(bgx - 30)}" cy="150" rx="90" ry="40" fill="${bbr('hz', st(0, C.dust, 0.1) + st(1, C.dust, 0))}"/>`);
@@ -1108,6 +1112,8 @@ function render(T, size, mood, framing) {
   rim('m1', -1.1, 0.6, rad('r1', 200, 30, 190, st(0, HOT) + st(0.28, RIM1) + st(0.62, RIM2) + st(1, RIM3, 0.5)), hot);
   rim('ms', 3.4, 0.6, RIM2, 0.25, 1);
   rim('mk', 0.9, 0.3, C.bone, 0.12);
+  // a streetlight behind and above: a thin, faint bone line along the top of the hair, hat and shoulders
+  rim('mb', 0.3, 1.3, lin('rb', 0, 20, 0, 190, st(0, C.bone) + st(1, C.bone, 0.25)), 0.55);
 
   // ── overlays ──
   const over = [];
