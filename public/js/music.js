@@ -353,15 +353,20 @@ export function musicToggle({ extra = '', key = '', text = false } = {}) {
   return `<button class="${cls('music-btn', extra, t.state)}" type="button" data-act="music"${key ? ` data-key="${esc(key)}"` : ''} aria-pressed="${t.pressed}" aria-label="${t.label}" title="${t.title}"${t.disabled ? ' aria-disabled="true"' : ''}>${icon(t.ic)}${text ? `<span class="music-btn__text">${t.label}</span>` : ''}</button>`;
 }
 
+/** The labelled volume slider (kept in step with every other one by syncSliders). */
+export function musicVolume({ label = 'Volume' } = {}) {
+  const pct = Math.round(prefs.vol * 100);
+  return `<div class="sound__vol">
+      <label class="sound__label"><span>${esc(label)}</span><input class="range" type="range" min="0" max="100" step="1" value="${pct}" data-music-vol aria-valuetext="${pct}%" style="--p:${pct}%"${failed ? ' disabled' : ''}></label>
+      <span class="sound__pct" data-music-pct aria-hidden="true">${pct}%</span>
+    </div>`;
+}
+
 /** Toggle + labelled volume slider (Dossier → Sound). */
 export function musicControls({ extra = '' } = {}) {
-  const pct = Math.round(prefs.vol * 100);
   return `<div class="${cls('sound', extra)}">
     ${musicToggle({ extra: 'btn btn--ghost music-btn--wide', text: true })}
-    <div class="sound__vol">
-      <label class="sound__label"><span>Volume</span><input class="range" type="range" min="0" max="100" step="1" value="${pct}" data-music-vol aria-valuetext="${pct}%" style="--p:${pct}%"${failed ? ' disabled' : ''}></label>
-      <span class="sound__pct" data-music-pct aria-hidden="true">${pct}%</span>
-    </div>
+    ${musicVolume()}
   </div>`;
 }
 

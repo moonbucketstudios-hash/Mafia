@@ -266,12 +266,15 @@ function restoreFocus(prev) {
 /**
  * Opens a modal (a bottom sheet on phones). Returns a controller { root, panel, close(value), closed: Promise }.
  * opts: html, label, extra (class), dismissible, kind: 'modal' | 'sheet' (sheet = bottom sheet on mobile),
- *       onClose(value), focus (selector to focus first)
+ *       onClose(value), focus (selector to focus first), host (where it lives: the page by default; the phone's
+ *       handset screen on a desk, so a sheet rises from the bottom of the phone and an alert sits on its glass)
  */
-export function openModal({ html, label = '', extra = '', dismissible = true, kind = 'sheet', onClose, focus } = {}) {
+export function openModal({ html, label = '', extra = '', dismissible = true, kind = 'sheet', onClose, focus, host = null } = {}) {
   const root = document.createElement('div');
-  root.className = cls('modal', `modal--${kind}`, extra);
+  root.className = cls('modal', `modal--${kind}`, host && 'modal--in-device', extra);
   root.style.zIndex = String(400 + stack.length * 10);
+  // Hosted in a view (the handset's screen): the view's re-render must leave it alone.
+  if (host) root.setAttribute('data-morph-skip', '');
   root.innerHTML = `<div class="modal__scrim"${dismissible ? ' data-modal-close' : ''}></div>
     <div class="modal__panel" role="dialog" aria-modal="true"${label ? ` aria-label="${esc(label)}"` : ''} tabindex="-1">
       ${kind === 'sheet' ? '<span class="modal__grip" aria-hidden="true"></span>' : ''}
@@ -308,7 +311,7 @@ export function openModal({ html, label = '', extra = '', dismissible = true, ki
     if (e.target.closest('[data-modal-close]') && ctl.dismissible) ctl.close();
   });
   stack.push(ctl);
-  document.body.appendChild(root);
+  (host && host.isConnected ? host : document.body).appendChild(root);
   document.documentElement.classList.add('has-modal');
   requestAnimationFrame(() => {
     root.classList.add('is-open');
@@ -321,6 +324,11 @@ export function openModal({ html, label = '', extra = '', dismissible = true, ki
   return ctl;
 }
 
+/** Closes the modals hosted inside `el` (a sheet in the handset when the page moves on). */
+export function closeModalsIn(el) {
+  for (const m of [...stack].reverse()) if (el && el.contains(m.root)) { m.dismissible = true; m.close(); }
+}
+
 /** Closes every open modal (sign-out, auth loss). */
 export function closeAllModals() {
   for (const m of [...stack].reverse()) { m.dismissible = true; m.close(); }
@@ -330,10 +338,11 @@ export function closeAllModals() {
  * Confirm dialog. Resolves true/false.
  * opts: title, text, confirm (label), cancel (label), danger, ic
  */
-export function confirmDialog({ title, text = '', confirm = 'Confirm', cancel = 'Never mind', danger = false, ic = 'hazard-sign' } = {}) {
+export function confirmDialog({ title, text = '', confirm = 'Confirm', cancel = 'Never mind', danger = false, ic = 'hazard-sign', host = null } = {}) {
   let answer = false;
   const m = openModal({
     kind: 'modal',
+    host,
     extra: 'modal--confirm',
     label: title,
     focus: '[data-confirm-no]',

@@ -3,7 +3,7 @@ import { bailCost, hasPhone, phoneAppRank, JOB_CATS } from '/shared/formulas.js'
 import { formatMoney } from '/shared/format.js';
 import { store, setView, serverNow, subscribe, clearSession, economyAt } from './store.js';
 import { get, post, onAuthLost } from './api.js';
-import { icon, toast, confirmDialog, closeAllModals, hydrateLazy, preloadScenes, modalOpen } from './ui.js';
+import { icon, toast, confirmDialog, closeAllModals, closeModalsIn, hydrateLazy, preloadScenes, modalOpen } from './ui.js';
 import { morph } from './morph.js';
 import { startLive, onExpire, refreshNow } from './live.js';
 import { act, registerActions, installDelegation, setRefresher } from './actions.js';
@@ -100,6 +100,8 @@ function route() {
   setActiveNav(name);
   document.title = `${active.view.titleFor?.(params) || active.view.title} · RED LEDGER`;
   if (changed) {
+    // A sheet that rose inside the handset belongs to the screen it opened on.
+    closeModalsIn(viewRoot());
     active.view.enter?.(params);
     if (!samePage) {
       viewRoot().replaceChildren();
