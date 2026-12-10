@@ -35,8 +35,8 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   then an endless line of Fortresses. Every place has its own noir illustration (lit by police lights when the
   heat is on), right on the Hideout screen with the next place, your savings toward it and **Move in**. Each move
   adds beds for your crew and, every other level, another job slot.
-- **Equipment and payroll** (the phone's Black Market and Contacts): more burners, scanners, fake IDs, a hidden
-  vault, armored cars; put a beat cop, a detective, a captain, a judge or a senator on the payroll.
+- **Equipment and payroll** (the Black Market, and Contacts on your burner): more burners, scanners, fake IDs, a
+  hidden vault, armored cars; put a beat cop, a detective, a captain, a judge or a senator on the payroll.
 - **Dialogue events** with recurring characters: Detective Calloway, Nico the fence, reporter Lena Price,
   Don Vescari, Agent Hale of the FBI, Cousin Tony, and Odette Marchand, madam of the Lantern House, whose story
   remembers what you chose. Ruthless and decent choices both pay, in heat, respect, loyalty and money: a dead woman
@@ -50,12 +50,15 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   seconds under her coat, for the price of a cheap street job (see the owner notes below).
 - **Endless progression:** ranks from Street Rat to Kingpin, then Legend I, II, III… Front and hideout levels
   never cap.
-- **The phone is the hub:** you start as a noob on the street with no phone; save $600 at Two-Tone's pawn counter
-  for a burner and it boots up (CARMINE TEL) into a home screen with live widgets (stash, a heat ring, jobs on the
-  clock with Collect, the Wire) and apps: Jobs, Crew, Black Market, Fronts, Contacts, The Ledger, The Wire,
-  Messages (the Consigliere texts you as you climb) and Settings. Apps unlock with your rank. Three tabs, Hideout ·
-  Phone · Street, the same on desktop (where the phone stands on a noir desk) and on a phone; your portrait opens
-  your Dossier. See [docs/PHONE.md](docs/PHONE.md).
+- **Five sections:** Hideout · Ops · Crew · Business (Fronts, Black Market) · Ledger (Rankings, The Wire), the same
+  on the desktop rail and the phone tab bar. Operations opens with what is **on the clock** (timers, crew, a red
+  Collect), then the six rackets and their jobs. Your portrait opens your Dossier.
+- **A burner in your pocket:** you start as a noob on the street with no phone. Save $600 at Two-Tone's pawn counter
+  for a burner and the rest of the business opens up: the rackets past the street, recruits, the Black Market and
+  fronts. The burner boots up (CARMINE TEL) and lives behind a button in the status bar: live widgets (who is looking
+  for work, jobs on the clock, the newest text, the Wire) and five apps: Messages (the Consigliere texts you as you
+  climb), Recruits, The Wire, Contacts (the payroll) and Settings. On desktop it stands on a noir desk. See
+  [docs/PHONE.md](docs/PHONE.md).
 - **Online:** accounts, a global leaderboard, public dossiers (with a surveillance photo of each boss's hideout),
   and **The Wire**, a live city news feed.
 - **Music:** an original jazz track, “Smooth Criminals”, loops quietly under the whole game. On by default; the
@@ -65,34 +68,36 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   promotions, and a siren and cell door when you are busted). On by default; Dossier → Settings (or the phone's
   Settings app) has their own switch and volume, under the music's. They never touch the music.
 
-You start on the street with empty pockets. Save $600 for Two-Tone's burner and it boots into the hub of your
-empire: live widgets on the home screen and an app for every side of the business.
+You start on the street with empty pockets. Save $600 for Two-Tone's burner and the business opens up; the phone
+itself stays a phone: your texts, the people looking for work, the news and the envelopes on your payroll, one tap
+away in the status bar.
 
 <p align="center">
   <img src="docs/screenshots/mobile-no-phone.jpg" width="240" alt="No phone yet: the burner behind Two-Tone's pawn counter">
-  <img src="docs/screenshots/mobile-phone-home.jpg" width="240" alt="The burner's home screen: stash, heat ring, jobs on the clock and the Wire">
-  <img src="docs/screenshots/mobile-phone-app.jpg" width="240" alt="The Jobs app on the Narcotics racket">
+  <img src="docs/screenshots/mobile-phone-home.jpg" width="240" alt="The burner's home screen: recruits, jobs on the clock, the newest text and the Wire">
+  <img src="docs/screenshots/mobile-recruits.jpg" width="240" alt="The Recruits app: who is looking for work, and what they cost">
 </p>
 
 On a desktop the same phone stands on a desk under a lamp:
 
 ![The phone on the desk](docs/screenshots/desktop-phone.jpg)
 
-| The street | Planning a job |
+| Operations | Planning a job |
 | --- | --- |
-| ![The street: jobs you can work without a phone](docs/screenshots/desktop-street.jpg) | ![Planning a job: crew, odds and heat](docs/screenshots/desktop-plan.jpg) |
+| ![Operations: on the clock first, then the six rackets and their jobs](docs/screenshots/desktop-ops.jpg) | ![Planning a job: crew, odds and heat](docs/screenshots/desktop-plan.jpg) |
 | **A dialogue event** | **A clean job, a bloody report** |
 | ![A dialogue event: Detective Calloway pays a visit](docs/screenshots/desktop-event.jpg) | ![The operation report of a clean violent job](docs/screenshots/desktop-outcome.jpg) |
-| **The title screen** | |
-| ![The title screen](docs/screenshots/desktop-title.jpg) | |
+| **The crew** | **The title screen** |
+| ![The crew: a card for every member, and a call for new faces](docs/screenshots/desktop-crew.jpg) | ![The title screen](docs/screenshots/desktop-title.jpg) |
 
 And on a phone:
 
 <p align="center">
-  <img src="docs/screenshots/mobile-title.jpg" width="180" alt="The title screen on a phone">
-  <img src="docs/screenshots/mobile-hideout.jpg" width="180" alt="The hideout on a phone">
-  <img src="docs/screenshots/mobile-plan.jpg" width="180" alt="Planning a job on a phone">
-  <img src="docs/screenshots/mobile-event.jpg" width="180" alt="A dialogue event on a phone">
+  <img src="docs/screenshots/mobile-title.jpg" width="150" alt="The title screen on a phone">
+  <img src="docs/screenshots/mobile-hideout.jpg" width="150" alt="The hideout on a phone">
+  <img src="docs/screenshots/mobile-ops.jpg" width="150" alt="Operations on a phone: the jobs on the clock come first">
+  <img src="docs/screenshots/mobile-plan.jpg" width="150" alt="Planning a job on a phone">
+  <img src="docs/screenshots/mobile-event.jpg" width="150" alt="A dialogue event on a phone">
 </p>
 
 Every hideout, from the Back Alley to the Fortress tiers, has its own scene:
@@ -232,7 +237,8 @@ export const FLASH = {
   `/dev/hideouts.html` and `/dev/flash.html` with `RL_DEV=1`); the background music player is `public/js/music.js`, the sound effects `public/js/sfx.js` (synthesized
   by `public/js/sfx-synth.js`; `node scripts/render-sfx.mjs [dir]` writes them as WAV files). Self-hosted assets live in
   `public/assets/` (icon sprite, fonts, and the music in `public/assets/audio/`).
-- `docs/DESIGN.md` — game and visual design. `docs/CONTRACT.md` — API, state and engine rules.
+- `docs/DESIGN.md` — game and visual design, the five sections and their pages. `docs/PHONE.md` — the burner:
+  what the phone holds and why. `docs/CONTRACT.md` — API, state and engine rules.
 
 ## Credits
 

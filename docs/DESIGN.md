@@ -186,32 +186,31 @@ and bad decisions. The agreed lines, for every writer and every future feature:
 
 # Visual direction: "Blood Noir"
 
-Black, smoke and bone with one blood-red accent: film-noir mood, the luxury of an old leather ledger.
-Graphic-novel contrast, never cartoony.
+Blood red on black, film-noir mood, the luxury of an old leather ledger. Graphic-novel contrast, never cartoony.
 
-**Red has one job.** It is the accent, the danger, the brand and the primary action, never the surface. When
-everything is red nothing reads (and large saturated red areas tire the eyes), so the screens are built from
-neutral charcoal and ink, lit with bone, with red kept for what it means. Aim for roughly 60% near-black/charcoal,
-30% bone/white/grey text and light, and at most 10% red on any content screen (the title screen's red-lit skyline
-may carry more). Measured on the main screens at 390×844 and 1440×900, strongly red pixels (hue within ±20° of 0,
-saturation > .45, lightness > .12) average under 2% of a content screen.
+The surfaces are red-black: maroon-tinted cards and panels, crimson hairlines, medallions that glow from a blood
+core, red nav icons, the ember-lit sub-page bar, red racket tiles. That is the game's look, and the owner chose it
+over a neutral charcoal restyle that kept red for accents only (tried, then reversed: the screens read flat and
+"boring"). What the restyle got right stays: **legibility**. Muted and disabled text keep the brighter dust and
+steel, small red text is always ember (never crimson), prices you cannot afford turn ember on a steel button, and
+every text run passes 4.5:1 on its real background.
 
 ## Palette (CSS custom properties, defined in `public/css/app.css`)
 
 | Token | Value | Use |
 |---|---|---|
-| `--ink` | `#070707` | page background |
-| `--coal` | `#0e0d0d` | panels, nav rail |
-| `--ash` | `#161514` | cards |
-| `--smoke` | `#201e1d` | raised / hover surfaces |
-| `--card` | `#181716 → #121111` | card gradient (`--card-raised`: `#201e1d → #161514`) |
-| `--mat` | `#0b0b0b` | the dark mat every portrait sits on |
-| `--frame` | `rgba(236,227,211,.2)` | the bone hairline around a portrait |
-| `--line` | `rgba(236,227,211,.11)` | default hairline borders and dividers |
-| `--line-soft` | `rgba(236,227,211,.065)` | quiet dividers inside a card |
-| `--line-strong` | `rgba(236,227,211,.24)` | hover and focus borders, dashed "empty" frames |
-| `--line-red` | `rgba(255,59,74,.55)` | emphasis only: danger, jail, a missing requirement, an error |
-| `--blood-900` | `#3a0408` | deep fills (danger washes, the brand seal) |
+| `--ink` | `#070606` | page background |
+| `--coal` | `#0f0c0c` | panels, nav rail |
+| `--ash` | `#171212` | cards |
+| `--smoke` | `#231b1b` | raised / hover surfaces |
+| `--card` | `#1b1414 → #130f0f` | card gradient (`--card-raised`: `#241a1a → #171111`) |
+| `--mat` | `#0c0808` | the dark mat every portrait sits on |
+| `--frame` | `rgba(212,20,42,.38)` | the crimson hairline around a portrait |
+| `--line` | `rgba(193,18,31,.22)` | hairline borders and dividers |
+| `--line-soft` | `rgba(193,18,31,.12)` | quiet dividers inside a card |
+| `--line-strong` | `rgba(212,20,42,.5)` | hover and focus borders, dashed "empty" frames |
+| `--line-red` | `rgba(255,59,74,.55)` | danger, jail, a missing requirement, an error |
+| `--blood-900` | `#3a0408` | deep fills, medallion cores, the brand seal |
 | `--blood-700` | `#6e0910` | button gradient end, count badges |
 | `--blood-600` | `#8a0b14` | brand red |
 | `--blood-500` | `#b0101c` | button gradient start |
@@ -247,22 +246,19 @@ colour, so a stash that launders all day stays green. `--cash` is 9.8:1
 on a card and 10.7:1 on the status bar, `--cash-dim` 6.6:1 on a card.
 
 No other hues (no blue, purple, teal or gold; neutral greys are fine). Success is shown in bone/ivory, danger in
-ember; the heat gauge runs blood → crimson → ember → white-hot. The hideout scenes' **raid** mood keeps its red and
-blue police lights.
+ember; the heat gauge runs blood → crimson → ember → white-hot. The hideout scenes and the title skyline are a red
+night (scene version 1.3.0); the scenes' **raid** mood adds red and blue police lights.
 
-**Where red stays:** the brand (logo, seal, "RED" in the rail), the active nav item (ember icon, ember bar or
-underline), primary buttons, danger and its states (heat, bust risk from Moderate up, busted/raided, jail, disloyal
-crew, missing requirements, errors, losses), the heat gauge (its band word is bone at Cold and Warm, ember from
-Hot up), rank (rank icons, rank progress), ready states (a job
-ready to collect, a hideout you can afford), the count badge, one kicker above each title, and the icon inside each
-medallion. **Where it went neutral:** page and card backgrounds, card borders, the rail, status bar and tab bar,
-the phone's widgets, app tiles and dock, modal panels and scrims, dialogue choice rows, ghost/secondary buttons, chips and pills, progress tracks
-and job progress fills, capacity meters and level pips, the scrollbar, medallion discs, and every portrait frame.
-
-**Contrast:** every text run is at least 4.5:1 on its real background (3:1 for display text ≥ 24px or ≥ 18.66px
-bold), disabled text included. Small red text uses `--ember`, never `--crimson`; a small label that is not itself
-an accent is bone/parchment/dust with the red carried by its icon (crew roles, rank lines, wire kickers). The QA
-audit samples the real pixels behind each text run.
+**Legibility in a red room.** Red surfaces make small red text the easiest thing to lose, so:
+- **Small red text is `--ember`**, never `--crimson` (crimson is 3.4:1 on a card: icons, bars, hairlines and the
+  logo only). Kickers, rank lines, links, warnings and the status bar's band words are ember.
+- A small label that is not itself an accent is bone, parchment or dust, with the red carried by its icon (crew
+  roles, rank lines, wire kickers).
+- **Muted text is `--dust` `#a39890` (6.5:1) and disabled text `--steel` `#8d857f` (5:1)**, brighter than the
+  first Blood Noir greys (`#8b7f76`, `#5c5552`), which failed on maroon cards. Disabled is also dashed and unlit,
+  not only dimmer.
+- **Contrast:** every text run is at least 4.5:1 on its real background (3:1 for display text ≥ 24px or ≥ 18.66px
+  bold), disabled text included. The QA audit samples the real pixels behind each text run.
 
 ## Type
 
@@ -274,31 +270,34 @@ audit samples the real pixels behind each text run.
 
 ## Surfaces & atmosphere
 
-- Page: near-black with a faint bone haze from above, a black vignette at the edges and the barest blood shadow in
-  one corner, a very faint film-grain overlay (SVG noise, ~5% opacity) and, in hero areas, diagonal venetian-blind
-  stripes of pale light (bone at ~3%), not red. No red haze over large areas.
-- Cards: charcoal gradient (`--card`), a bone hairline (`--line`), a 1px inner top highlight; hover brightens the
-  hairline (`--line-strong`) instead of glowing. A selected or ready card gets one red mark: an ember underline, a
-  3px ember edge, or a thin crimson top line. Danger cards (jail, disloyal, a hot job) get `--line-red`.
-- Icons (game-icons.net) sit inside circular **medallions**: a charcoal disc, a thin bone ring, and a crimson icon
-  (the disc's one accent) that turns ember on hover. Neutral info icons (chips, stats, books, logs) are dust.
-- Buttons: primary = blood gradient, bone uppercase Oswald text, inner highlight, a soft red glow on hover (the
-  only button that is red); secondary/ghost = bone text on a bone hairline, its icon turning ember on hover;
-  disabled = steel text on a dashed hairline, no glow. A button you cannot afford yet is just a disabled button:
-  steel label and icon, with only its price in ember (what is missing), so a broke player's screen is not a wall of
-  red. **Plan the job is red primary** on every job card (and the Plan pill on every job row in the phone): a grey
-  button read as "not available", so an action you can take now is never grey. Start the job, Hire, Buy, Upgrade
-  and Collect are red primary too; disabled stays plainly different (steel, no red).
+- Page: near-black with a soft red vignette (a blood haze from above and in the lower corners, black at the edges),
+  a very faint film-grain overlay (SVG noise, ~5% opacity) and, in hero areas, diagonal venetian-blind light stripes.
+- Cards and panels: the maroon-black gradient (`--card`), a crimson hairline (`--line`), a 1px inner top highlight;
+  active and hover cards gain a crimson top accent and a soft red glow. Ready states (a job to collect, a hideout you
+  can afford) glow ember. Danger cards (jail, disloyal, a hot job) get `--line-red`.
+- Icons (game-icons.net) sit inside circular **medallions**: a blood-dark radial core, a thin crimson ring, and a
+  crimson icon that turns ember with a glow on hover. Neutral info icons (chips, stats, books, logs) are dust.
+- Navigation: crimson icons on the rail and the tab bar; the active section is bone with an ember icon and an ember
+  bar (rail) or top line (tab bar). The sub-page bar (Fronts | Black Market, Rankings | The Wire) has crimson icons and
+  an ember underline under the active page. Racket tiles on Operations are red tiles with a medallion; the active
+  one is lit ember. Job figures (cost, time, payout, heat) sit in small boxed cells.
+- Buttons: primary = blood gradient, bone uppercase Oswald text, inner highlight, a red glow on hover; secondary /
+  ghost = outlined crimson; disabled = steel text on a faint fill, no glow. A button you cannot afford yet is just a
+  disabled button with only its price in ember (what is missing), so a broke player's screen is not a wall of red.
+  **Plan the job is red primary** on every job card: a grey button read as "not available", so an action you can
+  take now is never grey. Start the job, Hire, Buy, Upgrade, Collect and Find recruits are red primary too.
 - Inside the phone the same rule is drawn natively (docs/PHONE.md 3.7.1): pill buttons on list rows, red for the
-  action a row exists for, a grey fill when it cannot be taken, the price in ember while you are short.
+  action a row exists for, a grey fill when it cannot be taken, the price in ember while you are short. The phone
+  keeps its own neutral glass (widgets, app tiles, dock) over the rain wallpaper: it is a device in the room, not a
+  page of the ledger.
 - **Portrait frames:** wherever a face sits (status bar, rail profile card, hero, crew and recruit cards, payroll
-  contacts, plan sheet, dialogue panel, title picker, teaser and Ledger rows), it sits on a neutral dark mat
-  (`--mat`) with a thin bone hairline (`--frame`), never a red border, red fill or red glow behind it, so the
-  bone-lit faces stand out (the Dossier photo keeps its white print border). Active or picked faces add an ember ring outside the hairline (your
+  contacts, plan sheet, dialogue panel, title picker, teaser and Ledger rows), it sits on a dark mat (`--mat`) with
+  a thin crimson hairline (`--frame`), with no red fill or glow behind it, so the bone-lit faces stand out (the
+  Dossier photo keeps its white print border). Active or picked faces add an ember ring outside the hairline (your
   portrait while the Dossier is open, the picked boss on the title screen); the #1 on The Ledger gets a white-hot
   ring. Crew and payroll cards crop the portrait to fill their face column like a photo, so the character is as
   big as the card allows.
-- Glows are few and mean something: the primary button on hover, ready states (a hideout you can afford, a job to
+- The strong glows mean something: the primary button on hover, ready states (a hideout you can afford, a job to
   collect, the hot badge), the heat gauge at Blazing+, the tutorial spotlight, a busted/raided report.
 - Outcome results land as a **rubber stamp** (CLEAN JOB / SIDEWAYS / BUSTED / RAIDED) with a thud animation.
 - Dialogue: a cinematic letterboxed panel: large character portrait on the left, name plate, typewriter text
@@ -320,10 +319,10 @@ audit samples the real pixels behind each text run.
   the OS media controls or leaving and coming back to the tab resume it. On iPhone/iPad (Safari 16.4+) the page's
   audio session is *ambient*: the music mixes with other apps' audio and is silent when the Ring/Silent switch is on
   silent, as background music in a game should be.
-- Controls: a round speaker button (game-icons `sound-on` / `sound-off`) at the end of the status bar (under the
-  Ledger chip on phones) and in the title screen's top corner; the Dossier's **Settings** panel (music toggle + volume
-  slider, next to Sign out and Sign out everywhere; the first panel under the file on phones, top of the right
-  column on desktop); the **M** key. The button shows what you hear, in three states:
+- Controls: a round speaker button (game-icons `sound-on` / `sound-off`) at the end of the status bar, after the
+  phone button (under it on phones), and in the title screen's top corner; the Dossier's **Settings** panel (music
+  toggle + volume slider, next to Sign out and Sign out everywhere; the first panel under the file on phones, top of
+  the right column on desktop) and the phone's Settings app; the **M** key. The button shows what you hear, in three states:
   **on** (playing) = ember speaker with a soft glow, `aria-pressed="true"`, "Music on"; **paused** (on, but silent:
   before the first click, after the browser blocked it, or paused by the OS) = a quiet parchment speaker,
   "Music paused", and pressing it starts the music rather than switching it off; **off** = dusty crossed speaker on
@@ -343,7 +342,7 @@ when. `node scripts/render-sfx.mjs [dir]` writes them all as WAV files and print
 | `tap` | any button, chip or `[data-act]` control | 0.05 s | -20 dBFS |
 | `press` | the red primary action (`btn--primary`, `--accent`, `--danger`, `--cta`): Continue, Plan, Start the job | 0.10 s | -17.5 |
 | `deny` | a disabled, refused or busy control: a dull double tick | 0.14 s | -21 |
-| `open` / `close` | a phone app opens / back to the home screen: glassy ticks | 0.18 / 0.16 s | -22 / -23 |
+| `open` / `close` | the phone opens (its button, an app) / closes (back to the home screen, put away): glassy ticks | 0.18 / 0.16 s | -22 / -23 |
 | `key` | the typewriter (dialogue, tutorial): six varied clacks, the space bar on spaces | 0.08 s | -24 |
 | `carriage` | a line that typed to the end (not a skipped one): the margin bell, the carriage thrown back | 0.75 s | -21 |
 | `text` | texts arriving while the phone is open, and the burner's first text: a two-note ping | 0.72 s | -15 |
@@ -422,46 +421,56 @@ level and mood.
 
 ## Layout
 
-- **Three sections**, the same on the desktop rail and the phone tab bar: **Hideout** (`family-house`) ·
-  **Phone** (`smartphone`) · **Street** (`street-light`). On phones the Phone tab is the hero: a raised round button in
-  the middle of the tab bar (ember ring while it is open). Everything past the street lives in the phone as apps
-  (see *The Phone* below and [docs/PHONE.md](PHONE.md)): Jobs (the five rackets after the street), Crew, Black
-  Market, Fronts, Contacts (the payroll), The Ledger (rankings, public dossiers), The Wire, Messages and Settings.
-- **The burner gate:** the phone works once you own a burner (Burner Phones level 1, $600, a new boss starts with
-  $300; `hasPhone(state)` in `shared/formulas.js`, the server stays permissive). Until then the Phone tab carries a
-  small padlock and opens the **No phone** screen, and Hideout and Street are the whole game: a noob throwing weed on
-  the corner. Bosses who were already in business when the phone arrived (any crew, front or payroll, or rank Runner
-  and up) were given a burner once by a server migration (`flags.phoneChecked`, `flags.phoneGrandfathered`) and get
-  one "welcome back" text instead of the lessons. The Black Market still sells burner levels 2 to 5.
-- **Old addresses keep working:** `#/ops`, `#/ops/<racket>`, `#/crew[/recruit]`, `#/fronts`, `#/business`,
-  `#/market`, `#/ledger`, `#/wire` and `#/player/<id>` are rewritten to `#/street` or `#/phone/<app>[/…]`. In the
-  phone **Esc** goes back: from a nested page (a thread, a public dossier) to its app, from an app to the home screen.
+- **Five sections**, the same on the desktop rail and the phone tab bar, nothing hidden behind a "More" button:
+  **Hideout** (`family-house`) · **Operations**/Ops (`pistol-gun`) · **Crew** (`fedora-crew`) · **Business**
+  (`briefcase`: Fronts, Black Market) · **The Ledger**/Ledger (`black-book`: Rankings, The Wire).
+- **Sub-pages:** Business and The Ledger show a segmented bar right under the status bar ("Fronts | Black Market",
+  "Rankings | The Wire"): Oswald caps, icon + label, the active page in bone with an ember icon and a glowing ember
+  underline; on desktop a dim section label leads it. It sticks under the status bar (it scrolls away on phones
+  shorter than 640px), its links are real links with `aria-current="page"`, and it stays put when you switch between
+  the two pages (only the page below animates in).
+- **The phone is a button, not a section** ([docs/PHONE.md](PHONE.md)): a round red-ringed `smartphone` button in
+  the status bar, between the Ledger chip and the music button, and a "Phone" entry under the sections on the
+  desktop rail. It opens the burner over the page you were on: a home screen with live widgets and five apps,
+  Messages, Recruits, The Wire, Contacts (the payroll) and Settings. "Put it away" (and **Esc** on the home screen)
+  goes back to that page; in the phone **Esc** goes back one level (a thread to Messages, an app to home).
+- **The burner gate:** the business works once you own a burner (Burner Phones level 1, $600, a new boss starts with
+  $300; `hasPhone(state)` in `shared/formulas.js`, the server stays permissive). Until then every page still opens and
+  says what it waits for: Operations runs the Street racket only (the other rackets' tiles read "Burner"), Crew,
+  Fronts and the Black Market carry a savings banner, deals read "Burner first", and the phone button carries a small
+  padlock and opens the **No phone** screen. The Black Market's Burner Phones card sells the burner itself. Bosses
+  who were already in business when the phone arrived (any crew, front or payroll, or rank Runner and up) were given
+  a burner once by a server migration (`flags.phoneChecked`, `flags.phoneGrandfathered`) and get one "welcome back"
+  text instead of the lessons. The Black Market still sells burner levels 2 to 5.
+- **Old addresses keep working** (`public/js/routes.js`): `#/street` → `#/ops/street`, `#/business` → `#/fronts`,
+  `#/crew/recruit` → `#/phone/recruits`, and the phone's old app addresses (`#/phone/jobs`, `/crew`, `/fronts`,
+  `/market`, `/ledger[/<id>]`) → their pages.
 - **Your portrait is the way to your Dossier:** the rail's profile card (desktop) and, on phones, a small round
-  portrait with a thin bone ring at the left of the status bar ("Your dossier"); both gain an ember outer ring while
-  the Dossier is open. The rank block in the status bar also leads there. The Dossier's **Settings** panel (also the
-  phone's Settings app) holds the music and sound-effect controls, Sign out and Sign out everywhere.
-- **Badges:** Street shows how many street jobs are ready to collect (ember), or grey how many are running. Phone
-  shows ready jobs from the other rackets plus unread texts; a text that arrives while you are elsewhere buzzes the
-  Phone tab. Hideout shows a small pulsing ember dot (no number) when the next hideout becomes affordable; screen
-  readers hear "you can afford a bigger hideout". The dot is news, not a permanent light: it goes out once the Your
-  hideout panel has been on screen while you could afford that level (remembered per boss in localStorage
-  `rl.hqSeen`), and comes back only for the next level. The panel's ember glow pulses for half a minute after that
-  first sight, then sits lit without pulsing.
-- **Desktop (≥1024px):** left navigation rail (logo, sections, profile card), top status bar (Stash, Clean,
-  Heat gauge, Respect/rank progress, Jail/Lay-low chip), content area with card grids. 760–1023px: the rail shrinks
-  to icons. Hideout and Street are full-width pages; the Phone is a handset (a 390px screen with 46px corners, a
-  metal bezel, a punch-hole camera, side buttons and a glare) standing on a dimmed noir desk, its apps scrolling
-  inside it, with an "Esc · Back" hint beside it.
-- **Mobile (<760px):** compact two-row status bar (your portrait, Stash, Clean, Ledger chip / Heat, Rank, music),
-  bottom tab bar (Hideout, Phone, Street), modals as bottom sheets. Every tap target ≥ 44px. With a burner the Phone
-  route is the phone itself: the status bar steps aside and the phone fills the screen above the tab bar, with its
-  own status strip (local time ticking each minute, CARMINE TEL, signal, battery) and the chips the status bar would
-  have shown (jail, laying low, an event waiting, lost contact). Cash and heat never leave the screen: every app's
-  header carries a wallet line (stash, clean, heat), and the home screen's widgets show them live.
+  portrait with a thin crimson ring at the left of the status bar ("Your dossier"); both gain an ember outer ring
+  while the Dossier is open. The rank block in the status bar also leads there. The Dossier's **Settings** panel
+  (also the phone's Settings app) holds the music and sound-effect controls, Sign out and Sign out everywhere.
+- **Badges:** Operations shows how many jobs are ready to collect (ember), or grey how many are on the clock. The
+  phone button shows unread texts (ember), and a text that arrives while the phone is away buzzes it (a shake, an
+  ember ring and the `buzz` sound). Hideout shows a small pulsing ember dot (no number) when the next hideout
+  becomes affordable; screen readers hear "you can afford a bigger hideout". The dot is news, not a permanent light:
+  it goes out once the Your hideout panel has been on screen while you could afford that level (remembered per boss
+  in localStorage `rl.hqSeen`), and comes back only for the next level. The panel's ember glow pulses for half a
+  minute after that first sight, then sits lit without pulsing.
+- **Desktop (≥1024px):** left navigation rail (logo, the five sections, the Phone entry, profile card), top status
+  bar (Stash, Clean, Heat gauge, Respect/rank progress, Jail/Lay-low chip, Ledger chip, phone button, music), the
+  sub-page bar when the section has one, content area with card grids. 760–1023px: the rail shrinks to icons. The
+  phone is a handset (a 390px screen with 46px corners, a metal bezel, a punch-hole camera, side buttons and a glare)
+  standing on a dimmed noir desk, its apps scrolling inside it, with an "Esc · Back to …" hint beside it.
+- **Mobile (<760px):** compact two-row status bar (your portrait, Stash, Clean, Ledger chip, phone button / Heat,
+  Rank, music), bottom tab bar (Hideout, Ops, Crew, Business, Ledger), modals as bottom sheets. Every tap target
+  ≥ 44px. With a burner the phone route is the phone itself: the status bar steps aside and the phone fills the
+  screen above the tab bar, with its own status strip (local time ticking each minute, CARMINE TEL, signal, battery)
+  and the chips the status bar would have shown (jail, laying low, an event waiting, lost contact). Cash and heat
+  never leave the screen: every app's header carries a wallet line (stash, clean, heat).
 
 ## Screens
 
-1. **Title / Sign-in:** rain over a black skyline under a red moon, the RED LEDGER logo, "What do they call you?",
+1. **Title / Sign-in:** rain over a red-lit skyline under a blood moon, the RED LEDGER logo, "What do they call you?",
    pick your boss portrait from six generated faces, set a password.
 2. **Hideout (dashboard):** boss portrait hero with rank & empire value and the hourly books; then **Your hideout**,
    a wide panel right under the hero. On desktop: on the left the scene of where you live now
@@ -481,54 +490,62 @@ level and mood.
    signed-in device just shows the new place, and a **Move in** pressed there at the old price is refused ("You
    already moved. Check the new price.") instead of buying a second level. With reduced motion the swap is instant. If the button can no longer be pressed afterwards,
    keyboard focus moves to the panel. `#/hideout/move` (Crew → Upgrade hideout) scrolls the panel up under the
-   status bar (far enough that **Move in** clears the phone tab bar) and focuses it. Below: active operations, **Next unlocks** (what the next rank opens: jobs, crew roles,
+   status bar (far enough that **Move in** clears the tab bar on phones) and focuses it. Below: active operations, **Next unlocks** (what the next rank opens: jobs, crew roles,
    fronts, gear and payroll contacts as compact icon chips, one of each kind first, at most six and then a "+N more"
    chip that opens the rest, plus "N respect to Rank"; past Kingpin a line on Legend
    tiers raising every payout), Consigliere tip, crew summary, recent business and The Wire. On narrow screens
    the panels run in that order: jobs, the books (phones), next unlocks, tip, crew, log, Wire.
-3. **The Street:** the street jobs only (the first racket) and the street runs on the clock, with **Collect** /
-   **Collect all** for those; jobs from the other rackets are counted in a line that leads to the phone. Before the
-   burner a banner counts the cash still missing for one. Job cards (icon, name, flavor, cost, time, payout, heat,
-   risk meter, required crew chips) → crew assignment sheet with live risk/payout preview → running jobs with
-   countdown → collect. With every slot busy, "More slots" leads to the hideout panel (`#/hideout/move`).
-4. **No phone** (the Phone tab before the burner): a dead burner on Two-Tone's pawn counter (a tagged $600 handset
-   next to a smoking match), "Nobody can reach you. You can't reach anybody.", one button **Buy a burner · $600**
-   (disabled, with a green bar of your cash toward it, until you can afford it), and the six apps it opens, dimmed.
-   Buying it plays a ~3 s boot (black glass, the mark and "No SIM", "SIM found · Carmine Tel", the wallpaper, the
-   widgets rising and the apps popping in) that a tap or any key skips and reduced motion leaves out; then the
-   Consigliere's first text drops in as a notification.
-5. **The Phone** (with a burner; [docs/PHONE.md](PHONE.md)): it looks and behaves like a phone. A rain-on-glass noir
-   wallpaper (drawn once, not per tick) under one strict four-column grid: frosted-glass widgets snapped to it, the
-   **Stash** (4×2: dirty and clean, live, the hourly flow and where it is washed), **Heat** (2×2: a 270° ring in the
-   gauge's colours, the band and how fast it cools), **On the clock** (2×2: the next two runs, then a red **Collect**
-   or **Find work**) and **The Wire** (4×1, the newest line; it opens the Wire app); a row of four apps, page dots and
-   a frosted dock (Jobs, Crew, Market, Messages). App icons are uniform squircles of dark glass with one glyph each in
-   a palette colour (ember, bone, cash green for Fronts), white labels, classic red badges; pressing one dims it. An
-   app that is not open yet shows a padlock; opening it says what it holds, "Opens at <rank>" and a respect bar. When
-   an app unlocks its padlock pops off and the tile glows once. Apps zoom out of their icon into a native frame: a
-   navigation bar (back chevron, title) over a quiet wallet line, then inset grouped lists with pill buttons
-   (red for the action a row exists for); closing shrinks them back into the icon, nested pages slide.
-   - **Jobs:** a segmented control for Narcotics, Arms, Rackets, Heists and Vice (a locked one dimmed with a padlock),
-     **On the clock** as rows (a thin bar or Collect), then one row per job: name, "40s · $253–$363 · 5% risk", the
-     crew it needs, and a red **Plan** pill. Plan opens the planner as the phone's sheet.
-   - **Crew:** Roster and Recruit. Roster rows (round face, role, level, where they are, loyalty as a small bar) open
-     a sheet with the meters and Train (red) / Bonus / Fire; candidates carry a red "Hire $X" pill.
-   - **Black Market:** heat as one card (number, band, bar, Lay low, a red Grease), bail when jailed, equipment rows
-     with level pips and a red price pill. (The hideout upgrade lives on the Hideout screen only.)
-   - **Fronts:** figures (clean income, laundering), owned rows with Upgrade, for-sale rows with Buy.
-   - **Contacts:** the Consigliere and Two-Tone (to their threads) and the payroll: the cop, detective, captain,
-     judge and senator you can put on it.
-   - **The Ledger:** your seat, then a row per boss (place, face, rank, a green empire value); a row opens that boss's
-     public dossier.
-   - **The Wire:** city news, one headline per row.
+3. **Operations:** a compact hero ("Six rackets. One city.") with the job slots as a strip of pips; then **On the
+   clock**, first because it moves all the time: every run with its crew's faces, a progress bar and the countdown,
+   a red **Collect** when it is done, **Collect all** when two or more are, **More slots** (→ `#/hideout/move`) when
+   every slot is busy. It is fully visible without scrolling on a 390×844 or 360×740 phone while a job runs; with
+   nothing running a slim line says "Nothing on the clock — pick a job below". Then the six racket tiles (Street,
+   Narcotics, Arms, Rackets, Heists, Vice: open jobs, or the rank or the burner they wait for; a sideways strip on
+   phones), the racket's line and its job cards (icon, name, flavor, cost, time, payout, heat, risk meter, required
+   crew chips, a red **Plan the job**) → crew assignment sheet with live risk/payout preview → the run on the clock
+   → collect. The Street racket ends with **Pell Avenue**. Before the burner a banner counts the cash still missing
+   for one. With every slot busy a job card says "Your hands are full · free in 0:18" in dust, not red.
+4. **Crew:** roster cards (portrait, name, role, level, skill/loyalty bars, wage, status) with Train / Bonus / Fire;
+   Delia has her own card (no level or Train, Bonus in red, "Part ways"). The beds meter sits by the title, and a red
+   **Find recruits** call ("New faces in 4:12") opens the phone's Recruits app. Before the burner: "Nobody hires a
+   stranger they cannot call."
+5. **Business → Fronts:** business cards with level, income/h, laundering/h, upgrade.
+6. **Business → Black Market:** bail when jailed, heat tools (lay low, grease the precinct), equipment with level
+   pips, and a card for the payroll that opens the phone's Contacts. (The hideout upgrade lives on the Hideout screen
+   only.)
+7. **The Ledger → Rankings:** leaderboard with portraits; your row highlighted; a row opens that boss's public
+   dossier. **The Ledger → The Wire:** city news.
+8. **No phone** (the phone button before the burner): a dead burner on Two-Tone's pawn counter (a tagged $600
+   handset next to a smoking match), "Nobody can reach you. You can't reach anybody.", one button **Buy a burner ·
+   $600** (disabled, with a green bar of your cash toward it, until you can afford it), and the six things it opens,
+   dimmed. Buying it (here or on the Black Market) plays a ~3 s boot (black glass, the mark and "No SIM", "SIM found
+   · Carmine Tel", the wallpaper, the widgets rising and the dock popping in) that a tap or any key skips and reduced
+   motion leaves out; then the Consigliere's first text drops in as a notification.
+9. **The Phone** (with a burner; [docs/PHONE.md](PHONE.md)): it looks and behaves like a phone. A rain-on-glass noir
+   wallpaper (drawn once, not per tick) under one strict four-column grid of frosted-glass widgets: **Recruits** (4×2:
+   who is looking for work, their faces and roles, when new faces turn up, the beds left), **On the clock** (2×2: the
+   next two runs; it opens the card on Operations), **Messages** (2×2: the newest text) and **The Wire** (4×1, the
+   newest line; it opens the Wire app); page dots and a frosted dock (Messages, Recruits, Contacts, Settings). App
+   icons are uniform squircles of dark glass with one glyph each in a palette colour, classic red badges; pressing one
+   dims it. Contacts shows a padlock until Hustler; opening it says what it holds, "Opens at Hustler" and a respect
+   bar. Apps zoom out of their icon into a native frame: a navigation bar (back chevron, title) over a quiet wallet
+   line, then inset grouped lists with pill buttons (red for the action a row exists for); closing shrinks them back
+   into the icon, nested pages slide.
    - **Messages:** texts from Matteo Ferro (the Consigliere) and Nico "Two-Tone" Bellandi, worked out on the client
      from your progress (`PHONE_TEXTS` in `shared/content.js`: the boot, crew, heat, jail, each rank, each Legend
-     tier). They teach the apps (a text can carry a button that opens one); read and unread are kept per boss in
-     localStorage `rl.phone` and on the server (`state.phone`, so every device agrees), unread ones badge the Messages app and the Phone tab. A burner only receives: dialogue
-     events stay face to face, as modals.
-   - **Settings:** your profile (to the Dossier), a music switch and volume, a sound-effects switch and volume, sign out.
-6. **Tutorial:** the Consigliere points at the stash, the Street tab, the heat gauge and, last, the Phone tab ("get
-   yourself a burner"); crew, fronts and the Ledger are taught later by text.
-7. **Dossier** (from your portrait): the confidential file (polaroid, facts, a taped-in "Known residence" print of
-   your hideout), your stats, **Settings** (music, sound effects, sign out, sign out everywhere), log, credits. Public dossiers of other bosses
-   carry the same residence print (with police lights at Blazing heat or worse).
+     tier). They teach the game (a text can carry a button that opens a page, a racket or an app); read and unread are
+     kept per boss in localStorage `rl.phone` and on the server (`state.phone`, so every device agrees), unread ones
+     badge the Messages app and the phone button. A burner only receives: dialogue events stay face to face, as
+     modals.
+   - **Recruits:** the call ("New faces in 4:12", Ask around), the candidates with a red **Hire**, the roles that will
+     not work for you yet.
+   - **The Wire:** city news, one headline per row.
+   - **Contacts:** the Consigliere and Two-Tone (to their threads) and the payroll: the cop, detective, captain,
+     judge and senator you can put on it.
+   - **Settings:** your profile (to the Dossier), a music switch and volume, a sound-effects switch and volume, sign
+     out.
+10. **Tutorial:** the Consigliere points at the stash, Operations, the heat gauge and, last, the phone button ("get
+    yourself a burner"), then sends you to the Street racket; crew, fronts and the Ledger are taught later by text.
+11. **Dossier** (from your portrait): the confidential file (polaroid, facts, a taped-in "Known residence" print of
+    your hideout), your stats, **Settings** (music, sound effects, sign out, sign out everywhere), log, credits.
+    Public dossiers of other bosses carry the same residence print (with police lights at Blazing heat or worse).

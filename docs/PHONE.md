@@ -1,15 +1,32 @@
 # RED LEDGER · The Phone
 
-The phone becomes the main hub of the game. A new boss starts with no phone and works the street by hand. With the
-first burner the phone unlocks, and it opens everything else: jobs, crew, the black market, contacts, fronts, The
-Ledger, The Wire and texts from the Consigliere.
+The phone is the burner in your pocket. A new boss starts with no phone and works the street by hand. The first
+burner ($600 at Two-Tone's pawn counter) opens the real business: the rackets past the street, recruits, the Black
+Market and fronts. The phone itself is a round button in the status bar (and a **Phone** entry on the desktop rail)
+that opens the handset over whatever page you were on. It holds what a phone is for:
+- **Messages**: texts from the Consigliere and Two-Tone;
+- **Recruits**: who is looking for work, and hiring them;
+- **The Wire**: the city's news;
+- **Contacts**: your people and the payroll (cops, clerks and judges);
+- **Settings**: your profile, music, sound effects, signing out.
+
+The work, the crew, the fronts, the Black Market and The Ledger are pages of their own, in five sections:
+**Hideout · Ops · Crew · Business · Ledger**.
+
+**Why it is this size.** The first version of this spec made the phone the hub of the whole game: three tabs
+(Hideout · Phone · Street) and nine apps (Jobs, Crew, Black Market, Fronts, Contacts, The Ledger, The Wire, Messages,
+Settings). Played for a while it was a bit much. Everything past the street sat one tap deeper inside a 390px screen,
+the street was split from the rest of the work, and the game's big red pages became small rows. The owner asked for
+the five sections back and for a phone that only carries the personal side: recruits, messages, the news, the
+people on your payroll. That is what it holds now. Section 13 lists what changed and why.
 
 This document is the implementation spec. It covers the concept, the information architecture, the phone OS look
 with exact tokens, widgets, the boot sequence, the texts, the tutorial, the legacy migration, accessibility, and a
-file-by-file plan with the risks. `docs/DESIGN.md` stays the source for the palette, type and surfaces. This file
-only adds to them.
+file-by-file plan with the risks. `docs/DESIGN.md` stays the source for the palette, type, surfaces and the pages
+outside the phone. This file only adds to it.
 
-Reference mocks (static HTML and CSS, rendered at 2x) were built outside the repo while this spec was written:
+Reference mocks (static HTML and CSS, rendered at 2x) were built outside the repo while the first version of this
+spec was written:
 - the mobile home screen at 390×844;
 - the mobile "No phone" screen;
 - the Crew app open on mobile;
@@ -24,134 +41,121 @@ The reference art code for the wallpaper and the burner is in Appendix B, so not
 
 | Moment | What the player sees | Why |
 |---|---|---|
-| **Arrival** ($300, Street Rat) | Tabs: Hideout · **Phone** (locked, padlock) · Street. The Consigliere's short tutorial: the stash, the Street, heat, "get a burner". | A noob throwing weed on a corner. One clear goal. |
-| **Street hustle** (1–3 min) | Street jobs only (Lift Some Wallets, Sell Dime Bags). The Street page and the Hideout show a savings bar to $600. Tapping Phone shows the "No phone" screen: a dead burner on Two-Tone's counter and one button. | The first purchase is a real goal, not a tax. |
-| **Buy a burner** ($600) | About 3 s boot: black glass, logo, "NO SIM", then "SIM found · CARMINE TEL", then the apps pop in and the first text from the Consigliere arrives. | The "unlock the phone" moment the owner asked for. |
-| **The hub** (Street Rat) | Home screen: wallpaper, live widgets (Stash, Heat, Jobs, Wire), app grid, dock. Jobs, Crew, Black Market, The Ledger, The Wire, Messages and Settings are open; Jobs holds one errand from Two-Tone ("Carry a Package for Two-Tone", Narcotics, rank 0, no crew) and shows the other rackets locked by rank. Fronts: "Unlocks at Runner". Contacts: "Unlocks at Hustler". | The phone shows what is coming. Locked tiles are the progression map. |
-| **Runner** (60 respect) | Fronts unlock and the first jobs of Narcotics, Arms and Vice open. Two texts arrive, each with an "Open …" button. | Each new system is introduced by a text, in the Consigliere's voice. |
+| **Arrival** ($300, Street Rat) | Five sections: Hideout · Ops · Crew · Business · Ledger. The phone button in the status bar carries a small padlock. The Consigliere's short tutorial: the stash, Operations, heat, "get a burner". | A noob throwing weed on a corner. One clear goal. |
+| **Street hustle** (1–3 min) | Operations opens on the Street racket (Lift Some Wallets, Sell Dime Bags). The other racket tiles read "Burner", and their jobs show "Get a burner first". Operations, Crew, Fronts and the Black Market show a savings banner to $600; the Hideout's crew card becomes "Get a burner". The phone button opens the "No phone" screen: a dead burner on Two-Tone's counter and one button. The Black Market's Burner Phones card sells it too. | The first purchase is a real goal, not a tax. |
+| **Buy a burner** ($600) | About 3 s boot: black glass, logo, "NO SIM", then "SIM found · CARMINE TEL", then the widgets rise, the dock pops in and the first text from the Consigliere arrives. | The "unlock the phone" moment the owner asked for. |
+| **With the burner** (Street Rat) | The rest of the business opens on its pages: Two-Tone's errand in Narcotics ("Carry a Package for Two-Tone", rank 0, no crew), **Find recruits** on the Crew page, the Black Market's gear. The phone's home: the Recruits, On the clock, Messages and The Wire widgets over a dock of Messages, Recruits, Contacts and Settings. Contacts: "Opens at Hustler". | The burner is the key to the business; the phone stays a phone. |
+| **Runner** (60 respect) | Fronts and the first jobs of Narcotics, Arms and Vice open. Texts arrive, each with a button to the page or racket it talks about ("Open Fronts", "Open Narcotics"). | Each new system is introduced by a text, in the Consigliere's voice. |
 | **Hustler and up** | Contacts (payroll) unlocks. Every rank sends a short congratulation that names what just opened. | Rank-ups get a beat on the phone too. |
 
-The **server stays permissive**. The phone is a client-side gate (`hasPhone(state)`), so a direct API call never breaks
-a player. Legacy players are grandfathered on the server (section 9).
+The **server stays permissive**. The burner is a client-side gate (`hasPhone(state)`), so a direct API call never
+breaks a player. Legacy players are grandfathered on the server (section 9).
 
 ---
 
 ## 2. Information architecture
 
-### 2.1 Tabs
+### 2.1 Sections and the phone button
 
-There are three sections, the same on the mobile tab bar and the desktop rail:
+Five sections, the same on the mobile tab bar and the desktop rail (`NAV` in `public/js/shell.js`):
 
-| Section | Icon | Route | Badge |
-|---|---|---|---|
-| **Hideout** | `family-house` | `#/hideout` | Unchanged: the pulsing ember dot when the next hideout is affordable and not yet seen (`rl.hqSeen`). |
-| **Phone** (hero) | `smartphone` | `#/phone` | Before the burner: a padlock disc, no number. After: an ember count of **ready runs in non-street rackets + unread texts**. |
-| **Street** | `street-light` | `#/street` | An ember count of **ready street runs**. If none are ready, a grey count of street runs on the clock. |
+| Section | Icon | Route(s) | Sub-pages | Badge | Focus keys |
+|---|---|---|---|---|---|
+| **Hideout** | `family-house` | `#/hideout` | | The pulsing ember dot when the next hideout is affordable and not yet seen (`rl.hqSeen`). | `hideout` |
+| **Operations** ("Ops" on the tab bar) | `pistol-gun` | `#/ops[/<racket>]` | | An ember count of **ready runs** (every racket). If none are ready, a grey count of runs on the clock. | `operations street` |
+| **Crew** | `fedora-crew` | `#/crew` | | | `crew` |
+| **Business** | `briefcase` | `#/fronts`, `#/market` | Fronts · Black Market | | `business fronts market` |
+| **The Ledger** ("Ledger") | `black-book` | `#/ledger`, `#/wire`, `#/player/<id>` | Rankings · The Wire | | `ledger wire` |
 
-Placement:
-- Mobile tab bar: `grid-template-columns: 1fr 104px 1fr`.
-- The Phone tab is the hero: a 60px circle raised 30px above the bar (section 3.6).
-- Desktop rail: same order. The Phone link is a normal rail link with the same badges. A padlock replaces the badge
-  while it is locked.
+The sub-pages show as a segmented bar under the status bar (`renderSubnav`). The phone is **not** a section:
+- **The status-bar button** (`.sb-phone`, `data-key="sb-phone"`): a 40px round button with a red ring and the
+  `smartphone` glyph in ember, between the Ledger position chip and the music button. On phones it is 36px and ends
+  the status bar's top row (a 44px hit area on coarse pointers). While the phone is open it lights white-hot with an
+  ember ring; before the burner it is plain (parchment glyph, no glow) with a padlock disc on its corner.
+- **The rail entry** (desktop): "Phone", under a thin separator after the five sections (`data-key="nav-phone"`).
+- Both carry the phone's badge (2.5), `data-focus="phone"` for the tutorial, and the `open` sound
+  (`data-sfx="open"`). Their `aria-label` says "Phone", "Phone, 2 unread texts" or "Phone, locked: buy a burner".
+- On a phone (< 760px) with a burner, the phone route hides the status bar, so the button is not on screen while
+  the phone is open. The tab bar stays, with no section lit, and the home screen has its own way back.
+
+**The way back.** The shell remembers the last page that was not the phone (`phoneReturn()` in `shell.js`: its hash
+and short name, such as "Black Market", "The Wire", "Dossier" or "Ops"). The home screen's top-left link ("‹ Black
+Market", `data-sfx="close"`, labelled "Put the phone away: back to Black Market") and `Esc` on the home screen go
+there. On desktop the hint beside the handset reads "Esc · Back to Black Market". From an app, Back and `Esc` go to
+the home screen; from a thread, to Messages.
 
 The Dossier keeps no tab. It opens from:
-- the portrait in the status bar, on Hideout and Street;
-- the rail's profile card on desktop;
-- the profile card at the top of the **Settings** app (on the phone route the mobile HUD is hidden, section 3.2).
-
-Focus keys for the tutorial spotlight:
-- Hideout: `hideout`.
-- Phone: `phone`.
-- Street: `street operations`. The old key `operations` is kept as an alias.
+- your portrait (the status bar on phones, the rail's profile card on desktop) and the rank block;
+- the profile row at the top of the phone's **Settings** app.
 
 ### 2.2 Routes
 
-`#/phone/<app>[/…]` is one view, `phone`, which routes to its apps. Everything else stays a top-level view.
+`#/phone[/<app>[/…]]` is one view, `phone`, which routes to its apps. Every page is a top-level view.
 
 | Hash | Shows |
 |---|---|
-| `#/hideout`, `#/hideout/move` | Hideout (unchanged) |
-| `#/street` | The Street (`ops.js`, scope `street`) |
+| `#/hideout`, `#/hideout/move` | Hideout |
+| `#/ops[/<racket>]` | Operations (`views/ops.js`). `racket` ∈ street, drugs, arms, rackets, heists, vice. The default is the last one visited, else the Street. |
+| `#/crew` | The crew (`views/crew.js`) |
+| `#/fronts`, `#/market` | Business: Fronts (`views/fronts.js`), Black Market (`views/market.js`) |
+| `#/ledger`, `#/wire` | The Ledger: Rankings and The Wire (`views/ledger.js`) |
+| `#/player/<id>` | A boss's public dossier, in The Ledger section (`views/dossier.js`) |
+| `#/dossier` | Your Dossier |
 | `#/phone` | The home screen, or the **No phone** screen before the burner |
-| `#/phone/jobs[/<cat>]` | Jobs (`ops.js`, scope `jobs`). `cat` ∈ drugs, arms, rackets, heists, vice. The default is the last one visited, else the first unlocked. |
-| `#/phone/crew[/recruit]` | Crew (roster or recruit) |
-| `#/phone/market` | Black Market (heat tools and equipment) |
-| `#/phone/contacts` | Contacts (the payroll, plus your two contacts) |
-| `#/phone/fronts` | Fronts |
-| `#/phone/ledger` | The Ledger (rankings) |
-| `#/phone/ledger/<playerId>` | A player's public dossier, inside the phone |
-| `#/phone/wire` | The Wire |
 | `#/phone/msgs[/<thread>]` | Messages: the thread list, or a thread (`ferro`, `nico`) |
+| `#/phone/recruits` | Recruits |
+| `#/phone/wire` | The Wire, phone-sized |
+| `#/phone/contacts` | Contacts |
 | `#/phone/settings` | Settings |
-| `#/dossier` | Your Dossier (unchanged, full page) |
 
-**Aliases.** Old hashes must keep working. They are rewritten with `history.replaceState` and keep their params.
+**Aliases.** Old hashes keep working: `aliasOf(parts)` in `public/js/routes.js` rewrites them with
+`history.replaceState` (params kept) before a view is picked. `test/routes.test.js` pins every row.
 
 | Old | New |
 |---|---|
-| `#/ops` | `#/phone/jobs` if `hasPhone` and the Jobs app is unlocked, otherwise `#/street`. Before the first `/state` arrives: `#/street`. |
-| `#/ops/street` | `#/street` |
-| `#/ops/<cat>` | `#/phone/jobs/<cat>` |
-| `#/crew[/…]` | `#/phone/crew[/…]` |
-| `#/fronts`, `#/business` | `#/phone/fronts` |
-| `#/market` | `#/phone/market` |
-| `#/ledger` | `#/phone/ledger` |
-| `#/wire` | `#/phone/wire` |
-| `#/player/<id>` | `#/phone/ledger/<id>`. An empty id goes to `#/phone/ledger`. |
-| anything unknown | `#/hideout` (unchanged) |
+| `#/street` | `#/ops/street` |
+| `#/business` | `#/fronts` |
+| `#/crew/recruit` | `#/phone/recruits` |
+| `#/crew/<anything else>` | `#/crew` |
+| `#/player` (no id) | `#/ledger` |
+| `#/phone/jobs[/<racket>]` | `#/ops[/<racket>]` |
+| `#/phone/crew` / `#/phone/crew/recruit` | `#/crew` / `#/phone/recruits` |
+| `#/phone/fronts`, `#/phone/market` | `#/fronts`, `#/market` |
+| `#/phone/ledger[/<id>]` | `#/ledger`, or `#/player/<id>` |
+| anything unknown | `#/hideout` |
 
 **Before the burner**, any `#/phone/…` renders the No phone screen and keeps the URL. After purchase and boot, the
-requested app opens, so a deep link such as `#/crew/recruit` survives the whole detour.
+requested app opens, so a deep link such as `#/phone/recruits` survives the whole detour.
 
-**Links inside views** move to the canonical hashes so nothing bounces through an alias:
-- `common.js` wire items;
-- `ledger.js` rows;
-- `dossier.js` "Public dossier" and "Back to The Ledger";
-- `hideout.js` (Plan a job / Find work → `#/street`; Recruit; All news; the Ledger pill);
-- `crew.js` tabs and empty state;
-- `ops.js`: Recruit, Heat tools, the category tabs, More slots;
-- `fronts.js` "Earn respect" → `#/street`;
-- `shell.js`: the laying-low chip → `#/phone/market`, the Ledger chip → `#/phone/ledger`.
+**Links inside views** use the canonical hashes, so nothing bounces through an alias. A test
+(`test/routes.test.js`) fails if a client file other than `routes.js` links to a retired hash.
 
 ### 2.3 Apps
 
-| App (label) | id | Icon | Tile accent `--acc` | Place | Reuses | Unlocks at |
+| App (label) | id | Icon | Tile accent `--acc` | Place | Body | Unlocks at |
 |---|---|---|---|---|---|---|
-| **Jobs** | `jobs` | `pistol-gun` | `--ember` | Dock 1 | `views/ops.js`, scope `jobs` (5 rackets, no street) | **Street Rat** (with the burner): lowest `rank` of any non-street op, the package errand |
-| **Crew** | `crew` | `fedora-crew` (the game's own glyph) | `--bone` | Dock 2 | `views/crew.js` | Street Rat |
-| **Black Market** (dock label "Market") | `market` | `swap-bag` | `#e8dccb` | Dock 3 | `views/market.js`: jail card, heat tools, equipment. The payroll moves out. | Street Rat |
-| **Messages** | `msgs` | `chat-bubble` (new in the sprite) | `--bone` | Dock 4 | new `views/messages.js` | Street Rat |
-| **Fronts** | `fronts` | `shop` | `--cash` (fronts are money) | Grid r1c1 | `views/fronts.js` | **Runner**: lowest `FRONTS` rank |
-| **Contacts** | `contacts` | `id-card` | `--parchment` | Grid r1c2 | The payroll section extracted from `market.js`, plus contact rows for Ferro and Two-Tone (each opens their thread) | **Hustler**: lowest `PAYROLL` rank |
-| **The Ledger** | `ledger` | `black-book` | `--white-hot` | Grid r1c3 | `ledgerView`, and `playerView` for `/<id>` | Street Rat |
-| **The Wire** | `wire` | `newspaper` | Newsprint tile `#cdc0a9 → #9f917a → #7d715e`, ink glyph `#16120f` | Grid r1c4 | `wireView` | Street Rat |
-| **Settings** | `settings` | `settings-knobs` | `--dust` on a darker tile | Grid r2c4 | Your profile card (portrait, name, rank, "Open dossier" → `#/dossier`), then the Dossier's **Settings** panel extracted from `dossier.js` (sound, Sign out, Sign out everywhere) | Street Rat |
+| **Messages** | `msgs` | `chat-bubble` | `--bone` | Dock 1, Messages widget | `views/messages.js` | Street Rat (with the burner) |
+| **Recruits** | `recruits` | `fedora-crew` | `--ember` | Dock 2, Recruits widget | `recruitsApp` in `views/crew.js` | Street Rat |
+| **Contacts** | `contacts` | `id-card` | `--parchment` | Dock 3 | Your people (Ferro and Two-Tone, each opens their thread), then the payroll (`payrollSection` from `views/market.js`) | **Hustler**: lowest `PAYROLL` rank |
+| **Settings** | `settings` | `settings-knobs` | `--parchment` | Dock 4 | Your profile row ("Open your dossier" → `#/dossier`), Sound (a Music switch and volume, a Sound effects switch and volume), Account (Sign out, Sign out everywhere) | Street Rat |
+| **The Wire** | `wire` | `newspaper` | Newsprint tile | The Wire widget (not in the dock) | `phoneWireView` in `views/ledger.js` | Street Rat |
 
-Row 2 of the grid also holds the **Wire widget**, which spans columns 1–3 (section 4.4). If there is no headline, the
-widget is not rendered and Settings flows to column 1.
+**The unlock rule.** An app unlocks at the lowest rank of the content it holds, derived from data so it can never
+drift: `phoneAppRank(id)` in `shared/formulas.js` (`contacts`: `min(PAYROLL[*].rank)`; every other app: 0).
+`appUnlockRank(id)` in `public/js/views/phone.js` calls it.
 
-**The unlock rule.** An app unlocks at the lowest rank of the content it holds, derived from data so it can never drift:
-- `jobs`: `min(OPS.filter(o => o.cat !== 'street').map(o => o.rank))`;
-- `fronts`: `min(FRONTS[*].rank)`;
-- `contacts`: `min(PAYROLL[*].rank)`;
-- every other app: 0.
-
-The helper is `appUnlockRank(id)` in `public/js/views/phone.js`.
-
-**Locked apps.**
+**Locked apps.** Today only Contacts, until Hustler.
 - The tile:
   - turns grey: `#1a1817 → #0c0b0b`;
   - its glyph turns `--steel` at .55 opacity;
-  - a 20px padlock disc sits on its top-right corner;
-  - its label turns `--dust`.
-- The tile is still a link. Its `aria-label` is "Fronts, locked until Runner".
+  - a 20px padlock disc sits on its top-right corner.
+- The tile is still a link. Its `aria-label` is "Contacts, locked until Hustler".
 - It opens the app frame with a **locked preview**:
-  - a `padlock` medal;
-  - the line "Unlocks at Runner" (Oswald caps);
-  - one line about what the app holds (for example, "Buy a laundromat and wash your money.");
-  - a respect bar from your rank to the unlock rank;
-  - one ghost button, "Work the street" → `#/street`.
-- Jobs locked inside the app: categories that are not open yet keep today's in-app "locked category" treatment.
+  - the app's glyph with a padlock;
+  - the line "Opens at Hustler";
+  - one line about what the app holds ("Cops, clerks and judges who take an envelope and look the other way.");
+  - a respect bar from your respect to the unlock rank;
+  - one ghost pill, "Work the street" → `#/ops/street`.
 
 **Unlock beat.** When the home screen next renders after an app unlocks:
 - its padlock pops off (scale 1 → 0, 220ms);
@@ -160,45 +164,58 @@ The helper is `appUnlockRank(id)` in `public/js/views/phone.js`.
 
 Under reduced motion there is no animation.
 
-### 2.4 The Street and Jobs split
+### 2.4 The pages outside the phone
 
-- **Street** (`#/street`) shows street-category ops only.
-  - Page head: "The Street", medal `street-light`, sub-line `CATEGORIES.street.desc`, the slots meter on the right
-    (a small pill on a phone).
-  - The job cards.
-  - The **On the clock** panel lists street runs only. Its "Collect all (n)" collects street runs only, using the
-    `cats` filter (section 10).
-  - If runs in other rackets are on the clock, a footer line under the panel reads "2 more jobs running in Jobs →"
-    (`#/phone/jobs`); the Jobs app says "… running on the Street →".
-  - Before the burner, a banner sits at the top: "A burner is $600 · <b data-goal-left=600>$188</b> to go", with a
-    cash savings bar and a link to `#/phone`.
-- **Jobs** (`#/phone/jobs[/<cat>]`) is today's Operations page without the Street category.
-  - Its category tab strip, cards, planner modal and runs panel stay. The runs panel lists only non-street runs, and
-    its Collect all collects only those (`cats` filter).
-- **Op slots stay global.** Both pages show the same "2 / 3 slots" meter, so a full house is visible from either side.
-  In the Jobs app it is a small pill at the end of the "Five rackets. One phone." line (the app has no page head).
+The burner gates the business, not the pages: every section opens before the burner and says what it is waiting for.
+
+- **Operations** (`#/ops[/<racket>]`), top to bottom:
+  1. A compact hero: the kicker "Six rackets. One city.", the title, and the **slots** strip (a pip per job slot,
+     "2/3"); on phones the strip runs full width under the title, and on screens shorter than 760px the sub-line goes.
+  2. **On the clock** (`#on-the-clock`): a card with every run (its crew's faces, a progress bar and the countdown,
+     or a red **Collect** once it is done); its head holds a red **Collect all (n)** when two or more are ready, or
+     **More slots** (→ `#/hideout/move`) when every slot is busy. Nothing running leaves one slim line in its place:
+     "Nothing on the clock — pick a job below". With a job running the whole card fits above the fold at 390×844
+     and 360×740.
+  3. The blockers (jail, laying low), then the burner banner before the burner.
+  4. The six **racket tiles**: name and "3/4 jobs", or a padlock and the rank that opens it, or "Burner" before the
+     phone (every racket but the Street). They scroll sideways on narrow screens.
+  5. The racket's line, then its **job cards**. Before the burner a phone racket's cards show the job and a ghost
+     "Get a burner first" (→ `#/phone`), and a line under the tiles explains it.
+  6. On the Street racket, **Pell Avenue** closes the page.
 - **Full hands are not an error.** When every slot is busy and nothing else blocks a job, its card shows a calm dust
   line, "Your hands are full · free in 0:18" (a live countdown to the first run that ends; "collect first" once one is
   ready), instead of a red reason. A link to a bigger hideout appears under it only when the player can afford one.
-  Red stays for real blocks (rank, jail, laying low). After a start, the new row in "On the clock" lights up once,
-  and when that start took the last slot the panel is scrolled into view.
-- **The home screen's Jobs widget is global.** It lists all runs, and its Collect button collects every ready run,
-  whatever the racket.
+  Red stays for real blocks (rank, jail, laying low).
+- **Collect all** collects every ready run. The server's optional `cats` filter (section 10) is kept for old
+  clients; no caller sends it today.
+- **Crew** (`#/crew`): the roster as big cards (Train, Bonus, Fire; Delia has her own card with "Part ways"), the
+  beds meter, and a red **Find recruits** call that opens the phone's Recruits app. Before the burner it is a burner
+  banner instead: "Nobody hires a stranger they cannot call."
+- **Business**: **Fronts** (before the burner a front for sale reads "Burner first") and the **Black Market** (jail
+  card, heat card with Lay low and Grease, equipment). Before the burner the Burner Phones card sells the phone
+  itself (`data-act="phone-buy"`, the boot plays in the handset) and everything else reads "Burner first". The payroll
+  lives in Contacts; a card on the Black Market says who is paid and opens it (`#/phone/contacts`).
+- **The Ledger**: Rankings (a row opens `#/player/<id>`) and The Wire, as pages.
+- **Running-job summaries elsewhere** lead to the card at the top of Operations: the Hideout's On the clock panel
+  ("Operations" while jobs run) and the phone's On the clock widget.
 
-### 2.5 Badges
+### 2.5 Badges and the buzz
 
 | Where | Rule |
 |---|---|
-| Street tab / rail | `ready(street)` in ember. Otherwise `running(street)` in grey. Otherwise nothing. |
-| Phone tab / rail | Locked: padlock disc. Unlocked: `ready(non-street) + unread` in ember. Otherwise nothing. |
-| Hideout tab / rail | Unchanged (affordable-and-unseen hideout dot). |
-| Jobs app icon | `ready(non-street)` in ember. |
-| Messages app icon | `unread` in ember. |
+| Ops tab / rail | `ready` (all rackets) in ember. Otherwise `running` in grey. Otherwise nothing. |
+| Hideout tab / rail | The affordable-and-unseen hideout dot. |
+| Phone button and rail entry | Locked: a padlock disc. Unlocked: `unread` texts in ember ("99+" past 99). Otherwise nothing. |
+| Messages dock icon | `unread` in ember. |
+| Messages widget | "3 new" in its head. |
 
-Screen readers hear "2 ready to collect" and "3 unread texts" through `sr-only` text, as the badges do today.
+Screen readers hear "2 ready to collect" through `sr-only` text, and the phone button's `aria-label` counts the
+unread texts.
 
-**Off-phone buzz.** When a new text arrives while you are not on the phone route, the Phone tab icon buzzes once:
-- `rotate(-6deg ↔ 6deg)`, 3 cycles, 420ms;
+**Off-phone buzz.** When a new text arrives while you are not on the phone route (`buzzPhone()` in `shell.js`):
+- the button's glyph shakes (±9°, 3 cycles of 140ms) and an ember ring pulses out of it (.9s); the rail entry's
+  glyph shakes too;
+- the `buzz` sound plays (a phone vibrating on a desk), where the phone route plays the `text` ping instead;
 - no animation under reduced motion.
 
 On the phone route, a notification banner shows instead (section 7.2).
@@ -218,10 +235,7 @@ from the DESIGN.md palette. Red is an accent only. Vivid green is for money only
   --ph-w: 390px;                              /* the desktop device's screen width (reference phone) */
   --ph-strip-h: 44px;                         /* phone status strip (mobile); 50px inside the desktop device */
   --ph-app: 60px;                             /* app icon (52px on a short screen) */
-  --ph-ring: 90px;                            /* the heat ring (72px on a short screen) */
-  --ph-stash: 38px;                           /* the stash figure */
-  --ph-dock-gap: 30px;                        /* mobile: dock to tab bar (the hero rises into it) */
-  --hero: 60px;                               /* the Phone tab's raised circle */
+  --ph-dock-gap: 18px;                        /* mobile: between the dock and the tab bar (28px on a short screen) */
   /* desktop device */
   --dev-bezel: 12px;
   --dev-r: 58px;                              /* device outer radius */
@@ -243,14 +257,14 @@ from the DESIGN.md palette. Red is an accent only. Vivid green is for money only
 ### 3.2 Mobile (< 760px)
 
 On the phone route the **game HUD (status bar) hides** and the content padding goes to 0:
-`.route-phone .statusbar { display: none } .route-phone .content { padding: 0; max-width: none }`.
+`.route-phone.has-phone .statusbar { display: none } .route-phone.has-phone .content { padding: 0; max-width: none }`.
 
-The route class goes on `.shell` and is set by `setActiveNav`.
+The route class (`route-<view>`) and `has-phone` / `no-phone` go on `.shell` and are set by `setActiveNav`.
 
 **The No phone screen is the exception: the HUD stays visible there.** That screen asks one question, "can I afford
 $600?", and the stash belongs in view while you answer it.
 
-The game tab bar is **always** visible, including inside apps.
+The game tab bar is **always** visible, including inside apps, with no section lit while the phone is open.
 
 Home screen, top to bottom, at 390×844. **One strict four-column grid** carries everything; widgets snap to it.
 
@@ -259,16 +273,16 @@ Home screen, top to bottom, at 390×844. **One strict four-column grid** carries
 | Safe-area top | `env(safe-area-inset-top)` | |
 | **Phone strip** | 44px, sticky | Time on the left (padding-left 26px). Carrier, signal and battery on the right (padding-right 22px, gap 7px). |
 | Status chips | 34px, only when there is one | Jail, laying low, an event waiting, lost contact (3.3). On a short screen they take a row's worth back from the cells. |
-| **Grid** | 4 columns, 22px side margin, 18px column gap, rows of 78px, 14px row gap | Row 1–2: **Stash** 4×2. Row 3–4: **Heat** 2×2 and **Jobs** 2×2. Row 5: the four apps Fronts, Contacts, The Ledger, Settings. Row 6: **The Wire** 4×1 (the way into the Wire app). |
+| **The way back** | a 36px frosted pill | Top left: an ember chevron and the page the phone was opened over ("‹ Black Market", 2.1). |
+| **Grid** | 4 columns, 22px side margin, 18px column gap, rows of 78px, 14px row gap | Row 1–2: **Recruits** 4×2. Row 3–4: **On the clock** 2×2 and **Messages** 2×2. Row 5: **The Wire** 4×1 (the way into the Wire app). |
 | Flexible gap | ≥ 0 | The wallpaper's neon shows here. |
 | **Page dots** | 7px, 8px apart | One page today: a single bone dot, centred above the dock. |
-| **Dock** | Radius 32px, 10px from the screen edges, 12px vertical padding | 4 apps (Jobs, Crew, Black Market, Messages), icons only (their names are still read out), on the grid's columns. Sticky to the bottom when the page is taller than the screen. |
-| Space above the tab bar | 30px | The hero rises into it. |
-| **Game tab bar** | `--tb-h` + safe-area bottom | The hero rises 30px above the bar. |
+| **Dock** | Radius 32px, 10px from the screen edges, 12px vertical padding | 4 apps (Messages, Recruits, Contacts, Settings), icons only (their names are still read out), on the grid's columns. Sticky to the bottom when the page is taller than the screen. |
+| Space above the tab bar | 18px (`--ph-dock-gap`) | |
+| **Game tab bar** | `--tb-h` + safe-area bottom | The five sections. |
 
-A short screen (under 800px tall, or a handset screen under 700px) shrinks the cells (70px), the icons (52px), the
-ring and the stash figure, so the home still fits without scrolling. Job names and the Wire headline ellipsize; the
-stash uses `formatMoney`, which compacts from $100,000 on ("$1.23M").
+A short screen (under 800px tall, or a handset screen under 700px) shrinks the cells (70px) and the icons (52px), so
+the home still fits without scrolling. Job names and the Wire headline ellipsize.
 
 ### 3.3 Phone status strip
 
@@ -288,9 +302,9 @@ The markup is `aria-hidden="true"`; it is decoration. Contents:
 8px padding). It is rendered by the same chip builder as `shell.js`:
 - **Offline**: the carrier reads "NO SERVICE", the signal has 0 lit bars, and an ember chip says "Lost contact ·
   retrying". The `is-offline` class already exists on `<html>`.
-- **Jail**: a chip with a padlock icon, "Booked", a `data-cd` countdown and the `data-bail` price. It links to the
-  Black Market jail card.
-- **Laying low**: the existing chip → `#/phone/market`.
+- **Jail**: the status bar's jail chip (handcuffs, "In jail", a `data-cd` countdown, "Bail"), which opens the bail
+  prompt.
+- **Laying low**: the existing chip → `#/market`.
 
 ### 3.4 Wallpaper
 
@@ -326,8 +340,8 @@ This keeps around 1,000 SVG nodes out of the DOM. morph never diffs them, the br
 ### 3.5 App icons and dock
 
 - **Icon**: a 60px squircle (radius 27%) of dark glass (`#2c2927 → #100f0e` with a warm top sheen), a hairline
-  inner ring and a soft shadow. One glyph, half the tile, in the app's palette colour: Jobs ember, Fronts cash,
-  Contacts and Settings parchment, the rest bone. A per-app `--gs` evens out how big each piece of artwork reads.
+  inner ring and a soft shadow. One glyph, half the tile, in the app's palette colour: Recruits ember, Contacts and
+  Settings parchment, Messages bone. A per-app `--gs` evens out how big each piece of artwork reads.
 - **Label**: Inter 500 11.5px, white, with a soft dark shadow; the dock has no labels.
 - **Badge**: a classic red circle (22px, `#f2303f`, white Inter 600 13px) on the tile's top-right corner, capped at
   "99+"; it is `aria-hidden` (the link's label says "3 new").
@@ -335,29 +349,31 @@ This keeps around 1,000 SVG nodes out of the DOM. morph never diffs them, the br
 - **Locked**: no colour, the glyph in steel, a 20px padlock disc on the corner, the label at .62.
 - **Dock**: frosted (`rgba(30,28,26,.44)`, `blur(30px) saturate(1.6)`), no outline, a 1px top highlight.
 
-### 3.6 Game tab bar and the hero
+### 3.6 The phone button
+
+The phone is not a tab, so it has no hero in the tab bar (the first version raised a 60px Phone circle out of the
+middle of a three-tab bar). It is a button in the status bar, the place a player looks for money and heat, and a
+plain rail link on desktop (2.1).
 
 ```css
-.tabbar--3 { grid-template-columns: 1fr 104px 1fr; align-items: end; overflow: visible; }
-.tab--hero .tab__icon { width: var(--hero); height: var(--hero); margin-top: -30px; border-radius: 50%;
-  background: radial-gradient(circle at 50% 22%, rgba(236, 227, 211, .16), transparent 52%),
-              radial-gradient(circle at 50% 60%, #1f1d1b, #0c0b0b 74%);
-  box-shadow: 0 0 0 1px rgba(236, 227, 211, .26), 0 0 0 5px #0b0b0b, 0 0 0 6px rgba(236, 227, 211, .07),
-    inset 0 1px 0 rgba(236, 227, 211, .2), inset 0 -10px 16px rgba(0, 0, 0, .55), 0 14px 26px -10px #000; }
-.tab--hero .tab__icon .icon { width: 30px; height: 30px; color: var(--bone); }
-.tab--hero.is-active .tab__icon { box-shadow: 0 0 0 1.5px var(--ember), 0 0 0 5px #0b0b0b, 0 0 0 6px rgba(255, 59, 74, .18),
-    0 0 26px -4px rgba(255, 59, 74, .6), inset 0 1px 0 rgba(255, 217, 210, .22), inset 0 -10px 16px rgba(0, 0, 0, .55), 0 14px 26px -10px #000; }
-.tab--hero.is-active .tab__icon .icon { color: var(--ember); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .55)); }
-.tab--hero.is-active::before { display: none; }           /* no underline: the ring is the active state */
-.tab--hero > .badge { margin: -36px 0 0 44px; }
-.tab__lock { width: 20px; height: 20px; border-radius: 50%; background: #0b0b0b;
-  box-shadow: 0 0 0 1px rgba(236, 227, 211, .3), 0 2px 6px #000; color: var(--parchment); }   /* 11px padlock */
-.tab--hero .tab__lock { margin: -10px 0 0 42px; }
-.tab--hero.is-locked .tab__icon .icon { color: var(--dust); }
+.sb-phone { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  color: var(--ember); border: 1px solid rgba(255, 59, 74, .45);
+  background: radial-gradient(circle at 50% 30%, rgba(138, 11, 20, .45), rgba(7, 6, 6, .7) 70%);
+  box-shadow: 0 0 14px -6px rgba(255, 59, 74, .7); }
+.sb-phone > .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 4px rgba(255, 59, 74, .55)); }
+.sb-phone.is-active { color: var(--white-hot); border-color: var(--ember);
+  box-shadow: 0 0 0 2px rgba(255, 59, 74, .25), 0 0 20px -4px rgba(255, 59, 74, .85); }
+.sb-phone.is-locked { color: var(--parchment); border-color: var(--line); background: rgba(7, 6, 6, .6); box-shadow: none; }
+.sb-phone > .badge { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; font-size: 10px; }
+.sb-phone > .tab__lock { position: absolute; top: -5px; right: -6px; width: 18px; height: 18px; }   /* 10px padlock */
+.sb-phone.is-buzzing { animation: buzzring .9s var(--ease-out) 1; }           /* an ember ring pulses out */
+.sb-phone.is-buzzing > .icon { animation: buzz 140ms ease-in-out 3; }         /* ±9°, a phone on a table */
 ```
 
-The hero label is parchment, and bone when active. Hideout and Street keep today's tab style: an ember icon and a 2px
-ember top line when active. On the rail, the Phone link is an ordinary `.rail__link`.
+On phones the status bar's top row is `brand stash clean pos phone` and its second row `heat heat rank rank music`:
+the button (36px) ends the top row, above the music button. On coarse pointers an `::after` grows its hit area to
+44px. On the rail, a `.rail__sep` hairline sits between the five sections and the Phone link; a locked Phone link
+shows its glyph in steel and the padlock disc on the right.
 
 ### 3.7 An open app
 
@@ -367,44 +383,42 @@ ember top line when active. On the rail, the Phone link is an ordinary `.rail__l
 | **Navigation bar** | Sticky under the strip, `rgba(8,8,8,.84)` with `blur(22px)`, a hairline under it. A 44px row: **back** (a 11×19 chevron and the parent's short name, "Home", "Ledger", "Messages", Inter 16px; a link to the parent route, never `history.back()`), the **title** centred (an `<h1>`, Inter 600 17px, ellipsized), and an optional **action** on the right (The Wire: refresh). |
 | **Wallet** | One quiet centred line under it: `money-stack` + stash (`data-live="stash"`, cash), `bank` + clean (cash-dim), an ember `flame` + heat (bone). Oswald 500 13.5px, tabular, 13px dust icons. |
 | Body | Padding `14px 16px`, plus a bottom allowance for the tab bar. Groups 22px apart. The views drop their page heads in the phone: the navigation bar names the app. |
-| **Home indicator** | Desktop: a 134×5 bar at the bottom of the screen, a link to `#/phone`. Mobile: the raised Phone tab is the home button. |
+| **Home indicator** | Desktop: a 134×5 bar at the bottom of the screen, a link to `#/phone`. Mobile: none (it would sit on the tab bar); the navigation bar's back chevron is the way home. |
 
-**Keyboard.** `Esc` goes to the parent route, from an app to home. It is ignored while a modal or dialogue is open or
-while focus is in a form field.
+**Keyboard.** `Esc` goes to the parent route: from a thread to Messages, from an app to home, from home to the page
+the phone was opened over. It is ignored while a modal or dialogue is open or while focus is in a form field.
 
 ### 3.7.1 Inside an app: the native kit
 
-Every app is drawn from the same builders (`public/js/views/phone-kit.js`), so the phone reads as one system:
+The apps are drawn from the same builders (`public/js/views/phone-kit.js`), so the phone reads as one system.
+Recruits is the exception: it reuses the Crew page's candidate cards, sized for the screen, so a recruit looks the
+same in the phone and on the page.
 
 - **Inset grouped list** (`group`): a quiet sentence-case heading (Inter 600 13px, dust) with an optional right-hand
   slot, rows on one 14px-radius surface (`--pg-bg`), an optional footnote. One level of grouping, no boxes in boxes.
 - **Row** (`row`): a 30px rounded glyph square (`glyph`) or a round face (`face`), a title (Inter 600 15px), one dim
   line (13px) and an optional second dimmer line, then a value, a chevron or a **trail** beside it. Hairlines
   between rows start after the lead. The row is a link, a button or plain; a trail pill is never nested inside it.
-- **Pill** (`pill`): Inter 650 14px, 32px tall. **Primary is red** and is used for the action a row exists for:
-  Plan, Hire $X, Buy $X, Upgrade $X, Collect, Pay off, Train, Grease, Post bail. Ghost (bone on .11) for the second
-  choice, quiet (outlined) for Drop, danger (ember on red .13) for Fire. **Disabled is plainly different**: grey
+- **Pill** (`pill`): Inter 650 14px, 32px tall. **Primary is red** and is used for the action a row exists for
+  (Pay off $X in Contacts). Ghost (bone on .11) for the second choice ("Work the street" on a locked app), quiet
+  (outlined) for Drop, danger (ember on red .13) for a destructive one. **Disabled is plainly different**: grey
   text on a faint fill, no red. A pill with `data-cost` is disabled by live.js while you are short, and its price
   turns ember; an affordable action never looks disabled.
-- **Segmented control** (`segmented`): the rackets in Jobs, Roster/Recruit in Crew. A raised neutral thumb; a locked
-  segment is dimmed with a small padlock and its aria-label names the rank that opens it.
-- **Notice** (`notice`), **card** (`card`), **figures** (`stats`: a row of number-over-label on one card), thin
-  **bars** (`minibar`) and level **pips** (`pips`).
+- **Notice** (`notice`): an empty or error state (The Wire's "Quiet night", "The line is dead"; no messages).
+- **Segmented control** (`segmented`) and the figure, bar and pip builders are kept in the kit for apps that need
+  them; none of today's five does.
 - **Sheet** (`sheet`, `liveSheet`): a bottom sheet with a grabber. A live sheet redraws itself on every state change
-  (morphed in place) and closes when what it shows is gone. Opened from inside the phone, a sheet or an alert lives
-  in the handset's screen on a desk (`openModal({ host })`): it rises from the bottom of the phone, not the browser.
-  Re-renders leave it alone (`data-morph-skip`) and it closes when the page moves on.
+  (morphed in place) and closes when what it shows is gone. Opened from inside the phone, a sheet or an alert (the
+  payroll's Drop, Sign out) lives in the handset's screen on a desk (`openModal({ host: phoneHost(el) })`): it rises
+  from the bottom of the phone, not the browser. Re-renders leave it alone (`data-morph-skip`) and it closes when
+  the page moves on.
 
 The apps:
 
 | App | Layout |
 |---|---|
-| Jobs | Segmented rackets, the racket's line, **On the clock** (rows with a thin progress bar and the countdown, or a Collect pill; Collect all in the heading; "Your hands are full · free in 0:42 · More slots" under it), then one row per job: glyph, name, "40s · $253–$363 · 5.4% risk", the crew it needs and the money up front, a red **Plan** pill (the whole row is its target). Busy crew: a grey Busy pill; a missing role: Hire. Locked jobs are dimmed with a padlock and the rank. Plan opens the planner as the phone's sheet. |
-| Crew | Segmented Roster/Recruit, figures (beds, payday, idle, away), roster rows (face, role · level · where they are, loyalty as a small bar) that open the member's sheet (meters, what they bring, **Train** red, Bonus, Fire with an alert on the glass). Candidates with a red **Hire $X** pill and a sheet of their own; Ask around; the roles that will not work for you yet. A story member (Delia) has her own row and sheet: "Courtesan · Her own hours", no level, XP or Train, "Her cut" for the wage, Bonus as the red action and **Part ways** instead of Fire; she takes no bed. |
-| Black Market | Bail when jailed; **heat as one card** (number, band, the bar, Lay low and a red Grease pill, one line on what they do); equipment rows with level pips and a red **Buy $X** pill. |
-| Fronts | Figures (clean income, laundering, fronts), owned rows with **Upgrade $X**, for-sale rows with **Buy $X**, the next three locked. |
+| Recruits | The call: "New faces in 4:12" and a ghost **Ask around $X**; a banner with **Upgrade** when the beds are full; one card per candidate (portrait and level, role, name and nickname, what the role does, skill and loyalty meters, the hourly wage, the signing fee) with a red **Hire**; the roles that will not work for you yet, dimmed with their rank; and a line to the Crew page ("Your people are on the Crew page"). |
 | Contacts | Your people (rows that open their thread), the payroll (faces, effects, **Pay off $X** or Drop). |
-| The Ledger | Your seat (place and empire value), then one row per boss: place, face, name and rank, a green empire value; a row opens the dossier. |
 | The Wire | One row per headline: a glyph for the kind (ember when hot), the headline, the kind and how long ago. Refresh in the navigation bar. |
 | Messages | The thread list and the threads (7.1). |
 | Settings | Your profile row (opens the dossier), Sound (a Music switch, a Volume row, a Sound effects switch, its Volume row), Account (Sign out, Sign out everywhere). |
@@ -457,14 +471,15 @@ The rail and the HUD stay exactly as they are. The phone route renders a **stage
 - **Camera**: a 12px punch-hole, top 15px, centred, `radial-gradient(circle at 38% 34%, #3a3633, #0a0a0a 55%, #000)`.
 - **Glare**: `linear-gradient(118deg, rgba(255,255,255,.075) 0%, rgba(255,255,255,.02) 26%, transparent 27%)` over
   the whole screen, with `pointer-events: none`.
-- **Hint**: bottom of the left column, "`Esc` · Home screen" as a `kbd` chip (Oswald 500 10.5px, .16em). It is hidden
+- **Hint**: bottom of the left column, a `kbd` chip: "`Esc` · Back to Black Market" on the home screen (the page the
+  phone was opened over), "`Esc` · Home screen" in an app, "`Esc` · Back" in a thread (Oswald 500 10.5px, .16em). It is hidden
   for `pointer: coarse`.
 
 At 760–1023px the rail shrinks to icons (84px), and the stage still fits a 414px device. When the window is shorter
 than ≈756px, the screen height floors at 560px and the page scrolls.
 
-**Sheets from the phone live in the handset.** The planner, a crew member's sheet and the alerts opened from an app
-(Fire, Drop, bail, sign out) rise inside the device's screen. Outcomes, dialogue events and the flash scene stay
+**Sheets from the phone live in the handset.** The alerts opened from an app (the payroll's Drop, Sign out) rise
+inside the device's screen. Outcomes, dialogue events and the flash scene stay
 page-level above the phone, with their existing sizing, focus trap and sheet behaviour.
 
 ### 3.9 Type summary
@@ -475,9 +490,9 @@ Inter for content; Oswald only for figures and the few small labels that stay in
 |---|---|
 | Strip time | Oswald 600 15px, tabular |
 | Widget heads | Inter 600 13px, sentence case, with a 15px coloured glyph |
-| Stash (dirty) / clean | Oswald 600 38px / 28px, `--cash` / `--cash-dim` |
-| Ring number / band | Oswald 600 28px / Inter 600 11px |
+| Recruits role / foot | Inter 600 11.5px parchment / Inter 400 12.5px dust |
 | Widget job name / time | Inter 600 12.5px / Oswald 500 12.5px tabular |
+| Messages sender / text | Inter 600 13px bone / Inter 400 13px/1.35 parchment (bone while unread), 3 lines |
 | Wire widget kicker / headline | Inter 600 12px dust / Inter 500 13.5px bone, 2 lines |
 | App label | Inter 500 11.5px, white |
 | Navigation bar back / title | Inter 400 16px / Inter 600 17px |
@@ -496,77 +511,49 @@ All widgets sit on the home grid (3.2) and share the glass treatment:
 - radius 22px, padding 14px 16px;
 - `background: rgba(22,20,19,.52)` with `backdrop-filter: blur(26px) saturate(1.5)`;
 - no outline: a 1px top highlight (`inset 0 1px 0 rgba(255,255,255,.075)`) and a soft drop shadow;
-- a widget that is a link dims and shrinks a little while pressed.
+- every widget is a link; it dims and shrinks a little while pressed.
 
-Every number is live through the existing live.js attributes. **No widget polls on its own.**
+Every number is live through the existing live.js attributes. **No widget polls on its own.** Money and heat are not
+widgets: the status bar shows them on every page, and every app's header carries the wallet line (3.7).
 
-### 4.1 Stash (4×2)
+### 4.1 Recruits (4×2)
 
-- **Left column** (1.25fr):
-  - head `money-stack` "Stash *dirty*";
-  - value `<b data-live="stash">` at 38px in cash;
-  - the rate line under it, using the existing `.rate` classes:
-    - a positive rate is `--cash-dim`;
-    - net washing shows as `−$1,521/h` in dust (`rate--wash`);
-    - a loss is `rate--neg`.
-- **Right column** (1fr): head `bank` "Clean *safe*", value `data-live="clean"` at 28px in cash-dim, and the rate.
-- **Flow line**:
-  - under a hairline: `washing-machine` icon, then "Laundromat" (or "3 fronts"), then a dashed green leader
-    (`repeating-linear-gradient(90deg, rgba(124,211,91,.55) 0 4px, transparent 4px 8px)`), then "**$1,500** /h washed";
-  - with no front: "No front: every dollar stays dirty" in dust.
-- **Tap target**: `#/phone/fronts` when Fronts is unlocked, otherwise nothing.
+- **Head**: `fedora-crew` "Recruits", with "3 looking" (or "Nobody yet") on the right.
+- **Faces**: up to three candidates, each a portrait with its role (glyph and name) under it. With nobody looking:
+  "Everyone worth hiring already signed."
+- **Foot**: `hourglass` "New faces 4:12" (`data-cd` on the recruit refresh) on the left; the beds on the right
+  ("3/6 beds", ember when full).
+- **Tap target**: `#/phone/recruits`. The Crew page's red **Find recruits** leads to the same app.
 
-### 4.2 Heat (2×2)
-
-- **Head**: `flame` "Heat".
-- **Ring**: 90px, a 270° arc starting at 225°, 8px thick.
-
-  ```css
-  .ring__arc { background: conic-gradient(from 225deg, rgba(236,227,211,.09) 0 270deg, transparent 270deg); }
-  .ring__lit { background: conic-gradient(from 225deg, var(--blood-900) 0deg, var(--blood-600) 67deg, var(--crimson) 135deg,
-                 var(--ember) 202deg, var(--white-hot) 270deg, transparent 270deg);
-    mask: conic-gradient(from 225deg, #000 calc(var(--hn) * 2.7deg), transparent 0) intersect,
-          radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7.5px)); }
-  .ring__edge { /* 10px white-hot dot with an ember glow, riding the tip */
-    transform: rotate(calc(-135deg + var(--hn) * 2.7deg)) translateY(calc(var(--ring) / -2 + 3.8px)); }
-  ```
-
-  - Ticks at 25, 50, 75 and 90 are 2×10 dark notches.
-  - In the centre: the number (`data-live="heat"`) and the band (`data-heat-label`). The band turns ember from Hot up.
-  - The ring element carries `data-heat-gauge` and `role="meter"`, `aria-label="Heat"`, `aria-valuemin=0`,
-    `aria-valuemax=100`.
-  - **live.js change**: `paintHeat` also sets a unitless `--hn` (`h.toFixed(2)`), because a percentage cannot be
-    multiplied into degrees.
-- **Sub-line** (Inter 11.5px, dust), the first that applies:
-  - "Laying low · `data-cd`";
-  - "The Bureau is watching" (Federal);
-  - "Cooling 1.3 a minute" (from the decay in `derived.mods`).
-- **Tap target**: `#/phone/market`.
-
-### 4.3 Jobs (2×2)
+### 4.2 On the clock (2×2)
 
 - **Head**: `stopwatch` "On the clock", with `n/slots` on the right.
 - **Rows**: up to 2 runs, ready ones first, then by `endsAt`.
-  - Each row has the op's glyph in a 28px rounded square, the name (ellipsized), and below it a countdown
-    (`data-cd=endsAt data-cd-on="run"`) or "Ready" in green.
+  - Each row has the op's glyph in a small rounded square (ember when ready), the name (ellipsized), and a countdown
+    (`data-cd=endsAt data-cd-on="run"`) or "Ready".
   - More runs show as "+n more".
-- **Pill**, 34px tall, full width:
-  - at least one run ready: a red **Collect** (`data-act="collect-all"`, all rackets), or "Collect all (n)" when
-    n > 1;
-  - otherwise **Find work** → `#/phone/jobs` if unlocked, else `#/street`: red while a job can start (a free slot,
-    not in County, not laying low), a ghost button when it cannot.
-- **Empty state**: "Nothing on the clock." plus Find work.
+- **Foot**: "Ready to collect" (or "2 ready to collect") in cash green when something is done, otherwise "Operations".
+- **Empty state**: "Nothing on the clock. The street is waiting."
+- **Tap target**: `#/ops`, the On the clock card at the top of Operations, where Collect lives. The widget has no
+  button of its own.
+
+### 4.3 Messages (2×2)
+
+- **Head**: `chat-bubble` "Messages", with "2 new" in ember while texts are unread.
+- **Body**: the newest text: a small round face and the sender's name, then up to three lines of the text.
+  No texts yet: "No texts yet."
+- **Tap target**: the newest sender's thread while it is unread (`#/phone/msgs/<id>`), otherwise `#/phone/msgs`.
 
 ### 4.4 The Wire (4×1)
 
-- **The only way into the Wire app from home** (it is not in the app grid), so it is always drawn: "Tuning in…"
-  until the line answers, "Quiet night…" when there is no news.
+- **The only way into the Wire app from home** (it is not in the dock), so it is always drawn: "Tuning in…"
+  until the line answers, "Quiet night. Nothing on The Wire yet." when there is no news.
 - **Masthead tile**: 46×46, radius 12px, dark glass, a bone `newspaper` glyph.
 - **Kicker**: "The Wire · *Kind* · 6m ago" (Inter 600 12px, dust; the kind in parchment, ember when hot).
 - **Headline**: 2 lines, Inter 500 13.5px, bone.
 - **Data**: the newest item from the `wire` remote. `phone.enter()` calls `fetchRemote('wire')` when the home screen
   opens.
-- **Tap target**: `#/phone/wire`.
+- **Tap target**: `#/phone/wire`. The Wire is also a page (`#/wire`, The Ledger section) with the same news.
 
 ---
 
@@ -597,20 +584,19 @@ Top to bottom:
      - When affordable, it is the red primary with a glow.
 6. **Explanation** (14px, parchment): "In this city the work, the crew and the black market all come through a phone.
    Nico "Two-Tone" keeps a drawer of burners behind the counter: prepaid, no name, no questions."
-7. **"What a phone opens"**: six dimmed tiles (Jobs, Crew, Market, Fronts, Ledger, Wire), 42px, dust glyphs, in a
-   dashed box.
-8. **Link**: `street-light` "Meanwhile, work the street" → `#/street`.
+7. **"What a phone opens"**: six dimmed tiles (Rackets, Recruits, Market, Fronts, Messages, Contacts), 42px, dust
+   glyphs, in a dashed box.
+8. **Link**: `street-light` "Meanwhile, work the street" → `#/ops/street`.
 
 The `phone-buy` action is `act('/upgrades/buy', { upgradeId: 'burners', level: 0 }, { btn })`, with no toast (the
-level makes a stale second tab fail instead of buying level 2). The boot sequence
-is the feedback.
+level makes a stale second tab fail instead of buying level 2). The boot sequence is the feedback. The Black Market's
+Burner Phones card sends the same action and then opens `#/phone`, so the boot plays in the handset.
 
 Other places that point here before the burner:
-- **Hideout**:
-  - "The crew" panel is replaced by a **Get a burner** card: `smartphone` medal, "No phone, no crew. Nobody hires a
-    stranger they cannot call.", the same goal bar, and a button → `#/phone`.
-  - "Plan a job" and "Find work" → `#/street`.
-  - The Ledger pill and "All news" render as plain text, not links.
+- **Hideout**: "The crew" panel is replaced by a **Get a burner** card: `smartphone` medal, "No phone, no crew.
+  Nobody hires a stranger they cannot call.", the same goal bar, and a button → `#/phone`.
+- **Operations, Crew, Fronts, Black Market**: the burner banner ("A burner is $600 · $188 to go", a line on what it
+  opens) and, where a deal needs the phone, a ghost "Get a burner first" or "Burner first" → `#/phone` (2.4).
 - **The planner's Recruit link** reads "Get a burner to recruit" → `#/phone`.
 - **Consigliere tips**: before the phone, the Hideout tip pool is `nophone` plus `heat` plus `jail` only (section 8).
 
@@ -626,12 +612,12 @@ whole content area on mobile and the device screen on desktop.
 
 | t (s) | Beat |
 |---|---|
-| 0.00 | The purchase succeeds. The Phone tab's padlock disc pops off (scale 1 → 0, 180ms). The surface is black glass: `#000` with a faint 118° glare. |
+| 0.00 | The purchase succeeds. The phone button's padlock disc pops off (scale 1 → 0, 180ms). The surface is black glass: `#000` with a faint 118° glare. |
 | 0.15–0.90 | The `gun-rose` mark fades and scales in (.96 → 1) at the centre, with the RED LEDGER wordmark under it (Playfair italic 900 24px, RED in crimson). Below, "NO SIM" in Oswald 500 12.5px .2em, parchment. A 1px hairline fills under it. |
 | 0.90–1.60 | "NO SIM" cross-fades to **"CARMINE TEL"** in bone, with four signal bars that fill one by one (150ms apart). The strip's bars light too, then the battery appears. |
 | 1.70–2.40 | The wallpaper fades in behind (500ms) while the boot screen fades out (from 1.85s). The clock appears. |
-| 1.95–2.50 | Widgets rise 12px and fade in, staggered 60ms, under the fading boot screen (the skyline never sits there alone). App tiles pop in (scale .6 → 1, fade, staggered 35ms, `--ease-out`). The dock comes last. |
-| 3.20 | The **first text** drops in as a notification banner (section 7.2), with a 60ms vibration (where the browser allows it after a tap) and the two-note `text` ping of the sound effects (`sfx.js`, when they are on; docs/DESIGN.md "Sound"). The Messages badge counts up. |
+| 1.95–2.50 | Widgets rise 12px and fade in, staggered 60ms, under the fading boot screen (the skyline never sits there alone). The dock comes last and its icons pop in (scale .6 → 1, fade, staggered 35ms, `--ease-out`). |
+| 3.20 | The **first text** drops in as a notification banner (section 7.2), with a 60ms vibration (where the browser allows it after a tap) and the two-note `text` ping of the sound effects (`sfx.js`, when they are on; docs/DESIGN.md "Sound"). The Messages badge counts up, and the phone button's badge with it. |
 
 - **Skip**: a "Skip" text button (bottom right, 44px target). Any click, tap or key also jumps to the final frame.
 - **Reduced motion**: there is no sequence. The home screen renders immediately, with the banner shown statically.
@@ -663,8 +649,9 @@ whole content area on mobile and the device screen on desktop.
     - `linear-gradient(180deg, #1f1d1c, #181716)` with a 1px inset ring;
     - Inter 14.5px/1.42 bone, and the time bottom-right in Inter 10.5px, dust.
   - **Unread bubbles** carry a 2px **ember left edge** until read.
-  - **CTA**: a bubble can carry one pill link, "Open Jobs" (Oswald 11.5px .12em, ember glyph, dark pill with a
-    `--line-strong` ring), to that app's route.
+  - **CTA**: a bubble can carry one pill link, such as "Open Narcotics" or "Find recruits" (Oswald 11.5px .12em,
+    ember glyph, dark pill with a `--line-strong` ring), to that page, racket or app (`textHref(app, cat)` in
+    `public/js/routes.js`).
   - The thread opens scrolled to the newest bubble. There is no reply box; the burner only receives.
 
 ### 7.2 Notification banner
@@ -683,7 +670,9 @@ Texts are **client-derived**: the server never decides which text arrives, it on
 (`state.phone`, below).
 
 - **Data**: `PHONE_TEXTS` in `shared/content.js`. Each entry is
-  `{ id, from: 'ferro' | 'nico', when, text, app?, label? }`, where `when` is a small declarative trigger:
+  `{ id, from: 'ferro' | 'nico', when, text, app?, cat?, label? }`, where `when` is a small declarative trigger, `app`
+  names the page or phone app its button opens (`ops`, `crew`, `fronts`, `market`, `ledger`, `recruits`, `msgs`,
+  `wire`, `contacts`, `settings`) and `cat` a racket on Operations (`server/game/events.js` validates both):
 
   | `when` | True when |
   |---|---|
@@ -693,7 +682,7 @@ Texts are **client-derived**: the server never decides which text arrives, it on
   | `'crew:N'` | `state.crew.length ≥ N` |
   | `'heat:N'` | Heat ≥ N |
   | `'jail'` | `state.jail` is set |
-  | `'legend:N'` | Legend tier ≥ N, which is `derived.rank.index ≥ 11 + N` (Kingpin is index 11) |
+  | `'legend'` | One text per Legend tier reached (`legend.<tier>`; tier N is `derived.rank.index ≥ 11 + N`, Kingpin is index 11) |
 
 - **Storage** (`public/js/phonebook.js`), two copies merged both ways:
   - `rl.phone` in localStorage, keyed by boss name, keeping at most 8 names like `rl.hqSeen`:
@@ -726,34 +715,34 @@ The Consigliere (Matteo Ferro) writes formal and terse, with no contractions, an
 |---|---|---|---|
 | `boot.1` | boot | New number. Good. I have it, and nobody else needs to. | |
 | `boot.2` | boot | This phone is how business finds you now: work, people, the market. Lose it and you lose all three. | |
-| `crew.1` | boot (third) | A boss without a crew is a thief with ambitions. A Lookout keeps you out of handcuffs; a Dealer earns while you sleep. Pay them every hour. Unpaid crew have long memories. | Open Crew |
-| `legacy` | legacy | Your uncle never trusted telephones. Neither do I. But the city moved on, so we move with it. Everything you run is on this phone now: the work, the crew, the market. Read it. | |
-| `ledger.1` | crew:1 | The Ledger ranks every boss in this city by what their empire is worth: cash, crew, fronts, property. Today your name is somewhere near the bottom. I am an old man. Do not make me wait. | Open The Ledger |
-| `market.1` | heat:35 | You are getting warm. Two ways to cool a room: lay low and let the city forget you, or put a folded newspaper on the right desk at the precinct. Both are in the Black Market. | Open Black Market |
-| `jail.1` | jail | They let you keep the phone? Good. A cell stops new jobs, not business. Collect what is finished, pay your people, and decide what your time is worth. | Open Black Market |
-| `rank.1a` | rank:1 | Runner. They say your name on the corners now. People will call with real work: product, iron, the avenue. It is all in Jobs. Bring the right crew. | Open Jobs |
-| `rank.1b` | rank:1 | Dirty money is borrowed money. The police can take every dollar under your mattress. A laundromat is cheaper than a lawyer. Buy one, and wash. | Open Fronts |
-| `rank.2a` | rank:2 | Hustler. Some of the police already know your face, which means some of them can be bought. Officer Kowalski has three kids and two mortgages. I put his number in your Contacts. | Open Contacts |
-| `rank.2b` | rank:2 | Protection, cards and loans: the rackets are open to you. Steadier money, fewer sirens. Some jobs now want a Muscle. Hire one before you need one. | Open Jobs |
-| `rank.3` | rank:3 | Associate. The families have started to notice. There are vaults in this city that open for the right Hacker. Look under Heists. | Open Jobs |
-| `rank.4` | rank:4 | Soldier. Detective Calloway buys her own coffee. Mostly. For the right envelope, files get lost. Her number is in your Contacts. | Open Contacts |
+| `crew.1` | boot (third) | A boss without a crew is a thief with ambitions. A Lookout keeps you out of handcuffs; a Dealer earns while you sleep. Pay them every hour. Unpaid crew have long memories. | Find recruits (`#/phone/recruits`) |
+| `legacy` | legacy | Your uncle never trusted telephones. Neither do I. But the city moved on, so we move with it. The work, the people and the market call this number now. Keep it on you. | |
+| `ledger.1` | crew:1 | The Ledger ranks every boss in this city by what their empire is worth: cash, crew, fronts, property. Today your name is somewhere near the bottom. I am an old man. Do not make me wait. | Open The Ledger (`#/ledger`) |
+| `market.1` | heat:35 | You are getting warm. Two ways to cool a room: lay low and let the city forget you, or put a folded newspaper on the right desk at the precinct. Both are in the Black Market. | Open the Black Market (`#/market`) |
+| `jail.1` | jail | They let you keep the phone? Good. A cell stops new jobs, not business. Collect what is finished, pay your people, and decide what your time is worth. | Open the Black Market (`#/market`) |
+| `rank.1a` | rank:1 | Runner. They say your name on the corners now. People will call with real work: product, iron, the avenue. It is all in Operations. Bring the right crew. | Open Operations (`#/ops`) |
+| `rank.1b` | rank:1 | Dirty money is borrowed money. The police can take every dollar under your mattress. A laundromat is cheaper than a lawyer. Buy one, and wash. | Open Fronts (`#/fronts`) |
+| `rank.2a` | rank:2 | Hustler. Some of the police already know your face, which means some of them can be bought. Officer Kowalski has three kids and two mortgages. I put his number in your Contacts. | Open Contacts (`#/phone/contacts`) |
+| `rank.2b` | rank:2 | Protection, cards and loans: the rackets are open to you. Steadier money, fewer sirens. Some jobs now want a Muscle. Hire one before you need one. | Open Rackets (`#/ops/rackets`) |
+| `rank.3` | rank:3 | Associate. The families have started to notice. There are vaults in this city that open for the right Hacker. Look under Heists. | Open Heists (`#/ops/heists`) |
+| `rank.4` | rank:4 | Soldier. Detective Calloway buys her own coffee. Mostly. For the right envelope, files get lost. Her number is in your Contacts. | Open Contacts (`#/phone/contacts`) |
 | `rank.5` | rank:5 | Enforcer. People cross the street when they see you coming. Good. Make sure none of them cross you. | |
-| `rank.6` | rank:6 | Capo. You have people who answer to you, and people who answer to them. Captain Dolan will take a meeting now. He is not cheap. Neither is a raid. | Open Contacts |
+| `rank.6` | rank:6 | Capo. You have people who answer to you, and people who answer to them. Captain Dolan will take a meeting now. He is not cheap. Neither is a raid. | Open Contacts (`#/phone/contacts`) |
 | `rank.7` | rank:7 | Underboss. Somewhere across town, Don Vescari is reading your name in the paper. Let him read. | |
-| `rank.8` | rank:8 | Boss. Your uncle's chair. It fits you better than I expected. Judge Pike believes in second chances, especially paid ones. | Open Contacts |
+| `rank.8` | rank:8 | Boss. Your uncle's chair. It fits you better than I expected. Judge Pike believes in second chances, especially paid ones. | Open Contacts (`#/phone/contacts`) |
 | `rank.9` | rank:9 | Don. I have served two men with that title. One of them died in his bed. Be that one. | |
-| `rank.10` | rank:10 | Godfather. Senator Crane asked after your health. Politely. That is how you know you matter. Her number is in your Contacts. | Open Contacts |
+| `rank.10` | rank:10 | Godfather. Senator Crane asked after your health. Politely. That is how you know you matter. Her number is in your Contacts. | Open Contacts (`#/phone/contacts`) |
 | `rank.11` | rank:11 | Kingpin. There is nobody left to climb past, only people climbing after you. Watch the stairs. | |
-| `legend.N` | legend:N | Another line in The Ledger with your name on it. They will tell stories about you. Make sure they get the details wrong. | Open The Ledger |
+| `legend.<tier>` | legend (each tier) | Another line in The Ledger with your name on it. They will tell stories about you. Make sure they get the details wrong. | Open The Ledger (`#/ledger`) |
 
 Nico "Two-Tone" Bellandi (optional, Black Market news). His voice is quick and salesy, with contractions.
 
 | id | when | Text | CTA |
 |---|---|---|---|
-| `nico.1` | boot | Two-Tone. Burner's clean, prepaid, no name. First favor: a package needs to cross town tonight, no questions, cash when it lands. It's in your Jobs. | Open Jobs |
-| `nico.2` | rank:1 | Police scanner and some IDs that'll pass a squint. Fell off a truck. You're big enough to buy now. | Open Black Market |
-| `nico.3` | rank:2 | Hidden vault, goes behind a bookcase. Cops never move the books. | Open Black Market |
-| `nico.4` | rank:4 | Armored cars. Steel's cheaper than lawyers. Thursday. | Open Black Market |
+| `nico.1` | boot | Two-Tone. Burner's clean, prepaid, no name. First favor: a package needs to cross town tonight, no questions, cash when it lands. Look under Narcotics. | Open Narcotics (`#/ops/drugs`) |
+| `nico.2` | rank:1 | Police scanner and some IDs that'll pass a squint. Fell off a truck. You're big enough to buy now. | Open the Black Market (`#/market`) |
+| `nico.3` | rank:2 | Hidden vault, goes behind a bookcase. Cops never move the books. | Open the Black Market (`#/market`) |
+| `nico.4` | rank:4 | Armored cars. Steel's cheaper than lawyers. Thursday. | Open the Black Market (`#/market`) |
 
 Dialogue events stay **in person**, as they are today; texts never replace them. The outcome modal's "Promotion"
 block also stays. The rank text adds what opened.
@@ -768,17 +757,17 @@ block also stays. The rank text adds what opened.
 |---|---|---|
 | 1 | | Your uncle left you his name, his enemies and his debts. I was his consigliere. Now, God help us both, I am yours. Sit. Listen. I only say things once. |
 | 2 | `status-cash` | This is your stash. Dirty money, and not much of it. Every family in Port Carmine started with less. The ones that lasted learned to count. |
-| 3 | `street` | Start on the street. Lift some wallets, sell a few dime bags. Every job takes time and pays only when you collect it. Patience is cheaper than bail. |
+| 3 | `operations` | Start on the street. Lift some wallets, sell a few dime bags. Every job takes time and pays only when you collect it. Patience is cheaper than bail. |
 | 4 | `status-heat` | Every job warms the room. The hotter you run, the likelier the handcuffs. Let it cool, and vary your work: the same job three times running is not a habit. It is a confession. |
 | 5 | `phone` | And get yourself a burner. Two-Tone sells them over his counter: six hundred, cash, no questions. In this city the work, the people and the market all come through a phone. Until you have one, you are a rumor. |
 
-- The `street` and `phone` keys sit on the tab (mobile) and the rail link (desktop). `spotlight()` already picks the
-  visible one.
+- `operations` sits on the Ops tab (mobile) and the rail link (desktop); `phone` on the status bar's phone button
+  (mobile) and the rail's Phone entry (desktop). `spotlight()` picks the first visible one.
 - The tutorial runs before the phone exists, and the status bar is visible on every route the HUD shows, so
   `status-cash` and `status-heat` resolve.
 - Players with `flags.tutorialDone` never see it again.
-- The last button, "Let's get to work", ends on the Street (`#/street`), where the lesson said to start. Skip
-  leaves the player where they are.
+- The last button, "Let's get to work", ends on the Street racket of Operations (`#/ops/street`), where the lesson
+  said to start. Skip leaves the player where they are.
 
 New Hideout tips (`CONSIGLIERE_TIPS`, `when: 'nophone'`):
 - "Two-Tone keeps burners behind the counter. Six hundred, cash. Until you have one, nobody calls you with work."
@@ -834,8 +823,9 @@ if (!s.flags.phoneChecked) {
   ids, only ready runs whose op is in those categories are collected, and "Nothing is ready to collect." is thrown when
   that subset is empty.
   - Route: `action('/ops/collect-all', engine.collectAll, (b) => ({ cats: Array.isArray(b.cats) ? b.cats.filter((c) => typeof c === 'string').slice(0, 6) : undefined }))`.
-  - Callers: Street sends `{ cats: ['street'] }`; Jobs sends the five other categories; the home widget and the
-    Hideout send nothing (everything).
+  - Callers: none today. While the Street and Jobs were separate, each collected only its own runs; now that
+    Operations holds every racket, Operations and the Hideout send nothing (everything). The filter stays for old
+    clients.
   - Tests: filtered and unfiltered collect, and an empty subset.
 - No other server change. Buying a burner is the existing `/upgrades/buy`.
 
@@ -844,9 +834,10 @@ if (!s.flags.phoneChecked) {
 ## 11. Accessibility and reduced motion
 
 - **Landmarks.**
-  - The home screen is a `<section aria-label="Phone">`.
-  - Widgets are `<section>`s with visible heads, or links with an `aria-label` (Heat: "Heat 34, Warm").
-  - The app grid and the dock are `<nav aria-label="Apps">` and `<nav aria-label="Dock">` of real links.
+  - The home screen is a `<section aria-label="Home screen">`.
+  - Widgets are links with an `aria-label` that says what they show ("On the clock: 2 of 3 slots, 1 ready to
+    collect. Open Operations"; "Recruits: 3 looking for work").
+  - The dock is a `<nav aria-label="Dock">` of real links.
   - The phone strip is `aria-hidden`.
 - **Headings.** Each app has exactly one `<h1>`: the app title. The view's own page-head text is removed from the
   markup in app frame mode, not just hidden.
@@ -857,23 +848,26 @@ if (!s.flags.phoneChecked) {
   - On desktop, the device's scroller is reachable with the keyboard, because focusable children scroll into view.
   - `Esc` handling is in section 3.7.
 - **Locked states.**
-  - Locked tiles: "Fronts, locked until Runner".
-  - The locked Phone tab: "Phone, locked: buy a burner".
+  - Locked tiles: "Contacts, locked until Hustler".
+  - The locked phone button and rail entry: "Phone, locked: buy a burner".
   - The disabled buy button keeps `aria-disabled` and its price, and the goal bar is a `progressbar` with a label.
 - **Badges** have `sr-only` text. New texts are announced politely, and only on the phone route.
-- **Targets**: tiles 60px, back 44px, hero 60px, widget buttons 36px tall and full width (inside a 44px-tall row), and
-  every chip ≥ 44px tall on coarse pointers, as now.
+- **Targets**: tiles 60px, back 44px, whole widgets, the phone button 44px on coarse pointers (an `::after` around the
+  36px disc), and every chip ≥ 44px tall on coarse pointers, as now.
 - **Contrast.** Labels on the wallpaper carry a dark text-shadow and sit over the darkest band. Widget text is on
   ≥ .58 glass over a near-black wallpaper, so everything stays ≥ 4.5:1.
 - **Reduced motion** (`prefers-reduced-motion: reduce`):
-  - no boot sequence, tile pop, unlock glow, banner slide, tab buzz, app open/close zoom or page slide;
-  - live counters still change value but do not roll (as today);
-  - the ring has no transition.
-- **Forced colours**: tiles get a 1px `CanvasText` border, and the ring falls back to the numeric value and band.
+  - no boot sequence, tile pop, unlock glow, banner slide, phone-button buzz, app open/close zoom or page slide;
+  - live counters still change value but do not roll (as today).
+- **Forced colours**: tiles, widgets and the dock get a 1px `CanvasText` border.
 
 ---
 
 ## 12. Implementation plan
+
+This section records how the first version (the phone as the hub: three tabs, nine apps) was built, and the risks it
+had to handle; most of them (container queries, morph keys, the hidden HUD, CSP, scroll resets) still apply to the
+phone as it is. Section 13.2 lists the restructure on top of it. Where they disagree, 13.2 and sections 1–11 win.
 
 ### 12.1 Files
 
@@ -984,6 +978,8 @@ if (!s.flags.phoneChecked) {
 
 ## 13. Decisions and deviations
 
+### 13.1 The first version
+
 1. **The HUD stays visible on the No phone screen** (mobile). The brief hides the HUD on the phone route. Before the
    burner there is no phone OS to carry the wallet line, and the only question on screen is cash against $600.
 2. **The payroll became its own Contacts app** (Hustler), which the brief allowed. The Black Market keeps heat tools
@@ -1011,9 +1007,50 @@ if (!s.flags.phoneChecked) {
     - a Messages thread list;
     - a one-time unlock glow on newly opened apps.
 
+### 13.2 The restructure: five sections, a smaller phone
+
+The owner played the hub for a while, found the phone "a bit much", and asked for the earlier layout back: the
+dramatic red pages and five sections, with a phone that keeps only recruits, messages, the news and the like. What
+changed, and why:
+
+1. **Five sections again: Hideout · Ops · Crew · Business · Ledger**, the same on the tab bar and the rail, with the
+   sub-page bar for Business (Fronts · Black Market) and The Ledger (Rankings · The Wire). The Street is no longer a
+   section of its own: it is the first racket on Operations again, and Pell Avenue closes its page. `#/street` →
+   `#/ops/street`.
+2. **The phone is a button, not a tab.** It sits in the status bar, beside the Ledger chip and the music, where a
+   player already looks for money and heat; on desktop it also has a rail entry under the sections. A raised hero tab
+   was too loud for something that now holds texts and recruits. The tab bar has no hero.
+3. **Five apps: Messages, Recruits, The Wire, Contacts, Settings.** They are what a phone is for. Recruiting stays on
+   the phone ("you call around on your burner"), so the Crew page's red **Find recruits** opens the Recruits app; the
+   roster itself is a page. The payroll stays in Contacts (envelopes are arranged by phone), and the Black Market
+   shows a card that opens it. The Wire is both: a page under The Ledger and a phone app with its widget. Jobs, Crew,
+   Black Market, Fronts and The Ledger left the phone and are pages again.
+4. **The burner gates the business, not the pages.** Every page opens before the burner and says what it is waiting
+   for: a savings banner, "Burner" on the phone rackets' tiles, "Get a burner first" on their jobs, "Burner first" on
+   fronts and gear. The Black Market's Burner Phones card sells the burner itself, and the boot plays in the handset.
+5. **New home widgets.** Stash and Heat are gone from the home screen (the status bar shows them on every page, and
+   each app's wallet line while the phone is open); Recruits (4×2) and Messages (2×2) take their place. On the clock
+   (2×2) no longer carries a Collect button: it opens the card at the top of Operations, where Collect lives.
+6. **On the clock is the first thing on Operations**, under a compact hero and the slots strip, fully visible
+   without scrolling at 390×844 and 360×740 while a job runs; a slim "Nothing on the clock — pick a job below" line
+   holds its place when nothing does. A finished run's Collect is red. Running-job summaries elsewhere (the Hideout's
+   panel, the phone's widget) lead to it.
+7. **A way back.** The phone remembers the page it was opened over (`phoneReturn()`): the home screen's top-left link
+   and `Esc` return there, and the desktop hint names it.
+8. **Old addresses and old texts keep working.** `aliasOf()` rewrites every retired phone hash to its page,
+   `textHref()` turns a text's `app` and `cat` into a link, and `validateContent` in `server/game/events.js` checks
+   both. `test/routes.test.js` pins the aliases, the nav, the phone button and badge, the apps, the texts' links, the
+   tutorial focus and the order of the Operations page.
+9. **Blood Noir is back.** The neutral restyle that went with the hub is reversed (docs/DESIGN.md, "Palette"), keeping
+   its legibility gains.
+
 ---
 
 ## Appendix A: Container-query conversion
+
+Written for the first version, when every page rendered inside the handset. Today only the Recruits app (the Crew
+page's candidate cards and banners), Contacts (the payroll rows) and The Wire render page components in the phone;
+the container copies in `phone.css` cover them, and the rest of this table is history.
 
 `screens.css` and `app.css` blocks whose selectors appear inside the phone. Shell, Hideout, title-screen, dialogue
 and modal rules stay `@media`.

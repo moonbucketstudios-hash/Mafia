@@ -75,7 +75,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `GET /api/state` | | `{ view }` |
 | `POST /api/ops/start` | `{ opId, crewIds: [] }` | `{ view, result: { run } }` or, if a raid fired, `{ view, result: { outcome } }` |
 | `POST /api/ops/collect` | `{ runId }` | `{ view, result: { outcome } }` |
-| `POST /api/ops/collect-all` | `{ cats?: [categoryId] }` (only those rackets: the Street tab sends `['street']`) | `{ view, result: { outcomes: [] } }` |
+| `POST /api/ops/collect-all` | `{ cats?: [categoryId] }` (only those rackets; optional, no client sends it today) | `{ view, result: { outcomes: [] } }` |
 | `POST /api/crew/hire` | `{ candidateId }` | `{ view, result: { member } }` |
 | `POST /api/crew/reroll` | | `{ view }` |
 | `POST /api/crew/fire` | `{ crewId }` | `{ view }` |
@@ -380,15 +380,20 @@ line, a Wire `join` post.
   The preference is `localStorage['rl.sfx'] = { on, vol }` (default `{ on: true, vol: 0.6 }`).
 - Everything else in `public/js/` belongs to the Client owner. Routes are hash based: `#/hideout`,
   `#/hideout/move` (scrolls to and focuses the hideout panel, `#hq`), `#/ops`, `#/ops/<category>`, `#/crew`,
-  `#/crew/recruit`, `#/fronts`, `#/market`, `#/ledger`, `#/wire`, `#/dossier`, `#/player/<id>`; `#/business` is an
-  alias that is rewritten to `#/fronts`; anything else goes to `#/hideout`.
+  `#/fronts`, `#/market`, `#/ledger`, `#/wire`, `#/dossier`, `#/player/<id>`, and the phone (docs/PHONE.md):
+  `#/phone`, `#/phone/msgs[/<thread>]`, `#/phone/recruits`, `#/phone/wire`, `#/phone/contacts`, `#/phone/settings`.
+  Old hashes are rewritten by `aliasOf()` in `public/js/routes.js` (`#/street` → `#/ops/street`, `#/business` →
+  `#/fronts`, `#/crew/recruit` → `#/phone/recruits`, the phone's old `jobs`, `crew`, `fronts`, `market` and `ledger`
+  apps → their pages); anything else goes to `#/hideout`.
 - Navigation (`NAV` in `public/js/shell.js`): five sections, the same on the desktop rail and the phone tab bar:
   `hideout` (`#/hideout`), `ops` (`#/ops…`), `crew` (`#/crew…`), `business` (`#/fronts`, `#/market`) and `ledger`
   (`#/ledger`, `#/wire`, `#/player/<id>`). Business and The Ledger have a sub-page bar (`#subnav`) under the status
   bar; links carry `aria-current="page"`. The Dossier has no tab: it opens from your portrait (rail profile card,
-  the phone status bar's `.status-me`) and the status bar's rank block. Tutorial focus keys (`data-focus`, see
-  `TUTORIAL` in `shared/content.js`): `status-cash`, `status-heat` (status bar), `operations`, `crew`, `fronts`
-  (the Business tab), `ledger` (The Ledger tab), plus `hideout`, `business`, `market`, `wire`.
+  the phone status bar's `.status-me`) and the status bar's rank block. The phone is not a section: a status-bar
+  button (`.sb-phone`) and a rail entry open it, with the unread texts as its badge. Tutorial focus keys
+  (`data-focus`, see `TUTORIAL` in `shared/content.js`): `status-cash`, `status-heat` (status bar), `operations`,
+  `phone` (the phone button), `crew`, `fronts` (the Business tab), `ledger` (The Ledger tab), plus `hideout`,
+  `street`, `business`, `market`, `wire`.
 - Hideout scenes in the client (`sceneMood(state, now)` in `public/js/views/common.js` picks the mood: `'raid'` in
   jail or at Blazing+ heat, `'dawn'` while laying low, else `'night'`):
   - Hideout screen, `#hq` panel: `.hideout-scene[data-level]` holds the current scene (key `scene`, stable across
