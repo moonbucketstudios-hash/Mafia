@@ -561,13 +561,26 @@ a.wdg:active { transform: scale(.985); }
     position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 40px;
     min-height: calc(100dvh - var(--sb-h, 76px)); margin: -26px -30px -70px; padding: 26px 40px 30px; overflow: hidden;
   }
-  .phone-stage__bg { position: absolute; inset: -12px; z-index: -2; background: #050505 var(--ph-wall-wide, var(--ph-wall, none)) center / cover no-repeat; opacity: .5; filter: blur(3px); pointer-events: none; }
+  /* a dark desk at night: the city's glow far behind, one lamp from the upper left, a leather blotter under the phone */
+  .phone-stage__bg { position: absolute; inset: -12px; z-index: -3; background: #050505 var(--ph-wall-wide, var(--ph-wall, none)) center / cover no-repeat; opacity: .26; filter: blur(6px); pointer-events: none; }
   .phone-stage::before {
-    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    content: ''; position: absolute; inset: 0; z-index: -2; pointer-events: none;
     background:
-      radial-gradient(38% 60% at 50% 46%, rgba(236, 227, 211, .055), transparent 70%),
-      repeating-linear-gradient(-28deg, rgba(236, 227, 211, .022) 0 26px, transparent 26px 64px),
-      linear-gradient(180deg, rgba(7, 7, 7, .55), rgba(7, 7, 7, .86));
+      radial-gradient(34% 56% at 50% 52%, rgba(255, 226, 186, .065), transparent 72%),
+      radial-gradient(70% 80% at 14% -8%, rgba(255, 214, 160, .085), transparent 60%),
+      radial-gradient(120% 60% at 50% 120%, rgba(0, 0, 0, .7), transparent 70%),
+      linear-gradient(180deg, rgba(14, 11, 9, .72), rgba(6, 5, 4, .93));
+  }
+  .phone-stage::after {
+    content: ''; position: absolute; z-index: -1; pointer-events: none; left: 50%; top: 50%;
+    width: min(calc(100% - 80px), 760px); height: calc(100% - 70px); transform: translate(-50%, -50%); border-radius: 22px;
+    background:
+      radial-gradient(60% 50% at 30% 20%, rgba(255, 220, 175, .05), transparent 70%),
+      linear-gradient(165deg, #18130f, #0e0b09 55%, #0a0807);
+    box-shadow:
+      inset 0 0 0 1px rgba(236, 227, 211, .06), inset 0 0 0 9px rgba(0, 0, 0, .22),
+      inset 0 0 0 10px rgba(236, 227, 211, .03), inset 0 1px 0 rgba(255, 230, 200, .05),
+      0 40px 70px -40px #000;
   }
   .device {
     grid-column: 2; position: relative; padding: var(--dev-bezel); border-radius: var(--dev-r);
@@ -576,7 +589,8 @@ a.wdg:active { transform: scale(.985); }
       linear-gradient(160deg, #2e2b29, #0c0b0b 42%, #1d1b1a 70%, #080707);
     box-shadow:
       inset 0 0 0 1px rgba(236, 227, 211, .3), inset 0 0 0 2.5px #030303, inset 0 0 0 3.5px rgba(236, 227, 211, .07),
-      0 0 0 1px rgba(0, 0, 0, .85), 0 50px 90px -40px #000, 0 30px 60px -30px rgba(0, 0, 0, .9);
+      0 0 0 1px rgba(0, 0, 0, .85), 0 50px 90px -40px #000, 0 30px 60px -30px rgba(0, 0, 0, .9),
+      34px 48px 70px -26px rgba(0, 0, 0, .8);
   }
   .device::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -26px; height: 30px; border-radius: 50%; background: rgba(0, 0, 0, .75); filter: blur(14px); z-index: -1; }
   .device__btn { position: absolute; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #0b0a0a, #3a3633 60%, #151413); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }

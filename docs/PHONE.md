@@ -400,11 +400,13 @@ The rail and the HUD stay exactly as they are. The phone route renders a **stage
 - **`.phone-stage`**
   - A grid `minmax(0,1fr) auto minmax(0,1fr)`, gap 40px, `min-height: calc(100dvh - var(--sb-h))`.
   - It bleeds over the content padding (margin `-26px -30px -70px`) and has `overflow: hidden`.
-  - **Backdrop**, from the bottom layer up:
-    - the wallpaper at .5 opacity with `blur(3px)`;
-    - a radial spotlight `rgba(236,227,211,.055)`;
-    - diagonal −28° stripes at .022;
-    - a darkening gradient `rgba(7,7,7,.55) → .86`.
+  - **Backdrop**: a dark desk at night, from the bottom layer up:
+    - the wallpaper at .26 opacity with `blur(6px)` (the city's glow, far behind);
+    - a warm lamp from the upper left (`rgba(255,214,160,.085)`), a soft pool around the phone and a darker floor
+      at the bottom, over a warm near-black gradient;
+    - a leather blotter under the handset (`::after`: up to 760px wide, radius 22px, a dark brown gradient with a
+      faint stitched edge);
+    - the handset casts a long shadow down and to the right, away from the lamp.
 - **`.device`**
   - Overall size: 414 × (`--dev-screen-h` + 24) px. With a 900px-tall window the screen is 704px.
   - Padding `--dev-bezel` (12px), radius 58px.
