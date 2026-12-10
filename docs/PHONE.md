@@ -553,7 +553,8 @@ Every number is live through the existing live.js attributes. **No widget polls 
 - **Pill**, 34px tall, full width:
   - at least one run ready: a red **Collect** (`data-act="collect-all"`, all rackets), or "Collect all (n)" when
     n > 1;
-  - otherwise a ghost **Find work** → `#/phone/jobs` if unlocked, else `#/street`.
+  - otherwise **Find work** → `#/phone/jobs` if unlocked, else `#/street`: red while a job can start (a free slot,
+    not in County, not laying low), a ghost button when it cannot.
 - **Empty state**: "Nothing on the clock." plus Find work.
 
 ### 4.4 The Wire (4×1)

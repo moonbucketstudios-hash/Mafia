@@ -234,6 +234,8 @@ function jobsWidget(v, now) {
     return ra === rb ? a.endsAt - b.endsAt : ra ? -1 : 1;
   });
   const ready = runs.filter((r) => r.endsAt <= now + 500).length;
+  // Find work is red while a job can start (a free slot, not in County, not laying low); otherwise it only looks.
+  const canWork = state.active.length < slots && !(state.jail && state.jail.until > now) && !(state.layLowUntil > now);
   const rows = runs.slice(0, 2).map((r) => {
     const done = r.endsAt <= now + 500;
     const op = OPS_BY_ID[r.opId] || { name: 'Old business', icon: 'briefcase' };
@@ -244,7 +246,7 @@ function jobsWidget(v, now) {
   const more = runs.length > 2 ? `<li class="wjob__more">+${runs.length - 2} more</li>` : '';
   const action = ready
     ? `<button class="pbtn pbtn--primary pbtn--block" type="button" data-act="collect-all"><span class="pbtn__t">${ready > 1 ? `Collect all (${ready})` : 'Collect'}</span></button>`
-    : `<a class="pbtn pbtn--ghost pbtn--block" href="${workRoute(v)}"><span class="pbtn__t">Find work</span></a>`;
+    : `<a class="${cls('pbtn pbtn--block', canWork ? 'pbtn--primary' : 'pbtn--ghost')}" href="${workRoute(v)}"><span class="pbtn__t">Find work</span></a>`;
   return `<section class="wdg w-2x2 wdg--jobs" data-key="w-jobs" aria-label="Jobs on the clock">
     <span class="wdg__head">${icon('stopwatch')}On the clock<b>${state.active.length}/${slots}</b></span>
     ${runs.length ? `<ul class="wjobs">${rows}${more}</ul>` : '<p class="wjobs__empty">Nothing on the clock. The street is waiting.</p>'}
