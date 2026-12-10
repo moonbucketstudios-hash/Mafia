@@ -17,7 +17,8 @@ export const NPCS = {
   bartender: { name: 'Rosa Delgado', title: 'Owner, The Last Call', blurb: 'Hears everything said over her bar. Repeats it, for a price.' },
   cousin: { name: 'Cousin Tony', title: 'Family. Unfortunately.', blurb: 'Every scheme is a sure thing. None of them ever are.' },
   judge: { name: 'Judge Harlan Pike', title: 'Superior Court', blurb: 'Believes in second chances. Especially paid ones.' },
-  doctor: { name: 'Doc Amsel', title: 'Back-room Surgeon', blurb: `Lost his license in '09. Never lost a patient who paid.` }
+  doctor: { name: 'Doc Amsel', title: 'Back-room Surgeon', blurb: `Lost his license in '09. Never lost a patient who paid.` },
+  madam: { name: 'Odette Marchand', title: 'Madam of the Lantern House', blurb: 'Silver at the temples, never raises her voice. Keeps a ledger thicker than yours.' }
 };
 
 // First-login walkthrough, spoken by the consigliere. `focus` names a UI area the client may highlight
@@ -83,7 +84,12 @@ export const CONSIGLIERE_TIPS = [
   { when: 'any', text: 'Armored cars mean fewer arrests and faster jobs. Steel is cheaper than lawyers.' },
   { when: 'any', text: 'When someone comes to you with a proposition, read the hints. Some doors only open with the right crew member standing behind you.' },
   { when: 'any', text: 'The Wire tells you who is rising and who just got raided. Read it. Your rivals do.' },
-  { when: 'any', text: 'The ranks do not stop at Kingpin. Legends are made, and then made again.' }
+  { when: 'any', text: 'The ranks do not stop at Kingpin. Legends are made, and then made again.' },
+  { when: 'any', text: 'Vice is quiet money until it is not. Muscle on the door and a Bookkeeper on the books make every house pay better.' },
+  { when: 'any', text: 'In the vice trade the women set the rates and you keep the door. A boss who forgets that ends up in the harbor, or in the Herald.' },
+  { when: 'any', text: 'Blood buys respect faster than money does, and the heat comes with it. Break legs when you must, not because you can.' },
+  { when: 'any', text: 'A body in the harbor comes back with the tide. Plan for the morning before you plan for the night.' },
+  { when: 'heat', text: 'A shooting makes the evening news; a skimmed door never does. When you are this hot, run the quiet rackets.' }
 ];
 
 // Noir lines for the title screen.
@@ -103,5 +109,8 @@ export const TITLE_QUOTES = [
   'The night is long, the stash is short, and somebody is always watching.',
   'Heat rises. So can you, if you are careful.',
   'Nobody remembers their first dirty dollar. The police do.',
-  'The harbor lights in Port Carmine are red for a reason.'
+  'The harbor lights in Port Carmine are red for a reason.',
+  'Every sin in this city has a price list. Somebody has to keep the books.',
+  'Blood washes out of concrete. It never washes out of a reputation.',
+  'The red lights on Saltmarket Street never go out. Neither do the debts.'
 ];

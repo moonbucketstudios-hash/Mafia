@@ -119,6 +119,7 @@ export function normalizeState(s) {
   s.stats = { ...emptyStats(), ...(s.stats || {}) };
   s.flags = { tutorialDone: false, ...(s.flags || {}) };
   s.recentEvents = s.recentEvents || [];
+  s.storyFlags = Array.isArray(s.storyFlags) ? s.storyFlags.filter((f) => typeof f === 'string') : [];
   s.seq = s.seq || 1;
   // Crew assigned to runs that no longer exist are freed.
   const runIds = new Set(s.active.map((r) => r.runId));
@@ -355,7 +356,8 @@ function checkRankUp(s, beforeRespect, now, ctx) {
 
 function outcomeLine(type, op, vars, rng) {
   const table = OUTCOME_LINES?.[type] || {};
-  const lines = [...(table[op?.cat] || []), ...(table.all || [])];
+  // A job can have lines of its own (keyed by op id) on top of its category's and the shared ones.
+  const lines = [...((op && own(table, op.id)) || []), ...(table[op?.cat] || []), ...(table.all || [])];
   if (!lines.length) return '';
   return fill(pick(rng, lines), vars);
 }
@@ -435,7 +437,18 @@ const HEIST_HEADLINES = {
   armored_truck: 'An armored truck lost its cargo on the Tuesday route. The street says {name} sends regards.',
   bank_vault: 'First National\'s vault is empty this morning. Detectives won\'t say the name {name} out loud.',
   casino_job: 'The Golden Mile counting room got counted out on fight night. Every finger points at {name}.',
-  federal_reserve: 'The job nobody could pull: {name} just walked out of the Federal Reserve.'
+  federal_reserve: 'The job nobody could pull: {name} just walked out of the Federal Reserve.',
+  contract_hit: 'A grand-jury witness checked out of a Route 9 motel feet first. The marshals have no comment. The street says {name}.'
+};
+
+// Wire headlines for the violent and vice jobs that make the papers (posted on a clean job, like heists).
+const CRIME_HEADLINES = {
+  pimp_war: 'A Southside pimp was found in an alley, jaw wired shut, cash box gone. His corner is quieter now, thanks to {name}.',
+  cement_shoes: 'A harbor patrol diver says the bottom off Pier Eleven is "getting crowded." Nobody has asked {name}.',
+  corner_war: 'Shots on Ferris Street, blood on the curb, a new crew on the corner by morning. It answers to {name}.',
+  blackmail_photos: 'A city councilman switched his vote on the harbor contract overnight. His colleagues are baffled. {name} is not.',
+  grand_party: 'Three judges and a police commissioner deny attending a penthouse party at the Carmine Grand. {name} has photographs.',
+  ivory_book: 'A senator\'s aide booked an evening with a number that does not exist. The book that lists it belongs to {name}.'
 };
 
 const BUST_HEADLINES = [
@@ -528,6 +541,8 @@ function resolveRun(s, run, now, ctx) {
     addLog(s, 'op', `${op.name}: clean job. ${formatMoney(out.payout, { sign: true })}, respect +${out.respect}.`, now);
     if (op.cat === 'heists') {
       ctx.posts.push({ kind: 'heist', text: fill(HEIST_HEADLINES[op.id] || '{name} pulled off a heist and walked away clean: "{op}".', { name: s.name, op: op.name }) });
+    } else if (own(CRIME_HEADLINES, op.id)) {
+      ctx.posts.push({ kind: op.cat === 'vice' ? 'vice' : 'blood', text: fill(CRIME_HEADLINES[op.id], { name: s.name, op: op.name }) });
     }
   } else if (out.type === 'botched') {
     addLog(s, 'op', `${op.name} went sideways. Salvaged ${formatMoney(out.payout)}.`, now);
@@ -667,7 +682,9 @@ export function buyFront(state, now, rng = cryptoRandom, { frontId } = {}) {
     spend(s, def.cost, `the ${def.name}`);
     s.fronts[def.id] = { level: 1, invested: def.cost };
     addLog(s, 'front', `You bought the ${def.name} for ${formatMoney(def.cost)}. Clean books, dirty back room.`, now);
-    if (def.rank >= 5) {
+    if (def.news) {
+      ctx.posts.push({ kind: 'front', text: fill(def.news, { name: s.name, city: GAME.city }) });
+    } else if (def.rank >= 5) {
       ctx.posts.push({ kind: 'front', text: `${s.name} cut the ribbon on a new ${endSentence(def.name)} Smiles for the cameras, cash in the back.` });
     }
     return null;

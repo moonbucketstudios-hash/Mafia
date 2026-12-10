@@ -55,6 +55,10 @@ export const ICONS = [
   'poker-hand', 'rolling-dices', 'rolling-dice-cup', 'slot-machine', 'card-ace-spades', 'spade-skull',
   'boxing-glove', 'boxing-ring', 'wine-bottle', 'martini', 'glass-shot', 'champagne-cork', 'brandy-bottle',
   'diamond-ring', 'big-diamond-ring', 'cut-diamond', 'diamonds', 'pearl-necklace',
+  // vice racket & blood (18+ content)
+  'high-heel', 'lipstick', 'theater-curtains', 'female-legs', 'photo-camera', 'heart-key', 'bed', 'perfume-bottle',
+  'wine-glass', 'broken-bone', 'knee-cap', 'cement-shoes', 'spiked-bat', 'knife-thrust', 'bleeding-wound',
+  'hasty-grave', 'trench-spade', 'drowning',
   // outcomes & mood
   'skull-crossed-bones', 'death-skull', 'broken-skull', 'cracked-mask', 'coffin', 'tombstone',
   'chalk-outline-murder', 'bloody-stash', 'blood', 'drop', 'heart-drop', 'bleeding-heart', 'broken-heart',

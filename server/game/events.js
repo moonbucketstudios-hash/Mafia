@@ -1,6 +1,6 @@
 // Dialogue events: eligibility, weighted pick, instantiation, the sanitized view, choosing an option, and a
 // strict validator for the narrative content in shared/content.js and server/game/story.js (run at server startup and in tests).
-import { GAME, ROLES, CATEGORIES } from '../../shared/data.js';
+import { GAME, ROLES, CATEGORIES, OPS, FRONTS } from '../../shared/data.js';
 import { rankForRespect, rankScale, eventRespectScale, crewStatus, crewDisplayName, totalCash, clamp } from '../../shared/formulas.js';
 import { formatMoney, formatDuration } from '../../shared/format.js';
 import * as SHARED_CONTENT from '../../shared/content.js';
@@ -15,8 +15,8 @@ const MIN = 60_000;
 
 export const EVENT_TOKENS = ['player', 'crew', 'city', 'amount'];
 export const OUTCOME_TOKENS = ['op', 'payout', 'crew'];
-const WHEN_KEYS = ['heatMin', 'heatMax', 'role', 'minCrew', 'lowLoyalty', 'cashMin'];
-const EFFECT_KEYS = ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew', 'jail', 'layLow', 'buff', 'news'];
+const WHEN_KEYS = ['heatMin', 'heatMax', 'role', 'minCrew', 'lowLoyalty', 'cashMin', 'front', 'flag', 'noFlag'];
+const EFFECT_KEYS = ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew', 'jail', 'layLow', 'buff', 'news', 'flag'];
 const CREW_TARGET_EFFECTS = ['crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew'];
 const OPTION_KEYS = ['id', 'label', 'hint', 'cost', 'requires', 'outcomes', 'boost'];
 const EVENT_KEYS = ['id', 'npc', 'weight', 'minRank', 'when', 'title', 'text', 'options'];
@@ -28,6 +28,14 @@ const LOW_LOYALTY = 30;
 const RECENT_EVENTS = 4;
 
 const CATEGORY_IDS = new Set(CATEGORIES.map((c) => c.id));
+const OP_IDS = new Set(OPS.map((o) => o.id));
+const FRONT_IDS = new Set(FRONTS.map((f) => f.id));
+const FLAG_RE = /^[a-z][a-z0-9_]{0,39}$/;
+/** A flag field (one name or a list of names) as a list, or null if it is malformed. */
+function flagList(v) {
+  const list = Array.isArray(v) ? v : [v];
+  return list.length && list.every((f) => typeof f === 'string' && FLAG_RE.test(f)) ? list : null;
+}
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isStr = (v) => typeof v === 'string' && v.trim().length > 0;
 
@@ -87,6 +95,8 @@ export function listContentErrors(content = CONTENT) {
 
   if (!Array.isArray(EVENTS)) err('EVENTS', 'must be an array');
   const seen = new Set();
+  const flagsRead = []; // [where, 'flag' | 'noFlag', name]: every flag a condition reads must be set by some outcome
+  const flagsSet = new Set();
   for (const [i, e] of (Array.isArray(EVENTS) ? EVENTS : []).entries()) {
     const at = `EVENTS[${i}]${e && isStr(e.id) ? ` (${e.id})` : ''}`;
     if (!e || typeof e !== 'object') { err(at, 'not an object'); continue; }
@@ -112,6 +122,15 @@ export function listContentErrors(content = CONTENT) {
         if ('minCrew' in w && (!Number.isInteger(w.minCrew) || w.minCrew < 0)) err(at, 'when.minCrew must be an integer >= 0');
         if ('lowLoyalty' in w && w.lowLoyalty !== true) err(at, 'when.lowLoyalty must be true');
         if ('cashMin' in w && (!isNum(w.cashMin) || w.cashMin < 0)) err(at, 'when.cashMin must be a number >= 0');
+        if ('front' in w && !FRONT_IDS.has(w.front)) err(at, `unknown front "${w.front}" in when`);
+        for (const k of ['flag', 'noFlag']) {
+          if (!(k in w)) continue;
+          const names = flagList(w[k]);
+          if (!names) err(at, `when.${k} must be a flag name (a-z, 0-9, _) or a non-empty list of them`);
+          else for (const name of names) flagsRead.push([at, k, name]);
+        }
+        const both = (flagList(w.flag) || []).filter((f) => (flagList(w.noFlag) || []).includes(f));
+        if (both.length) err(at, `when.flag and when.noFlag both name "${both[0]}"`);
       }
     }
     if (!Array.isArray(e.options) || e.options.length === 0) { err(at, 'needs at least one option'); continue; }
@@ -157,19 +176,22 @@ export function listContentErrors(content = CONTENT) {
         if (!isStr(out.text)) err(uat, 'missing text');
         else checkTokens(uat + ' text', out.text, EVENT_TOKENS);
         if (out.effects !== undefined) validateEffects(out.effects, uat, err, checkTokens);
+        for (const f of flagList(out.effects?.flag) || []) flagsSet.add(f);
       }
       if (!(sum > 0)) err(oat, 'outcome chances must add up to more than 0');
     }
   }
 
-  // Outcome flavor lines used by the engine.
+  for (const [where, k, name] of flagsRead) if (!flagsSet.has(name)) err(where, `when.${k} reads flag "${name}", which no outcome ever sets`);
+
+  // Outcome flavor lines used by the engine (keys: 'all', a category id, or an op id for lines of its own).
   if (!OUTCOME_LINES || typeof OUTCOME_LINES !== 'object') err('OUTCOME_LINES', 'missing');
   else {
     for (const type of ['success', 'botched', 'busted', 'raid']) {
       const table = OUTCOME_LINES[type];
       if (!table || typeof table !== 'object') { err('OUTCOME_LINES', `missing "${type}"`); continue; }
       for (const [key, lines] of Object.entries(table)) {
-        if (key !== 'all' && !CATEGORY_IDS.has(key)) err(`OUTCOME_LINES.${type}`, `unknown category "${key}"`);
+        if (key !== 'all' && !CATEGORY_IDS.has(key) && !OP_IDS.has(key)) err(`OUTCOME_LINES.${type}`, `unknown category "${key}" (not a category or an operation id)`);
         if (!Array.isArray(lines) || !lines.length || !lines.every(isStr)) err(`OUTCOME_LINES.${type}.${key}`, 'must be a non-empty array of strings');
         else for (const l of lines) checkTokens(`OUTCOME_LINES.${type}.${key}`, l, OUTCOME_TOKENS);
       }
@@ -204,6 +226,7 @@ function validateEffects(fx, at, err, checkTokens) {
   if ('crewWageMult' in fx && (!isNum(fx.crewWageMult) || fx.crewWageMult <= 0)) err(at, 'effect crewWageMult must be a positive number');
   if ('removeCrew' in fx && fx.removeCrew !== true) err(at, 'effect removeCrew must be true');
   for (const k of ['hurtCrew', 'jail', 'layLow']) if (k in fx && (!isNum(fx[k]) || fx[k] <= 0)) err(at, `effect ${k} must be a positive number`);
+  if ('flag' in fx && !flagList(fx.flag)) err(at, 'effect flag must be a flag name (a-z, 0-9, _) or a non-empty list of them');
   if ('news' in fx) {
     if (!isStr(fx.news)) err(at, 'effect news must be a string');
     else checkTokens(at + ' news', fx.news, EVENT_TOKENS);
@@ -270,6 +293,11 @@ function pickTarget(def, state, now, rng) {
   return pool.length ? pick(rng, pool) : null;
 }
 
+/** Story flags (state.storyFlags) remember choices across events, e.g. a partnership that a later event follows up. */
+export function hasFlag(state, name) {
+  return Array.isArray(state.storyFlags) && state.storyFlags.includes(name);
+}
+
 export function isEligible(def, state, now) {
   const rank = rankForRespect(state.respect || 0).index;
   if (rank < (def.minRank || 0)) return false;
@@ -282,6 +310,9 @@ export function isEligible(def, state, now) {
   if (w.minCrew !== undefined && crew.length < w.minCrew) return false;
   if (w.lowLoyalty && !lowLoyaltyPool(state, now).length) return false;
   if (w.cashMin !== undefined && totalCash(state) < w.cashMin * rankScale(rank)) return false;
+  if (w.front !== undefined && !(state.fronts?.[w.front]?.level > 0)) return false;
+  if (w.flag !== undefined && !(flagList(w.flag) || []).every((f) => hasFlag(state, f))) return false;
+  if (w.noFlag !== undefined && (flagList(w.noFlag) || []).some((f) => hasFlag(state, f))) return false;
   if (needsCrewTarget(def) && !crew.some((m) => crewStatus(m, now) !== 'jailed')) return false;
   return true;
 }
@@ -531,6 +562,11 @@ export function applyChoice(state, now, rng, optionId, hooks) {
     const b = fx.buff;
     state.buffs.push({ id: hooks.nextId('b'), kind: b.kind, value: b.value, cat: b.cat || null, uses: b.uses || 1, label: b.label, expiresAt: now + GAME.buffHours * 60 * MIN });
     effects.push(`${b.label}: +${Math.round(b.value * 100)}% payout`);
+  }
+  if (fx.flag) {
+    // Silent: a flag only changes which conversations come later, so the player is not told.
+    const fresh = (flagList(fx.flag) || []).filter((f) => !hasFlag(state, f));
+    if (fresh.length) state.storyFlags = [...(Array.isArray(state.storyFlags) ? state.storyFlags : []), ...fresh];
   }
   if (fx.news) {
     hooks.post('event', fillTokens(fx.news, state, inst, def));

@@ -9,19 +9,28 @@ leaderboard ranked by the value of your empire (cash + crew + businesses + prope
 
 Blood red on black. No walking around. Just you, your crew, and the cops.
 
+**Adults only (18+).** RED LEDGER is a crime game written for grown-ups: blood and violence told noir-style,
+prostitution as one of the city's vice rackets, burlesque, drugs, guns and adult language. It never shows sex or
+nudity, never depicts sexual violence, and never involves minors (see [docs/DESIGN.md §9](docs/DESIGN.md#9-content-rating-18)).
+
 ![Hideout](docs/screenshots/desktop-hideout.jpg)
 
 ## Features
 
-- **26 operations** across Street, Narcotics, Arms, Rackets and Heists: real-time jobs from 8 seconds to 6 hours.
+- **37 operations** across six rackets (Street, Narcotics, Arms, Rackets, Heists and **Vice**): real-time jobs from
+  8 seconds to 6 hours, from lifting wallets and breaking a deadbeat's legs to cement shoes at Pier Eleven and a
+  contract on a grand-jury witness.
+- **The Vice racket:** keep the peace on Pell Avenue, skim a burlesque door, run a cathouse night, run off a pimp
+  who beats the women who work for him, photograph a councilman's Tuesdays, throw a high-roller night at the Grand,
+  and finally run the Ivory Book, an escort service with three senators on the client list.
 - **Heat & busts:** every job raises your heat; collect a job and it can come back **CLEAN**, **SIDEWAYS** or
   **BUSTED** (seized cash, jail, arrested crew). Repeating the same job makes you predictable. At Federal heat the
   FBI can raid you.
 - **A crew of NPCs** in 10 roles (Lookout, Dealer, Muscle, Wheelman, Gunrunner, Cook, Bookkeeper, Lawyer, Hacker,
   Triggerman), each with a unique procedurally drawn noir portrait, a name and nickname, level, skill, loyalty and
   wages. They level up forever.
-- **Dirty vs clean money:** fronts (Laundromat → Media Empire) earn clean income and launder your stash so the
-  cops cannot seize it.
+- **Dirty vs clean money:** thirteen fronts (Laundromat, Motor Lodge, Burlesque Club … Media Empire) earn clean
+  income and launder your stash so the cops cannot seize it.
 - **Your hideout:** move from a Back Alley to a Basement Room, a Chop Garage, a Warehouse… up to an Island Estate,
   then an endless line of Fortresses. Every place has its own noir illustration (lit by police lights when the
   heat is on), right on the Hideout screen with the next place, your savings toward it and **Move in**. Each move
@@ -29,7 +38,9 @@ Blood red on black. No walking around. Just you, your crew, and the cops.
 - **Equipment and payroll** (Business → Black Market): buy burner phones, scanners, fake IDs, a hidden vault,
   armored cars; put a beat cop, a detective, a captain, a judge or a senator on the payroll.
 - **Dialogue events** with recurring characters: Detective Calloway, Nico the fence, reporter Lena Price,
-  Don Vescari, Agent Hale of the FBI, Cousin Tony…
+  Don Vescari, Agent Hale of the FBI, Cousin Tony, and Odette Marchand, madam of the Lantern House, whose story
+  remembers what you chose. Ruthless and decent choices both pay, in heat, respect, loyalty and money: a dead woman
+  in room fourteen of your motel, a judge caught in a Saltmarket doorway, a woman who wants out, a hit gone loud.
 - **Endless progression:** ranks from Street Rat to Kingpin, then Legend I, II, III… Front and hideout levels
   never cap.
 - **Five sections, nothing hidden:** Hideout, Ops, Crew, Business (Fronts, Black Market) and The Ledger (Rankings,
