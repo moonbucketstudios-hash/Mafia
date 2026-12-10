@@ -44,7 +44,7 @@ export const ICONS = [
   'robber', 'robber-mask', 'robber-hand', 'balaclava', 'spy', 'hooded-figure', 'hoodie', 'muscle-up', 'biceps',
   'sunglasses', 'tie', 'bow-tie', 'top-hat', 'cigar', 'cigarette', 'smoking-pipe', 'lighter', 'smoking-finger',
   'lips', 'hand-ok', 'shaking-hands', 'rat', 'raven', 'cobra', 'wolf-head', 'quill-ink', 'contract',
-  'scroll-unfurled', 'papers', 'envelope', 'rotary-phone', 'candlestick-phone', 'smartphone', 'walkie-talkie',
+  'scroll-unfurled', 'papers', 'envelope', 'rotary-phone', 'candlestick-phone', 'smartphone', 'walkie-talkie', 'chat-bubble',
   'passport', 'key-card', 'lockpicks', 'lock-picking', 'mailbox', 'microphone', 'old-microphone',
   // places & businesses
   'street-light', 'double-street-lights', 'washing-machine', 'full-pizza', 'pizza-slice', 'saxophone', 'crane',
