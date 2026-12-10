@@ -137,10 +137,10 @@ const ROXIE_RANK = RANKS.findIndex((r) => r.respect >= VICE_RESPECT);
  * What reaching `rank` opens, one of each kind first (a job, a role, a front, gear, payroll), then the rest. Before
  * Roxie's word the Vice jobs are not a rank's to give: her rank lists "Roxie's word" instead.
  */
-function unlocksAt(rank, vice) {
+function unlocksAt(rank, roxieGaveWord) {
   const chip = (ic, name, kind) => ({ ic, name, kind });
-  const jobs = OPS.filter((o) => o.rank === rank && (vice || o.cat !== 'vice')).map((o) => chip(o.icon, o.name, 'Job'));
-  if (!vice && rank === ROXIE_RANK) jobs.unshift(chip('high-heel', "Roxie's word", 'Vice'));
+  const jobs = OPS.filter((o) => o.rank === rank && (roxieGaveWord || o.cat !== 'vice')).map((o) => chip(o.icon, o.name, 'Job'));
+  if (!roxieGaveWord && rank === ROXIE_RANK) jobs.unshift(chip('high-heel', "Roxie's word", 'Nightlife'));
   const kinds = [
     jobs,
     HIRE_ROLES.filter((r) => ROLES[r].rank === rank).map((r) => chip(ROLES[r].icon, ROLES[r].name, 'Crew')),

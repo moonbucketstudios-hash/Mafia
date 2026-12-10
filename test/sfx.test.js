@@ -158,7 +158,7 @@ describe('sfx: reports, results, the phone', () => {
   test('a dialogue result plays one sound for its effects', () => {
     assert.equal(effectsSound(['+$400', 'Jail 2h']), 'busted');
     assert.equal(effectsSound(['Respect +40', 'Promoted to Soldier']), 'rankup');
-    assert.equal(effectsSound(['Respect +30', 'Vice racket open', 'Made The Wire']), 'rankup', "Roxie's word reads as a promotion");
+    assert.equal(effectsSound(['Respect +30', 'Nightlife racket open', 'Made The Wire']), 'rankup', "Roxie's word reads as a promotion");
     assert.equal(effectsSound(['+$2,000', 'Heat +5'], { cash: 2500 }), 'cash');
     assert.equal(effectsSound(['+$200'], { cash: 90_000 }), 'coins');
     assert.equal(effectsSound(['Heat +8']), 'sting');

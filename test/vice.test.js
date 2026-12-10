@@ -1,14 +1,16 @@
-// The adults-only content: the Vice racket, the bloodier jobs, the new fronts, Odette Marchand's story arc, and the
+// The adults-only content: the Nightlife racket (id 'vice'), the bloodier jobs, the new fronts, Odette Marchand's story arc, and the
 // rules that keep every job on the existing balance curve and every icon in the sprite.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { CATEGORIES, OPS, FRONTS, ROLES, RANKS, UPGRADES, PAYROLL, HIDEOUT, LEGEND, VICE_RESPECT } from '../shared/data.js';
 import {
   OPS_BY_ID, FRONTS_BY_ID, CATEGORIES_BY_ID, rankThreshold, validateOp, viceOpen, roxieReady, VICE_FLAG, VICE_LOCKED
 } from '../shared/formulas.js';
 import { NPCS } from '../shared/content.js';
+import * as DATA from '../shared/data.js';
 import * as STORY from '../server/game/story.js';
 import * as SHARED_CONTENT from '../shared/content.js';
 import * as EV from '../server/game/events.js';
@@ -27,7 +29,7 @@ const respectPerMin = (o) => o.respect / (o.time / 60);
 
 after(() => EV.useEvents());
 
-describe('the Vice racket', () => {
+describe('the Nightlife racket (id vice)', () => {
   test('is the sixth category, with an icon and a one-line description', () => {
     assert.deepEqual(CATEGORIES.map((c) => c.id), ['street', 'drugs', 'arms', 'rackets', 'heists', 'vice']);
     const v = CATEGORIES_BY_ID.vice;
@@ -66,7 +68,7 @@ describe('the Vice racket', () => {
   test('Muscle and Bookkeepers earn their keep on vice jobs', () => {
     assert.ok(ROLES.muscle.effects.payout.vice > 0);
     assert.ok(ROLES.accountant.effects.payout.vice > 0);
-    assert.match(ROLES.muscle.desc, /vice/);
+    assert.match(ROLES.muscle.desc, /nightlife/);
   });
 });
 
@@ -286,7 +288,7 @@ describe(`Odette Marchand's arc (story flags)`, () => {
 
   test(`her arc needs Roxie's word: no madam partners with a boss outside the trade`, () => {
     const outside = stage({ storyFlags: [] });
-    assert.equal(EV.isEligible(def('lantern_house'), outside, T0), false, 'no offer before the Vice racket is open');
+    assert.equal(EV.isEligible(def('lantern_house'), outside, T0), false, 'no offer before the Nightlife racket is open');
     assert.equal(EV.isEligible(def('lantern_house'), stage(), T0), true);
     // every later beat asks for it too (a partner from before the rule who never got Roxie's word waits for it)
     assert.equal(EV.isEligible(def('odettes_book'), stage({ storyFlags: ['madam_partner'] }), T0), false);
@@ -333,7 +335,7 @@ describe(`Odette Marchand's arc (story flags)`, () => {
   });
 });
 
-describe(`Roxie: the way into the Vice racket`, () => {
+describe(`Roxie: the way into the Nightlife racket`, () => {
   const def = (id) => CONTENT.EVENTS.find((e) => e.id === id);
   const VISITS = ['roxie_tip', 'roxie_fine', 'roxie_warning'];
   const MIN = 60_000;
@@ -415,7 +417,7 @@ describe(`Roxie: the way into the Vice racket`, () => {
     assert.match(v.text, /Fifteen years on this avenue/);
     assert.match(v.text, /The women pick who's next/);
     assert.deepEqual(v.options.map((o) => [o.id, o.cost]), [['take', 0], ['no', 0]]);
-    assert.equal(v.options[0].hint, 'Opens the Vice racket');
+    assert.equal(v.options[0].hint, 'Opens the Nightlife racket');
 
     const found = E.visitRoxie(ready(), T0, seededRandom(1));
     assert.deepEqual(found.result, { visit: 'roxie' });
@@ -434,7 +436,7 @@ describe(`Roxie: the way into the Vice racket`, () => {
     assert.equal(viceOpen(state), true);
     assert.equal(state.respect - before, 30);
     assert.equal(result.unlock, 'vice');
-    assert.deepEqual(result.effects, ['Respect +30', 'Vice racket open', 'Made The Wire']);
+    assert.deepEqual(result.effects, ['Respect +30', 'Nightlife racket open', 'Made The Wire']);
     const wire = posts.filter((p) => p.kind === 'vice');
     assert.equal(wire.length, 1);
     assert.match(wire[0].text, /Test Boss/);
@@ -452,7 +454,7 @@ describe(`Roxie: the way into the Vice racket`, () => {
     const free = buildView(again, T0 + 31 * MIN).event.options.find((o) => o.cost === 0).id;
     const later = E.chooseEvent(again, T0 + 31 * MIN, seededRandom(1), { optionId: free });
     assert.equal(later.result.unlock, undefined);
-    assert.ok(!later.result.effects.includes('Vice racket open'));
+    assert.ok(!later.result.effects.includes('Nightlife racket open'));
   });
 
   test('saying no leaves the door open: she can be found again half an hour later', () => {
@@ -669,7 +671,7 @@ describe('the age gate', () => {
   test('the title screen asks before anyone can sign up, and remembers the answer', () => {
     assert.match(title, /if \(!ageConfirmed\(\)\) askAge\(app\)/);
     assert.match(src, /Adults only\./);
-    assert.match(src, /RED LEDGER contains blood, vice and adult language\./);
+    assert.match(src, /RED LEDGER contains blood, prostitution and adult language\./);
     assert.match(src, /I'm 18 or older/);
     assert.match(src, /data-age="no">Leave</);
     assert.match(src, /'rl\.age18'/);
@@ -739,6 +741,51 @@ describe('content lines (18+)', () => {
     assert.deepEqual(EV.listContentErrors(), []);
     for (const e of CONTENT.EVENTS) for (const o of e.options) for (const r of o.outcomes) {
       if (r.effects?.buff?.cat) assert.ok(CATEGORIES_BY_ID[r.effects.buff.cat], `${e.id}: buff category`);
+    }
+  });
+});
+
+describe('Nightlife: players never read the word "vice"', () => {
+  // The racket's id stays 'vice' (saves, story flags, buffs, routes, CSS), but the owner asked for the word itself to
+  // go: the racket is Nightlife and the police unit is the morals squad. Only identifiers may still say vice.
+  const WORD = /\bvice\b/i;
+  const prose = (value, path, out = []) => {
+    if (typeof value === 'string') { if (value !== 'vice') out.push([path, value]); } // a lone 'vice' is the racket id
+    else if (Array.isArray(value)) value.forEach((v, i) => prose(v, `${path}[${i}]`, out));
+    else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) prose(v, `${path}.${k}`, out);
+    return out;
+  };
+
+  test('no event, outcome line, text, tip, tutorial step, job, racket, role or character says it', () => {
+    const all = [...prose(STORY, 'story'), ...prose(SHARED_CONTENT, 'content'), ...prose(DATA, 'data')];
+    assert.ok(all.length > 1000, `${all.length} strings`);
+    assert.deepEqual(all.filter(([, text]) => WORD.test(text)), []);
+    assert.equal(CATEGORIES_BY_ID.vice.name, 'Nightlife');
+    assert.match(VICE_LOCKED, /^The Nightlife racket runs on Roxie's word\./);
+    assert.equal(NPCS.detective.title, 'Morals Squad, PCPD');
+  });
+
+  test('and no string in the code that builds pages, toasts, the Log or The Wire says it either', () => {
+    const root = new URL('..', import.meta.url).pathname;
+    const walk = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
+    const files = [...walk('public/js'), ...walk('shared'), ...walk('server'),
+      ...readdirSync(join(root, 'public')).filter((f) => f.endsWith('.html')).map((f) => join('public', f))].filter((f) => /\.(js|html)$/.test(f));
+    assert.ok(files.includes(join('server', 'game', 'engine.js')) && files.includes(join('public', 'js', 'views', 'ops.js')));
+    // comments go; so do the identifiers: 'vice' (the racket id), `vice:` keys, vice.css
+    const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n')
+      .map((l) => l.replace(/(^|\s)\/\/.*$/, '').replace(/(['"`])vice\1/g, '').replace(/\bvice:/g, '').replace(/vice\.css/g, ''));
+    const hits = files.flatMap((f) => strip(readFileSync(join(root, f), 'utf8')).flatMap((l, i) => (WORD.test(l) ? [`${f}:${i + 1}: ${l.trim()}`] : [])));
+    assert.deepEqual(hits, []);
+  });
+
+  test("taking Roxie's word reads Nightlife on the result, the Log and The Wire", () => {
+    const met = E.visitRoxie(newState({ respect: VICE_RESPECT }), T0, seededRandom(3)).state;
+    const took = E.chooseEvent(met, T0 + 1000, seededRandom(4), { optionId: 'take' });
+    assert.deepEqual(took.result.effects, ['Respect +30', 'Nightlife racket open', 'Made The Wire']);
+    assert.match(took.state.log[0].text, /the Nightlife racket is open/);
+    assert.equal(took.posts.length, 1);
+    for (const text of [...took.result.effects, took.result.text, ...took.state.log.map((l) => l.text), ...took.posts.map((p) => p.text)]) {
+      assert.doesNotMatch(String(text), WORD);
     }
   });
 });

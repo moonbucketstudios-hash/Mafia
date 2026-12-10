@@ -62,7 +62,7 @@ Writing notes (how the engine actually behaves; keep these in mind when adding e
 
 Content rating: RED LEDGER is an adults-only (18+) game. Agreed lines for every writer:
 - IN: blood and violence told noir-style, vividly and briefly (beatings, knee-cappings, hits, bodies in the harbor,
-  a chalk outline); prostitution as one of the city's vice rackets (the Avenue, a cathouse, an escort ring, a madam,
+  a chalk outline); prostitution as one of the city's rackets, Nightlife (the Avenue, a cathouse, an escort ring, a madam,
   blackmail photographs of a judge or a councilman); burlesque; drugs and guns; adult language, with restraint.
 - A woman in the trade who works with the player (Delia, Roxie, the women of Pell Avenue) chose the work and sets its
   terms: the player sells protection, rooms and connections, never her. No ownership words (yours, belongs, property,
@@ -214,7 +214,7 @@ export const EVENTS = [
     title: 'Roxie Has a Word',
     text: `Roxie falls into step beside you under the Hotel Marlowe sign. "Fifteen years on this avenue, {player}. Old Sal kept the creeps off our corners till his heart quit. The women pick who's next, and we talked. Might be you."`,
     options: [
-      { id: 'take', label: 'Shake on it', hint: 'Opens the Vice racket',
+      { id: 'take', label: 'Shake on it', hint: 'Opens the Nightlife racket',
         outcomes: [{ chance: 1, text: `Roxie spits in her palm and shakes. "Our corners, our rates, your name. A cut, not a cent more." By midnight the whole avenue knows who to call.`, effects: { flag: 'vice_open', respect: 30 } }] },
       { id: 'no', label: 'Not my line of work', hint: 'She will be around',
         outcomes: [{ chance: 1, text: `Roxie laughs, the one they hear down at the docks. "Suit yourself, sugar. The avenue's open all night, and so's the offer. For a while."` }] }
@@ -225,7 +225,7 @@ export const EVENTS = [
     title: 'A Tip from Roxie',
     text: `Roxie lights two cigarettes and hands you one. "The cannery paid its bonus tonight, {player}, and half the night shift is coming up the avenue with it. Put your people out early. It'll be a long, good night."`,
     options: [
-      { id: 'early', label: 'Put your people out early', hint: 'Next vice job pays more', cost: 50,
+      { id: 'early', label: 'Put your people out early', hint: 'Nightlife pays more', cost: 50,
         outcomes: [{ chance: 1, text: 'By ten the avenue is wall-to-wall payday. The women name their rates, your people keep the peace, and tonight the peace pays.', effects: { buff: { kind: 'payout', value: 0.5, cat: 'vice', uses: 1, label: `Roxie's tip` } } }] },
       { id: 'pass', label: 'Not tonight, Roxie',
         outcomes: [{ chance: 1, text: `"Your loss, sugar." She blows smoke at the Marlowe sign and laughs at something only she heard.` }] }
@@ -244,8 +244,8 @@ export const EVENTS = [
   },
   {
     id: 'roxie_warning', npc: 'roxie', weight: 2, minRank: 0, cooldown: 360, when: { flag: 'vice_open' },
-    title: 'Vice Is Out Tonight',
-    text: `Roxie catches your sleeve outside the Marlowe. "Sergeant Brandt's vice squad has two unmarked Fords on Fourth Street, {player}, writing down plates. Keep your people off the avenue till the bars close."`,
+    title: 'The Morals Squad Is Out',
+    text: `Roxie catches your sleeve outside the Marlowe. "Sergeant Brandt's morals squad has two unmarked Fords on Fourth Street, {player}, writing down plates. Keep your people off the avenue till the bars close."`,
     options: [
       { id: 'dark', label: 'Keep everyone off the avenue', hint: 'Heat cools',
         outcomes: [{ chance: 1, text: 'The Fords sit on Fourth Street till two and write down nothing but milk trucks. Brandt goes home with an empty notebook.', effects: { heat: -10 } }] },
@@ -254,7 +254,7 @@ export const EVENTS = [
       { id: 'ignore', label: 'Business as usual', hint: 'Risky',
         outcomes: [
           { chance: 0.5, text: `Brandt's boys spend the night photographing a laundry van. Roxie shakes her head at you from across the street.` },
-          { chance: 0.5, text: `Brandt writes down six plates, two of them your crew's. By morning your name is in a vice report.`, effects: { heat: 10 } }
+          { chance: 0.5, text: `Brandt writes down six plates, two of them your crew's. By morning your name is in a police report.`, effects: { heat: 10 } }
         ] }
     ]
   },
@@ -677,7 +677,7 @@ export const EVENTS = [
     title: 'The Lantern House',
     text: `Odette Marchand receives you in a Saltmarket Street parlor that smells of lilies and money. "The women here out-earn the cannery, {player}, and no man raises a hand in my house twice. The Vescaris want a cut of my door. I would rather pay you."`,
     options: [
-      { id: 'partner', label: 'Take twenty percent of the door', hint: 'Vice jobs pay more',
+      { id: 'partner', label: 'Take twenty percent of the door', hint: 'Nightlife jobs pay more',
         outcomes: [{ chance: 1, text: 'She shakes your hand like a banker closing a loan. By the weekend every madam on Saltmarket Street knows whose name to drop.', effects: { flag: 'madam_partner', respect: 10, buff: { kind: 'payout', value: 0.5, cat: 'vice', uses: 3, label: 'The Lantern House' } } }] },
       { id: 'muscle', label: 'Send your Muscle to meet the bagmen', hint: 'Prove it, loudly', requires: { role: 'muscle' },
         boost: { role: 'muscle', per: 0.1 },
@@ -734,7 +734,7 @@ export const EVENTS = [
         outcomes: [{ chance: 1, text: 'Galvan takes the money and the north end of the Avenue. The women on his side still wear sunglasses at night, and everyone knows you saw.', effects: { respect: -10, heat: -5 } }] },
       { id: 'tip', label: `Tip Calloway about Galvan's stash`, hint: 'Let the law do it',
         outcomes: [
-          { chance: 0.6, text: `Vice kicks in Galvan's door and finds a pistol, a bag and a warrant from two states over. He will be away for years.`, effects: { heat: -5, respect: 5 } },
+          { chance: 0.6, text: `The morals squad kicks in Galvan's door and finds a pistol, a bag and a warrant from two states over. He will be away for years.`, effects: { heat: -5, respect: 5 } },
           { chance: 0.4, text: 'Calloway sweeps up Galvan and half the Avenue with him, the women you look after included. You spend the weekend paying their bail.', effects: { cash: -500, heat: 8 } }
         ] }
     ]
@@ -742,17 +742,17 @@ export const EVENTS = [
   {
     id: 'thursday_nights', npc: 'captain', weight: 7, minRank: 4, when: { flag: 'vice_open' },
     title: 'Thursday Nights',
-    text: `Captain Dolan does not sit down. "Vice wants to raid your house on Saltmarket Street, and I could lose the paperwork. Thursdays on the house for me and three lieutenants: the bar, the back rooms, all of it." He has never paid for anything.`,
+    text: `Captain Dolan does not sit down. "The morals squad wants to raid your house on Saltmarket Street, and I could lose the paperwork. Thursdays on the house for me and three lieutenants: the bar, the back rooms, all of it." He has never paid for anything.`,
     options: [
       { id: 'tab', label: 'Put his Thursdays on your tab', hint: 'Pay the women, buy the cops', cost: 1200,
-        outcomes: [{ chance: 1, text: 'You pay the women full rate out of your own pocket, and Dolan never sees a bill. Vice raids two of your rivals instead. The women notice who paid.', effects: { heat: -20, buff: { kind: 'payout', value: 0.75, cat: 'vice', uses: 3, label: `Dolan's Thursdays` } } }] },
+        outcomes: [{ chance: 1, text: 'You pay the women full rate out of your own pocket, and Dolan never sees a bill. The morals squad raids two of your rivals instead. The women notice who paid.', effects: { heat: -20, buff: { kind: 'payout', value: 0.75, cat: 'vice', uses: 3, label: `Dolan's Thursdays` } } }] },
       { id: 'camera', label: 'Pay his tab, and hide a camera', hint: 'Insurance', cost: 1200, requires: { role: 'lookout' },
         outcomes: [
           { chance: 0.65, text: 'Dolan gets his Thursday. You get eleven photographs of a precinct captain in his socks. From now on, he asks permission.', effects: { heat: -30, respect: 10 } },
-          { chance: 0.35, text: 'Dolan finds the camera behind the mirror, puts his heel through it, and sends Vice through your door anyway, out of spite.', effects: { heat: 20, cash: -800 } }
+          { chance: 0.35, text: 'Dolan finds the camera behind the mirror, puts his heel through it, and sends the morals squad through your door anyway, out of spite.', effects: { heat: 20, cash: -800 } }
         ] },
       { id: 'refuse', label: 'Nobody drinks free in my house', hint: 'Respect, and a raid',
-        outcomes: [{ chance: 1, text: 'Two nights later Vice kicks in your door, arrests the piano player and takes the liquor. The women make bail by breakfast and tell the street you said no.', effects: { heat: 15, respect: 15, cash: -600 } }] }
+        outcomes: [{ chance: 1, text: 'Two nights later the morals squad kicks in your door and takes the pianist and the liquor. The women make bail by breakfast and tell the street you said no.', effects: { heat: 15, respect: 15, cash: -600 } }] }
     ]
   },
   {
@@ -826,7 +826,7 @@ export const EVENTS = [
           { chance: 0.35, text: 'Pike calls your bluff and the state attorney in the same afternoon. The negatives go into evidence, and your name onto a subpoena.', effects: { heat: 25, respect: 5, flag: 'delia_protected' } }
         ] },
       { id: 'name', label: 'Give him the negatives and her name', hint: 'Cold, and remembered',
-        outcomes: [{ chance: 1, text: 'Pike thanks you warmly. Two days later she is picked up in a vice sweep his court signed off on, and Saltmarket Street learns what your word is worth.', effects: { heat: -30, respect: -15, flag: 'delia_named' } }] },
+        outcomes: [{ chance: 1, text: 'Pike thanks you warmly. Two days later she is picked up in a morals-squad sweep his court signed off on, and Saltmarket Street learns what your word is worth.', effects: { heat: -30, respect: -15, flag: 'delia_named' } }] },
       { id: 'herald', label: 'Sell the prints to Lena Price', hint: 'Front page',
         outcomes: [{ chance: 1, text: 'The Herald runs it above the fold: a Superior Court judge, a Saltmarket doorway, 2:04 a.m. Pike tells reporters he was visiting a sick friend.', effects: { cash: 2000, heat: 10, news: 'HERALD: Judge Harlan Pike photographed leaving a Saltmarket Street house at 2:04 a.m. "Visiting a sick friend," says the judge.' } }] }
     ]
@@ -839,7 +839,7 @@ export const EVENTS = [
   {
     id: 'delia_offer', npc: 'delia', weight: 30, minRank: 6, when: { flag: 'delia_protected', noFlag: ['delia_named', 'delia_met'] },
     title: 'The Lady from the Photograph',
-    text: `A woman in a camel coat is waiting in your booth, gloves folded on the table. "Delia Ashe. You kept my name out of Pike's mouth, {player}. So: my clients, my rates, my rooms. You keep Vice off my door. I name the split."`,
+    text: `A woman in a camel coat is waiting in your booth, gloves folded on the table. "Delia Ashe. You kept my name out of Pike's mouth, {player}. So: my clients, my rates, my rooms. You keep the morals squad off my door. I name the split."`,
     options: [
       { id: 'take', label: 'Shake on her terms', hint: 'Your protection, her terms',
         outcomes: [{ chance: 1, text: `She names the split and you shake on it. "Saturdays, in cash, counted twice. Nobody from your crew comes upstairs." She is already pulling on her gloves.`, effects: { flag: 'delia_met', joinCrew: 'delia', respect: 5 } }] },
@@ -852,7 +852,7 @@ export const EVENTS = [
   {
     id: 'saltmarket_shakedown', npc: 'delia', weight: 8, minRank: 6, cooldown: 360, when: { role: 'courtesan' },
     title: 'A Bad Night on Saltmarket',
-    text: `Delia comes by at noon, still in last night's coat. "A vice sergeant named Brandt kicked in my door at two this morning. He wants an envelope every Friday, or he books my regulars by name. Keeping Vice off my door was the deal, {player}."`,
+    text: `Delia comes by at noon, still in last night's coat. "A morals-squad sergeant named Brandt kicked in my door at two this morning. He wants an envelope every Friday, or he books my regulars by name. Keeping his kind off my door was the deal, {player}."`,
     options: [
       { id: 'pay', label: 'Put Brandt on an envelope', hint: 'Her door stays shut', cost: 500,
         outcomes: [{ chance: 1, text: 'Brandt takes his envelope in a church parking lot and forgets Saltmarket Street exists. Delia hears about it before you get home.', effects: { crewLoyalty: 15, heat: -5 } }] },
@@ -860,7 +860,7 @@ export const EVENTS = [
         boost: { role: 'muscle', per: 0.1 },
         outcomes: [
           { chance: 0.6, text: 'Your muscle meets Brandt in a stairwell and explains the neighborhood. He asks for a transfer to the harbor. Delia sends over a bottle of good rye.', effects: { crewLoyalty: 20, respect: 10, heat: 8 } },
-          { chance: 0.4, text: 'Brandt goes down the stairs and comes back with six uniforms. Her door stays shut, but your name is in a vice report now.', effects: { crewLoyalty: 10, heat: 18 } }
+          { chance: 0.4, text: 'Brandt goes down the stairs and comes back with six uniforms. Her door stays shut, but your name is in a police report now.', effects: { crewLoyalty: 10, heat: 18 } }
         ] },
       { id: 'shrug', label: 'Tell her to pay Brandt herself', hint: 'Her problem now',
         outcomes: [{ chance: 1, text: `"Myself," Delia repeats. She pays Brandt out of her own book that Friday, and she remembers whose name was on the deal.`, effects: { crewLoyalty: -25 } }] },
@@ -1018,7 +1018,7 @@ export const OUTCOME_LINES = {
     // each job adds the lines that fit its setting.
     vice: [
       'Red lights, wet streets, open wallets. The cleanest dirty money in town: {payout}.',
-      'Vice pays cash and never asks for a receipt. Tonight it paid {payout}.',
+      'Nightlife pays cash and never asks for a receipt. Tonight it paid {payout}.',
       'By sunrise the money had been counted twice, and nobody\'s name was anywhere near it: {payout}.'
     ],
     // Lines of their own for some jobs (on top of their category's).
@@ -1113,7 +1113,7 @@ export const OUTCOME_LINES = {
     ],
     vice: [
       'A drunk alderman started a brawl and half the street came out to watch. You saved {payout}.',
-      'Somebody tipped Vice and everybody ran. The women got out clean; most of the take did not.',
+      'Somebody tipped the morals squad and everybody ran. The women got out clean; most of the take did not.',
       'A customer pulled a knife on one of the women. {crew} broke his wrist, and the sirens came: {payout}.'
     ],
     kneecap: [
@@ -1158,7 +1158,7 @@ export const OUTCOME_LINES = {
     ],
     rackets: [
       'The shopkeeper finally found a spine and a detective. Bad combination.',
-      'Vice raided the back room: the cards, the cash and you, all in the same van.'
+      'The morals squad raided the back room: the cards, the cash and you, all in the same van.'
     ],
     heists: [
       'The silent alarm was not as silent as promised.',
@@ -1166,7 +1166,7 @@ export const OUTCOME_LINES = {
       'One shot, one guard down, a hundred cops on the block. The rest of the night is handcuffs.'
     ],
     vice: [
-      'Vice came from both ends of the block at once. Somebody drew them a map.',
+      'Plainclothes cops came from both ends of the block at once. Somebody drew them a map.',
       'The friendliest customer of the night had a badge in his sock.',
       'Flashbulbs, a police wagon at the curb, your name on the sheet. The women made bail before you did.'
     ],

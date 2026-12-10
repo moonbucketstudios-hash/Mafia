@@ -731,7 +731,7 @@ export function visitRoxie(state, now, rng = cryptoRandom) {
 // Wire lines for the night Roxie gives a boss her word (openVice).
 const VICE_OPEN_LINES = [
   'Pell Avenue has a new name to say when a man gets rough: {name}. Roxie shook on it under the Hotel Marlowe sign.',
-  'The women of Pell Avenue picked who keeps the creeps and the vice squad off their corners. Roxie says it is {name}.',
+  'The women of Pell Avenue picked who keeps the creeps and the morals squad off their corners. Roxie says it is {name}.',
   '{name} is the new name on Pell Avenue. Roxie said so on the corner of Fourth, and on the avenue her word settles it.'
 ];
 
@@ -740,9 +740,9 @@ const VICE_OPEN_LINES = [
  * carries `unlock: 'vice'` (the dialogue shows the promotion card), the Log and The Wire hear about it.
  */
 function openVice(s, now, ctx, result) {
-  result.effects.push('Vice racket open', 'Made The Wire');
+  result.effects.push('Nightlife racket open', 'Made The Wire');
   result.unlock = 'vice';
-  addLog(s, 'rank', 'Roxie gave you her word. Pell Avenue says your name now, and the Vice racket is open.', now);
+  addLog(s, 'rank', 'Roxie gave you her word. Pell Avenue says your name now, and the Nightlife racket is open.', now);
   ctx.posts.push({ kind: 'vice', text: fill(pick(ctx.rng, VICE_OPEN_LINES), { name: s.name }) });
 }
 

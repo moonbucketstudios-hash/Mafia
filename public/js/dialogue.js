@@ -292,7 +292,7 @@ export function playEvent(ev) {
     m.closed.then((value) => {
       document.removeEventListener('keydown', onKey);
       unsub();
-      if (unlocked === 'vice') toast('The Vice racket is open. Pell Avenue says your name now.', 'success', { ic: 'high-heel', ms: 5200 });
+      if (unlocked === 'vice') toast('The Nightlife racket is open. Pell Avenue says your name now.', 'success', { ic: 'high-heel', ms: 5200 });
       resolve(value ?? 'closed');
     });
     m.panel.addEventListener('click', async (e) => {
@@ -329,7 +329,7 @@ export function playEvent(ev) {
       unlocked = res.unlock || null;
       // Roxie's word reads as a promotion: the outcome card's gold medal and the rank-up sound (sfx-rules effectsSound).
       const promo = res.unlock === 'vice'
-        ? `<div class="rankup dlg__promo" hidden>${medal('high-heel', { size: 'lg', tone: 'gold' })}<div><span class="kicker">Promotion</span><b>The new name on Pell Avenue</b><span>Roxie gave you her word. The Vice racket is open.</span></div></div>`
+        ? `<div class="rankup dlg__promo" hidden>${medal('high-heel', { size: 'lg', tone: 'gold' })}<div><span class="kicker">Promotion</span><b>The new name on Pell Avenue</b><span>Roxie gave you her word. The Nightlife racket is open.</span></div></div>`
         : '';
       opts.innerHTML = `
         <div class="dlg__chosen">${icon('quill-ink')}<span>${esc(b.querySelector('.dlg-opt__label')?.textContent || '')}</span></div>

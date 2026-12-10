@@ -5,7 +5,7 @@
 // Story characters. `id` is what portraits.js draws via npcPortraitSVG(id).
 export const NPCS = {
   consigliere: { name: 'Matteo Ferro', title: 'The Consigliere', blurb: `Your late uncle's right hand. Sixty-one, soft-spoken, round glasses. Never lost an argument, or a fight.` },
-  detective: { name: 'Det. Ruth Calloway', title: 'Vice Squad, PCPD', blurb: 'Twenty years on the job and still buys her own coffee. Mostly.' },
+  detective: { name: 'Det. Ruth Calloway', title: 'Morals Squad, PCPD', blurb: 'Twenty years on the job and still buys her own coffee. Mostly.' },
   officer: { name: 'Officer Danny Kowalski', title: 'Beat Cop, 5th Precinct', blurb: 'Three kids, two mortgages, one blind eye.' },
   captain: { name: 'Capt. Frank Dolan', title: 'Precinct Captain', blurb: 'Runs the 5th like a business. His business.' },
   fed: { name: 'Special Agent Marcus Hale', title: 'FBI Organized Crime Task Force', blurb: 'Pressed suit, cheap sedan, long memory.' },
@@ -41,7 +41,7 @@ export const TUTORIAL = [
 //   'rank:N'    rank index >= N                                 'crew:N'   N or more crew on the books
 //   'heat:N'    heat >= N                                       'jail'     in a cell
 //   'legend'    one text per Legend tier reached (id legend.<tier>)
-//   'roxie'     Roxie will talk business: VICE_RESPECT and the Vice racket not open yet (formulas.roxieReady)
+//   'roxie'     Roxie will talk business: VICE_RESPECT and the Nightlife racket not open yet (formulas.roxieReady)
 // `from` is a thread: 'ferro' (the Consigliere) or 'nico' (Two-Tone). `app` + `label` make a button that opens that
 // place: a page (ops, crew, fronts, market, ledger; `cat` picks a racket on Operations) or a phone app (recruits,
 // contacts, wire); public/js/routes.js textHref. A grandfathered boss gets the 'legacy' text and finds everything
@@ -138,8 +138,8 @@ export const CONSIGLIERE_TIPS = [
   { when: 'any', text: 'When someone comes to you with a proposition, read the hints. Some doors only open with the right crew member standing behind you.' },
   { when: 'any', text: 'The Wire tells you who is rising and who just got raided. Read it. Your rivals do.' },
   { when: 'any', text: 'The ranks do not stop at Kingpin. Legends are made, and then made again.' },
-  { when: 'any', text: 'Vice is quiet money until it is not. Muscle on the door and a Bookkeeper on the books make every house pay better.' },
-  { when: 'any', text: 'In the vice trade the women set the rates and you keep the door. A boss who forgets that ends up in the harbor, or in the Herald.' },
+  { when: 'any', text: 'Nightlife is quiet money until it is not. Muscle on the door and a Bookkeeper on the books make every house pay better.' },
+  { when: 'any', text: 'In the Nightlife racket the women set the rates and you keep the door. A boss who forgets that ends up in the harbor, or in the Herald.' },
   { when: 'any', text: 'Pell Avenue picks its own protection, and Roxie does the picking. She talks business with nobody small, and she remembers every promise.' },
   { when: 'any', text: 'Blood buys respect faster than money does, and the heat comes with it. Break legs when you must, not because you can.' },
   { when: 'any', text: 'A body in the harbor comes back with the tide. Plan for the morning before you plan for the night.' },

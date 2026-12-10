@@ -366,7 +366,7 @@ describe('API: production mode', () => {
   });
 });
 
-describe(`API: Roxie's word opens the Vice racket`, () => {
+describe(`API: Roxie's word opens the Nightlife racket`, () => {
   let ctx;
   before(async () => { ctx = await boot(); });
   after(() => ctx.close());
@@ -395,7 +395,7 @@ describe(`API: Roxie's word opens the Vice racket`, () => {
     r = await c.post('/api/events/choose', { optionId: 'take' });
     assert.equal(r.status, 200);
     assert.equal(r.body.result.unlock, 'vice');
-    assert.ok(r.body.result.effects.includes('Vice racket open'));
+    assert.ok(r.body.result.effects.includes('Nightlife racket open'));
     assert.equal(r.body.view.state.flags.viceOpen, true);
     const wire = await c.get('/api/wire?limit=5');
     assert.ok(wire.body.items.some((it) => it.kind === 'vice' && it.text.includes('Avenue Hopeful')));

@@ -202,11 +202,11 @@ export function phoneAppRank(appId) {
   if (appId === 'contacts') return lowestRank(Object.values(PAYROLL));
   return 0;
 }
-// ───────────────────────────── Roxie's word (the Vice racket) ─────────────────────────────
-/** The story flag Roxie's offer sets when the boss takes it (server/game/story.js roxie_offer): the Vice racket is open. */
+// ───────────────────────────── Roxie's word (the Nightlife racket, id 'vice') ─────────────────────────────
+/** The story flag Roxie's offer sets when the boss takes it (server/game/story.js roxie_offer): the Nightlife racket is open. */
 export const VICE_FLAG = 'vice_open';
 /**
- * True once Roxie has given her word and the Vice racket is open. The server reads its story flags; the browser's state
+ * True once Roxie has given her word and the Nightlife racket is open. The server reads its story flags; the browser's state
  * (the view, which never carries story flags) has the answer as flags.viceOpen (server/game/view.js).
  */
 export function viceOpen(state) {
@@ -215,8 +215,8 @@ export function viceOpen(state) {
 }
 /** Roxie will talk business: enough respect (VICE_RESPECT) and the racket not open yet. */
 export const roxieReady = (state) => !viceOpen(state) && (state?.respect || 0) >= VICE_RESPECT;
-/** Why a vice job is refused before Roxie's word (validateOp; the client shows the same lock). */
-export const VICE_LOCKED = `The Vice racket runs on Roxie's word. Find her on Pell Avenue once you have ${VICE_RESPECT.toLocaleString('en-US')} respect.`;
+/** Why a Nightlife job is refused before Roxie's word (validateOp; the client shows the same lock). */
+export const VICE_LOCKED = `The Nightlife racket runs on Roxie's word. Find her on Pell Avenue once you have ${VICE_RESPECT.toLocaleString('en-US')} respect.`;
 
 /**
  * A boss who was already in business before the phone existed: any crew, a front, someone on the payroll, or rank 1+.

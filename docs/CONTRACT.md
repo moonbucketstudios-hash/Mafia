@@ -90,8 +90,8 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/heat/laylow` | `{ on: boolean }` | `{ view }` |
 | `POST /api/heat/bribe` | | `{ view }` |
 | `POST /api/jail/bail` | | `{ view }` |
-| `POST /api/events/choose` | `{ optionId }` | `{ view, result: { title, text, effects: ["-$400", "Heat -15", …], unlock?: 'vice' } }`; `unlock: 'vice'` when the choice was Roxie's word (the Vice racket opens; the client shows it as a promotion) |
-| `POST /api/roxie/visit` | — | `{ view, result: { visit: 'roxie' } }`: Roxie's event is now waiting (`view.event`). Before her word (Vice racket shut) it is her offer, `roxie_offer`, and needs `VICE_RESPECT` (250, `shared/data.js`) respect: below it `400 code:"respect"` ("Roxie does not talk business with a nobody…"). After her word it is one of her visits (`roxie_tip`, `roxie_fine`, `roxie_warning`, not the last one again). Also no other event waiting, not in jail, and not before `state.roxieAt` (she is back `ROXIE_VISIT_MINUTES` = 30 after each meeting, the offer included) |
+| `POST /api/events/choose` | `{ optionId }` | `{ view, result: { title, text, effects: ["-$400", "Heat -15", …], unlock?: 'vice' } }`; `unlock: 'vice'` when the choice was Roxie's word (the Nightlife racket, id `vice`, opens; the client shows it as a promotion) |
+| `POST /api/roxie/visit` | — | `{ view, result: { visit: 'roxie' } }`: Roxie's event is now waiting (`view.event`). Before her word (Nightlife racket shut) it is her offer, `roxie_offer`, and needs `VICE_RESPECT` (250, `shared/data.js`) respect: below it `400 code:"respect"` ("Roxie does not talk business with a nobody…"). After her word it is one of her visits (`roxie_tip`, `roxie_fine`, `roxie_warning`, not the last one again). Also no other event waiting, not in jail, and not before `state.roxieAt` (she is back `ROXIE_VISIT_MINUTES` = 30 after each meeting, the offer included) |
 | `POST /api/tutorial/done` | | `{ view }` |
 | `POST /api/phone/sync` | `{ booted?, got?: { textId: ms }, read?: [textId] }` | `{ view }`; merges what this device's burner has seen into `state.phone` (earliest times win, read only grows, unknown text ids are dropped). Needs a burner (`400` otherwise). |
 | `GET /api/leaderboard?limit=100` | | `{ rows, you, total }` |
@@ -118,7 +118,7 @@ All return `{ view }`.
 - Leaderboard `rows`: `[{ position, playerId, name, rankIndex, rankTitle, score, cash, crew, avatar, isYou }]`
   sorted by score desc; `you = { position, score } | null`; `total` = number of players.
 - Wire `items`: `[{ id, t, kind, text, playerId, playerName }]`, newest first. kinds: `join`, `rank`, `heist`,
-  `bust`, `raid`, `front`, `event`, `leader`, `crew`, `vice` (a vice job that made the papers), `blood` (a violent
+  `bust`, `raid`, `front`, `event`, `leader`, `crew`, `vice` (a Nightlife job that made the papers; labelled "After dark"), `blood` (a violent
   job that did).
 - Profile: `{ playerId, name, avatar, rankIndex, rankTitle, score, breakdown: {cash, crew, fronts, property, crewMult},
   crewCount, crewByRole: {role: n}, fronts: [{ id, level }], hideout, heatLevel, stats: { opsSuccess, busts,
@@ -166,7 +166,7 @@ All return `{ view }`.
   nextEventAt,
   recentEvents: [eventId],                 // last few events seen (newest first), make repeats less likely
   storyFlags: [flag],                      // choices dialogues remember (e.g. 'madam_partner'); server-only, like recentEvents.
-                                           // 'vice_open' (formulas VICE_FLAG): Roxie gave her word, the Vice racket is open; the view
+                                           // 'vice_open' (formulas VICE_FLAG): Roxie gave her word, the Nightlife racket is open; the view
                                            // says so as state.flags.viceOpen (viceOpen(state) reads either)
   roxieAt: 0,                              // Roxie is off Pell Avenue until then (Find Roxie, POST /api/roxie/visit)
   eventCooldowns: { [eventId]: ms },       // repeatable events with a `cooldown` cannot come back by chance until then; server-only
@@ -254,14 +254,17 @@ tests can be deterministic.
   income gap while offline cannot empty the crew; members already at 0 still walk out.
 - `addLog` keeps `log` newest-first even for back-dated lines (e.g. a jail release stamped `jail.until`).
 
-**Roxie's word (the Vice racket).** Every vice job needs the story flag `vice_open`: `validateOp` refuses without it
-(`VICE_LOCKED`: "The Vice racket runs on Roxie's word. Find her on Pell Avenue once you have 250 respect."), on the
-server and in the browser. From `VICE_RESPECT` respect Roxie makes her offer: on the next collect that can bring a dialogue (no event
-waiting, `nextEventAt` passed; once, until `flags.metRoxie`), by chance later (`roxie_offer`, `cooldown` 6 h), or at once with Find Roxie. Taking it
-(`effects.flag: 'vice_open'`) opens the racket: respect, a Log line (`rank`), a Wire post (`vice`, naming the boss) and
-`result.unlock = 'vice'`. Saying no leaves the door open. Runs already on the clock always finish. **Migration**, once
-per save (`flags.viceChecked`, set on new bosses): a boss at `VICE_RESPECT` or more who had met Roxie or worked vice
-(a vice run on the clock, in `pattern`, or in the Log) keeps the racket (`vice_open`, `flags.viceGrandfathered`);
+**Roxie's word (the Nightlife racket).** The racket players read as Nightlife keeps the id `vice` everywhere in code
+and data (`cat: 'vice'`, `vice_open`, `VICE_RESPECT`, `vice.css`), so saves and links stay stable; no text a player
+reads says "vice" (`test/vice.test.js` checks content and code). Every Nightlife job needs the story flag `vice_open`:
+`validateOp` refuses without it (`VICE_LOCKED`: "The Nightlife racket runs on Roxie's word. Find her on Pell Avenue
+once you have 250 respect."), on the server and in the browser. From `VICE_RESPECT` respect Roxie makes her offer: on
+the next collect that can bring a dialogue (no event waiting, `nextEventAt` passed; once, until `flags.metRoxie`), by
+chance later (`roxie_offer`, `cooldown` 6 h), or at once with Find Roxie. Taking it (`effects.flag: 'vice_open'`)
+opens the racket: respect, a Log line (`rank`), a Wire post (`vice`, naming the boss) and `result.unlock = 'vice'`.
+Saying no leaves the door open. Runs already on the clock always finish. **Migration**, once per save
+(`flags.viceChecked`, set on new bosses): a boss at `VICE_RESPECT` or more who had met Roxie or worked Nightlife (a
+Nightlife run on the clock, in `pattern`, or in the Log) keeps the racket (`vice_open`, `flags.viceGrandfathered`);
 anyone else goes through Roxie, and a `metRoxie` from the old chance meeting is cleared so her offer comes.
 
 **Start operation:** tick → `validateOp` (400 with its message) → if `heat ≥ GAME.raidHeat` and

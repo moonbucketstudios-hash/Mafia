@@ -34,7 +34,7 @@ export function showAgeGate(host, behind = []) {
         <div class="agegate__seal" aria-hidden="true"><b>18<sup>+</sup></b></div>
         <p class="agegate__kicker">${esc(GAME.city)} · after dark</p>
         <h2 class="agegate__title" id="agegate-title">Adults only.</h2>
-        <p class="agegate__text" id="agegate-text">RED LEDGER contains blood, vice and adult language.</p>
+        <p class="agegate__text" id="agegate-text">RED LEDGER contains blood, prostitution and adult language.</p>
         <div class="agegate__actions">
           <button class="btn btn--primary btn--lg btn--block" type="button" data-age="yes">I'm 18 or older</button>
           <button class="btn btn--ghost btn--lg btn--block" type="button" data-age="no">Leave</button>

@@ -10,24 +10,24 @@ leaderboard ranked by the value of your empire (cash + crew + businesses + prope
 Blood red on black. No walking around. Just you, your crew, and the cops.
 
 **Adults only (18+).** RED LEDGER is a crime game written for grown-ups: blood and violence told noir-style,
-prostitution as one of the city's vice rackets, burlesque, drugs, guns and adult language. It never shows sex or
+prostitution as one of the city's rackets (Nightlife), burlesque, drugs, guns and adult language. It never shows sex or
 nudity, never depicts sexual violence, and never involves minors (see [docs/DESIGN.md §9](docs/DESIGN.md#9-content-rating-18)).
 
 ![Hideout](docs/screenshots/desktop-hideout.jpg)
 
 ## Features
 
-- **37 operations** across six rackets (Street, Narcotics, Arms, Rackets, Heists and **Vice**): real-time jobs from
+- **37 operations** across six rackets (Street, Narcotics, Arms, Rackets, Heists and **Nightlife**): real-time jobs from
   8 seconds to 6 hours, from lifting wallets and breaking a deadbeat's legs to cement shoes at Pier Eleven and a
   contract on a grand-jury witness.
-- **The Vice racket** opens on **Roxie's word**. The women of Pell Avenue pick who keeps their corners safe, and
+- **The Nightlife racket** opens on **Roxie's word**. The women of Pell Avenue pick who keeps their corners safe, and
   Roxie only talks business with a boss who has **250 respect** (Hustler; `VICE_RESPECT` in `shared/data.js`). Until
-  then the Vice tile is locked with "Roxie · 180/250 respect" and Pell Avenue shows the way; from there **Find Roxie**
+  then the Nightlife tile is locked with "Roxie · 180/250 respect" and Pell Avenue shows the way; from there **Find Roxie**
   brings her offer, and shaking on it makes you the new name on Pell Avenue. Then: keep the peace on the avenue, skim
   a burlesque door, run a cathouse night, run off a pimp who beats the women who work for him, photograph a
   councilman's Tuesdays, throw a high-roller night at the Grand, and finally run the Ivory Book, an escort service
   with three senators on the client list. Roxie stays a friend on the avenue: every half hour she has a tip, a
-  favour to ask or a warning.
+  favour to ask or a warning. (Inside the code the racket's id is still `vice`, so saves and links keep working.)
 - **Heat & busts:** every job raises your heat; collect a job and it can come back **CLEAN**, **SIDEWAYS** or
   **BUSTED** (seized cash, jail, arrested crew). Repeating the same job makes you predictable. At Federal heat the
   FBI can raid you.

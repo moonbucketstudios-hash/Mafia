@@ -14,7 +14,8 @@ art, text or numbers with any of them.
 
 ## 1. Core loop
 
-1. **Run operations** (jobs) from six rackets: Street, Narcotics, Arms, Rackets, Heists and Vice. Each costs some
+1. **Run operations** (jobs) from six rackets: Street, Narcotics, Arms, Rackets, Heists and Nightlife (id `vice` in
+   the code; players never read the word "vice", the police unit is the morals squad). Each costs some
    cash up front, takes real time (8 seconds to 6 hours), needs certain crew, and pays out when you **collect** it.
    Within a rank, rackets trade money for safety: quiet jobs (cards, loans, a burlesque door) pay less per minute
    with little heat; loud ones (heists, a corner war, a contract hit) pay and impress more and run much hotter.
@@ -66,11 +67,11 @@ hourly wage, plus one person no recruiter can find (Delia Ashe, below).
 |---|---|---|
 | Lookout | Street Rat | −risk on any job, a little heat decay |
 | Dealer | Street Rat | Needed for narcotics, +narcotics payout, earns dirty cash while idle |
-| Muscle | Runner | Needed for rackets/vice/heists, +payout, fewer botched jobs |
+| Muscle | Runner | Needed for rackets/nightlife/heists, +payout, fewer botched jobs |
 | Wheelman | Hustler | Faster jobs, −risk, fewer crew arrests |
 | Gunrunner | Hustler | Needed for arms deals, +arms payout, earns while idle |
 | Cook | Associate | Needed to manufacture product, big narcotics bonus |
-| Bookkeeper | Associate | Launders money while idle, smaller seizures, +rackets/vice payout |
+| Bookkeeper | Associate | Launders money while idle, smaller seizures, +rackets/nightlife payout |
 | Lawyer | Soldier | On retainer (never on jobs): shorter jail, smaller seizures, fewer arrests, cooler heat |
 | Hacker | Enforcer | Needed for vault jobs, much lower heist risk |
 | Triggerman | Capo | Big payouts on heavy jobs, more respect |
@@ -118,30 +119,30 @@ operations are how you rise.
 - **Delia Ashe** (Capo and up) is the woman in Judge Pike's photograph. Keep her name out of it (hand Pike the
   negatives, or squeeze him) and, soon after, she is waiting in your booth: thirty-two, a camel coat, her own book.
   She works for herself, and offers to keep doing so under your protection on her terms: her clients, her rates,
-  her rooms, you keep the vice squad off her door and take the split she names. Shake on it and she joins the crew
+  her rooms, you keep the morals squad off her door and take the split she names. Shake on it and she joins the crew
   as the game's one story-only member, a Courtesan who never works your jobs but pays a cut every hour (about
   $10,400 into the safe against $2,200 for her share at the start, roughly a Jazz Club). Or stake her a fresh
-  start out of town, or pass. Give Pike her name and she never comes. While she is on the books, a vice sergeant
-  kicks in her door (back her up and she remembers; shrug, or take a bigger cut for the trouble, and she buys a
+  start out of town, or pass. Give Pike her name and she never comes. While she is on the books, a morals-squad
+  sergeant kicks in her door (back her up and she remembers; shrug, or take a bigger cut for the trouble, and she buys a
   railroad timetable) and she asks, once and politely, for a better split. Unpaid cuts and broken promises drain
   her loyalty; low loyalty puts a one-way ticket on your desk (square up, offer the split, or hold the door), and
   at zero she leaves town on the morning express with her own note in the Log and her own line on The Wire. She
   never comes back. **Framing:** nobody owns Delia. The player sells protection to an adult who chose her work and
   sets its terms; she does not escape, she quits. No scene shows sex, coercion or violence against her, and every
   line about her is checked against ownership words in `test/delia.test.js`.
-- **Roxie's word** is the way into the Vice racket. Roxie has worked Pell Avenue for fifteen years; Old Sal kept the
+- **Roxie's word** is the way into the Nightlife racket. Roxie has worked Pell Avenue for fifteen years; Old Sal kept the
   creeps off the women's corners until his heart quit, and the women pick who comes next. She only talks business
-  with a boss who has `VICE_RESPECT` respect (250, Hustler; `shared/data.js`). Below it the Vice tile is locked
-  ("Roxie's word", "Roxie · 180/250 respect"), every vice job says so, the server refuses them, and Pell Avenue shows
+  with a boss who has `VICE_RESPECT` respect (250, Hustler; `shared/data.js`). Below it the Nightlife tile is locked
+  ("Roxie's word", "Roxie · 180/250 respect"), every Nightlife job says so, the server refuses them, and Pell Avenue shows
   a respect bar with no button. At the threshold the Consigliere texts, her offer comes on the next collect, and
   **Find Roxie** brings it at once: "The women pick who's next, and we talked. Might be you." **Shake on it** sets
   the story flag `vice_open`, gives respect, puts the new name on Pell Avenue on The Wire and plays like a
   promotion (the gold card, the rank-up sound, a toast); **Not my line of work** leaves the door open (she is back
-  in half an hour). Odette's madam arc and the other vice scenes need the flag. Bosses who already ran the avenue
+  in half an hour). Odette's madam arc and the other Nightlife scenes need the flag. Bosses who already ran the avenue
   keep it (the migration in `docs/CONTRACT.md`).
 - **Repeatable encounters** carry a cooldown (server-side, per event), so a light scene stays a rare treat. Once she
-  has given her word, Find Roxie works every half hour: a tip for the next vice job, a favour (Dot's fine at night
-  court) or a warning (Sergeant Brandt's vice squad is out), each with two or three ways to answer. Nothing sexual
+  has given her word, Find Roxie works every half hour: a tip for the next Nightlife job, a favour (Dot's fine at night
+  court) or a warning (Sergeant Brandt's morals squad is out), each with two or three ways to answer. Nothing sexual
   is ever on screen, and in game text the player is "the new name" or the boss of Pell Avenue, never a pimp.
 - **Payout buffs** from dialogues (a tip-off, a discount, a blind eye) last 24 hours. All buffs on one job add up
   to at most +100%; buffs that do not fit under that cap wait for the next job. A buff for "any job" ignores jobs
@@ -155,7 +156,7 @@ operations are how you rise.
   boss by cash *and* by the people who answer to them, and the hideout's crew capacity keeps it honest.
 - The Ledger ranks every boss in the city by empire value. Click a name to see their public dossier.
 - **The Wire** is a city-wide news ticker: new arrivals, rank promotions, big heists, busts, raids, new #1s, and
-  the louder vice and blood jobs (a pimp in plaster, a crowded harbor floor, a councilman's sudden resignation).
+  the louder Nightlife and blood jobs (a pimp in plaster, a crowded harbor floor, a councilman's sudden resignation).
 - Passive income keeps accruing for up to 12 hours after your last action, so the board stays alive.
 
 ## 8. Ranks
@@ -168,16 +169,16 @@ Kingpin and then stay put; Legend tiers are about income, not inflation.
 
 ## 9. Content rating (18+)
 
-RED LEDGER is an adults-only crime game, and the writing uses that room on purpose: this is a city of blood, vice
+RED LEDGER is an adults-only crime game, and the writing uses that room on purpose: this is a city of blood, sin
 and bad decisions. The agreed lines, for every writer and every future feature:
 
 - **In:** blood and violence, told vividly and briefly in the noir manner (beatings, knee-cappings, hits, bodies
-  in the harbor, blood on the floor, a chalk outline); prostitution as one of the city's vice rackets (women on
+  in the harbor, blood on the floor, a chalk outline); prostitution as one of the city's rackets, Nightlife (women on
   the Avenue, a cathouse, a high-end escort ring, a madam, blackmail photographs of a john who is a judge or a
   councilman); a burlesque club; adult language, in character and with restraint; drugs and guns.
 - **Out:** sex acts on screen; nudity of any kind; sexual violence of any kind; anything involving minors (every sex worker
   and every character is an adult, and nobody is described as young or girlish in a sexual way); trafficking or
-  forced prostitution as something the player runs (the vice racket is run with adult workers who set their own
+  forced prostitution as something the player runs (the Nightlife racket is run with adult workers who set their own
   rates; exploitation exists only as something villains do, which the player can fight, expose or blackmail);
   slurs; lingering anatomical gore.
 - **Words:** the women of Pell Avenue are nobody's property: no ownership words, no coercion. The player sells
@@ -187,7 +188,7 @@ and bad decisions. The agreed lines, for every writer and every future feature:
   loyalty or money. Decency is often rewarded (the women on Pell Avenue remember who picked up the phone), and
   cruelty is remembered too.
 - The title screen states the 18+ rating before anyone signs up: on a first visit an age gate ("Adults only. RED LEDGER
-  contains blood, vice and adult language.") sits over the blurred, inert title with **I'm 18 or older** and
+  contains blood, prostitution and adult language.") sits over the blurred, inert title with **I'm 18 or older** and
   **Leave** (Leave goes to a blank page). The answer is kept in localStorage `rl.age18` (for this visit only when
   storage is blocked); a browser that is still signed in is asked too, before the game mounts. `public/js/agegate.js`
   (used by `title.js` and `main.js` `enterGame`), styles in `public/css/vice.css`.
@@ -510,12 +511,12 @@ level and mood.
    a red **Collect** when it is done, **Collect all** when two or more are, **More slots** (→ `#/hideout/move`) when
    every slot is busy. It is fully visible without scrolling on a 390×844 or 360×740 phone while a job runs; with
    nothing running a slim line says "Nothing on the clock — pick a job below". Then the six racket tiles (Street,
-   Narcotics, Arms, Rackets, Heists, Vice: open jobs, or the rank or the burner they wait for, and for Vice
+   Narcotics, Arms, Rackets, Heists, Nightlife: open jobs, or the rank or the burner they wait for, and for Nightlife
    "Roxie's word" with the respect she wants; a sideways strip on
    phones), the racket's line and its job cards (icon, name, flavor, cost, time, payout, heat, risk meter, required
    crew chips, a red **Plan the job**) → crew assignment sheet with live risk/payout preview → the run on the clock
    → collect. The Street racket ends with **Pell Avenue** (from Runner): a respect bar toward Roxie, then **Find
-   Roxie**; while the Vice racket is shut the same card opens its tab with the reason. Before the burner a banner counts the cash still missing
+   Roxie**; while the Nightlife racket is shut the same card opens its tab with the reason. Before the burner a banner counts the cash still missing
    for one. With every slot busy a job card says "Your hands are full · free in 0:18" in dust, not red.
 4. **Crew:** roster cards (portrait, name, role, level, skill/loyalty bars, wage, status) with Train / Bonus / Fire;
    Delia has her own card (no level or Train, Bonus in red, "Part ways"). The beds meter sits by the title, and a red

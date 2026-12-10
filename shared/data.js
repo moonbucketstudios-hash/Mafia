@@ -81,7 +81,7 @@ export const RANKS = [
 ];
 export const LEGEND = { title: 'Legend', icon: 'crowned-skull', growth: 1.5 }; // each Legend tier needs 1.5× the previous
 
-// The Vice racket opens on Roxie's word (server/game/story.js roxie_offer): she only talks business with a boss who has
+// The Nightlife racket (id 'vice') opens on Roxie's word (server/game/story.js roxie_offer): she only talks business with a boss who has
 // this much respect (250 = Hustler). Below it the racket stays locked and Pell Avenue shows the way there. Change it here.
 export const VICE_RESPECT = 250;
 
@@ -92,7 +92,8 @@ export const CATEGORIES = [
   { id: 'arms', name: 'Arms', icon: 'revolver', desc: 'Iron for every crew in the city, and some outside it.' },
   { id: 'rackets', name: 'Rackets', icon: 'brass-knuckles', desc: 'Protection, cards, loans. Steady money and fewer sirens.' },
   { id: 'heists', name: 'Heists', icon: 'robber-mask', desc: 'Big scores, big heat. Bring a professional crew.' },
-  { id: 'vice', name: 'Vice', icon: 'high-heel', desc: 'Red lights, burlesque and blackmail. Cash only, no receipts.' }
+  // id 'vice' stays (saves, story flags, buffs, routes), shown to players as Nightlife: no player-facing text says "vice".
+  { id: 'vice', name: 'Nightlife', icon: 'high-heel', desc: 'Red lights, burlesque and blackmail. Cash only, no receipts.' }
 ];
 
 // Crew roles. Hire/wage are level-1 baselines; formulas.js scales them by level, skill and crew size.
@@ -117,7 +118,7 @@ export const ROLES = {
   },
   muscle: {
     name: 'Muscle', plural: 'Muscle', icon: 'fist', rank: 1, hire: 650, wage: 14,
-    desc: 'Breaks fingers, not promises. Needed for rackets, vice and heists; keeps jobs from going sideways.',
+    desc: 'Breaks fingers, not promises. Needed for rackets, nightlife and heists; keeps jobs from going sideways.',
     effects: { payout: { rackets: 0.12, heists: 0.08, vice: 0.08, street: 0.05 }, botch: { all: -0.3 } }
   },
   driver: {
