@@ -521,6 +521,21 @@ describe('economy actions', () => {
     assert.equal(moved.hideout, 2);
   });
 
+  test('equipment: refuses a purchase made from a stale level (the burner bought in another tab)', () => {
+    const s = rich();
+    const one = E.buyUpgrade(s, T0, seededRandom(1), { upgradeId: 'burners', level: 0 }).state;
+    assert.equal(one.upgrades.burners, 1);
+    throwsGame(() => E.buyUpgrade(one, T0, seededRandom(1), { upgradeId: 'burners', level: 0 }), /already have a burner/);
+    throwsGame(() => E.buyUpgrade(one, T0, seededRandom(1), { upgradeId: 'burners', level: 2 }), /Burner Phones are at level 1 now/);
+    assert.equal(E.buyUpgrade(one, T0, seededRandom(1), { upgradeId: 'burners', level: 1 }).state.upgrades.burners, 2);
+    assert.equal(E.buyUpgrade(one, T0, seededRandom(1), { upgradeId: 'burners' }).state.upgrades.burners, 2, 'no level: no guard');
+    try {
+      E.buyUpgrade(one, T0, seededRandom(1), { upgradeId: 'burners', level: 0 });
+    } catch (e) {
+      assert.equal(e.code, 'stale');
+    }
+  });
+
   test('equipment: rank gated, levels up to max', () => {
     let s = rich();
     for (let l = 0; l < UPGRADES.burners.max; l++) {

@@ -756,13 +756,20 @@ export function upgradeHideout(state, now, rng = cryptoRandom, { level } = {}) {
   });
 }
 
-/** POST /api/upgrades/buy { upgradeId } */
-export function buyUpgrade(state, now, rng = cryptoRandom, { upgradeId } = {}) {
+/**
+ * POST /api/upgrades/buy { upgradeId, level? }. `level` is the level the client is buying from: a tab that missed a
+ * purchase made elsewhere (the "No phone" screen of a second tab, say) is refused instead of silently buying the
+ * next level up.
+ */
+export function buyUpgrade(state, now, rng = cryptoRandom, { upgradeId, level: from } = {}) {
   return mutate(state, now, rng, (s) => {
     const def = own(UPGRADES, upgradeId);
     if (!def) throw new GameError('No such equipment.');
     requireRank(s, def.rank);
     const level = s.upgrades[upgradeId] || 0;
+    if (from !== undefined && from !== level) {
+      throw new GameError(upgradeId === 'burners' && from === 0 ? 'You already have a burner.' : `${def.name} are at level ${level} now. Check the new price.`, 'stale');
+    }
     const cost = upgradeCost(upgradeId, level);
     if (cost === null) throw new GameError(`${def.name} are already maxed out.`);
     spend(s, cost, def.name);

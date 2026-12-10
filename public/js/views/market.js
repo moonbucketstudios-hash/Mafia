@@ -99,7 +99,7 @@ export default {
         <footer class="gear__foot">${locked
           ? `<div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(def.rank))}</b></span></div>`
           : maxed ? `<span class="maxed">${icon('checked-shield')}Fully kitted out</span>`
-          : `<div class="price"><span>Level ${level + 1}</span><b data-cost="${cost}">${esc(formatMoney(cost))}</b></div><button class="btn btn--primary btn--sm" type="button" data-act="gear" data-id="${id}" data-cost="${cost}">${icon('swap-bag')}Buy</button>`}</footer>
+          : `<div class="price"><span>Level ${level + 1}</span><b data-cost="${cost}">${esc(formatMoney(cost))}</b></div><button class="btn btn--primary btn--sm" type="button" data-act="gear" data-id="${id}" data-level="${level}" data-cost="${cost}">${icon('swap-bag')}Buy</button>`}</footer>
       </article>`;
     }).join('');
 
@@ -139,7 +139,7 @@ export function payrollSection(v) {
 }
 
 registerActions({
-  gear: (el) => act('/upgrades/buy', { upgradeId: el.dataset.id }, { btn: el, success: `${UPGRADES[el.dataset.id]?.name || 'Equipment'} upgraded.`, successIcon: UPGRADES[el.dataset.id]?.icon }),
+  gear: (el) => act('/upgrades/buy', { upgradeId: el.dataset.id, level: Number(el.dataset.level) }, { btn: el, success: `${UPGRADES[el.dataset.id]?.name || 'Equipment'} upgraded.`, successIcon: UPGRADES[el.dataset.id]?.icon }),
   'payroll-hire': (el) => act('/payroll/hire', { payrollId: el.dataset.id }, { btn: el, success: `The ${PAYROLL[el.dataset.id]?.name || 'contact'} is on your payroll.`, successIcon: 'envelope' }),
   'payroll-drop': async (el) => {
     const def = PAYROLL[el.dataset.id];

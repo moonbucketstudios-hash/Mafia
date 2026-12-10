@@ -517,7 +517,7 @@ export default {
 
 registerActions({
   // No toast: the boot sequence is the feedback.
-  'phone-buy': (el) => act('/upgrades/buy', { upgradeId: 'burners' }, { btn: el }),
+  'phone-buy': (el) => act('/upgrades/buy', { upgradeId: 'burners', level: 0 }, { btn: el }),
   'phone-boot-skip': () => finishBoot()
 });
 
