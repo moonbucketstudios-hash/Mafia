@@ -90,8 +90,8 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/heat/laylow` | `{ on: boolean }` | `{ view }` |
 | `POST /api/heat/bribe` | | `{ view }` |
 | `POST /api/jail/bail` | | `{ view }` |
-| `POST /api/events/choose` | `{ optionId }` | `{ view, result: { title, text, effects: ["-$400", "Heat -15", …] } }` |
-| `POST /api/roxie/visit` | — | `{ view, result: { visit: 'roxie' } }`: Roxie's event is now waiting (`view.event`). From Runner, no other event waiting, not in jail, and not before `state.roxieAt` (she is back `ROXIE_VISIT_MINUTES` = 30 after each visit) |
+| `POST /api/events/choose` | `{ optionId }` | `{ view, result: { title, text, effects: ["-$400", "Heat -15", …], unlock?: 'vice' } }`; `unlock: 'vice'` when the choice was Roxie's word (the Vice racket opens; the client shows it as a promotion) |
+| `POST /api/roxie/visit` | — | `{ view, result: { visit: 'roxie' } }`: Roxie's event is now waiting (`view.event`). Before her word (Vice racket shut) it is her offer, `roxie_offer`, and needs `VICE_RESPECT` (250, `shared/data.js`) respect: below it `400 code:"respect"` ("Roxie does not talk business with a nobody…"). After her word it is one of her visits (`roxie_tip`, `roxie_fine`, `roxie_warning`, not the last one again). Also no other event waiting, not in jail, and not before `state.roxieAt` (she is back `ROXIE_VISIT_MINUTES` = 30 after each meeting, the offer included) |
 | `POST /api/tutorial/done` | | `{ view }` |
 | `POST /api/phone/sync` | `{ booted?, got?: { textId: ms }, read?: [textId] }` | `{ view }`; merges what this device's burner has seen into `state.phone` (earliest times win, read only grows, unknown text ids are dropped). Needs a burner (`400` otherwise). |
 | `GET /api/leaderboard?limit=100` | | `{ rows, you, total }` |
@@ -102,7 +102,8 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 (any letter case) **and** `PORT` is not 80/443 **and** no `DATABASE_URL` is set; otherwise the server prints a loud
 `RL_DEV=1 IGNORED` warning. The `/dev/*` preview pages are only served in that mode too):
 `POST /api/dev/grant { cash?, clean?, respect?, heat? }` adds the amounts (heat sets the value),
-`POST /api/dev/finish` makes every active run finish now (`endsAt = now`) and clears jail,
+`POST /api/dev/finish` makes every active run finish now (`endsAt = now`), clears jail and brings Roxie back to the
+avenue (`roxieAt = now`),
 `POST /api/dev/event { eventId? }` spawns a pending dialogue event (random eligible one when no id).
 All return `{ view }`.
 
@@ -164,11 +165,15 @@ All return `{ view }`.
   event: null | EventInstance,             // server-side; the view exposes a sanitized form (see §4)
   nextEventAt,
   recentEvents: [eventId],                 // last few events seen (newest first), make repeats less likely
-  storyFlags: [flag],                      // choices dialogues remember (e.g. 'madam_partner'); server-only, like recentEvents
+  storyFlags: [flag],                      // choices dialogues remember (e.g. 'madam_partner'); server-only, like recentEvents.
+                                           // 'vice_open' (formulas VICE_FLAG): Roxie gave her word, the Vice racket is open; the view
+                                           // says so as state.flags.viceOpen (viceOpen(state) reads either)
+  roxieAt: 0,                              // Roxie is off Pell Avenue until then (Find Roxie, POST /api/roxie/visit)
   eventCooldowns: { [eventId]: ms },       // repeatable events with a `cooldown` cannot come back by chance until then; server-only
   log: [{ t, kind, text }],                // newest first, max GAME.maxLog; kinds: op bust raid crew front upgrade event rank wage jail system
   stats: { opsStarted, opsSuccess, opsBotched, busts, raids, earned, seized, wagesPaid, bribesPaid, eventsSeen, jailSeconds, bestScore },
-  flags: { tutorialDone: false, phoneChecked: true, phoneGrandfathered?: true, burnerAt?: ms },  // the phone migration; when the first burner was bought (docs/PHONE.md)
+  flags: { tutorialDone: false, phoneChecked: true, phoneGrandfathered?: true, burnerAt?: ms,  // the phone migration; when the first burner was bought (docs/PHONE.md)
+           viceChecked: true, viceGrandfathered?: true, metRoxie?: true },  // Roxie's word migration (below); she has made her offer
   phone: { booted: 0, got: { [textId]: ms }, read: { [textId]: 1 } },  // the burner's memory, shared by every device (POST /api/phone/sync)
   seq: 1                                   // id counter for crew/runs/buffs/candidates
 }
@@ -249,6 +254,16 @@ tests can be deterministic.
   income gap while offline cannot empty the crew; members already at 0 still walk out.
 - `addLog` keeps `log` newest-first even for back-dated lines (e.g. a jail release stamped `jail.until`).
 
+**Roxie's word (the Vice racket).** Every vice job needs the story flag `vice_open`: `validateOp` refuses without it
+(`VICE_LOCKED`: "The Vice racket runs on Roxie's word. Find her on Pell Avenue once you have 250 respect."), on the
+server and in the browser. From `VICE_RESPECT` respect Roxie makes her offer: on the next collect that can bring a dialogue (no event
+waiting, `nextEventAt` passed; once, until `flags.metRoxie`), by chance later (`roxie_offer`, `cooldown` 6 h), or at once with Find Roxie. Taking it
+(`effects.flag: 'vice_open'`) opens the racket: respect, a Log line (`rank`), a Wire post (`vice`, naming the boss) and
+`result.unlock = 'vice'`. Saying no leaves the door open. Runs already on the clock always finish. **Migration**, once
+per save (`flags.viceChecked`, set on new bosses): a boss at `VICE_RESPECT` or more who had met Roxie or worked vice
+(a vice run on the clock, in `pattern`, or in the Log) keeps the racket (`vice_open`, `flags.viceGrandfathered`);
+anyone else goes through Roxie, and a `metRoxie` from the old chance meeting is cleared so her offer comes.
+
 **Start operation:** tick → `validateOp` (400 with its message) → if `heat ≥ GAME.raidHeat` and
 `rng < GAME.raidChance`: **raid** (seize `min(0.9, raidSeize × seizeMult)` of the unprotected stash, freeze
 `raidCleanSeize × (1 − protect)` of clean money, jail `raidJailSeconds × jailMult` with the bust bail formula
@@ -307,7 +322,8 @@ line, a Wire `join` post.
 
 ### Events (`server/game/story.js` → `EVENTS`, interpreted by `server/game/events.js`)
 
-- Eligible: `minRank ≤ rank`, all `when` conditions hold. Pick by `weight`. Fill tokens `{player} {crew} {city}
+- Eligible: `minRank ≤ rank`, all `when` conditions hold (among them `respectMin`: at least that much respect;
+  `flag` / `noFlag`: story flags), and a repeatable event's `cooldown` has run out. Pick by `weight`. Fill tokens `{player} {crew} {city}
   {amount}`. Store an `EventInstance` `{ id, npc, crewId, crewName, rankIndex, createdAt, options: [{ id, cost }] }`
   (costs scaled by `rankScale(rank)`; `rankIndex` is the rank at spawn, used for every amount of this event),
   expose the view form (§4).

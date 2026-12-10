@@ -129,8 +129,20 @@ operations are how you rise.
   never comes back. **Framing:** nobody owns Delia. The player sells protection to an adult who chose her work and
   sets its terms; she does not escape, she quits. No scene shows sex, coercion or violence against her, and every
   line about her is checked against ownership words in `test/delia.test.js`.
-- **Repeatable encounters** carry a cooldown (server-side, per event), so a light scene stays a rare treat: Roxie,
-  fifteen years on Pell Avenue, falls into step beside you now and then with a word and a laugh (free, no heat).
+- **Roxie's word** is the way into the Vice racket. Roxie has worked Pell Avenue for fifteen years; Old Sal kept the
+  creeps off the women's corners until his heart quit, and the women pick who comes next. She only talks business
+  with a boss who has `VICE_RESPECT` respect (250, Hustler; `shared/data.js`). Below it the Vice tile is locked
+  ("Roxie's word", "Roxie · 180/250 respect"), every vice job says so, the server refuses them, and Pell Avenue shows
+  a respect bar with no button. At the threshold the Consigliere texts, her offer comes on the next collect, and
+  **Find Roxie** brings it at once: "The women pick who's next, and we talked. Might be you." **Shake on it** sets
+  the story flag `vice_open`, gives respect, puts the new name on Pell Avenue on The Wire and plays like a
+  promotion (the gold card, the rank-up sound, a toast); **Not my line of work** leaves the door open (she is back
+  in half an hour). Odette's madam arc and the other vice scenes need the flag. Bosses who already ran the avenue
+  keep it (the migration in `docs/CONTRACT.md`).
+- **Repeatable encounters** carry a cooldown (server-side, per event), so a light scene stays a rare treat. Once she
+  has given her word, Find Roxie works every half hour: a tip for the next vice job, a favour (Dot's fine at night
+  court) or a warning (Sergeant Brandt's vice squad is out), each with two or three ways to answer. Nothing sexual
+  is ever on screen, and in game text the player is "the new name" or the boss of Pell Avenue, never a pimp.
 - **Payout buffs** from dialogues (a tip-off, a discount, a blind eye) last 24 hours. All buffs on one job add up
   to at most +100%; buffs that do not fit under that cap wait for the next job. A buff for "any job" ignores jobs
   that are small change at your rank (under 5% of the best job you have unlocked).
@@ -168,6 +180,9 @@ and bad decisions. The agreed lines, for every writer and every future feature:
   forced prostitution as something the player runs (the vice racket is run with adult workers who set their own
   rates; exploitation exists only as something villains do, which the player can fight, expose or blackmail);
   slurs; lingering anatomical gore.
+- **Words:** the women of Pell Avenue are nobody's property: no ownership words, no coercion. The player sells
+  protection to adults who pick it, and is never called a pimp in game text ("the new name on Pell Avenue"); a pimp
+  is a villain the player can run off.
 - **Agency:** every scene offers a ruthless and a decent way through, and both have a price in heat, respect,
   loyalty or money. Decency is often rewarded (the women on Pell Avenue remember who picked up the phone), and
   cruelty is remembered too.
@@ -495,10 +510,12 @@ level and mood.
    a red **Collect** when it is done, **Collect all** when two or more are, **More slots** (→ `#/hideout/move`) when
    every slot is busy. It is fully visible without scrolling on a 390×844 or 360×740 phone while a job runs; with
    nothing running a slim line says "Nothing on the clock — pick a job below". Then the six racket tiles (Street,
-   Narcotics, Arms, Rackets, Heists, Vice: open jobs, or the rank or the burner they wait for; a sideways strip on
+   Narcotics, Arms, Rackets, Heists, Vice: open jobs, or the rank or the burner they wait for, and for Vice
+   "Roxie's word" with the respect she wants; a sideways strip on
    phones), the racket's line and its job cards (icon, name, flavor, cost, time, payout, heat, risk meter, required
    crew chips, a red **Plan the job**) → crew assignment sheet with live risk/payout preview → the run on the clock
-   → collect. The Street racket ends with **Pell Avenue**. Before the burner a banner counts the cash still missing
+   → collect. The Street racket ends with **Pell Avenue** (from Runner): a respect bar toward Roxie, then **Find
+   Roxie**; while the Vice racket is shut the same card opens its tab with the reason. Before the burner a banner counts the cash still missing
    for one. With every slot busy a job card says "Your hands are full · free in 0:18" in dust, not red.
 4. **Crew:** roster cards (portrait, name, role, level, skill/loyalty bars, wage, status) with Train / Bonus / Fire;
    Delia has her own card (no level or Train, Bonus in red, "Part ways"). The beds meter sits by the title, and a red

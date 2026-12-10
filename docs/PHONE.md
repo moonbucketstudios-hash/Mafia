@@ -45,7 +45,7 @@ The reference art code for the wallpaper and the burner is in Appendix B, so not
 | **Street hustle** (1–3 min) | Operations opens on the Street racket (Lift Some Wallets, Sell Dime Bags). The other racket tiles read "Burner", and their jobs show "Get a burner first". Operations, Crew, Fronts and the Black Market show a savings banner to $600; the Hideout's crew card becomes "Get a burner". The phone button opens the "No phone" screen: a dead burner on Two-Tone's counter and one button. The Black Market's Burner Phones card sells it too. | The first purchase is a real goal, not a tax. |
 | **Buy a burner** ($600) | About 3 s boot: black glass, logo, "NO SIM", then "SIM found · CARMINE TEL", then the widgets rise, the dock pops in and the first text from the Consigliere arrives. | The "unlock the phone" moment the owner asked for. |
 | **With the burner** (Street Rat) | The rest of the business opens on its pages: Two-Tone's errand in Narcotics ("Carry a Package for Two-Tone", rank 0, no crew), **Find recruits** on the Crew page, the Black Market's gear. The phone's home: the Recruits, On the clock, Messages and The Wire widgets over a dock of Messages, Recruits, Contacts and Settings. Contacts: "Opens at Hustler". | The burner is the key to the business; the phone stays a phone. |
-| **Runner** (60 respect) | Fronts and the first jobs of Narcotics, Arms and Vice open. Texts arrive, each with a button to the page or racket it talks about ("Open Fronts", "Open Narcotics"). | Each new system is introduced by a text, in the Consigliere's voice. |
+| **Runner** (60 respect) | Fronts and the first jobs of Narcotics and Arms open; Vice waits for Roxie's word (250 respect, then her offer on Pell Avenue). Texts arrive, each with a button to the page or racket it talks about ("Open Fronts", "Open Narcotics"). | Each new system is introduced by a text, in the Consigliere's voice. |
 | **Hustler and up** | Contacts (payroll) unlocks. Every rank sends a short congratulation that names what just opened. | Rank-ups get a beat on the phone too. |
 
 The **server stays permissive**. The burner is a client-side gate (`hasPhone(state)`), so a direct API call never
@@ -178,10 +178,14 @@ The burner gates the business, not the pages: every section opens before the bur
      and 360×740.
   3. The blockers (jail, laying low), then the burner banner before the burner.
   4. The six **racket tiles**: name and "3/4 jobs", or a padlock and the rank that opens it, or "Burner" before the
-     phone (every racket but the Street). They scroll sideways on narrow screens.
+     phone (every racket but the Street). Vice, until Roxie gives her word, reads "Roxie's word" over "Roxie ·
+     180/250 respect" (then "Find Roxie"), whatever the rank. They scroll sideways on narrow screens.
   5. The racket's line, then its **job cards**. Before the burner a phone racket's cards show the job and a ghost
      "Get a burner first" (→ `#/phone`), and a line under the tiles explains it.
-  6. On the Street racket, **Pell Avenue** closes the page.
+  6. On the Street racket, **Pell Avenue** closes the page (from Runner). Below `VICE_RESPECT` it is a line and a
+     respect bar with no button; from there a red **Find Roxie** (her offer); once the Vice racket is open, Find
+     Roxie with a countdown while she is off the avenue. While the racket is shut the same card opens the Vice tab,
+     with the reason, above job cards that read "Requires Roxie's word".
 - **Full hands are not an error.** When every slot is busy and nothing else blocks a job, its card shows a calm dust
   line, "Your hands are full · free in 0:18" (a live countdown to the first run that ends; "collect first" once one is
   ready), instead of a red reason. A link to a bigger hideout appears under it only when the player can afford one.
@@ -683,6 +687,7 @@ Texts are **client-derived**: the server never decides which text arrives, it on
   | `'heat:N'` | Heat ≥ N |
   | `'jail'` | `state.jail` is set |
   | `'legend'` | One text per Legend tier reached (`legend.<tier>`; tier N is `derived.rank.index ≥ 11 + N`, Kingpin is index 11) |
+  | `'roxie'` | Roxie will talk business: `VICE_RESPECT` respect and the Vice racket not open yet (`formulas.roxieReady`) |
 
 - **Storage** (`public/js/phonebook.js`), two copies merged both ways:
   - `rl.phone` in localStorage, keyed by boss name, keeping at most 8 names like `rl.hqSeen`:
@@ -720,10 +725,11 @@ The Consigliere (Matteo Ferro) writes formal and terse, with no contractions, an
 | `ledger.1` | crew:1 | The Ledger ranks every boss in this city by what their empire is worth: cash, crew, fronts, property. Today your name is somewhere near the bottom. I am an old man. Do not make me wait. | Open The Ledger (`#/ledger`) |
 | `market.1` | heat:35 | You are getting warm. Two ways to cool a room: lay low and let the city forget you, or put a folded newspaper on the right desk at the precinct. Both are in the Black Market. | Open the Black Market (`#/market`) |
 | `jail.1` | jail | They let you keep the phone? Good. A cell stops new jobs, not business. Collect what is finished, pay your people, and decide what your time is worth. | Open the Black Market (`#/market`) |
-| `rank.1a` | rank:1 | Runner. They say your name on the corners now. People will call with real work: product, iron, the avenue. It is all in Operations. Bring the right crew. | Open Operations (`#/ops`) |
+| `rank.1a` | rank:1 | Runner. They say your name on the corners now. People will call with real work: product and iron. It is all in Operations. Bring the right crew. | Open Operations (`#/ops`) |
 | `rank.1b` | rank:1 | Dirty money is borrowed money. The police can take every dollar under your mattress. A laundromat is cheaper than a lawyer. Buy one, and wash. | Open Fronts (`#/fronts`) |
 | `rank.2a` | rank:2 | Hustler. Some of the police already know your face, which means some of them can be bought. Officer Kowalski has three kids and two mortgages. I put his number in your Contacts. | Open Contacts (`#/phone/contacts`) |
 | `rank.2b` | rank:2 | Protection, cards and loans: the rackets are open to you. Steadier money, fewer sirens. Some jobs now want a Muscle. Hire one before you need one. | Open Rackets (`#/ops/rackets`) |
+| `roxie.1` | roxie | A woman called Roxie has been asking about you on Pell Avenue. The women there choose who keeps their corners safe, and you are big enough now to be asked. Go and hear her out. Politely. | Find Roxie (`#/ops/vice`) |
 | `rank.3` | rank:3 | Associate. The families have started to notice. There are vaults in this city that open for the right Hacker. Look under Heists. | Open Heists (`#/ops/heists`) |
 | `rank.4` | rank:4 | Soldier. Detective Calloway buys her own coffee. Mostly. For the right envelope, files get lost. Her number is in your Contacts. | Open Contacts (`#/phone/contacts`) |
 | `rank.5` | rank:5 | Enforcer. People cross the street when they see you coming. Good. Make sure none of them cross you. | |
