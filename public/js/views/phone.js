@@ -418,6 +418,27 @@ export function phoneNotify(fresh) {
   } else buzzPhone();
 }
 
+// ───────────────────────────── desktop: the handset fits the stage ─────────────────────────────
+/**
+ * The handset's screen keeps a phone's proportions (at least 640px tall, phone.css --dev-screen-h). When the stage
+ * is shorter than the handset (a 720px-high window), the whole device is zoomed out to fit instead of cutting the
+ * screen down. Phones: the device dissolves into the page, nothing to fit.
+ */
+function fitDevice(root = document) {
+  const dev = root.querySelector('.device');
+  const stage = root.querySelector('.phone-stage');
+  if (!dev || !stage) return;
+  if (!window.matchMedia('(min-width: 760px)').matches) { dev.style.zoom = ''; return; }
+  const cs = getComputedStyle(stage);
+  const top = stage.getBoundingClientRect().top + window.scrollY;
+  const room = window.innerHeight - top - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  dev.style.zoom = ''; // measured at its natural size (a re-render drops the inline style anyway)
+  const natural = dev.getBoundingClientRect().height;
+  const z = natural > 0 && room > 0 ? Math.max(0.6, Math.min(1, room / natural)) : 1;
+  dev.style.zoom = z < 0.995 ? z.toFixed(3) : '';
+}
+window.addEventListener('resize', () => { if (onPhoneRoute) fitDevice(); });
+
 // ───────────────────────────── the view ─────────────────────────────
 export default {
   id: 'phone',
@@ -504,6 +525,7 @@ export default {
     </div>`;
   },
   afterRender(root, { params } = {}) {
+    fitDevice(root);
     const { app, sub } = parse(params);
     const b = app && !boot && store.view && hasPhone(store.view.state) && isOpen(app, store.view) ? bodyFor(app, sub) : null;
     try { b?.view.afterRender?.(root, { params: b.params }); } catch (e) { console.warn('[phone] app afterRender failed', e); }

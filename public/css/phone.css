@@ -9,8 +9,12 @@
   --ph-pad: 16px;                                   /* home screen side padding */
   --ph-gap: 12px;                                   /* gap between widgets */
   --ph-r-widget: 24px;
-  --ph-app: 60px;                                   /* app tile */
+  --ph-app: 60px;                                   /* app tile (52px on a short screen) */
   --ph-r-app: 16px;
+  --ph-ring: 92px;                                  /* the heat ring (72px on a short screen) */
+  --ph-stash: 32px;                                 /* the stash figure */
+  --ph-wdg-pad: 13px 15px;
+  --ph-dock-gap: 30px;                              /* mobile: between the dock and the tab bar (the hero circle rises into it) */
   --ph-glass-line: rgba(236, 227, 211, .12);
   --ph-glass-hi: inset 0 1px 0 rgba(236, 227, 211, .1);
   --ph-blur: blur(22px) saturate(1.15);
@@ -21,7 +25,9 @@
   --dev-bezel: 12px;
   --dev-r: 58px;
   --dev-screen-r: 46px;
-  --dev-screen-h: clamp(560px, calc(100dvh - var(--sb-h, 76px) - 2 * var(--dev-bezel) - 92px), 820px);
+  /* the handset's screen: as tall as the stage allows, never under 640px (a shorter stage zooms the handset out
+     instead, phone.js fitDevice) */
+  --dev-screen-h: clamp(640px, calc(100dvh - var(--sb-h, 76px) - 2 * var(--dev-bezel) - 56px), 820px);
 }
 
 /* ───────────── game tab bar: Hideout · Phone (hero) · Street ───────────── */
@@ -57,7 +63,7 @@
   }
   .tab--hero.is-active .tab__icon .icon { color: var(--ember); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .55)); transform: none; }
   .tab--hero.is-active::before { display: none; }
-  .tab--hero > .badge { margin: -36px 0 0 44px; }
+  .tab--hero > .badge { margin: -36px 0 0 44px; z-index: 3; }
   .tab--hero .tab__lock { margin: -10px 0 0 42px; }
   .tab--hero .tab__label { color: var(--parchment); }
   .tab--hero.is-active .tab__label { color: var(--bone); }
@@ -97,14 +103,17 @@
 .schip--net .icon { color: var(--ember); }
 
 /* ───────────── home: widgets, app grid, dock ───────────── */
+/* The home screen fills what the strip and the chips leave; the dock is pinned to its bottom (sticky), so it never
+   scrolls away: on a short screen the widgets and the grid scroll behind it. */
+.phone--home { display: flex; flex-direction: column; }
 .phome {
-  display: grid; grid-template-rows: auto auto minmax(12px, 1fr) auto; gap: 16px; padding: 4px var(--ph-pad) 0;
+  flex: 1 0 auto; display: grid; grid-template-rows: auto auto minmax(12px, 1fr) auto; gap: 16px; padding: 4px var(--ph-pad) 0;
 }
-.phome > .dock { grid-row: 4; align-self: end; }
+.phome > .dock { grid-row: 4; align-self: end; position: sticky; z-index: 3; }
 .widgets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ph-gap); }
 .wdg {
   position: relative; min-width: 0; overflow: hidden; color: var(--bone);
-  padding: 13px 15px; border-radius: var(--ph-r-widget);
+  padding: var(--ph-wdg-pad); border-radius: var(--ph-r-widget);
   background: linear-gradient(180deg, rgba(30, 28, 26, .58), rgba(12, 11, 11, .62));
   backdrop-filter: var(--ph-blur); -webkit-backdrop-filter: var(--ph-blur);
   box-shadow: inset 0 0 0 1px var(--ph-glass-line), var(--ph-glass-hi), 0 22px 40px -26px #000;
@@ -124,8 +133,8 @@ a.wdg:active { transform: scale(.985); }
 .wstash__col { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .wstash__col + .wstash__col { padding-left: 16px; border-left: 1px solid rgba(236, 227, 211, .09); }
 .wstash__big, .wstash__mid { color: var(--cash); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; transition: color .3s, text-shadow .3s; }
-.wstash__big { font: 600 32px/1 var(--f-ui); letter-spacing: .01em; text-shadow: 0 0 18px var(--cash-haze); }
-.wstash__mid { font: 600 25px/1.1 var(--f-ui); letter-spacing: .01em; text-shadow: 0 0 14px var(--cash-haze); }
+.wstash__big { font: 600 var(--ph-stash)/1 var(--f-ui); letter-spacing: .01em; text-shadow: 0 0 18px var(--cash-haze); }
+.wstash__mid { font: 600 calc(var(--ph-stash) * .78)/1.1 var(--f-ui); letter-spacing: .01em; text-shadow: 0 0 14px var(--cash-haze); }
 .wstash__big.is-zero, .wstash__mid.is-zero { color: var(--dust); text-shadow: none; }
 .wstash__big.is-rising, .wstash__mid.is-rising { color: var(--cash-hot); text-shadow: 0 0 16px var(--cash-glow); }
 .wstash__big.is-falling, .wstash__mid.is-falling { color: var(--ember); text-shadow: none; }
@@ -145,7 +154,7 @@ a.wdg:active { transform: scale(.985); }
 /* Heat: a 270° ring that live.js paints (--hn, heat--<band>) */
 .wdg--heat { display: grid; justify-items: center; align-content: start; }
 .wdg--heat .wdg__head { justify-self: stretch; }
-.ring { --hn: 0; --ring: 92px; position: relative; display: block; width: var(--ring); height: var(--ring); margin: 6px 0 0; }
+.ring { --hn: 0; --ring: var(--ph-ring); position: relative; display: block; width: var(--ring); height: var(--ring); margin: 6px 0 0; }
 .ring__arc, .ring__lit { position: absolute; inset: 0; border-radius: 50%; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7.5px)); }
 .ring__arc { background: conic-gradient(from 225deg, rgba(236, 227, 211, .09) 0 270deg, transparent 270deg); }
 .ring__lit {
@@ -484,12 +493,33 @@ a.wdg:active { transform: scale(.985); }
   .phone-stage__bg, .phone-stage__side, .device__btn, .device__cam, .device__glare { display: none; }
   .phone__wall { position: fixed; inset: 0; }
   .phone { min-height: 100dvh; }
-  .phone--home { padding-bottom: calc(var(--tb-h, 66px) + 34px); }
-  .phome { min-height: calc(100dvh - var(--ph-strip-h) - env(safe-area-inset-top) - var(--tb-h, 66px) - 34px); }
-  .homebar { position: fixed; bottom: var(--tb-h, 66px); height: 40px; padding-top: 24px; }
+  .phone--home { padding-bottom: calc(var(--tb-h, 66px) + var(--ph-dock-gap)); }
+  .phome > .dock { bottom: calc(var(--tb-h, 66px) + var(--ph-dock-gap)); }
+  /* In an app the raised Phone tab is the home button (and the back chevron); a home bar would sit on top of it. */
+  .homebar { display: none; }
   .notif { position: fixed; top: calc(env(safe-area-inset-top) + var(--ph-strip-h) + 4px); }
   .phboot { position: fixed; inset: 0 0 var(--tb-h, 66px); }
   .nophone__head h1 { font-size: 36px; }
+}
+
+/* ───────────── a short screen: a compact home (smaller ring, stash figure and tiles) ───────────── */
+@media (max-width: 759px) and (max-height: 799px) {
+  .phone { --ph-app: 52px; --ph-ring: 74px; --ph-stash: 27px; --ph-wdg-pad: 11px 13px; --ph-gap: 10px; --ph-dock-gap: 28px; }
+  .phome { gap: 12px; }
+  .appgrid { row-gap: 10px; }
+  .app-ic { gap: 5px; }
+  .dock { padding: 9px 10px 7px; }
+  .wdg--wire { height: 72px; }
+  .wstash__flow { margin-top: 8px; padding-top: 7px; }
+}
+@container devscreen (max-height: 700px) {
+  .phone { --ph-app: 52px; --ph-ring: 74px; --ph-stash: 27px; --ph-wdg-pad: 11px 13px; --ph-gap: 10px; }
+  .phome { gap: 12px; }
+  .appgrid { row-gap: 10px; }
+  .app-ic { gap: 5px; }
+  .dock { padding: 9px 10px 7px; }
+  .wdg--wire { height: 72px; }
+  .wstash__flow { margin-top: 8px; padding-top: 7px; }
 }
 
 /* ───────────── desktop: the phone is a handset on the desk ───────────── */
@@ -521,14 +551,17 @@ a.wdg:active { transform: scale(.985); }
   .device__btn--up { left: -4px; top: 170px; height: 54px; }
   .device__btn--down { left: -4px; top: 236px; height: 54px; }
   .device__btn--action { left: -4px; top: 118px; height: 30px; }
-  .device__screen { position: relative; width: var(--ph-w); height: var(--dev-screen-h); border-radius: var(--dev-screen-r); overflow: hidden; background: #000; isolation: isolate; transform: translateZ(0); }
+  .device__screen { position: relative; width: var(--ph-w); height: var(--dev-screen-h); border-radius: var(--dev-screen-r); overflow: hidden; background: #000; isolation: isolate; transform: translateZ(0); container: devscreen / size; }
   .device__screen .phone__wall { position: absolute; inset: 0; }
   .device__screen .phone { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   .device__screen .phone::-webkit-scrollbar { display: none; }
   .device__screen .pstrip { height: 50px; padding: 0 28px 0 32px; }
   .device__screen .app__head { top: 50px; }
   .device__screen .app__body { padding-bottom: 46px; }
-  .device__screen .phome { min-height: calc(var(--dev-screen-h) - 50px - 14px); padding-bottom: 14px; }
+  .device__screen .phone--home { padding-bottom: 14px; }
+  .device__screen .phome > .dock { bottom: 14px; }
+  /* the HUD is on screen: its chips are not repeated under the phone's strip */
+  .pchips { display: none; }
   .device__screen .homebar { position: absolute; bottom: 0; height: 34px; padding-top: 20px; }
   .device__screen .notif { position: absolute; top: 54px; }
   .device__screen .phboot { position: absolute; inset: 0; }
