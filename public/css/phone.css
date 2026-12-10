@@ -753,9 +753,9 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   .nophone__head h1 { font-size: 36px; }
 }
 
-/* ───────────── a short screen: a compact home (smaller cells, icons, ring and stash figure) ───────────── */
+/* ───────────── a short screen: a compact home (smaller cells and icons) ───────────── */
 @media (max-width: 759px) and (max-height: 799px) {
-  .phone { --ph-app: 52px; --ph-ring: 72px; --ph-stash: 31px; --hg-cell: 70px; --hg-ry: 12px; --hg-cx: 16px; --hg-pad: 18px; --ph-dock-gap: 28px; }
+  .phone { --ph-app: 52px; --hg-cell: 70px; --hg-ry: 12px; --hg-cx: 16px; --hg-pad: 18px; --ph-dock-gap: 28px; }
   .app-ic { gap: 5px; }
   .wdg { padding: 12px 14px; }
   .dock { padding-top: 10px; padding-bottom: 10px; }
@@ -764,7 +764,7 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   .phone--home:has(> .pchips) { --hg-cell: 66px; --hg-ry: 10px; }
 }
 @container devscreen (max-height: 700px) {
-  .phone { --ph-app: 52px; --ph-ring: 72px; --ph-stash: 31px; --hg-cell: 70px; --hg-ry: 12px; --hg-cx: 16px; --hg-pad: 18px; }
+  .phone { --ph-app: 52px; --hg-cell: 70px; --hg-ry: 12px; --hg-cx: 16px; --hg-pad: 18px; }
   .app-ic { gap: 5px; }
   .wdg { padding: 12px 14px; }
   .dock { padding-top: 10px; padding-bottom: 10px; }
@@ -900,10 +900,6 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   .member__actions { gap: 6px; padding: 10px 10px 12px; }
   .member__actions .btn { letter-spacing: .08em; }
 }
-@container screen (max-width: 359px) {
-  .wstash__big { font-size: 28px; }
-  .wstash__mid { font-size: 22px; }
-}
 
 /* ───────────── sheets from inside the phone ───────────── */
 /* A sheet opened in the phone is the phone's own: a grabber, a plain dark surface, no red rule on top. On a desk it
@@ -980,5 +976,4 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 }
 @media (forced-colors: active) {
   .app-ic__tile, .wdg, .dock { border: 1px solid CanvasText; }
-  .ring__arc, .ring__lit, .ring__edge, .ring__tick { display: none; }
 }
