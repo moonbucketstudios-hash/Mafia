@@ -707,6 +707,8 @@ section > .section-head { margin-top: 6px; }
 .subnav__link.is-active .icon { color: var(--ember); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .7)); }
 .subnav__link.is-active::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ember); box-shadow: 0 0 12px var(--ember); }
 .subnav__link:focus-visible { outline-offset: -4px; }
+.subnav__n { min-width: 20px; height: 19px; padding: 0 6px; font-size: 10.5px; letter-spacing: 0; }
+.subnav__link.is-active .subnav__n { background: var(--crimson); border-color: var(--ember); box-shadow: 0 0 10px rgba(255, 59, 74, .55); }
 
 .content { position: relative; width: 100%; max-width: 1320px; margin: 0 auto; padding: 26px 30px 70px; }
 .content.is-entering > .view { animation: viewin .45s var(--ease-out) both; }

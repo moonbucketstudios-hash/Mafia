@@ -29,9 +29,9 @@ import phone, { setPhoneRerender, phoneNotify } from './views/phone.js';
 import { phoneHost } from './views/phone-kit.js';
 import { dossierView, playerView } from './views/dossier.js';
 
-// Five sections (Hideout, Operations, Crew, Business: Fronts and the Black Market, The Ledger: Rankings and The Wire),
-// the Dossier, and the phone (#/phone/<app>: Messages, Recruits, The Wire, Contacts, Settings), opened from the status
-// bar's phone button.
+// Five sections (Hideout, Operations, Crew: the Roster and Recruit, Business: Fronts and the Black Market, The Ledger:
+// Rankings and The Wire), the Dossier, and the phone (#/phone/<app>: Messages, Recruits, The Wire, Contacts,
+// Settings), opened from the status bar's phone button.
 const VIEWS = {
   hideout, ops, crew, fronts, market, ledger: ledgerView, wire: wireView, player: playerView, phone, dossier: dossierView
 };
@@ -82,7 +82,7 @@ function route() {
   const samePage = prev && prev.name === name;
   if (prev && !samePage) prev.view.leave?.();
   active = { name, view: VIEWS[name], params };
-  setActiveNav(name);
+  setActiveNav(name, params);
   document.title = `${active.view.titleFor?.(params) || active.view.title} · RED LEDGER`;
   if (changed) {
     // A sheet that rose inside the handset (or, on a phone, over the whole screen) belongs to the page it opened on.

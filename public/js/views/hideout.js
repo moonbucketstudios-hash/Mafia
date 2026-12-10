@@ -310,7 +310,7 @@ export default {
         </div>
       </section>` : `
       <section class="panel dash__crew">
-        ${sectionHead('The crew', { ic: 'fedora-crew', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/phone/recruits">${icon('team-upgrade')}Recruit</a>` })}
+        ${sectionHead('The crew', { ic: 'fedora-crew', sub: `${s.crew.length} on the books · ${crewIdle} idle`, right: `<a class="btn btn--ghost btn--sm" href="#/crew/recruit">${icon('team-upgrade')}Recruit</a>` })}
         ${roles.length ? `<ul class="roles">${roles.map((r) => `
           <li class="roles__item">${medal(ROLES[r].icon, { size: 'md' })}<span class="roles__count">${byRole[r].n}</span>
             <span class="roles__name">${esc(roleCount(r, byRole[r].n))}</span>

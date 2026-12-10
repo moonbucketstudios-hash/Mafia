@@ -4,6 +4,9 @@
  * the Street had its own tab. Their hashes are rewritten (with their params) to where each page lives now. Returns the
  * new hash, or null when the path is current. Before the burner a phone hash shows the "No phone" screen and keeps
  * the URL, so a deep link (#/phone/recruits) survives the purchase.
+ * Recruiting has two doors: the Crew page's Recruit tab (#/crew/recruit, where links from the pages lead) and the
+ * phone's Recruits app (#/phone/recruits, where links inside the phone lead). An old phone address for it
+ * (#/phone/crew/recruit) stays in the phone.
  */
 export function aliasOf(parts) {
   const [name, ...rest] = parts;
@@ -11,7 +14,11 @@ export function aliasOf(parts) {
   switch (name) {
     case 'street': return '#/ops/street';
     case 'business': return '#/fronts';
-    case 'crew': return rest[0] === 'recruit' ? '#/phone/recruits' : rest.length ? '#/crew' : null;
+    case 'crew': // the Roster (#/crew) and the Recruit tab (#/crew/recruit)
+      if (rest[0] === 'recruit') return rest.length > 1 ? '#/crew/recruit' : null;
+      if (rest[0] === 'recruits') return '#/crew/recruit';
+      return rest.length ? '#/crew' : null;
+    case 'recruit': case 'recruits': return '#/crew/recruit';
     case 'player': return rest[0] ? null : '#/ledger';
     case 'phone': {
       const [app, ...sub] = rest;
