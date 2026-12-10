@@ -132,6 +132,7 @@ export function normalizeState(s) {
   }
   s.phone = normalizePhone(s.phone);
   s.recentEvents = s.recentEvents || [];
+  s.roxieAt = Number.isFinite(s.roxieAt) ? s.roxieAt : 0; // when Roxie can be found on Pell Avenue again (ms)
   s.storyFlags = Array.isArray(s.storyFlags) ? s.storyFlags.filter((f) => typeof f === 'string') : [];
   // When each repeatable event with a cooldown may come back (event id → ms); server-only like recentEvents.
   const cds = s.eventCooldowns && typeof s.eventCooldowns === 'object' && !Array.isArray(s.eventCooldowns) ? s.eventCooldowns : {};
@@ -630,7 +631,10 @@ function resolveRun(s, run, now, ctx) {
 
 // Roxie (Pell Avenue) introduces herself on the first collect once a boss is eligible for her (Runner and up); after
 // that she is an ordinary random event with a long cooldown. flags.metRoxie remembers the introduction for good.
+// From Runner a boss can also go and find her (the Street's Pell Avenue card, visitRoxie): she is back on the avenue
+// ROXIE_VISIT_MINUTES after each visit, however it came about.
 const FIRST_MEETING = 'pell_avenue_flash';
+export const ROXIE_VISIT_MINUTES = 30;
 function firstMeeting(s, now) {
   if (s.flags.metRoxie) return null;
   const def = getEventDef(FIRST_MEETING);
@@ -643,9 +647,27 @@ function maybeTriggerEvent(s, now, rng) {
   if (!first && rng() >= GAME.eventChanceOnCollect) return false;
   const inst = spawnEvent(s, now, rng, first);
   if (!inst) return false;
-  if (inst.id === FIRST_MEETING) s.flags.metRoxie = true;
+  if (inst.id === FIRST_MEETING) {
+    s.flags.metRoxie = true;
+    s.roxieAt = now + ROXIE_VISIT_MINUTES * MIN;
+  }
   s.nextEventAt = now + GAME.eventCooldownMinutes * MIN;
   return true;
+}
+
+/** POST /api/roxie/visit: go and find Roxie on Pell Avenue (Runner and up), instead of waiting for her to turn up. */
+export function visitRoxie(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s) => {
+    if (rankForRespect(s.respect || 0).index < 1) throw new GameError('Pell Avenue does not know your face yet. Come back a Runner.');
+    if (s.jail && s.jail.until > now) throw new GameError('Roxie does not do visiting hours at County.');
+    if (s.event) throw new GameError('Somebody is already waiting on you. Deal with them first.');
+    if (now < s.roxieAt) throw new GameError(`Roxie is off the avenue. Back in ${formatDuration((s.roxieAt - now) / 1000)}.`);
+    const inst = spawnEvent(s, now, rng, FIRST_MEETING);
+    if (!inst) throw new GameError('Roxie is nowhere on Pell Avenue tonight.');
+    s.flags.metRoxie = true;
+    s.roxieAt = now + ROXIE_VISIT_MINUTES * MIN;
+    return { visit: 'roxie' };
+  });
 }
 
 /** POST /api/ops/collect { runId } */
@@ -992,5 +1014,5 @@ export function devEvent(state, now, rng = cryptoRandom, { eventId } = {}) {
 export const ACTIONS = {
   startOp, collectOp, collectAll, hireCrew, rerollRecruits, fireCrew, trainCrew, bonusCrew,
   buyFront, upgradeFront, upgradeHideout, buyUpgrade, hirePayroll, dropPayroll, layLow, bribe, postBail,
-  tutorialDone, chooseEvent, devGrant, devFinish, devEvent
+  tutorialDone, chooseEvent, visitRoxie, devGrant, devFinish, devEvent
 };

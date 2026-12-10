@@ -133,3 +133,7 @@
   .fx-splash { animation: none; opacity: .2; }
   .flash, .modal--flash .modal__panel { transition: none; }
 }
+
+/* Pell Avenue at the end of the Street (ops.js pellAvenue): find Roxie on demand from Runner on */
+.banner--avenue { margin-top: 18px; }
+.banner--avenue button[disabled] { opacity: .55; }

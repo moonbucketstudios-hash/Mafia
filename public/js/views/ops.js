@@ -240,6 +240,23 @@ function burnerBanner() {
 }
 
 /**
+ * Pell Avenue, at the end of the Street from Runner on: go and find Roxie instead of waiting for her to turn up. She is
+ * back on the avenue half an hour after each visit (state.roxieAt, the server's rule); the countdown re-renders the card.
+ */
+function pellAvenue(v, state, now, rankIndex) {
+  if (rankIndex < 1) return '';
+  const away = (state.roxieAt || 0) > now;
+  const busy = !!v.event || !!(state.jail && state.jail.until > now);
+  const line = away
+    ? `Roxie is off the avenue. Back in <span data-cd="${state.roxieAt}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>.`
+    : busy ? 'Roxie is working the corner under the Hotel Marlowe sign. Settle what is waiting on you first.'
+      : 'Roxie is working the corner under the Hotel Marlowe sign. Cash only, three seconds, no refunds.';
+  return `<div class="banner banner--avenue" data-key="pell-avenue">${medal('high-heel', { size: 'md', tone: 'ember' })}
+    <div><b>Pell Avenue</b><span>${line}</span></div>
+    <button class="btn btn--ghost btn--sm" type="button" data-act="roxie-visit"${away || busy ? ' disabled' : ''}>${icon('high-heel')}<span>Find Roxie</span></button></div>`;
+}
+
+/**
  * The operations page for one scope: 'street' (The Street tab) or 'jobs' (the phone's Jobs app: drugs, arms,
  * rackets, heists and vice). Slots are shared, so both show the same meter; runs and Collect all are per scope.
  */
@@ -318,6 +335,7 @@ function makeOps(scope) {
         ${street ? '' : `${inPhone ? `<div class="cats__top"><p class="kicker cats__kicker">${esc(jobsKicker)}</p>${slotsMeter}</div>` : ''}<nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>
         <p class="cat-desc">${medal(c.icon, { size: 'xs' })}<span>${esc(c.desc)}</span></p>`}
         <div class="jobs">${jobs}</div>
+        ${street ? pellAvenue(v, state, now, rankIndex) : ''}
       </div>`;
     }
   };
@@ -542,6 +560,7 @@ registerActions({
   collect: (el) => act('/ops/collect', { runId: el.dataset.run }, { btn: el }),
   // data-cats limits it to some rackets (the Street, Jobs); without it every ready job is collected.
   'collect-all': (el) => act('/ops/collect-all', el.dataset.cats ? { cats: el.dataset.cats.split(',') } : {}, { btn: el }),
-  'laylow-off': (el) => act('/heat/laylow', { on: false }, { btn: el, success: 'Back on the street.' })
+  'laylow-off': (el) => act('/heat/laylow', { on: false }, { btn: el, success: 'Back on the street.' }),
+  'roxie-visit': (el) => act('/roxie/visit', {}, { btn: el })
 });
 

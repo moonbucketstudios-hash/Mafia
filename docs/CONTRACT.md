@@ -88,6 +88,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/heat/bribe` | | `{ view }` |
 | `POST /api/jail/bail` | | `{ view }` |
 | `POST /api/events/choose` | `{ optionId }` | `{ view, result: { title, text, effects: ["-$400", "Heat -15", …], scene? } }` (`scene: 'flash'`: the client plays that full-screen scene before the text) |
+| `POST /api/roxie/visit` | — | `{ view, result: { visit: 'roxie' } }`: Roxie's event is now waiting (`view.event`). From Runner, no other event waiting, not in jail, and not before `state.roxieAt` (she is back `ROXIE_VISIT_MINUTES` = 30 after each visit) |
 | `POST /api/tutorial/done` | | `{ view }` |
 | `POST /api/phone/sync` | `{ booted?, got?: { textId: ms }, read?: [textId] }` | `{ view }`; merges what this device's burner has seen into `state.phone` (earliest times win, read only grows, unknown text ids are dropped). Needs a burner (`400` otherwise). |
 | `GET /api/leaderboard?limit=100` | | `{ rows, you, total }` |

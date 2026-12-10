@@ -343,6 +343,29 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     assert.equal(later.state.event, null);
   });
 
+  test('from Runner a boss can go and find her on Pell Avenue; she is back half an hour after each visit', () => {
+    const MIN = 60_000;
+    const refuses = (fn, re) => assert.throws(fn, (e) => e.name === 'GameError' && re.test(e.message));
+    refuses(() => E.visitRoxie(newState({ stash: 500 }), T0, seededRandom(1)), /Come back a Runner/);
+    refuses(() => E.visitRoxie(runner({ jail: { since: T0, until: T0 + MIN, bail: 100, reason: 'x' } }), T0, seededRandom(1)), /County/);
+    const first = E.visitRoxie(runner(), T0, seededRandom(1));
+    assert.deepEqual(first.result, { visit: 'roxie' });
+    assert.equal(first.state.event.id, 'pell_avenue_flash');
+    assert.equal(first.state.flags.metRoxie, true);
+    assert.equal(first.state.roxieAt, T0 + E.ROXIE_VISIT_MINUTES * MIN);
+    refuses(() => E.visitRoxie(first.state, T0 + MIN, seededRandom(1)), /Somebody is already waiting/);
+    const waved = E.chooseEvent(first.state, T0 + MIN, seededRandom(1), { optionId: 'wave' }).state;
+    refuses(() => E.visitRoxie(waved, T0 + 2 * MIN, seededRandom(1)), /off the avenue\. Back in/);
+    // Half an hour on she is back, even though her chance visits are still on their six-hour cooldown.
+    const again = E.visitRoxie(waved, T0 + E.ROXIE_VISIT_MINUTES * MIN, seededRandom(1));
+    assert.equal(again.state.event.id, 'pell_avenue_flash');
+    assert.ok(again.state.eventCooldowns.pell_avenue_flash > T0 + E.ROXIE_VISIT_MINUTES * MIN);
+    // The client gets the time she is back (the Street's countdown); the chance cooldowns stay server-side.
+    const view = buildView(again.state, T0 + E.ROXIE_VISIT_MINUTES * MIN);
+    assert.equal(view.state.roxieAt, again.state.roxieAt);
+    assert.equal(view.state.eventCooldowns, undefined);
+  });
+
   test('sending her away is free; the look costs a cheap street job, scales with rank and plays the scene', () => {
     const shown = E.devEvent(runner(), T0, seededRandom(1), { eventId: 'pell_avenue_flash' });
     shown.view = buildView(shown.state, T0);

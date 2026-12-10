@@ -506,6 +506,7 @@ export function createApp({
   action('/heat/bribe', engine.bribe);
   action('/jail/bail', engine.postBail);
   action('/events/choose', engine.chooseEvent, (b) => ({ optionId: str(b.optionId) }));
+  action('/roxie/visit', engine.visitRoxie);
   action('/tutorial/done', engine.tutorialDone);
   // The burner's memory (booted, which texts arrived and which were read), shared by every device of this boss.
   action('/phone/sync', engine.syncPhone, (b) => ({
