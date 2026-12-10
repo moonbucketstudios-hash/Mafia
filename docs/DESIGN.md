@@ -59,7 +59,8 @@ professionally" means: keep your stash laundered, keep heat low, vary your jobs,
 
 ## 4. Crew
 
-Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100), loyalty (0–100) and an hourly wage.
+Ten roles you can hire, each with a portrait, a name and nickname, level, skill (0–100), loyalty (0–100) and an
+hourly wage, plus one person no recruiter can find (Delia Ashe, below).
 
 | Role | Unlocks at | What they do |
 |---|---|---|
@@ -73,6 +74,7 @@ Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100)
 | Lawyer | Soldier | On retainer (never on jobs): shorter jail, smaller seizures, fewer arrests, cooler heat |
 | Hacker | Enforcer | Needed for vault jobs, much lower heist risk |
 | Triggerman | Capo | Big payouts on heavy jobs, more respect |
+| *Courtesan* | Capo, story only | Delia Ashe, if she chooses you: never on jobs, never trained, no bed; her book pays you a cut every hour |
 
 - **Recruiting:** a pool of 4+ candidates refreshes every 10 minutes (or pay to "ask around"). Hiring costs
   more as your crew grows. Crew capacity comes from the **hideout** level.
@@ -81,6 +83,10 @@ Ten NPC roles, each with a portrait, a name and nickname, level, skill (0–100)
 - **Loyalty:** rises with successful jobs and bonuses, falls when arrested or when wages go unpaid (unpaid wages
   alone never push anyone below 1, so a dry spell while you sleep cannot empty the hideout). Disloyal crew walk
   out, or worse, a rat appears in the ranks (dialogue event).
+- **Story crew:** a role marked `story` never comes up for hire and joins only through its own dialogue arc. Such a
+  member shows on the roster (her own portrait, status "Her own hours", her cut instead of a wage, no Train) and in
+  the hideout's crew count, but takes no bed, is never offered in the job planner, and is never singled out by the
+  generic crew scenes (walkouts, rats, Ferry Street): only her own events speak to her.
 
 ## 5. Fronts, hideout, equipment, payroll
 
@@ -109,6 +115,20 @@ operations are how you rise.
   fourteen only happens to motel owners) and **story flags**: a choice can be remembered (silently, server-side)
   so a later scene follows up on it. Odette Marchand's arc runs offer → her client book → the night the Vescaris
   burn her house, and ends early if you sell her out, or get greedy at the first meeting and are shown the door.
+- **Delia Ashe** (Capo and up) is the woman in Judge Pike's photograph. Keep her name out of it (hand Pike the
+  negatives, or squeeze him) and, soon after, she is waiting in your booth: thirty-two, a camel coat, her own book.
+  She works for herself, and offers to keep doing so under your protection on her terms: her clients, her rates,
+  her rooms, you keep the vice squad off her door and take the split she names. Shake on it and she joins the crew
+  as the game's one story-only member, a Courtesan who never works your jobs but pays a cut every hour (about
+  $10,400 into the safe against $2,200 for her share at the start, roughly a Jazz Club). Or stake her a fresh
+  start out of town, or pass. Give Pike her name and she never comes. While she is on the books, a vice sergeant
+  kicks in her door (back her up and she remembers; shrug, or take a bigger cut for the trouble, and she buys a
+  railroad timetable) and she asks, once and politely, for a better split. Unpaid cuts and broken promises drain
+  her loyalty; low loyalty puts a one-way ticket on your desk (square up, offer the split, or hold the door), and
+  at zero she leaves town on the morning express with her own note in the Log and her own line on The Wire. She
+  never comes back. **Framing:** nobody owns Delia. The player sells protection to an adult who chose her work and
+  sets its terms; she does not escape, she quits. No scene shows sex, coercion or violence against her, and every
+  line about her is checked against ownership words in `test/delia.test.js`.
 - **Repeatable encounters** carry a cooldown (server-side, per event), so a light scene stays a rare treat: Roxie,
   fifteen years on Pell Avenue, offers a three-second look under her coat for the price of a cheap street job (no
   heat, next to no respect). Paying plays a full-screen scene before her closing line (an option's `scene`; the

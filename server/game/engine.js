@@ -1,15 +1,16 @@
 // RED LEDGER game engine. Pure functions over (state, now, rng): every action clones the state, ticks it,
 // validates, mutates the clone and returns { state, result, posts }. Invalid requests throw GameError (HTTP 400).
 // `posts` are Wire items ({ kind, text }) for the caller to persist. All numbers come from shared/formulas.js.
-import { GAME, ROLES, ROLE_ORDER, UPGRADES, PAYROLL } from '../../shared/data.js';
+import { GAME, ROLES, HIRE_ROLES, UPGRADES, PAYROLL } from '../../shared/data.js';
 import {
   OPS_BY_ID, FRONTS_BY_ID, clamp, rankForRespect, rankTitle, rankScale, bribeCost, rerollCost,
   crewStatus, crewDisplayName, hireCost, trainCost, bonusCost, xpForNext, hideoutInfo, upgradeCost, frontUpgradeCost,
-  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME, theHideout, hasProgress, hasPhone
+  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME, theHideout, hasProgress, hasPhone,
+  isStoryMember, bedsUsed
 } from '../../shared/formulas.js';
 import { formatMoney, formatDuration, endSentence } from '../../shared/format.js';
 import { PHONE_TEXTS } from '../../shared/content.js';
-import { OUTCOME_LINES } from './story.js';
+import { OUTCOME_LINES, STORY_CREW } from './story.js';
 import { cryptoRandom, randInt, pick, weightedPick } from './rng.js';
 import { generateName } from './names.js';
 import { spawnEvent, applyChoice, getEventDef, isEligible } from './events.js';
@@ -236,7 +237,7 @@ export function createPlayerState({ name, avatar, now, rng = cryptoRandom }) {
 export function generateCandidates(s, now, rng) {
   const rank = rankForRespect(s.respect || 0).index;
   const size = Math.min(8, GAME.recruitPoolSize + Math.floor((s.hideout || 1) / 3));
-  const roles = ROLE_ORDER.filter((r) => ROLES[r].rank <= rank);
+  const roles = HIRE_ROLES.filter((r) => ROLES[r].rank <= rank);
   const list = [];
   for (let i = 0; i < size; i++) {
     let role;
@@ -375,10 +376,23 @@ function housekeeping(s, now, rng, ctx) {
   }
 }
 
+/** The STORY_CREW entry behind a story member (see server/game/story.js), or null for everyone else. */
+function storyCrewOf(m) {
+  return m?.npc && Object.hasOwn(STORY_CREW, m.npc) ? STORY_CREW[m.npc] : null;
+}
+
 function walkouts(s, now, ctx) {
   const gone = s.crew.filter((m) => m.loyalty <= 0);
   for (const m of gone) {
     removeMember(s, m.id);
+    const story = storyCrewOf(m);
+    if (story) {
+      // A story member leaves on her own terms, with her own lines (never the generic empty-chair ones).
+      const vars = { player: s.name, city: GAME.city };
+      addLog(s, 'crew', fill(story.walkout.log, vars), now);
+      ctx.posts.push({ kind: 'crew', text: fill(story.walkout.wire, vars) });
+      continue;
+    }
     addLog(s, 'crew', `${crewDisplayName(m)} walked out. No goodbye, just an empty chair and your spare keys.`, now);
     ctx.posts.push({ kind: 'crew', text: `${crewDisplayName(m)} walked out on ${s.name}. In ${GAME.city}, unhappy crews talk.` });
   }
@@ -708,8 +722,10 @@ export function hireCrew(state, now, rng = cryptoRandom, { candidateId } = {}) {
     const c = typeof candidateId === 'string' ? s.recruits.list.find((x) => x.id === candidateId) : null;
     if (!c) throw new GameError('That recruit has moved on. Ask around again.');
     const cap = hideoutInfo(s.hideout).crewCap;
-    if (s.crew.length >= cap) throw new GameError(`Your ${hideoutInfo(s.hideout).name} only sleeps ${cap}. Upgrade the hideout first.`);
-    const price = hireCost(c, s.crew.length);
+    // Story members keep their own rooms: they take no bed and do not raise signing fees.
+    const beds = bedsUsed(s);
+    if (beds >= cap) throw new GameError(`Your ${hideoutInfo(s.hideout).name} only sleeps ${cap}. Upgrade the hideout first.`);
+    const price = hireCost(c, beds);
     spend(s, price, `${c.name}'s signing fee`);
     const member = {
       id: c.id, name: c.name, nick: c.nick, gender: c.gender, seed: c.seed, role: c.role,
@@ -744,7 +760,8 @@ export function fireCrew(state, now, rng = cryptoRandom, { crewId } = {}) {
     if (crewStatus(m, now) === 'busy') throw new GameError(`${firstName(m)} is out on a job. Wait until it is done.`);
     removeMember(s, m.id);
     for (const o of s.crew) o.loyalty = Math.max(0, o.loyalty - 2);
-    addLog(s, 'crew', `You cut ${crewDisplayName(m)} loose. The rest of the crew noticed.`, now);
+    const story = storyCrewOf(m);
+    addLog(s, 'crew', story ? fill(story.fired, { player: s.name, city: GAME.city }) : `You cut ${crewDisplayName(m)} loose. The rest of the crew noticed.`, now);
     return null;
   });
 }
@@ -753,6 +770,7 @@ export function fireCrew(state, now, rng = cryptoRandom, { crewId } = {}) {
 export function trainCrew(state, now, rng = cryptoRandom, { crewId } = {}) {
   return mutate(state, now, rng, (s) => {
     const m = findMember(s, crewId);
+    if (isStoryMember(m)) throw new GameError(`${firstName(m)} works for ${m.gender === 'f' ? 'herself' : 'himself'} and sets the rates. There is nothing to train.`);
     if (crewStatus(m, now) === 'busy') throw new GameError(`${firstName(m)} is out on a job. Train them when they are back.`);
     const cost = trainCost(m);
     spend(s, cost, 'training');

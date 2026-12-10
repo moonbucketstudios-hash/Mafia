@@ -30,7 +30,9 @@ Event definition schema (interpreted by server/game/events.js):
                                      a buff without cat skips trivial jobs, see formulas.payoutBuffs),
                              news?: string (posted to The Wire; tokens allowed),
                              flag?: name | [names] (sets story flags, silently; a later event's when.flag /
-                                    when.noFlag reads them, so a story can follow up on a choice) } }],
+                                    when.noFlag reads them, so a story can follow up on a choice),
+                             joinCrew?: STORY_CREW key (that story member joins the crew: never via the recruit
+                                    pool, never twice at once; see STORY_CREW below) } }],
     boost?: { role: roleId, per: 0.1 }   first outcome's chance +per for each idle member of role (max 0.95)
     scene?: 'flash'                      the client plays this full-screen illustration before the outcome line
   }]
@@ -48,6 +50,9 @@ Writing notes (how the engine actually behaves; keep these in mind when adding e
 - Any {crew} token or crew-target effect makes the event need a crew member: the lowest-loyalty member for
   `lowLoyalty`, an idle member of `when.role`, otherwise a random idle one. Player and crew genders are
   unknown, so text never uses he/she for them.
+- Story crew (a ROLES entry with `story: true`, e.g. Delia the Courtesan) are never anyone's {crew} target except in
+  events whose `when.role` is their role; `when.role` + `lowLoyalty` looks only at that role. Their events name
+  their NPC as speaker (npc: 'delia'), so text can say "she" and use her name.
 - `requires` is not shown to the player while the option is enabled, so role-gated labels name the role.
 - Every event keeps at least one free option without `requires`, so nobody is ever stuck.
 - Buff labels are shown verbatim (no tokens). The first outcome is the one `boost` improves.
@@ -58,6 +63,8 @@ Content rating: RED LEDGER is an adults-only (18+) game. Agreed lines for every 
 - IN: blood and violence told noir-style, vividly and briefly (beatings, knee-cappings, hits, bodies in the harbor,
   a chalk outline); prostitution as one of the city's vice rackets (the Avenue, a cathouse, an escort ring, a madam,
   blackmail photographs of a judge or a councilman); burlesque; drugs and guns; adult language, with restraint.
+- A woman in the trade who works with the player (Delia) chose the work and sets its terms: the player sells
+  protection, never her. No ownership words (yours, belongs, property, keep her), no "escape": she quits and leaves.
 - OUT: sex acts on screen, and nudity beyond the one censored flash scene (Roxie's coat: a plain skin-tone torso
   with no anatomical detail under a PAID IN FULL stamp; README "Owner notes: the flash scene"); sexual violence of any kind; anything involving minors (every worker and every
   character is an adult; nobody is ever described as young or girlish in a sexual way); trafficking or forced
@@ -769,16 +776,82 @@ export const EVENTS = [
     text: `Judge Harlan Pike wants a meeting in a parked car, engine off. "One of your people photographed me leaving a certain house on Saltmarket Street at two in the morning, {player}. I want the negatives. I also want the lady's name."`,
     options: [
       { id: 'deal', label: 'Hand them over, keep her out of it', hint: 'A judge owes you',
-        outcomes: [{ chance: 1, text: `Pike takes the envelope with a hand that is not quite steady. Within a month, three of your crew's cases die on technicalities he invents himself.`, effects: { heat: -25, respect: 10 } }] },
+        outcomes: [{ chance: 1, text: `Pike takes the envelope with a hand that is not quite steady. Within a month, three of your crew's cases die on technicalities he invents himself.`, effects: { heat: -25, respect: 10, flag: 'delia_protected' } }] },
       { id: 'squeeze', label: 'Keep the negatives. Name a price.', hint: 'Steady money, sharp risk',
         outcomes: [
-          { chance: 0.65, text: 'Pike pays on the first of every month, in cash, folded into a church bulletin. He hates you with a purity you almost admire.', effects: { cash: 3000, heat: 5 } },
-          { chance: 0.35, text: 'Pike calls your bluff and the state attorney in the same afternoon. The negatives go into evidence, and your name onto a subpoena.', effects: { heat: 25, respect: 5 } }
+          { chance: 0.65, text: 'Pike pays on the first of every month, in cash, folded into a church bulletin. He hates you with a purity you almost admire.', effects: { cash: 3000, heat: 5, flag: 'delia_protected' } },
+          { chance: 0.35, text: 'Pike calls your bluff and the state attorney in the same afternoon. The negatives go into evidence, and your name onto a subpoena.', effects: { heat: 25, respect: 5, flag: 'delia_protected' } }
         ] },
       { id: 'name', label: 'Give him the negatives and her name', hint: 'Cold, and remembered',
-        outcomes: [{ chance: 1, text: 'Pike thanks you warmly. Two days later she is picked up in a vice sweep his court signed off on, and Saltmarket Street learns what your word is worth.', effects: { heat: -30, respect: -15 } }] },
+        outcomes: [{ chance: 1, text: 'Pike thanks you warmly. Two days later she is picked up in a vice sweep his court signed off on, and Saltmarket Street learns what your word is worth.', effects: { heat: -30, respect: -15, flag: 'delia_named' } }] },
       { id: 'herald', label: 'Sell the prints to Lena Price', hint: 'Front page',
         outcomes: [{ chance: 1, text: 'The Herald runs it above the fold: a Superior Court judge, a Saltmarket doorway, 2:04 a.m. Pike tells reporters he was visiting a sick friend.', effects: { cash: 2000, heat: 10, news: 'HERALD: Judge Harlan Pike photographed leaving a Saltmarket Street house at 2:04 a.m. "Visiting a sick friend," says the judge.' } }] }
+    ]
+  },
+  // Delia Ashe's arc: judge_photograph ('deal' or 'squeeze' keeps her name out of it: delia_protected; 'name' gives
+  // it to Pike: delia_named, and the arc never starts) → delia_offer (once) → while she works under your protection:
+  // saltmarket_shakedown and delia_better_split (repeatable), delia_one_way when her loyalty runs low. She is an
+  // adult who chose this work and sets her own terms; the player sells protection, never her. Treated badly she
+  // leaves town on her own (STORY_CREW.delia). Nobody owns her, nobody holds her, and she never comes back.
+  {
+    id: 'delia_offer', npc: 'delia', weight: 30, minRank: 6, when: { flag: 'delia_protected', noFlag: ['delia_named', 'delia_met'] },
+    title: 'The Lady from the Photograph',
+    text: `A woman in a camel coat is waiting in your booth, gloves folded on the table. "Delia Ashe. You kept my name out of Pike's mouth, {player}. So: my clients, my rates, my rooms. You keep Vice off my door. I name the split."`,
+    options: [
+      { id: 'take', label: 'Shake on her terms', hint: 'Your protection, her terms',
+        outcomes: [{ chance: 1, text: `She names the split and you shake on it. "Saturdays, in cash, counted twice. Nobody from your crew comes upstairs." She is already pulling on her gloves.`, effects: { flag: 'delia_met', joinCrew: 'delia', respect: 5 } }] },
+      { id: 'ticket', label: 'Stake her a fresh start elsewhere', hint: 'She leaves town', cost: 400,
+        outcomes: [{ chance: 1, text: `She counts it once and tucks it into her glove. "The coast, then. Nobody there knows Pike." She takes the night train, and Saltmarket Street hears who paid.`, effects: { flag: ['delia_met', 'delia_left'], respect: 8 } }] },
+      { id: 'decline', label: 'Pay for her coffee and pass', hint: 'No deal',
+        outcomes: [{ chance: 1, text: `"Then we're square." She pulls on her gloves one finger at a time and leaves without looking back. Saltmarket Street will find her another protector.`, effects: { flag: 'delia_met' } }] }
+    ]
+  },
+  {
+    id: 'saltmarket_shakedown', npc: 'delia', weight: 8, minRank: 6, cooldown: 360, when: { role: 'courtesan' },
+    title: 'A Bad Night on Saltmarket',
+    text: `Delia comes by at noon, still in last night's coat. "A vice sergeant named Brandt kicked in my door at two this morning. He wants an envelope every Friday, or he books my regulars by name. Keeping Vice off my door was the deal, {player}."`,
+    options: [
+      { id: 'pay', label: 'Put Brandt on an envelope', hint: 'Her door stays shut', cost: 500,
+        outcomes: [{ chance: 1, text: 'Brandt takes his envelope in a church parking lot and forgets Saltmarket Street exists. Delia hears about it before you get home.', effects: { crewLoyalty: 15, heat: -5 } }] },
+      { id: 'muscle', label: 'Send your Muscle to see Brandt', hint: 'Loud, and personal', requires: { role: 'muscle' },
+        boost: { role: 'muscle', per: 0.1 },
+        outcomes: [
+          { chance: 0.6, text: 'Your muscle meets Brandt in a stairwell and explains the neighborhood. He asks for a transfer to the harbor. Delia sends over a bottle of good rye.', effects: { crewLoyalty: 20, respect: 10, heat: 8 } },
+          { chance: 0.4, text: 'Brandt goes down the stairs and comes back with six uniforms. Her door stays shut, but your name is in a vice report now.', effects: { crewLoyalty: 10, heat: 18 } }
+        ] },
+      { id: 'shrug', label: 'Tell her to pay Brandt herself', hint: 'Her problem now',
+        outcomes: [{ chance: 1, text: `"Myself," Delia repeats. She pays Brandt out of her own book that Friday, and she remembers whose name was on the deal.`, effects: { crewLoyalty: -25 } }] },
+      { id: 'cut', label: 'Raise your cut to cover it', hint: 'Cash now',
+        outcomes: [{ chance: 1, text: 'She pays the bigger cut on Saturday, to the dollar, without a word. That night she buys a railroad timetable and reads it twice.', effects: { cash: 400, crewLoyalty: -40 } }] }
+    ]
+  },
+  {
+    id: 'delia_better_split', npc: 'delia', weight: 7, minRank: 6, cooldown: 480, when: { role: 'courtesan' },
+    title: 'A Better Split',
+    text: `Delia lays her book on your desk, open to the month. "My regulars doubled since your name went on my door, {player}, and so did your end. I want a better split. I am asking once, and politely."`,
+    options: [
+      { id: 'raise', label: 'Give her the better split', hint: 'Her cut goes up',
+        outcomes: [{ chance: 1, text: `She writes the new split in her book and turns it around for you to initial. "Pleasure doing business." She means it, mostly.`, effects: { crewWageMult: 1.15, crewLoyalty: 25 } }] },
+      { id: 'bonus', label: 'A cash bonus instead', hint: 'One envelope, no promises', cost: 300,
+        outcomes: [
+          { chance: 0.6, text: `She weighs the envelope in her hand. "This time." The split stays where it is, and so does she.`, effects: { crewLoyalty: 10 } },
+          { chance: 0.4, text: `"Money I already earned," she says, and puts it in her purse anyway. The split stays put. So does the chill.`, effects: { crewLoyalty: 3 } }
+        ] },
+      { id: 'refuse', label: 'Keep the split as it is', hint: 'She takes note',
+        outcomes: [{ chance: 1, text: 'Delia closes her book without a word and goes back to Saltmarket Street. Her next payment arrives on time, counted, and very cold.', effects: { crewLoyalty: -20 } }] }
+    ]
+  },
+  {
+    id: 'delia_one_way', npc: 'delia', weight: 30, minRank: 6, when: { role: 'courtesan', lowLoyalty: true },
+    title: 'A One-Way Ticket',
+    text: `A one-way ticket to the coast lies on your desk next to Delia's gloves. "Bought it myself, {player}. I came to say it to your face: you stopped keeping your end. Give me a reason not to use it."`,
+    options: [
+      { id: 'square', label: 'Pay what you owe her, and then some', hint: 'Win her back', cost: 600,
+        outcomes: [{ chance: 1, text: `You count out what you owe her, with interest. She tears the ticket in half, slowly. "One more chance, {player}. I won't buy another."`, effects: { crewLoyalty: 40 } }] },
+      { id: 'split', label: 'Offer her a better split', hint: 'Her cut +20%',
+        outcomes: [{ chance: 1, text: `She takes the better split, and the ticket too. "That one's for next time," she says, and goes back to work.`, effects: { crewWageMult: 1.2, crewLoyalty: 30 } }] },
+      { id: 'go', label: 'Wish her luck and hold the door', hint: 'She leaves town',
+        outcomes: [{ chance: 1, text: 'You hold the door. Delia takes her ticket, her book and her coat, and leaves on the morning express, square with nobody but herself.', effects: { removeCrew: true, news: 'A door on Saltmarket Street went dark this week: Delia Ashe left {city} on the morning express, on her own schedule. {player} held the door.' } }] }
     ]
   },
   {
@@ -818,6 +891,23 @@ export const EVENTS = [
     ]
   }
 ];
+
+// Story crew: people who join only through their own dialogue (effect joinCrew: '<key>'), never through the recruit
+// pool, and at most once at a time. Keyed by NPCS id: the member is named after the NPC and carries `npc: key`, so the
+// client draws the NPC's portrait on the crew card. `role` must be a story role (ROLES[role].story). When loyalty
+// runs out she leaves with her own Log line (walkout.log) and Wire item (walkout.wire); firing her logs `fired`.
+// Tokens in these lines: {player} {city}. The arc's own events (see Delia Ashe above) set the flags that keep her
+// from ever joining twice.
+export const STORY_CREW = {
+  delia: {
+    role: 'courtesan', gender: 'f', seed: 1931, skill: 82, loyalty: 60,
+    walkout: {
+      log: 'Delia Ashe left on the morning express with one suitcase and her own book. Her note on your desk says: "You were paid to keep my door. You stopped."',
+      wire: 'Delia Ashe closed her door on Saltmarket Street and left {city} on the morning express. Word is {player} stopped keeping up their end.'
+    },
+    fired: 'You ended the arrangement. Delia paid her last cut to the dollar, took her book and her coat, and works Saltmarket Street on her own terms again.'
+  }
+};
 
 // Short flavor lines shown on the outcome screen. The server picks one at random from the op's own list (keyed by
 // op id, optional), its category list and the 'all' list. Tokens: {op} (operation name), {payout} (formatted), {crew} (first name of someone on the

@@ -16,13 +16,16 @@ const MIN = 60_000;
 export const EVENT_TOKENS = ['player', 'crew', 'city', 'amount'];
 export const OUTCOME_TOKENS = ['op', 'payout', 'crew'];
 const WHEN_KEYS = ['heatMin', 'heatMax', 'role', 'minCrew', 'lowLoyalty', 'cashMin', 'front', 'flag', 'noFlag'];
-const EFFECT_KEYS = ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew', 'jail', 'layLow', 'buff', 'news', 'flag'];
+const EFFECT_KEYS = ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew', 'jail', 'layLow', 'buff', 'news', 'flag', 'joinCrew'];
 const CREW_TARGET_EFFECTS = ['crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew'];
 const OPTION_KEYS = ['id', 'label', 'hint', 'cost', 'requires', 'outcomes', 'boost', 'scene'];
 const EVENT_KEYS = ['id', 'npc', 'weight', 'minRank', 'cooldown', 'when', 'title', 'text', 'options'];
 /** Full-screen illustrations the client can play after an option (option.scene, passed on in the choice result). */
 export const SCENES = ['flash'];
 const OUTCOME_KEYS = ['chance', 'text', 'effects'];
+const STORY_CREW_KEYS = ['role', 'gender', 'seed', 'skill', 'loyalty', 'walkout', 'fired'];
+/** Tokens allowed in STORY_CREW lines (filled by the engine, outside any event). */
+export const STORY_CREW_TOKENS = ['player', 'city'];
 const BUFF_KEYS = ['kind', 'value', 'cat', 'uses', 'label'];
 const TUTORIAL_FOCUS = ['hideout', 'operations', 'street', 'phone', 'crew', 'fronts', 'market', 'ledger', 'wire', 'status-heat', 'status-cash'];
 const TIP_WHEN = ['heat', 'jail', 'nocrew', 'nofront', 'richstash', 'nophone', 'any'];
@@ -85,7 +88,7 @@ export function needsCrewTarget(def) {
 /** Every problem found in the content, as human-readable strings. Empty array = valid. */
 export function listContentErrors(content = CONTENT) {
   const errors = [];
-  const { EVENTS, NPCS, OUTCOME_LINES, TUTORIAL, CONSIGLIERE_TIPS, TITLE_QUOTES, PHONE_TEXTS, PHONE_CONTACTS } = content;
+  const { EVENTS, NPCS, OUTCOME_LINES, TUTORIAL, CONSIGLIERE_TIPS, TITLE_QUOTES, PHONE_TEXTS, PHONE_CONTACTS, STORY_CREW } = content;
   const err = (where, msg) => errors.push(`${where}: ${msg}`);
   const checkTokens = (where, text, allowed) => {
     for (const t of tokensIn(text)) if (!allowed.includes(t)) err(where, `unknown token {${t}}`);
@@ -97,6 +100,28 @@ export function listContentErrors(content = CONTENT) {
     if (!isStr(n?.title)) err(`NPCS.${id}`, 'missing title');
   }
   const npcIds = new Set(Object.keys(NPCS || {}));
+
+  // Story crew (server/game/story.js STORY_CREW): who a joinCrew effect brings in, and how they leave.
+  const storyCrew = STORY_CREW && typeof STORY_CREW === 'object' ? STORY_CREW : {};
+  if (STORY_CREW !== undefined && (!STORY_CREW || typeof STORY_CREW !== 'object' || Array.isArray(STORY_CREW))) err('STORY_CREW', 'must be an object');
+  else for (const [key, c] of Object.entries(storyCrew)) {
+    const at = `STORY_CREW.${key}`;
+    if (!c || typeof c !== 'object') { err(at, 'not an object'); continue; }
+    for (const k of Object.keys(c)) if (!STORY_CREW_KEYS.includes(k)) err(at, `unknown key "${k}"`);
+    if (!npcIds.has(key)) err(at, 'must be keyed by an npc id (the member takes that name and portrait)');
+    if (!ROLES[c.role]) err(at, `unknown role "${c.role}"`);
+    else if (!ROLES[c.role].story) err(at, `role "${c.role}" is a hiring role; story crew need a story role (ROLES[role].story)`);
+    if (!['f', 'm'].includes(c.gender)) err(at, 'gender must be "f" or "m"');
+    if (!Number.isInteger(c.seed) || c.seed < 0) err(at, 'seed must be an integer >= 0');
+    if (!Number.isInteger(c.skill) || c.skill < 1 || c.skill > 100) err(at, 'skill must be an integer 1..100');
+    if (!Number.isInteger(c.loyalty) || c.loyalty < 1 || c.loyalty > 100) err(at, 'loyalty must be an integer 1..100');
+    for (const k of ['log', 'wire']) {
+      if (!isStr(c.walkout?.[k])) err(at, `walkout.${k} missing`);
+      else checkTokens(`${at} walkout.${k}`, c.walkout[k], STORY_CREW_TOKENS);
+    }
+    if (!isStr(c.fired)) err(at, 'fired line missing');
+    else checkTokens(`${at} fired`, c.fired, STORY_CREW_TOKENS);
+  }
 
   if (!Array.isArray(EVENTS)) err('EVENTS', 'must be an array');
   const seen = new Set();
@@ -182,7 +207,7 @@ export function listContentErrors(content = CONTENT) {
         else sum += out.chance;
         if (!isStr(out.text)) err(uat, 'missing text');
         else checkTokens(uat + ' text', out.text, EVENT_TOKENS);
-        if (out.effects !== undefined) validateEffects(out.effects, uat, err, checkTokens);
+        if (out.effects !== undefined) validateEffects(out.effects, uat, err, checkTokens, storyCrew);
         for (const f of flagList(out.effects?.flag) || []) flagsSet.add(f);
       }
       if (!(sum > 0)) err(oat, 'outcome chances must add up to more than 0');
@@ -241,8 +266,11 @@ export function listContentErrors(content = CONTENT) {
   return errors;
 }
 
-function validateEffects(fx, at, err, checkTokens) {
+function validateEffects(fx, at, err, checkTokens, storyCrew = {}) {
   if (!fx || typeof fx !== 'object') return err(at, 'effects must be an object');
+  if ('joinCrew' in fx && !(typeof fx.joinCrew === 'string' && Object.hasOwn(storyCrew, fx.joinCrew))) {
+    err(at, `effect joinCrew must name a STORY_CREW entry (got ${JSON.stringify(fx.joinCrew)})`);
+  }
   for (const k of Object.keys(fx)) if (!EFFECT_KEYS.includes(k)) err(at, `unknown effect "${k}"`);
   for (const k of ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty']) if (k in fx && !isNum(fx[k])) err(at, `effect ${k} must be a number`);
   if ('crewWageMult' in fx && (!isNum(fx.crewWageMult) || fx.crewWageMult <= 0)) err(at, 'effect crewWageMult must be a positive number');
@@ -294,17 +322,27 @@ function helpersOfRole(state, role, now, def) {
   return list.filter((m) => m.id !== targetId);
 }
 
+/**
+ * Crew an event may single out as its {crew} target. Story members (ROLES[role].story, e.g. Delia) only ever star
+ * in events written for their role (when.role); every generic crew event (walkouts, rats, Ferry Street …) passes
+ * them by. An event with when.role only looks at members of that role.
+ */
+function targetable(state, def) {
+  const role = def?.when?.role;
+  return (state.crew || []).filter((m) => (role && def.when.lowLoyalty ? m.role === role : !ROLES[m.role]?.story || m.role === role));
+}
+
 /** Disloyal members an event can single out: never someone in jail; idle ones first, then the most disloyal. */
-function lowLoyaltyPool(state, now) {
-  return (state.crew || [])
+function lowLoyaltyPool(state, now, def) {
+  return targetable(state, def)
     .filter((m) => m.loyalty < LOW_LOYALTY && crewStatus(m, now) !== 'jailed')
     .sort((a, b) => (crewStatus(a, now) === 'idle' ? 0 : 1) - (crewStatus(b, now) === 'idle' ? 0 : 1) || a.loyalty - b.loyalty);
 }
 
 /** Picks the {crew} target for an event, or null if the event cannot find one. */
 function pickTarget(def, state, now, rng) {
-  const crew = state.crew || [];
-  if (def.when?.lowLoyalty) return lowLoyaltyPool(state, now)[0] || null;
+  const crew = targetable(state, def);
+  if (def.when?.lowLoyalty) return lowLoyaltyPool(state, now, def)[0] || null;
   if (def.when?.role) {
     const list = idleOfRole(state, def.when.role, now);
     return list.length ? pick(rng, list) : null;
@@ -326,12 +364,12 @@ export function isEligible(def, state, now) {
   if (def.cooldown && (state.eventCooldowns?.[def.id] || 0) > now) return false;
   const w = def.when || {};
   const heat = state.heat || 0;
-  const crew = state.crew || [];
+  const crew = targetable(state, def);
   if (w.heatMin !== undefined && heat < w.heatMin) return false;
   if (w.heatMax !== undefined && heat > w.heatMax) return false;
   if (w.role && !idleOfRole(state, w.role, now).length) return false;
   if (w.minCrew !== undefined && crew.length < w.minCrew) return false;
-  if (w.lowLoyalty && !lowLoyaltyPool(state, now).length) return false;
+  if (w.lowLoyalty && !lowLoyaltyPool(state, now, def).length) return false;
   if (w.cashMin !== undefined && totalCash(state) < w.cashMin * rankScale(rank)) return false;
   if (w.front !== undefined && !(state.fronts?.[w.front]?.level > 0)) return false;
   if (w.flag !== undefined && !(flagList(w.flag) || []).every((f) => hasFlag(state, f))) return false;
@@ -441,7 +479,7 @@ export function eventView(state, now) {
   return {
     id: inst.id,
     npc: inst.npc,
-    crew: target ? { id: target.id, name: target.name, nick: target.nick, gender: target.gender, seed: target.seed, role: target.role } : null,
+    crew: target ? { id: target.id, name: target.name, nick: target.nick, gender: target.gender, seed: target.seed, role: target.role, ...(target.npc ? { npc: target.npc } : {}) } : null,
     title: fillTokens(def.title, state, inst, def),
     text: fillTokens(def.text, state, inst, def),
     options: def.options.map((o) => {
@@ -473,6 +511,22 @@ export function outcomeChances(state, now, opt, def = getEventDef(state.event?.i
 }
 
 const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
+
+/**
+ * The crew member a joinCrew effect creates for STORY_CREW[key], or null if the key is unknown or that person is
+ * already on the crew. She takes the NPC's name and keeps `npc` (the client draws the NPC portrait); level 1, no
+ * signing fee (invested 0), so she adds nothing to empire value beyond the crew-size multiplier.
+ */
+export function storyMember(state, key, now, nextId) {
+  const c = Object.hasOwn(CONTENT.STORY_CREW || {}, key) ? CONTENT.STORY_CREW[key] : null;
+  const npc = CONTENT.NPCS?.[key];
+  if (!c || !npc || (state.crew || []).some((m) => m.npc === key)) return null;
+  return {
+    id: nextId('m'), name: npc.name, nick: null, gender: c.gender, seed: c.seed, role: c.role, npc: key,
+    level: 1, xp: 0, skill: c.skill, loyalty: c.loyalty, invested: 0, hiredAt: now,
+    runId: null, jailUntil: 0, hurtUntil: 0, wageMult: 1
+  };
+}
 
 /**
  * Applies an option to a (cloned, ticked) state. `hooks` lets the engine reuse its own helpers:
@@ -567,7 +621,7 @@ export function applyChoice(state, now, rng, optionId, hooks) {
     }
     if (fx.removeCrew) {
       hooks.removeMember(target.id);
-      effects.push(`${targetName} is gone`);
+      effects.push(ROLES[target.role]?.story ? `${targetName} left ${GAME.city}` : `${targetName} is gone`);
     }
   }
   if (fx.jail) {
@@ -587,6 +641,14 @@ export function applyChoice(state, now, rng, optionId, hooks) {
     const b = fx.buff;
     state.buffs.push({ id: hooks.nextId('b'), kind: b.kind, value: b.value, cat: b.cat || null, uses: b.uses || 1, label: b.label, expiresAt: now + GAME.buffHours * 60 * MIN });
     effects.push(`${b.label}: +${Math.round(b.value * 100)}% payout`);
+  }
+  if (fx.joinCrew) {
+    // A story member joins (STORY_CREW[key]): never through the recruit pool, never twice at once, no bed needed.
+    const member = storyMember(state, fx.joinCrew, now, hooks.nextId);
+    if (member) {
+      state.crew.push(member);
+      effects.push(`${member.name.split(' ')[0]} joins your crew`);
+    }
   }
   if (fx.flag) {
     // Silent: a flag only changes which conversations come later, so the player is not told.

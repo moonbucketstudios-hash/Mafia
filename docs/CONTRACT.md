@@ -169,12 +169,22 @@ All return `{ view }`.
   phone: { booted: 0, got: { [textId]: ms }, read: { [textId]: 1 } },  // the burner's memory, shared by every device (POST /api/phone/sync)
   seq: 1                                   // id counter for crew/runs/buffs/candidates
 }
-Member    = { id, name, nick, gender, seed, role, level, xp, skill, loyalty, invested, hiredAt, runId: null, jailUntil: 0, hurtUntil: 0, wageMult: 1 }
-Candidate = { id, name, nick, gender, seed, role, level, skill, loyalty }      // price = hireCost(candidate, crew.length)
+Member    = { id, name, nick, gender, seed, role, level, xp, skill, loyalty, invested, hiredAt, runId: null, jailUntil: 0, hurtUntil: 0, wageMult: 1,
+              npc?: npcId }                // story crew only (see below): the NPC whose name and portrait the member carries
+Candidate = { id, name, nick, gender, seed, role, level, skill, loyalty }      // price = hireCost(candidate, bedsUsed(state))
 Run       = { runId, opId, startedAt, endsAt, crew: [ids], cost, risk, botch, payMin, payMax, respect, heat, jailSeconds, seizeFrac, arrestChance }
 ```
 
 Crew status is derived with `crewStatus(m, now)`: `jailed` › `busy` (has runId) › `hurt` › `idle`.
+
+**Story crew.** A role with `story: true` (today only `courtesan`) is never recruited (`HIRE_ROLES` = `ROLE_ORDER`
+without story roles), never works jobs (`validateOp` refuses with `offJobs`; `worksJobs(m)` is false, like a lawyer
+on retainer), is never trained, and keeps her own rooms: `bedsUsed(state)` (the hideout's beds and the hire-price
+crew count) leaves story members out. Her passive and her wage (the client labels it "her cut") work like anyone's.
+Only a dialogue effect `joinCrew: key` brings one in, built from `STORY_CREW[key]` in `server/game/story.js` (name
+from `NPCS[key]`, `npc: key`, level 1, `invested: 0`), and never a second copy while she is on the crew. When her
+loyalty reaches 0 she leaves with her own Log line and Wire item (`STORY_CREW[key].walkout`), and firing her logs
+`STORY_CREW[key].fired`, instead of the generic lines.
 
 ## 4. The view (what `GET /api/state` and every action return)
 
@@ -182,7 +192,7 @@ Crew status is derived with `crewStatus(m, now)`: `jailed` › `busy` (has runId
 view = {
   now,                      // server ms; the browser keeps an offset to its own clock
   state,                    // the persisted state with `event`, `recentEvents`, `eventCooldowns` and `storyFlags` removed
-  event: null | { id, npc, crew: null | { id, name, nick, gender, seed, role }, title, text,
+  event: null | { id, npc, crew: null | { id, name, nick, gender, seed, role, npc? }, title, text,
                   options: [{ id, label, hint, cost, disabled, reason }] },   // cost already scaled; text tokens already filled
   derived: {
     rank,                   // rankForRespect(state.respect)
@@ -274,8 +284,8 @@ keeps the later release (`until = max(running.until, now + seconds·1000)`), and
 max(10, ceil(bail × clamp((until − now) / (until − since), 0, 1)))`, 0 once released, never above the full bail.
 
 **Other actions** (all tick first, validate, spend with "stash first, then clean", log a line, return the view):
-hire (`crew.length < crewCap`, price `hireCost(c, crew.length)`, `invested = price`), fire (not busy; others −2
-loyalty), train (not busy; `trainCost`; level+1, skill +2..5, `invested += cost`), bonus (`bonusCost`; loyalty
+hire (`bedsUsed(state) < crewCap`, price `hireCost(c, bedsUsed(state))`, `invested = price`), fire (not busy; others −2
+loyalty), train (not busy, not a story member; `trainCost`; level+1, skill +2..5, `invested += cost`), bonus (`bonusCost`; loyalty
 +`GAME.bonusLoyalty`, cap 100), reroll (`rerollCost`; new list; reset refresh timer), buy/upgrade front
 (rank-gated, `invested` tracks all spending), hideout upgrade (`hideoutInfo(level).nextCost`), equipment
 (`upgradeCost`), payroll hire (rank-gated, pay `upfront`, `stats.bribesPaid`) / drop, lay low on (`layLowUntil =
@@ -283,7 +293,7 @@ max(layLowUntil, now + layLowMinutes)`) / off (refused while `layLowLockedUntil 
 heat), bribe (needs heat ≥ 5; `bribeCost`; heat − `GAME.bribeHeatDrop`), bail
 (`bailCost`; clears jail), tutorial done.
 
-**Candidates:** pool size `recruitPoolSize + floor(hideout / 3)` (max 8). Roles: those with `ROLES[r].rank ≤
+**Candidates:** pool size `recruitPoolSize + floor(hideout / 3)` (max 8). Roles: `HIRE_ROLES` with `ROLES[r].rank ≤
 rank.index`, cheaper roles more common; at rank 0 the first two candidates are a Lookout and a Dealer. Level
 `1 + floor(rng² × (1 + floor(rank/2)))`. Skill 25–85 (5% chance 85–99). Loyalty 55–80. Gender `'f'` ~35%.
 Names: diverse (Italian, Irish, Jewish, Polish, Puerto Rican, Mexican, Russian, Chinese, Black American,
@@ -302,11 +312,16 @@ line, a Wire `join` post.
   outcome by normalized `chance` (+ `boost`). Apply effects: `cash` × `rankScale(rank)`; `respect` ×
   `eventRespectScale(rank)` = `max(1, rankScale(rank) × GAME.eventRespectMult)`; `heat` absolute (clamped 0..100);
   `loyalty` all crew; `crewLoyalty`, `crewWageMult`, `removeCrew`, `hurtCrew` (minutes) on the `{crew}` target;
+  `joinCrew: key` adds the story member `STORY_CREW[key]` (effect line "<first name> joins your crew"; nothing if
+  she is already on the crew);
   `jail` seconds (bail `max(100, round((100 + 2·seconds) × rankScale(rank)^0.85))`, jail rules above); `layLow`
   minutes (also sets `layLowLockedUntil`: a promise cannot be broken early); `buff` added with a fresh id and
   `expiresAt = now + GAME.buffHours h`; `news` to the Wire. Negative cash larger than the player's money empties stash then clean, never below 0. Return
   `{ title, text, effects: [human-readable strings] }`.
-- The server must validate content at startup (`validateContent()`), and a test runs it over all `EVENTS`.
+- Targets: story members are only ever the `{crew}` target of events whose `when.role` is their role (with
+  `lowLoyalty` too, only members of that role count); generic crew events, `lowLoyalty` included, pass them by.
+- The server must validate content at startup (`validateContent()`), and a test runs it over all `EVENTS` and
+  `STORY_CREW` (keyed by an NPC id, a story role, both walkout lines and the fired line; tokens `{player} {city}`).
 
 ### Scaling helpers (`shared/formulas.js`)
 
@@ -321,7 +336,8 @@ line, a Wire `join` post.
 - `public/js/portraits.js` (Portraits owner) exports:
   - `portraitSVG({ seed, gender, role }, { size = 200, mood } = {}) → string` — complete `<svg>` markup,
     deterministic for the same input, unique internal ids per call (safe to render hundreds on one page).
-    `role` may be any ROLES id, `'boss'`, or undefined.
+    `role` may be any ROLES id, `'boss'`, or undefined. (The client's `portrait()` in `ui.js` draws a member with
+    `npc` through `npcPortraitSVG` instead, so a story crew member keeps her hand-tuned face on every card.)
   - `npcPortraitSVG(npcId, { size } = {}) → string` for every key of `NPCS` in `shared/content.js`.
   - `PORTRAIT_VERSION` (string).
 - `public/js/hideouts.js` (Hideout scenes owner) exports:
