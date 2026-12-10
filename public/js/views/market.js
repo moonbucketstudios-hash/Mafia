@@ -99,7 +99,7 @@ export default {
         <footer class="gear__foot">${locked
           ? `<div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(def.rank))}</b></span></div>`
           : maxed ? `<span class="maxed">${icon('checked-shield')}Fully kitted out</span>`
-          : `<div class="price"><span>Level ${level + 1}</span><b>${esc(formatMoney(cost))}</b></div><button class="btn btn--primary btn--sm" type="button" data-act="gear" data-id="${id}" data-cost="${cost}">${icon('swap-bag')}Buy</button>`}</footer>
+          : `<div class="price"><span>Level ${level + 1}</span><b data-cost="${cost}">${esc(formatMoney(cost))}</b></div><button class="btn btn--primary btn--sm" type="button" data-act="gear" data-id="${id}" data-cost="${cost}">${icon('swap-bag')}Buy</button>`}</footer>
       </article>`;
     }).join('');
 
@@ -118,7 +118,7 @@ export default {
         <footer class="pay__foot">
           ${locked ? `<div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(def.rank))}</b></span></div>`
             : on ? `<div class="price"><span>Upkeep</span><b>${esc(formatMoney(def.upkeep))}/h</b></div><button class="btn btn--quiet btn--sm" type="button" data-act="payroll-drop" data-id="${id}">${icon('exit-door')}Drop</button>`
-            : `<div class="price"><span>${esc(formatMoney(def.upkeep))}/h after</span><b>${esc(formatMoney(def.upfront))}</b></div><button class="btn btn--primary btn--sm" type="button" data-act="payroll-hire" data-id="${id}" data-cost="${def.upfront}">${icon('envelope')}Pay off</button>`}
+            : `<div class="price"><span>${esc(formatMoney(def.upkeep))}/h after</span><b data-cost="${def.upfront}">${esc(formatMoney(def.upfront))}</b></div><button class="btn btn--primary btn--sm" type="button" data-act="payroll-hire" data-id="${id}" data-cost="${def.upfront}">${icon('envelope')}Pay off</button>`}
         </footer>
       </article>`;
     }).join('');

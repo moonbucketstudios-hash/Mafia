@@ -28,7 +28,7 @@ function ownedCard(def, f) {
       <p class="front__next">${icon('team-upgrade')}<span>Next level: <b>${esc(formatMoney(frontIncome(def, f.level + 1)))}</b>/h income, <b>${esc(formatMoney(frontLaunder(def, f.level + 1)))}</b>/h laundering</span></p>
     </div>
     <footer class="front__foot">
-      <div class="price"><span>Renovate</span><b>${esc(formatMoney(next))}</b></div>
+      <div class="price"><span>Renovate</span><b data-cost="${next}">${esc(formatMoney(next))}</b></div>
       <button class="btn btn--primary" type="button" data-act="front-upgrade" data-id="${def.id}" data-cost="${next}">${icon('crane')}Upgrade</button>
     </footer>
   </article>`;
@@ -50,7 +50,7 @@ function shopCard(def, rankIndex) {
     <footer class="front__foot">
       ${locked
         ? `<div class="job__lock">${icon('padlock')}<span>Requires <b>${esc(rankTitle(def.rank))}</b></span></div>`
-        : `<div class="price"><span>Asking</span><b>${esc(formatMoney(def.cost))}</b></div>
+        : `<div class="price"><span>Asking</span><b data-cost="${def.cost}">${esc(formatMoney(def.cost))}</b></div>
            <button class="btn btn--primary" type="button" data-act="front-buy" data-id="${def.id}" data-cost="${def.cost}">${icon('shaking-hands')}Buy</button>`}
     </footer>
   </article>`;

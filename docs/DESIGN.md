@@ -127,28 +127,42 @@ Kingpin and then stay put; Legend tiers are about income, not inflation.
 
 # Visual direction: "Blood Noir"
 
-Blood red on black, film-noir mood, the luxury of an old leather ledger. Graphic-novel contrast, never cartoony.
+Black, smoke and bone with one blood-red accent: film-noir mood, the luxury of an old leather ledger.
+Graphic-novel contrast, never cartoony.
+
+**Red has one job.** It is the accent, the danger, the brand and the primary action, never the surface. When
+everything is red nothing reads (and large saturated red areas tire the eyes), so the screens are built from
+neutral charcoal and ink, lit with bone, with red kept for what it means. Aim for roughly 60% near-black/charcoal,
+30% bone/white/grey text and light, and at most 10% red on any content screen (the title screen's red-lit skyline
+may carry more). Measured on the main screens at 390×844 and 1440×900, strongly red pixels (hue within ±20° of 0,
+saturation > .45, lightness > .12) average under 2% of a content screen.
 
 ## Palette (CSS custom properties, defined in `public/css/app.css`)
 
-| Token | Hex | Use |
+| Token | Value | Use |
 |---|---|---|
-| `--ink` | `#070606` | page background |
-| `--coal` | `#0f0c0c` | panels, nav rail |
-| `--ash` | `#171212` | cards |
-| `--smoke` | `#231b1b` | raised / hover surfaces |
-| `--line` | `rgba(193,18,31,.22)` | hairline borders |
-| `--blood-900` | `#3a0408` | deep fills, medallion cores |
-| `--blood-700` | `#6e0910` | button gradient end |
+| `--ink` | `#070707` | page background |
+| `--coal` | `#0e0d0d` | panels, nav rail |
+| `--ash` | `#161514` | cards |
+| `--smoke` | `#201e1d` | raised / hover surfaces |
+| `--card` | `#181716 → #121111` | card gradient (`--card-raised`: `#201e1d → #161514`) |
+| `--mat` | `#0b0b0b` | the dark mat every portrait sits on |
+| `--frame` | `rgba(236,227,211,.2)` | the bone hairline around a portrait |
+| `--line` | `rgba(236,227,211,.11)` | default hairline borders and dividers |
+| `--line-soft` | `rgba(236,227,211,.065)` | quiet dividers inside a card |
+| `--line-strong` | `rgba(236,227,211,.24)` | hover and focus borders, dashed "empty" frames |
+| `--line-red` | `rgba(255,59,74,.55)` | emphasis only: danger, jail, a missing requirement, an error |
+| `--blood-900` | `#3a0408` | deep fills (danger washes, the brand seal) |
+| `--blood-700` | `#6e0910` | button gradient end, count badges |
 | `--blood-600` | `#8a0b14` | brand red |
 | `--blood-500` | `#b0101c` | button gradient start |
-| `--crimson` | `#d4142a` | icons, accents, key numbers |
-| `--ember` | `#ff3b4a` | glows, live highlights, warnings |
-| `--white-hot` | `#ffd9d2` | the hottest end of the heat gauge |
-| `--bone` | `#ece3d3` | primary text |
-| `--parchment` | `#c9bba5` | secondary text |
-| `--dust` | `#8b7f76` | muted text |
-| `--steel` | `#5c5552` | disabled |
+| `--crimson` | `#d4142a` | icons and bars (3.4:1 on a card, so never small text), the logo |
+| `--ember` | `#ff3b4a` | small red text (kickers, links, warnings: 5.2:1 on a card), active nav, live highlights |
+| `--white-hot` | `#ffd9d2` | the hottest end of the heat gauge, the #1 ring on The Ledger |
+| `--bone` | `#ece3d3` | primary text (14:1 on a card) |
+| `--parchment` | `#c9bba5` | secondary text (9.7:1) |
+| `--dust` | `#a39890` | muted text and neutral icons (6.5:1) |
+| `--steel` | `#8d857f` | disabled text (5:1; disabled is also dashed and unlit, not only dimmer) |
 
 One exception to the red-and-bone palette: **money green**, a fresh banknote, saturated and softly lit, never neon,
 and never mixed up with the reds.
@@ -161,7 +175,8 @@ and never mixed up with the reds.
 | `--cash-glow` | `rgba(112, 214, 88, .45)` | glow around a big take or a rising counter |
 | `--cash-haze` | `rgba(112, 214, 88, .2)` | resting halo on the status bar's money, the savings bar's edge |
 
-Prices and costs stay bone (spending must read differently from earning) and losses stay ember. An empty amount
+Prices and costs stay bone (spending must read differently from earning), turning ember only while you cannot afford
+them, and losses stay ember. An empty amount
 ($0 stash, $0 clean, no laundering) is bone too: green is only for money you actually have. Money moving from the
 Stash to Clean through the laundry is a transfer, not a loss: the Stash's hourly rate shows in dust while laundering
 explains most of its fall (red returns when wages are what drain it). The live counters flash only on a real change of
@@ -172,8 +187,23 @@ flashes); the steady drift of laundering, front income, wages and cooling heat t
 colour, so a stash that launders all day stays green. `--cash` is 9.8:1
 on a card and 10.7:1 on the status bar, `--cash-dim` 6.6:1 on a card.
 
-No other hues. Success is shown in bone/ivory, danger in ember; the heat gauge runs blood → crimson → ember →
-white-hot.
+No other hues (no blue, purple, teal or gold; neutral greys are fine). Success is shown in bone/ivory, danger in
+ember; the heat gauge runs blood → crimson → ember → white-hot. The hideout scenes' **raid** mood keeps its red and
+blue police lights.
+
+**Where red stays:** the brand (logo, seal, "RED" in the rail), the active nav item (ember icon, ember bar or
+underline), primary buttons, danger and its states (heat, bust risk from Moderate up, busted/raided, jail, disloyal
+crew, missing requirements, errors, losses), the heat gauge (its band word is bone at Cold and Warm, ember from
+Hot up), rank (rank icons, rank progress), ready states (a job
+ready to collect, a hideout you can afford), the count badge, one kicker above each title, and the icon inside each
+medallion. **Where it went neutral:** page and card backgrounds, card borders, the rail, status bar, sub-page bar and
+tab bar, modal panels and scrims, dialogue choice rows, ghost/secondary buttons, chips and pills, progress tracks
+and job progress fills, capacity meters and level pips, the scrollbar, medallion discs, and every portrait frame.
+
+**Contrast:** every text run is at least 4.5:1 on its real background (3:1 for display text ≥ 24px or ≥ 18.66px
+bold), disabled text included. Small red text uses `--ember`, never `--crimson`; a small label that is not itself
+an accent is bone/parchment/dust with the red carried by its icon (crew roles, rank lines, wire kickers). The QA
+audit samples the real pixels behind each text run.
 
 ## Type
 
@@ -185,14 +215,29 @@ white-hot.
 
 ## Surfaces & atmosphere
 
-- Page: near-black with a soft red vignette, a very faint film-grain overlay (SVG noise, ~5% opacity) and,
-  in hero areas, diagonal venetian-blind light stripes.
-- Cards: dark gradient, hairline crimson border, a 1px inner top highlight; active/hover cards gain a crimson
-  top accent and a soft red glow.
-- Icons (game-icons.net) sit inside circular **medallions**: blood-dark radial core, thin crimson ring, crimson
-  icon that turns ember with a glow on hover.
-- Buttons: primary = blood gradient, bone uppercase Oswald text, inner highlight, red glow on hover; secondary =
-  outlined crimson; disabled = steel, no glow.
+- Page: near-black with a faint bone haze from above, a black vignette at the edges and the barest blood shadow in
+  one corner, a very faint film-grain overlay (SVG noise, ~5% opacity) and, in hero areas, diagonal venetian-blind
+  stripes of pale light (bone at ~3%), not red. No red haze over large areas.
+- Cards: charcoal gradient (`--card`), a bone hairline (`--line`), a 1px inner top highlight; hover brightens the
+  hairline (`--line-strong`) instead of glowing. A selected or ready card gets one red mark: an ember underline, a
+  3px ember edge, or a thin crimson top line. Danger cards (jail, disloyal, a hot job) get `--line-red`.
+- Icons (game-icons.net) sit inside circular **medallions**: a charcoal disc, a thin bone ring, and a crimson icon
+  (the disc's one accent) that turns ember on hover. Neutral info icons (chips, stats, books, logs) are dust.
+- Buttons: primary = blood gradient, bone uppercase Oswald text, inner highlight, a soft red glow on hover (the
+  only button that is red); secondary/ghost = bone text on a bone hairline, its icon turning ember on hover;
+  disabled = steel text on a dashed hairline, no glow. A button you cannot afford yet is just a disabled button:
+  steel label and icon, with only its price in ember (what is missing), so a broke player's screen is not a wall of
+  red. Repeated per-card actions (Plan the job on every Ops card) are outline buttons with an ember icon; the
+  red slab is kept for the decisive step (Start the job).
+- **Portrait frames:** wherever a face sits (status bar, rail profile card, hero, crew and recruit cards, payroll
+  contacts, plan sheet, dialogue panel, title picker, teaser and Ledger rows), it sits on a neutral dark mat
+  (`--mat`) with a thin bone hairline (`--frame`), never a red border, red fill or red glow behind it, so the
+  bone-lit faces stand out (the Dossier photo keeps its white print border). Active or picked faces add an ember ring outside the hairline (your
+  portrait while the Dossier is open, the picked boss on the title screen); the #1 on The Ledger gets a white-hot
+  ring. Crew and payroll cards crop the portrait to fill their face column like a photo, so the character is as
+  big as the card allows.
+- Glows are few and mean something: the primary button on hover, ready states (a hideout you can afford, a job to
+  collect, the hot badge), the heat gauge at Blazing+, the tutorial spotlight, a busted/raided report.
 - Outcome results land as a **rubber stamp** (CLEAN JOB / SIDEWAYS / BUSTED / RAIDED) with a thud animation.
 - Dialogue: a cinematic letterboxed panel: large character portrait on the left, name plate, typewriter text
   that reveals quickly (click to skip), choices as stacked buttons with cost/requirement chips.
@@ -226,7 +271,8 @@ white-hot.
 
 All characters are drawn procedurally as **noir silhouette portraits**: near-black figures lit from behind by a
 blood-red rim light, faces mostly in shadow with just enough planes (cheekbone, nose, jaw) and eye glints to feel
-alive. Hats, hair, clothing and accessories (cigarettes with glowing embers, sunglasses with a red glint, round
+alive. They sit on a neutral dark mat with a bone hairline (never a red frame), so the red figure reads against the
+charcoal interface. Hats, hair, clothing and accessories (cigarettes with glowing embers, sunglasses with a red glint, round
 glasses, scars, earrings, pearls) vary by seed, gender and role, so every crew member is unique. Story characters
 (the Consigliere, Detective Calloway, Nico the fence, Agent Hale…) are hand-tuned variants with signature
 features.
@@ -234,15 +280,20 @@ features.
 ## Hideout scenes
 
 Every hideout has its own illustration, drawn procedurally in the same language as the portraits (deep black
-silhouettes, a blood-red key and rim light, a few warm practical lights, haze, rain or dust, film grain and a
-vignette), 16:9, built by `hideoutSceneSVG(level, { width, height, mood })` in `public/js/hideouts.js`:
+silhouettes on neutral charcoal, bone moonlight and warm-white practicals for key and rim, red only as one accent
+light per scene, haze, rain or dust, film grain and a vignette), 16:9, built by `hideoutSceneSVG(level, { width, height, mood })` in `public/js/hideouts.js`:
 
-1. **Back Alley:** a wet alley looking out to a red-lit street, fire escape, dumpster, steam from a manhole.
-2. **Basement Room:** a bare bulb over a card table, a man in a hat, a barred window at street level.
-3. **Chop Garage:** a sedan up on a lift, a welder throwing sparks, the roll-up door half open on the rain.
-4. **Warehouse:** tall arched windows on a red sky, moonlight shafts, a black sedan idling between crates.
+1. **Back Alley:** a wet alley looking out to a lit street where a red neon blade hangs in the rain and bleeds into
+   the wet stones, fire escape, dumpster, steam from a manhole.
+2. **Basement Room:** a bare bulb over a card table, a man in a hat, a barred window at street level, a red exit
+   lamp over the stairs.
+3. **Chop Garage:** a sedan up on a lift, a welder throwing sparks, the roll-up door half open on the rain, a red
+   neon blade on the wall.
+4. **Warehouse:** tall arched windows on a night sky with the city's red glow low in the panes, moonlight shafts, a
+   black sedan idling between crates.
 5. **Social Club:** checkered floor, back bar, a small stage with velvet curtains, a crystal chandelier.
-6. **Penthouse:** floor-to-ceiling glass over the red skyline, the boss with a glass, a grand piano.
+6. **Penthouse:** floor-to-ceiling glass over the night skyline with a band of red city glow on the horizon, the
+   boss with a glass, a grand piano.
 7. **Mansion:** a columned house behind an iron gate, a lit fountain, cypresses, a limousine.
 8. **Compound:** a villa behind razor wire, guard towers with searchlights, armoured SUVs in the rain.
 9. **Island Estate:** three cantilevered glass pavilions stepping down a moonlit headland, an infinity pool on the
@@ -276,8 +327,8 @@ level and mood.
   shorter than 640px), its links are real links with `aria-current="page"`, and it stays put when you switch between
   the two pages (only the page below animates in).
 - **Your portrait is the way to your Dossier:** the rail's profile card (desktop) and, on phones, a small round
-  portrait with a thin crimson ring at the left of the status bar ("Your dossier"); both light up in ember while the
-  Dossier is open. The rank block in the status bar also leads there. The Dossier's **Settings** panel holds the music
+  portrait with a thin bone ring at the left of the status bar ("Your dossier"); both gain an ember outer ring while
+  the Dossier is open. The rank block in the status bar also leads there. The Dossier's **Settings** panel holds the music
   controls, Sign out and Sign out everywhere.
 - **Badges:** Operations shows how many jobs are on the clock (ember and pulsing when some are ready to collect).
   Hideout shows a small pulsing ember dot (no number) when the next hideout becomes affordable; screen readers hear
@@ -293,7 +344,7 @@ level and mood.
 
 ## Screens
 
-1. **Title / Sign-in:** rain over a red-lit skyline silhouette, the RED LEDGER logo, "What do they call you?",
+1. **Title / Sign-in:** rain over a black skyline under a red moon, the RED LEDGER logo, "What do they call you?",
    pick your boss portrait from six generated faces, set a password.
 2. **Hideout (dashboard):** boss portrait hero with rank & empire value and the hourly books; then **Your hideout**,
    a wide panel right under the hero. On desktop: on the left the scene of where you live now

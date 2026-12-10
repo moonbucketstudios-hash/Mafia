@@ -138,11 +138,11 @@ function jobCard(op, v, state, now, rankIndex) {
   const buffs = p.buffIds.length ? state.buffs.filter((b) => p.buffIds.includes(b.id)) : [];
   let action;
   if (general) {
-    action = `<button class="btn btn--primary btn--block" type="button" disabled>${icon('padlock')}Plan the job</button><p class="job__why">${esc(err)}</p>`;
+    action = `<button class="btn btn--ghost btn--accent btn--block" type="button" disabled>${icon('padlock')}Plan the job</button><p class="job__why">${esc(err)}</p>`;
   } else if (sf) {
     action = shortfallAction(sf);
   } else {
-    action = `<button class="btn btn--primary btn--block" type="button" data-act="plan" data-op="${op.id}" data-cost="${op.cost}">${icon('pistol-gun')}Plan the job</button>`;
+    action = `<button class="btn btn--ghost btn--accent btn--block" type="button" data-act="plan" data-op="${op.id}" data-cost="${op.cost}">${icon('pistol-gun')}Plan the job</button>`;
   }
   return `<article class="${cls('job', hot && 'is-hot')}" data-key="job-${op.id}">
     <div class="job__head">${medal(op.icon, { size: 'lg' })}<div class="job__title"><h3>${esc(op.name)}</h3><span class="job__cat">${esc(cat.name)}${op.rank ? ` · ${esc(rankTitle(op.rank))}` : ''}</span></div>
