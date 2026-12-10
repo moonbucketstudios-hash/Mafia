@@ -80,10 +80,10 @@ export function logItem(e, now) {
   return `<li class="${cls('log', bad && 'log--bad')}">${icon(LOG_ICONS[e.kind] || 'quill-ink')}<span class="log__text">${esc(e.text)}</span><time data-ago="${e.t}">${esc(timeAgo(e.t, now))}</time></li>`;
 }
 
-const WIRE_ICONS = { join: 'suitcase', rank: 'star-medal', heist: 'robber-mask', bust: 'handcuffs', raid: 'siren', front: 'shop', event: 'newspaper', leader: 'crown', crew: 'two-shadows' };
-const WIRE_LABEL = { join: 'New face', rank: 'Promotion', heist: 'Heist', bust: 'Busted', raid: 'Raid', front: 'Business', event: 'Word on the street', leader: 'New #1', crew: 'Crew' };
+const WIRE_ICONS = { join: 'suitcase', rank: 'star-medal', heist: 'robber-mask', bust: 'handcuffs', raid: 'siren', front: 'shop', event: 'newspaper', leader: 'crown', crew: 'two-shadows', vice: 'high-heel', blood: 'bleeding-wound' };
+const WIRE_LABEL = { join: 'New face', rank: 'Promotion', heist: 'Heist', bust: 'Busted', raid: 'Raid', front: 'Business', event: 'Word on the street', leader: 'New #1', crew: 'Crew', vice: 'After dark', blood: 'Blood on the street' };
 export function wireItem(it, now, { meId = '' } = {}) {
-  const hot = it.kind === 'raid' || it.kind === 'bust' || it.kind === 'leader';
+  const hot = it.kind === 'raid' || it.kind === 'bust' || it.kind === 'leader' || it.kind === 'blood';
   const inner = `${medal(WIRE_ICONS[it.kind] || 'newspaper', { size: 'sm', tone: hot ? 'ember' : '' })}
     <span class="wire__body"><span class="wire__kicker">${esc(WIRE_LABEL[it.kind] || 'The Wire')}${it.playerId && it.playerId === meId ? ' · <em>you</em>' : ''}</span>
     <span class="wire__text">${esc(it.text)}</span></span>

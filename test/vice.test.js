@@ -186,6 +186,17 @@ describe('outcome lines and The Wire', () => {
     assert.deepEqual(posted('kneecap'), []);
   });
 
+  test('The Wire has a label and an icon for vice and blood posts', () => {
+    const src = readFileSync(new URL('../public/js/views/common.js', import.meta.url), 'utf8');
+    const sprite = new Set(JSON.parse(readFileSync(new URL('../public/assets/icons.json', import.meta.url), 'utf8')));
+    for (const table of ['WIRE_ICONS', 'WIRE_LABEL']) {
+      const line = src.split('\n').find((l) => l.startsWith(`const ${table} =`));
+      assert.ok(line, table);
+      for (const kind of ['vice', 'blood']) assert.match(line, new RegExp(`\\b${kind}: '[^']+'`), `${table}.${kind}`);
+      if (table === 'WIRE_ICONS') for (const [, ic] of line.matchAll(/: '([^']+)'/g)) assert.ok(sprite.has(ic), `wire icon ${ic}`);
+    }
+  });
+
   test('buying the motel or the burlesque club posts its own line, any rank', () => {
     for (const id of ['motel', 'burlesque']) {
       const f = FRONTS_BY_ID[id];
