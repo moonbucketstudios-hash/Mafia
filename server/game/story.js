@@ -196,7 +196,8 @@ export const EVENTS = [
   },
 
   // Roxie: a light, repeatable street encounter (not part of any arc). The flash option plays the full-screen
-  // flash scene (public/js/flash.js) before her closing line; the long cooldown keeps her a rare treat.
+  // flash scene (public/js/flash.js) before her closing line. She introduces herself on the first collect once a boss
+  // reaches Runner (engine.js firstMeeting); after that the long cooldown keeps her a rare treat.
   {
     id: 'pell_avenue_flash', npc: 'roxie', weight: 6, minRank: 1, cooldown: 360,
     title: 'Three Seconds on Pell Avenue',

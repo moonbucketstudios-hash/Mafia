@@ -11,7 +11,7 @@ import { formatMoney, formatDuration, endSentence } from '../../shared/format.js
 import { OUTCOME_LINES } from './story.js';
 import { cryptoRandom, randInt, pick, weightedPick } from './rng.js';
 import { generateName } from './names.js';
-import { spawnEvent, applyChoice, getEventDef } from './events.js';
+import { spawnEvent, applyChoice, getEventDef, isEligible } from './events.js';
 import { imposeJail } from './jail.js';
 
 const { MIN, HOUR } = TIME;
@@ -572,11 +572,22 @@ function resolveRun(s, run, now, ctx) {
   return out;
 }
 
+// Roxie (Pell Avenue) introduces herself on the first collect once a boss is eligible for her (Runner and up); after
+// that she is an ordinary random event with a long cooldown. flags.metRoxie remembers the introduction for good.
+const FIRST_MEETING = 'pell_avenue_flash';
+function firstMeeting(s, now) {
+  if (s.flags.metRoxie) return null;
+  const def = getEventDef(FIRST_MEETING);
+  return def && isEligible(def, s, now) ? FIRST_MEETING : null;
+}
+
 function maybeTriggerEvent(s, now, rng) {
   if (s.event || now < (s.nextEventAt || 0)) return false;
-  if (rng() >= GAME.eventChanceOnCollect) return false;
-  const inst = spawnEvent(s, now, rng);
+  const first = firstMeeting(s, now);
+  if (!first && rng() >= GAME.eventChanceOnCollect) return false;
+  const inst = spawnEvent(s, now, rng, first);
   if (!inst) return false;
+  if (inst.id === FIRST_MEETING) s.flags.metRoxie = true;
   s.nextEventAt = now + GAME.eventCooldownMinutes * MIN;
   return true;
 }

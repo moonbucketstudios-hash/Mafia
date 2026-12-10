@@ -323,6 +323,26 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     assert.ok(!e.when, 'no story flags: never part of an arc');
   });
 
+  test('she introduces herself on the first collect at Runner, then only by chance', () => {
+    const collectOnce = (s0, at, rng) => {
+      const { state, result } = E.startOp(s0, at, seededRandom(3), { opId: 'pickpocket', crewIds: [] });
+      return E.collectOp(state, result.run.endsAt, rng, { runId: result.run.runId });
+    };
+    // A Street Rat never meets her, however lucky the roll.
+    const rat = collectOnce(newState({ stash: 500, nextEventAt: 0 }), T0, scripted(Array(16).fill(0.99)));
+    assert.notEqual(rat.state.event?.id, 'pell_avenue_flash');
+    assert.ok(!rat.state.flags.metRoxie);
+    // A Runner meets her on the first collect even when the event roll would have said no.
+    const first = collectOnce(runner({ nextEventAt: 0 }), T0, scripted(Array(16).fill(0.99)));
+    assert.equal(first.state.event?.id, 'pell_avenue_flash');
+    assert.equal(first.state.flags.metRoxie, true);
+    // Once met, a failed roll means no visit (she is back in the random pool with her long cooldown).
+    const met = runner({ nextEventAt: 0 });
+    met.flags = { ...met.flags, metRoxie: true };
+    const later = collectOnce(met, T0, scripted(Array(16).fill(0.99)));
+    assert.equal(later.state.event, null);
+  });
+
   test('sending her away is free; the look costs a cheap street job, scales with rank and plays the scene', () => {
     const shown = E.devEvent(runner(), T0, seededRandom(1), { eventId: 'pell_avenue_flash' });
     shown.view = buildView(shown.state, T0);
