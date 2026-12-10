@@ -101,8 +101,8 @@ function route() {
   setActiveNav(name);
   document.title = `${active.view.titleFor?.(params) || active.view.title} · RED LEDGER`;
   if (changed) {
-    // A sheet that rose inside the handset belongs to the screen it opened on.
-    closeModalsIn(viewRoot());
+    // A sheet that rose inside the handset (or, on a phone, over the whole screen) belongs to the page it opened on.
+    closeModalsIn(viewRoot(), '.modal--phone');
     active.view.enter?.(params);
     if (!samePage) {
       viewRoot().replaceChildren();

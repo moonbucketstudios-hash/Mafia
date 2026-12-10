@@ -332,9 +332,11 @@ export function openModal({ html, label = '', extra = '', dismissible = true, ki
   return ctl;
 }
 
-/** Closes the modals hosted inside `el` (a sheet in the handset when the page moves on). */
-export function closeModalsIn(el) {
-  for (const m of [...stack].reverse()) if (el && el.contains(m.root)) { m.dismissible = true; m.close(); }
+/** Closes the modals hosted inside `el` (a sheet in the handset when the page moves on), and those matching `also`. */
+export function closeModalsIn(el, also = '') {
+  for (const m of [...stack].reverse()) {
+    if ((el && el.contains(m.root)) || (also && m.root.matches(also))) { m.dismissible = true; m.close(); }
+  }
 }
 
 /** Closes every open modal (sign-out, auth loss). */
