@@ -6,6 +6,7 @@ import { icon, medal, openModal } from './ui.js';
 import { bloodSVG } from './blood.js';
 import { store, serverNow, economyAt } from './store.js';
 import { act } from './actions.js';
+import { sfxOutcome } from './sfx.js';
 
 const STAMP_ICON = { success: 'checked-shield', botched: 'broken-skull', busted: 'handcuffs', raid: 'siren' };
 
@@ -86,6 +87,7 @@ export function showOutcome(o, { index = 0, total = 1 } = {}) {
         </footer>
       </article>`
   });
+  sfxOutcome(o, { violent: !!op.violent });
   m.panel.querySelector('[data-outcome-next]').addEventListener('click', () => m.close());
   m.panel.querySelector('[data-outcome-bail]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget;
