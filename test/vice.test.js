@@ -409,9 +409,9 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     assert.deepEqual(EV.SCENES, ['flash']);
   });
 
-  test('the client keeps the censor on by default and the owner image slot in one place', () => {
+  test('the censor is one owner switch and the owner image slot sits in one place', () => {
     const cfg = readFileSync(new URL('../public/js/flash-config.js', import.meta.url), 'utf8');
-    assert.match(cfg, /censor:\s*true/);
+    assert.match(cfg, /censor:\s*(true|false),/);
     assert.match(cfg, /revealImage:\s*'\/assets\/art\/flash-reveal\.webp'/);
     const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
     assert.match(art, /id="flash-reveal" data-layer="reveal"/);

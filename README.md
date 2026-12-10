@@ -154,7 +154,7 @@ with reduced motion the coat is simply open for the three seconds. The art is pr
 
 ```js
 export const FLASH = {
-  censor: true,                               // the red "PAID IN FULL" stamp bar across her chest
+  censor: false,                              // the red "PAID IN FULL" stamp bar across her chest (true = on)
   revealImage: '/assets/art/flash-reveal.webp' // optional image for the torso layer ('' = never look)
 };
 ```
@@ -166,8 +166,8 @@ export const FLASH = {
   asks for it once per visit and, if it is there, draws it in the reveal layer, cropped to that outline
   (`preserveAspectRatio="xMidYMid slice"` over a 160 × 234 box, so a portrait-shaped image about 2:3 fits best).
   While no file is there, the server answers the check with 204 No Content, so nothing is logged in the console.
-- **The censor** is its own element, `<g id="flash-censor">`, drawn on top of the reveal layer. It is on by default;
-  set `censor: false` to leave it out.
+- **The censor** is its own element, `<g id="flash-censor">`, drawn on top of the reveal layer. It is currently switched
+  off; set `censor: true` to bring it back.
 - **Testing it:** with `RL_DEV=1`, open `/dev/flash.html` (stills with and without the censor, and a Play button),
   or call her in a running game with `POST /api/dev/event { "eventId": "pell_avenue_flash" }` (at Runner or above).
 
