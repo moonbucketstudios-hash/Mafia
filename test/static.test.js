@@ -92,7 +92,7 @@ describe('static: optional owner art', () => {
       assert.equal(res.headers.get('cache-control'), 'no-store');
       assert.equal((await res.arrayBuffer()).byteLength, 0);
     }
-    for (const path of ['/assets/art/flash-reveal.PNG', '/assets/art/flash-reveal.jpg']) assert.equal((await fetch(ctx.base + path, { method: 'HEAD' })).status, 204, path);
+    for (const path of ['/assets/art/flash-reveal.PNG', '/assets/art/flash-reveal.jpg', '/assets/art/missing.mp4', '/assets/art/missing.webm']) assert.equal((await fetch(ctx.base + path, { method: 'HEAD' })).status, 204, path);
     for (const path of ['/assets/art/notes.txt', '/assets/nope.webp', '/assets/art/x.svg']) {
       const res = await fetch(ctx.base + path);
       assert.equal(res.status, 404, path);

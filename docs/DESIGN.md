@@ -145,9 +145,10 @@ and bad decisions. The agreed lines, for every writer and every future feature:
   in the harbor, blood on the floor, a chalk outline); prostitution as one of the city's vice rackets (women on
   the Avenue, a cathouse, a high-end escort ring, a madam, blackmail photographs of a john who is a judge or a
   councilman); a burlesque club; adult language, in character and with restraint; drugs and guns.
-- **Out:** sex acts on screen, and nudity beyond the one censored flash scene (Roxie on Pell Avenue opens her
-  coat for three seconds: a plain skin-tone torso with no anatomical detail, under a red PAID IN FULL stamp the owner
-  switches with one flag, currently off; README "Owner notes: the flash scene"); sexual violence of any kind; anything involving minors (every sex worker
+- **Out:** sex acts on screen, and nudity anywhere but the one flash scene (Roxie on Pell Avenue, an adult, opens her
+  coat for a few seconds when the player pays her: the owner's own video, `public/assets/art/flash.mp4`, plays there;
+  the drawn fallback shows a plain skin-tone torso with no anatomical detail and an optional PAID IN FULL stamp;
+  README "Owner notes: the flash scene"); sexual violence of any kind; anything involving minors (every sex worker
   and every character is an adult, and nobody is described as young or girlish in a sexual way); trafficking or
   forced prostitution as something the player runs (the vice racket is run with adult workers who set their own
   rates; exploitation exists only as something villains do, which the player can fight, expose or blackmail);

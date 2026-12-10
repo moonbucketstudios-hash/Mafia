@@ -6,9 +6,11 @@
 // - <g id="flash-reveal" data-layer="reveal">: the torso under the coat. A plain skin-tone shape with soft shading
 //   only; when FLASH.revealImage exists on the server it is drawn here instead, clipped to the same area.
 // - <g id="flash-censor">: the red "PAID IN FULL" rubber-stamp bar across the chest, present while FLASH.censor is on.
+// When the owner's own video (FLASH.video) is on the server, it plays instead of the drawn scene.
 import { FLASH } from './flash-config.js';
 import { openModal } from './ui.js';
 import { prefersReducedMotion } from './util.js';
+import { musicPrefs } from './music.js';
 
 const HOLD_MS = 3000; // the look lasts three seconds once the coat is open
 const OPEN_AT_MS = 450; // the coat starts to open
@@ -420,13 +422,98 @@ function loadImage(src) {
   });
 }
 
+// ───────────────────────────── the owner's video ─────────────────────────────
+const videoProbes = new Map();
+const wideScreen = () => typeof matchMedia === 'function' && matchMedia('(min-aspect-ratio: 1/1)').matches;
+
+/**
+ * The owner's video for this screen (FLASH.videoWide on a landscape screen when there is one, else FLASH.video), or
+ * null. Each path is asked about once per visit; a missing file answers 204, so nothing is logged.
+ */
+export function findFlashVideo() {
+  const path = (wideScreen() && FLASH.videoWide) || FLASH.video;
+  if (!path) return Promise.resolve(null);
+  if (!videoProbes.has(path)) {
+    videoProbes.set(path, fetch(path, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => (r.status === 200 && /^video\//.test(r.headers.get('content-type') || '') ? path : null))
+      .catch(() => null));
+  }
+  return videoProbes.get(path);
+}
+
+/**
+ * Plays the owner's video full-screen, start to finish, then closes. Its sound follows the game's music switch (on:
+ * at the music volume; off, or a browser that refuses sound: muted). A tap, a key or Escape ends it early; a file
+ * that fails or never starts closes the scene instead of trapping the player.
+ */
+function playVideo(src) {
+  const wide = src === FLASH.videoWide;
+  const poster = !wide && FLASH.poster ? ` poster="${FLASH.poster}"` : '';
+  const m = openModal({
+    kind: 'flash',
+    extra: 'modal--flash',
+    label: 'Roxie opens her coat on Pell Avenue',
+    html: `<div class="flash flash--video${wide ? ' is-wide' : ''}">
+      <video class="flash__video" playsinline preload="auto" disablepictureinpicture disableremoteplayback${poster} src="${src}" aria-hidden="true"></video>
+      <div class="flash__hud" aria-hidden="true"><span class="flash__timer"><i></i></span><span class="flash__hint">Tap or press any key to look away</span></div>
+    </div>`
+  });
+  const scene = m.panel.querySelector('.flash');
+  const video = scene.querySelector('video');
+  const end = () => { if (m.open) m.close('done'); };
+  const prefs = musicPrefs();
+  video.muted = !prefs.on;
+  if (prefs.on) video.volume = Math.min(1, Math.max(0, Number(prefs.vol) || 0.6));
+  video.addEventListener('loadedmetadata', () => {
+    if (Number.isFinite(video.duration)) scene.style.setProperty('--hold', `${Math.round(video.duration * 1000)}ms`);
+    if (video.videoWidth && video.videoHeight) video.style.setProperty('--video-ar', `${video.videoWidth} / ${video.videoHeight}`);
+  }, { once: true });
+  video.addEventListener('playing', () => scene.classList.add('is-held'), { once: true });
+  video.addEventListener('ended', end);
+  video.addEventListener('error', end);
+  video.play()
+    .catch(() => {
+      if (video.muted) throw new Error('blocked');
+      video.muted = true; // sound refused (autoplay rules): play it silently
+      return video.play();
+    })
+    .catch(end);
+  const watchdog = setTimeout(() => { if (video.paused || video.readyState < 2) end(); }, 8000);
+  const onKey = (e) => {
+    if (!m.open || ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(e.key)) return; // Escape: ui.js closes it
+    e.preventDefault();
+    e.stopPropagation();
+    end();
+  };
+  document.addEventListener('keydown', onKey, true);
+  m.panel.addEventListener('click', end);
+  return m.closed.then((v) => {
+    clearTimeout(watchdog);
+    document.removeEventListener('keydown', onKey, true);
+    video.pause();
+    video.removeAttribute('src');
+    video.load(); // let the browser drop the decoder and the buffered file
+    return v;
+  });
+}
+
 // ───────────────────────────── playing it ─────────────────────────────
 /**
- * Plays the scene full-screen: the coat opens, holds for three seconds, then the scene fades. A tap, a key or
+ * Plays the flash: the owner's video when there is one (opts.video = false skips it), otherwise the drawn scene.
+ * Resolves when it has closed.
+ * @param {{ censor?: boolean, revealImage?: string, hold?: number, video?: boolean }} [opts]
+ */
+export async function playFlash({ video = true, ...opts } = {}) {
+  const src = video ? await findFlashVideo() : null;
+  return src ? playVideo(src) : playDrawn(opts);
+}
+
+/**
+ * The drawn scene, full-screen: the coat opens, holds for three seconds, then the scene fades. A tap, a key or
  * Escape ends it early. Resolves when it has closed.
  * @param {{ censor?: boolean, revealImage?: string, hold?: number }} [opts]
  */
-export function playFlash({ censor = FLASH.censor, revealImage: imagePath = FLASH.revealImage, hold = HOLD_MS } = {}) {
+function playDrawn({ censor = FLASH.censor, revealImage: imagePath = FLASH.revealImage, hold = HOLD_MS } = {}) {
   const still = prefersReducedMotion();
   const m = openModal({
     kind: 'flash',

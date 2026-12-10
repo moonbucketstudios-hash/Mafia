@@ -92,6 +92,17 @@
 .flash.is-held .flash__timer i { animation: flash-timer var(--hold, 3000ms) linear forwards; }
 .flash__hint { font: 500 11px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: rgba(236, 227, 211, .5); text-shadow: 0 1px 6px #000; }
 @keyframes flash-timer { to { transform: scaleX(0); } }
+/* the owner's own video (FLASH.video): it fills a tall screen; on a wide one the portrait video stands in the middle
+   with feathered sides over a dark red street glow (a landscape FLASH.videoWide fills the screen instead) */
+.flash--video { background: radial-gradient(70% 95% at 50% 42%, #1b0a0a 0%, #080404 58%, #030303 100%); }
+.flash__video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 45%; }
+@media (min-aspect-ratio: 4/5) {
+  .flash--video:not(.is-wide) .flash__video {
+    left: 50%; right: auto; width: auto; max-width: 100%; aspect-ratio: var(--video-ar, 832 / 1504); transform: translateX(-50%); object-fit: contain;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+  }
+}
 /* the coat: each half folds on its side seam (closed panel first, then the open lining swings out) */
 .fx-open--l { transform-origin: 232px 300px; }
 .fx-open--r { transform-origin: 368px 300px; }

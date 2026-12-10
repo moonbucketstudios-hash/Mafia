@@ -15,6 +15,7 @@ async function render() {
 }
 $('censor').addEventListener('change', render);
 $('still').addEventListener('change', render);
-document.querySelector('[data-play]').addEventListener('click', () => playFlash({ censor: $('censor').checked }));
+document.querySelector('[data-play]').addEventListener('click', () => playFlash({ censor: $('censor').checked, video: $('video').checked }));
 render();
-if (q.get('play') === '1') playFlash({ censor: $('censor').checked });
+if (q.has('video')) $('video').checked = q.get('video') !== '0';
+if (q.get('play') === '1') playFlash({ censor: $('censor').checked, video: $('video').checked });

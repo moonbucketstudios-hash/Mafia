@@ -2,7 +2,7 @@
 // rules that keep every job on the existing balance curve and every icon in the sprite.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 import { CATEGORIES, OPS, FRONTS, ROLES, RANKS, UPGRADES, PAYROLL, HIDEOUT, LEGEND } from '../shared/data.js';
 import { OPS_BY_ID, FRONTS_BY_ID, CATEGORIES_BY_ID, rankThreshold, validateOp } from '../shared/formulas.js';
@@ -409,6 +409,20 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     assert.deepEqual(EV.SCENES, ['flash']);
   });
 
+  test("the owner's video: configured files exist, and the drawn scene stays the fallback", async () => {
+    const { FLASH } = await import('../public/js/flash-config.js');
+    const pub = (p) => new URL('../public' + p, import.meta.url);
+    for (const key of ['video', 'poster', 'videoWide']) {
+      if (FLASH[key]) assert.ok(existsSync(pub(FLASH[key])), `${key} ${FLASH[key]} is in public/`);
+    }
+    if (FLASH.video) assert.match(FLASH.video, /^\/assets\/art\/[\w-]+\.(mp4|webm)$/);
+    const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
+    assert.match(art, /export async function playFlash/);
+    assert.match(art, /src \? playVideo\(src\) : playDrawn\(opts\)/, 'no video file → the drawn scene');
+    assert.match(art, /addEventListener\('error', end\)/, 'a broken file closes instead of trapping the player');
+    assert.match(art, /video\.muted = !prefs\.on/, 'sound only when the music is on');
+  });
+
   test('the censor is one owner switch and the owner image slot sits in one place', () => {
     const cfg = readFileSync(new URL('../public/js/flash-config.js', import.meta.url), 'utf8');
     assert.match(cfg, /censor:\s*(true|false),/);
@@ -420,17 +434,17 @@ describe('Roxie on Pell Avenue (the flash scene)', () => {
     assert.doesNotMatch(art, /\son[a-z]+="/, 'no inline handlers (CSP)');
   });
 
-  test("playFlash's options never shadow a helper its body calls (the owner's reveal image swap)", () => {
+  test("the drawn scene's options never shadow a helper its body calls (the owner's reveal image swap)", () => {
     const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
     const helpers = new Set([...art.matchAll(/^(?:const|function|let)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]));
-    const sig = art.match(/export function playFlash\(\{([^}]*)\}/);
-    assert.ok(sig, 'playFlash takes an options object');
+    const sig = art.match(/function playDrawn\(\{([^}]*)\}/);
+    assert.ok(sig, 'playDrawn (the drawn scene behind playFlash) takes an options object');
     // the local names bound by the destructuring: "a = x" binds a, "a: b = x" binds b
     const locals = sig[1].split(',').map((p) => p.split('=')[0].trim()).map((p) => (p.includes(':') ? p.split(':')[1] : p).trim()).filter(Boolean);
     const body = art.slice(sig.index);
     for (const name of locals) {
       if (!helpers.has(name)) continue;
-      assert.doesNotMatch(body, new RegExp(`\\b${name}\\(`), `"${name}" is both an option and a helper called in playFlash`);
+      assert.doesNotMatch(body, new RegExp(`\\b${name}\\(`), `"${name}" is both an option and a helper called in playDrawn`);
     }
     assert.match(body, /layer\.innerHTML = revealImageTag\(src\)/, 'the swap draws the <image> through the helper');
   });

@@ -147,7 +147,18 @@ Either attach a persistent volume mounted at `/app/data` (for SQLite), or add a 
 ## Owner notes: the flash scene
 
 Pay Roxie on Pell Avenue (event `pell_avenue_flash`, from Runner on, back at most every six hours) and a full-screen
-scene plays before her closing line: a rainy night under the buzzing HOTEL sign, her trench coat folding open on its
+scene plays before her closing line.
+
+**The owner's video (what plays now).** `public/assets/art/flash.mp4` (832 × 1504, 8 s, with its first frame as
+`flash-poster.jpg`) plays start to finish, then her closing line follows. Its sound plays when the game's music is
+on (at the music volume) and is muted otherwise. A tap, any key or Escape ends it early. On a wide screen the portrait
+video stands in the middle with feathered sides. To change it, replace the file (any MP4/H.264 with AAC sound works;
+a quick re-encode for the web: `ffmpeg -i in.mp4 -map_metadata -1 -c:v libx264 -crf 21 -preset slow -pix_fmt yuv420p
+-c:a aac -b:a 96k -movflags +faststart public/assets/art/flash.mp4`). A landscape version for computers can go in
+`videoWide` in `public/js/flash-config.js`. Set `video: ''` there to go back to the drawn scene, which is also what
+plays if the file is ever missing or broken.
+
+**The drawn scene (the fallback).** A rainy night under the buzzing HOTEL sign, her trench coat folding open on its
 side seams, three seconds (a thin red timer counts them), then it fades. A tap, any key or Escape ends it early;
 with reduced motion the coat is simply open for the three seconds. The art is procedural SVG in
 `public/js/flash.js`; the switches are in `public/js/flash-config.js`:
@@ -155,7 +166,10 @@ with reduced motion the coat is simply open for the three seconds. The art is pr
 ```js
 export const FLASH = {
   censor: false,                              // the red "PAID IN FULL" stamp bar across her chest (true = on)
-  revealImage: '/assets/art/flash-reveal.webp' // optional image for the torso layer ('' = never look)
+  revealImage: '/assets/art/flash-reveal.webp', // optional image for the torso layer ('' = never look)
+  video: '/assets/art/flash.mp4',              // the owner's video; plays instead of the drawing ('' = the drawing)
+  poster: '/assets/art/flash-poster.jpg',      // shown while the video loads
+  videoWide: ''                                // optional landscape video for wide screens
 };
 ```
 
