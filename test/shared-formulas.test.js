@@ -2,11 +2,12 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GAME, RANKS, LEGEND, OPS, FRONTS, FRONT_SCALING, HIDEOUT } from '../shared/data.js';
+import { GAME, RANKS, LEGEND, OPS, FRONTS, FRONT_SCALING, HIDEOUT, CATEGORIES, PAYROLL, UPGRADES } from '../shared/data.js';
 import {
   OPS_BY_ID, rankForRespect, rankThreshold, rankScale, eventRespectScale, rankPayoutMult, bribeCost, rerollCost,
   patternRuns, bailCost, empireModifiers, jobsRunning, opPreview, payoutBuffs, bestUnlockedPay, buffActive,
-  empireValue, crewScoreMult, frontIncome, hideoutInfo
+  empireValue, crewScoreMult, frontIncome, hideoutInfo, hasPhone, hasProgress, phoneAppRank, STREET_CATS, JOB_CATS,
+  upgradeCost
 } from '../shared/formulas.js';
 import { formatMoney, formatNumber } from '../shared/format.js';
 
@@ -320,5 +321,52 @@ describe('names in sentences', () => {
     assert.equal(endSentence('Construction Co.'), 'Construction Co.');
     assert.equal(endSentence('the Pizzeria'), 'the Pizzeria.');
     assert.ok(FRONTS.some((f) => f.name.endsWith('.')), 'a front name still ends in a period, so the helper matters');
+  });
+});
+
+describe('the phone (burner gate)', () => {
+  test('hasPhone is true from the first burner on, and tolerant of missing data', () => {
+    assert.equal(hasPhone(st()), false);
+    assert.equal(hasPhone(st({ upgrades: { burners: 0 } })), false);
+    assert.equal(hasPhone(st({ upgrades: { burners: 1 } })), true);
+    assert.equal(hasPhone(st({ upgrades: { burners: 5 } })), true);
+    assert.equal(hasPhone(null), false);
+    assert.equal(hasPhone({}), false);
+  });
+
+  test('the first burner is the $600 the docs promise, reachable from the starting cash', () => {
+    assert.equal(UPGRADES.burners.rank, 0, 'a Street Rat can buy it');
+    assert.equal(upgradeCost('burners', 0), 600);
+    assert.ok(GAME.startCash < 600, 'the first burner is a goal, not a gift');
+  });
+
+  test('street and job rackets split the categories with nothing lost', () => {
+    assert.deepEqual(STREET_CATS, ['street']);
+    assert.deepEqual([...STREET_CATS, ...JOB_CATS].sort(), CATEGORIES.map((c) => c.id).sort());
+    assert.ok(!JOB_CATS.includes('street'));
+    for (const op of OPS) if (op.cat !== 'street') assert.ok(op.rank >= phoneAppRank('jobs'), op.id);
+  });
+
+  test('phoneAppRank: the lowest rank that opens anything inside the app', () => {
+    const lowest = (list) => Math.min(...list.map((x) => x.rank || 0));
+    assert.equal(phoneAppRank('jobs'), lowest(OPS.filter((o) => o.cat !== 'street')));
+    assert.equal(phoneAppRank('jobs'), 1);
+    assert.equal(phoneAppRank('fronts'), lowest(FRONTS));
+    assert.equal(phoneAppRank('fronts'), 1);
+    assert.equal(phoneAppRank('contacts'), lowest(Object.values(PAYROLL)));
+    assert.equal(phoneAppRank('contacts'), 2);
+    for (const id of ['crew', 'market', 'msgs', 'ledger', 'wire', 'settings', 'nope']) assert.equal(phoneAppRank(id), 0, id);
+  });
+
+  test('hasProgress: crew, a front, anybody on the payroll, or Runner and up', () => {
+    assert.equal(hasProgress(st()), false);
+    assert.equal(hasProgress(st({ stash: 1e9, heat: 80 })), false, 'money and heat alone are not a business');
+    assert.equal(hasProgress(st({ crew: [member('lookout')] })), true);
+    assert.equal(hasProgress(st({ fronts: { laundromat: { level: 1 } } })), true);
+    assert.equal(hasProgress(st({ fronts: { laundromat: { level: 0 } } })), false);
+    assert.equal(hasProgress(st({ payroll: { beat_cop: true } })), true);
+    assert.equal(hasProgress(st({ payroll: { beat_cop: false } })), false);
+    assert.equal(hasProgress(st({ respect: RANKS[1].respect - 1 })), false);
+    assert.equal(hasProgress(st({ respect: RANKS[1].respect })), true);
   });
 });

@@ -487,7 +487,10 @@ export function createApp({
   const str = (v) => (typeof v === 'string' ? v : undefined);
   action('/ops/start', engine.startOp, (b) => ({ opId: str(b.opId), crewIds: b.crewIds ?? [] }));
   action('/ops/collect', engine.collectOp, (b) => ({ runId: str(b.runId) }));
-  action('/ops/collect-all', engine.collectAll);
+  // Optional racket filter: the Street and the phone's Jobs app each collect only their own runs.
+  action('/ops/collect-all', engine.collectAll, (b) => ({
+    cats: Array.isArray(b.cats) ? b.cats.filter((c) => typeof c === 'string').slice(0, 6) : undefined
+  }));
   action('/crew/hire', engine.hireCrew, (b) => ({ candidateId: str(b.candidateId) }));
   action('/crew/reroll', engine.rerollRecruits);
   action('/crew/fire', engine.fireCrew, (b) => ({ crewId: str(b.crewId) }));

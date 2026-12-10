@@ -22,8 +22,11 @@ const OPTION_KEYS = ['id', 'label', 'hint', 'cost', 'requires', 'outcomes', 'boo
 const EVENT_KEYS = ['id', 'npc', 'weight', 'minRank', 'when', 'title', 'text', 'options'];
 const OUTCOME_KEYS = ['chance', 'text', 'effects'];
 const BUFF_KEYS = ['kind', 'value', 'cat', 'uses', 'label'];
-const TUTORIAL_FOCUS = ['hideout', 'operations', 'crew', 'fronts', 'market', 'ledger', 'wire', 'status-heat', 'status-cash'];
-const TIP_WHEN = ['heat', 'jail', 'nocrew', 'nofront', 'richstash', 'any'];
+const TUTORIAL_FOCUS = ['hideout', 'operations', 'street', 'phone', 'crew', 'fronts', 'market', 'ledger', 'wire', 'status-heat', 'status-cash'];
+const TIP_WHEN = ['heat', 'jail', 'nocrew', 'nofront', 'richstash', 'nophone', 'any'];
+// Phone texts (shared/content.js PHONE_TEXTS): when a text arrives, and the app its button opens.
+const TEXT_WHEN = /^(boot|legacy|jail|legend|crew:\d+|heat:\d+|rank:\d+)$/;
+const PHONE_APPS = ['jobs', 'crew', 'market', 'msgs', 'fronts', 'contacts', 'ledger', 'wire', 'settings'];
 const LOW_LOYALTY = 30;
 const RECENT_EVENTS = 4;
 
@@ -80,7 +83,7 @@ export function needsCrewTarget(def) {
 /** Every problem found in the content, as human-readable strings. Empty array = valid. */
 export function listContentErrors(content = CONTENT) {
   const errors = [];
-  const { EVENTS, NPCS, OUTCOME_LINES, TUTORIAL, CONSIGLIERE_TIPS, TITLE_QUOTES } = content;
+  const { EVENTS, NPCS, OUTCOME_LINES, TUTORIAL, CONSIGLIERE_TIPS, TITLE_QUOTES, PHONE_TEXTS, PHONE_CONTACTS } = content;
   const err = (where, msg) => errors.push(`${where}: ${msg}`);
   const checkTokens = (where, text, allowed) => {
     for (const t of tokensIn(text)) if (!allowed.includes(t)) err(where, `unknown token {${t}}`);
@@ -213,6 +216,21 @@ export function listContentErrors(content = CONTENT) {
     else for (const [i, t] of CONSIGLIERE_TIPS.entries()) {
       if (!isStr(t?.text)) err(`CONSIGLIERE_TIPS[${i}]`, 'missing text');
       if (t?.when !== undefined && !TIP_WHEN.includes(t.when)) err(`CONSIGLIERE_TIPS[${i}]`, `unknown when "${t.when}"`);
+    }
+  }
+  if (PHONE_TEXTS !== undefined) {
+    const ids = new Set();
+    if (!Array.isArray(PHONE_TEXTS)) err('PHONE_TEXTS', 'must be an array');
+    else for (const [i, t] of PHONE_TEXTS.entries()) {
+      const at = `PHONE_TEXTS[${i}]`;
+      if (!isStr(t?.id)) err(at, 'missing id');
+      else if (ids.has(t.id)) err(at, `duplicate id "${t.id}"`);
+      else ids.add(t.id);
+      if (!PHONE_CONTACTS || !Object.hasOwn(PHONE_CONTACTS, String(t?.from))) err(at, `unknown sender "${t?.from}"`);
+      else if (!npcIds.has(PHONE_CONTACTS[t.from].npc)) err(at, `sender "${t.from}" is not an npc`);
+      if (!isStr(t?.text)) err(at, 'missing text');
+      if (!TEXT_WHEN.test(String(t?.when))) err(at, `unknown when "${t?.when}"`);
+      if (t?.app !== undefined && !PHONE_APPS.includes(t.app)) err(at, `unknown app "${t.app}"`);
     }
   }
   if (TITLE_QUOTES !== undefined && (!Array.isArray(TITLE_QUOTES) || !TITLE_QUOTES.every(isStr))) err('TITLE_QUOTES', 'must be an array of strings');

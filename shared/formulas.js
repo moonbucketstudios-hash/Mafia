@@ -170,6 +170,36 @@ export function hideoutInvested(level) {
   for (let l = 1; l < level; l++) sum += hideoutInfo(l).nextCost;
   return sum;
 }
+// ───────────────────────────── the phone ─────────────────────────────
+// The phone is the game's hub (docs/PHONE.md). It switches on with the first burner (Burner Phones level 1); before
+// that a new boss works the street by hand. The gate is the client's: the server stays permissive.
+/** True once the player owns a burner (Burner Phones level 1 or more). */
+export const hasPhone = (state) => (Number(state?.upgrades?.burners) || 0) >= 1;
+/** The racket worked by hand (the Street tab); every other category is work arranged by phone (the Jobs app). */
+export const STREET_CATS = ['street'];
+export const JOB_CATS = CATEGORIES.map((c) => c.id).filter((id) => !STREET_CATS.includes(id));
+const lowestRank = (list) => (list.length ? Math.min(...list.map((x) => x.rank || 0)) : 0);
+/**
+ * The rank at which a phone app opens: the lowest rank of anything it holds, derived from the data so it can never
+ * drift (Jobs: the first non-street job, Fronts: the first front, Contacts: the first payroll contact). Other apps: 0.
+ */
+export function phoneAppRank(appId) {
+  if (appId === 'jobs') return lowestRank(OPS.filter((o) => !STREET_CATS.includes(o.cat)));
+  if (appId === 'fronts') return lowestRank(FRONTS);
+  if (appId === 'contacts') return lowestRank(Object.values(PAYROLL));
+  return 0;
+}
+/**
+ * A boss who was already in business before the phone existed: any crew, a front, someone on the payroll, or rank 1+.
+ * The server grandfathers them once (engine.normalizeState) so nobody who had the whole game is locked out of it.
+ */
+export function hasProgress(state) {
+  return (state?.crew?.length || 0) > 0
+    || Object.values(state?.fronts || {}).some((f) => (f?.level || 0) > 0)
+    || Object.values(state?.payroll || {}).some(Boolean)
+    || rankForRespect(state?.respect || 0).index >= 1;
+}
+
 /** Cost to go from `level` to `level + 1`, or null when maxed. */
 export function upgradeCost(id, level) {
   const u = UPGRADES[id];

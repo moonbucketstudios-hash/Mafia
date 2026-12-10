@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { GAME, OPS, FRONTS, UPGRADES, PAYROLL, ROLES } from '../shared/data.js';
 import {
   OPS_BY_ID, FRONTS_BY_ID, empireModifiers, opPreview, crewWage, hireCost, trainCost, bonusCost, bribeCost, bailCost,
-  rerollCost, frontUpgradeCost, upgradeCost, xpForNext, hideoutInfo, rankThreshold, crewStatus
+  rerollCost, frontUpgradeCost, upgradeCost, xpForNext, hideoutInfo, rankThreshold, crewStatus, hasPhone, STREET_CATS, JOB_CATS
 } from '../shared/formulas.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
@@ -740,5 +740,88 @@ describe('review fixes: jail terms, busts, raids, lay low, activity, log order',
     assert.equal(release.t, T0 + 3 * MIN);
     assert.equal(state.log[0].kind, 'wage');
     for (let i = 1; i < state.log.length; i++) assert.ok(state.log[i - 1].t >= state.log[i].t, `log[${i}] out of order`);
+  });
+});
+
+describe('the phone: legacy migration and per-racket collect', () => {
+  /** A stored state from before the phone existed: no phoneChecked flag yet. */
+  const oldState = (extra = {}) => {
+    const s = structuredClone(newState(extra));
+    delete s.flags.phoneChecked;
+    delete s.flags.phoneGrandfathered;
+    return s;
+  };
+
+  test('a boss who was already in business gets a burner, once (crew, front, payroll or rank 1+)', () => {
+    const cases = {
+      crew: { crew: [member('lookout')] },
+      front: { fronts: { laundromat: { level: 1 } } },
+      payroll: { payroll: { beat_cop: true } },
+      rank: { respect: 60 }
+    };
+    for (const [why, extra] of Object.entries(cases)) {
+      const s = E.normalizeState(oldState(extra));
+      assert.equal(s.upgrades.burners, 1, why);
+      assert.equal(s.flags.phoneGrandfathered, true, why);
+      assert.equal(s.flags.phoneChecked, true, why);
+      assert.ok(hasPhone(s), why);
+    }
+  });
+
+  test('a fresh boss starts without a phone and is never grandfathered later', () => {
+    const s = newState();
+    assert.equal(s.upgrades.burners, 0);
+    assert.equal(s.flags.phoneChecked, true);
+    assert.equal(hasPhone(s), false);
+    const grown = E.normalizeState(structuredClone({ ...s, crew: [member('dealer')], respect: 300 }));
+    assert.equal(grown.upgrades.burners, 0);
+    assert.equal(grown.flags.phoneGrandfathered, undefined);
+    // and through a real action (mutate normalizes the stored state every time)
+    const t = E.tick({ ...s, crew: [member('dealer')], respect: 300 }, T0 + MIN, seededRandom(1)).state;
+    assert.equal(t.upgrades.burners, 0);
+  });
+
+  test('a legacy boss who already owned burners keeps the level and gets the welcome-back flag', () => {
+    const s = E.normalizeState(oldState({ crew: [member('lookout')], upgrades: { burners: 3 } }));
+    assert.equal(s.upgrades.burners, 3);
+    assert.equal(s.flags.phoneGrandfathered, true);
+  });
+
+  test('an old state with no progress is checked but not grandfathered (it buys its burner like a new boss)', () => {
+    const s = E.normalizeState(oldState());
+    assert.equal(s.flags.phoneChecked, true);
+    assert.equal(s.upgrades.burners, 0);
+    assert.equal(s.flags.phoneGrandfathered, undefined);
+  });
+
+  test('the migration is idempotent and free', () => {
+    const before = oldState({ crew: [member('lookout')], stash: 777 });
+    const once = E.normalizeState(structuredClone(before));
+    const twice = E.normalizeState(structuredClone(once));
+    assert.deepEqual(twice, once);
+    assert.equal(once.stash, 777, 'no money changes hands');
+    assert.equal(once.log.length, before.log.length, 'no log line');
+    // persisted by the next request: GET /state runs tick → mutate → normalizeState
+    assert.equal(E.tick(before, T0 + 1000, seededRandom(1)).state.upgrades.burners, 1);
+  });
+
+  test('collect-all can be limited to some rackets', () => {
+    let s = rich({ respect: 60, hideout: 2 }); // two job slots
+    s = E.startOp(s, T0, seededRandom(1), { opId: 'pickpocket' }).state; // street, 8 s
+    s = E.startOp(s, T0, seededRandom(2), { opId: 'fence_pistols' }).state; // arms, 90 s
+    const later = T0 + 10 * MIN;
+    throwsGame(() => E.collectAll(s, later, seededRandom(1), { cats: ['drugs', 'vice'] }), /Nothing is ready/);
+    const street = E.collectAll(s, later, seededRandom(3), { cats: STREET_CATS });
+    assert.equal(street.result.outcomes.length, 1);
+    assert.deepEqual(street.state.active.map((r) => r.opId), ['fence_pistols']);
+    const jobs = E.collectAll(street.state, later, seededRandom(4), { cats: JOB_CATS });
+    assert.equal(jobs.result.outcomes.length, 1);
+    assert.equal(jobs.state.active.length, 0);
+    // without a filter (or with an empty one) everything ready is collected
+    for (const opts of [undefined, {}, { cats: [] }]) {
+      const all = E.collectAll(s, later, seededRandom(5), opts);
+      assert.equal(all.result.outcomes.length, 2);
+      assert.equal(all.state.active.length, 0);
+    }
   });
 });

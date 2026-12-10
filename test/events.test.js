@@ -87,6 +87,20 @@ describe('content validation', () => {
     assert.match(joined, /unknown npc "ghost"/);
     assert.match(joined, /unknown focus "nowhere"/);
   });
+
+  test('phone texts are checked: sender, trigger, app and unique ids', () => {
+    const ok = { id: 'x.1', from: 'ferro', when: 'rank:2', text: 'Hello.', app: 'fronts' };
+    assert.deepEqual(EV.listContentErrors({ ...CONTENT, PHONE_TEXTS: [ok] }), []);
+    const errors = EV.listContentErrors({ ...CONTENT, PHONE_TEXTS: [
+      ok, { ...ok }, { id: 'x.2', from: 'mom', when: 'birthday', text: '', app: 'tinder' }
+    ] });
+    const joined = errors.join('\n');
+    assert.match(joined, /duplicate id "x.1"/);
+    assert.match(joined, /unknown sender "mom"/);
+    assert.match(joined, /unknown when "birthday"/);
+    assert.match(joined, /unknown app "tinder"/);
+    assert.match(joined, /missing text/);
+  });
 });
 
 describe('eligibility and instantiation', () => {

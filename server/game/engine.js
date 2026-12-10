@@ -5,7 +5,7 @@ import { GAME, ROLES, ROLE_ORDER, UPGRADES, PAYROLL } from '../../shared/data.js
 import {
   OPS_BY_ID, FRONTS_BY_ID, clamp, rankForRespect, rankTitle, rankScale, bribeCost, rerollCost,
   crewStatus, crewDisplayName, hireCost, trainCost, bonusCost, xpForNext, hideoutInfo, upgradeCost, frontUpgradeCost,
-  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME, theHideout
+  empireModifiers, empireValue, buffActive, patternRuns, opPreview, validateOp, totalCash, bailCost, TIME, theHideout, hasProgress
 } from '../../shared/formulas.js';
 import { formatMoney, formatDuration, endSentence } from '../../shared/format.js';
 import { OUTCOME_LINES } from './story.js';
@@ -118,6 +118,17 @@ export function normalizeState(s) {
   s.log = s.log || [];
   s.stats = { ...emptyStats(), ...(s.stats || {}) };
   s.flags = { tutorialDone: false, ...(s.flags || {}) };
+  // The phone (docs/PHONE.md) opens with the first burner. Bosses who were already in business when it arrived are
+  // grandfathered once: they get a burner for free if they had none, and the flag tells the client to give them
+  // one "welcome back" text instead of the beginner lessons. phoneChecked is the version marker: a state is looked
+  // at once, so a new boss (checked at creation) can never be grandfathered later.
+  if (!s.flags.phoneChecked) {
+    s.flags.phoneChecked = true;
+    if (hasProgress(s)) {
+      s.flags.phoneGrandfathered = true;
+      if ((s.upgrades.burners || 0) < 1) s.upgrades.burners = 1;
+    }
+  }
   s.recentEvents = s.recentEvents || [];
   s.storyFlags = Array.isArray(s.storyFlags) ? s.storyFlags.filter((f) => typeof f === 'string') : [];
   s.seq = s.seq || 1;
@@ -148,7 +159,9 @@ export function createPlayerState({ name, avatar, now, rng = cryptoRandom }) {
     respect: 0,
     heat: 0,
     hideout: 1,
-    nextEventAt: now + 3 * MIN
+    nextEventAt: now + 3 * MIN,
+    // Looked at for the phone migration already: a new boss buys a burner like everyone else (normalizeState).
+    flags: { tutorialDone: false, phoneChecked: true }
   });
   s.recruits = { list: generateCandidates(s, now, rng), refreshAt: now + GAME.recruitRefreshMinutes * MIN };
   addLog(s, 'system', `You arrive in ${GAME.city} with ${formatMoney(GAME.startCash)} and a name nobody knows. Yet.`, now);
@@ -576,10 +589,16 @@ export function collectOp(state, now, rng = cryptoRandom, { runId } = {}) {
   });
 }
 
-/** POST /api/ops/collect-all */
-export function collectAll(state, now, rng = cryptoRandom) {
+/**
+ * POST /api/ops/collect-all { cats? }. With `cats` (category ids) only ready runs of those rackets are collected: the
+ * Street collects its own runs, the phone's Jobs app the rest; without it (the Hideout, the phone's Jobs widget)
+ * every ready run. A run whose job no longer exists counts as street work.
+ */
+export function collectAll(state, now, rng = cryptoRandom, { cats } = {}) {
   return mutate(state, now, rng, (s, ctx) => {
-    const ready = s.active.filter((r) => r.endsAt <= now + 1000).sort((a, b) => a.endsAt - b.endsAt);
+    const only = Array.isArray(cats) && cats.length ? new Set(cats) : null;
+    const inScope = (r) => !only || only.has(OPS_BY_ID[r.opId]?.cat || 'street');
+    const ready = s.active.filter((r) => r.endsAt <= now + 1000 && inScope(r)).sort((a, b) => a.endsAt - b.endsAt);
     if (!ready.length) throw new GameError('Nothing is ready to collect.');
     const outcomes = ready.map((run) => resolveRun(s, run, now, ctx));
     const ev = maybeTriggerEvent(s, now, rng);

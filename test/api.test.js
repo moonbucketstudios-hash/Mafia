@@ -98,6 +98,8 @@ describe('API', () => {
     assert.equal(v.event, null);
     for (const k of ['rank', 'heat', 'mods', 'hideout', 'empire', 'bail', 'bribeCost', 'rerollCost', 'position']) assert.ok(k in v.derived, k);
     assert.equal(v.derived.rank.title, 'Street Rat');
+    assert.equal(v.state.upgrades.burners, 0, 'a new boss has no phone yet');
+    assert.equal(v.state.flags.phoneChecked, true, 'and is never grandfathered into one');
     assert.equal(v.derived.heat.level.id, 'cold');
     assert.ok(v.derived.position >= 1 && v.derived.position <= 2);
     assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -128,6 +130,18 @@ describe('API', () => {
     assert.equal(col.body.view.state.lastActive, run.endsAt);
     const again = await vic.post('/api/ops/collect', { runId: run.runId });
     assert.equal(again.status, 400);
+  });
+
+  test('collect-all takes an optional list of rackets', async () => {
+    const start = await vic.post('/api/ops/start', { opId: 'pickpocket', crewIds: [] });
+    ctx.clock.now = start.body.result.run.endsAt;
+    const wrong = await vic.post('/api/ops/collect-all', { cats: ['drugs', 'arms', 'rackets', 'heists', 'vice'] });
+    assert.equal(wrong.status, 400);
+    assert.match(wrong.body.error, /Nothing is ready/);
+    const junk = await vic.post('/api/ops/collect-all', { cats: [7, { x: 1 }, 'street'] });
+    assert.equal(junk.status, 200);
+    assert.equal(junk.body.result.outcomes.length, 1);
+    assert.equal(junk.body.view.state.active.length, 0);
   });
 
   test('economy round trip with dev tools: grant, hire, front, event', async () => {
@@ -161,6 +175,7 @@ describe('API', () => {
     await vic.post('/api/heat/laylow', { on: false });
     const t = await vic.post('/api/tutorial/done');
     assert.equal(t.body.view.state.flags.tutorialDone, true);
+    assert.equal(t.body.view.state.upgrades.burners, 0, 'crew and rank do not hand a new boss a phone: he buys it');
   });
 
   test('concurrent actions are serialized per player (no lost updates)', async () => {
