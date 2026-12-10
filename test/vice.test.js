@@ -13,6 +13,7 @@ import * as EV from '../server/game/events.js';
 import * as E from '../server/game/engine.js';
 import { buildView } from '../server/game/view.js';
 import { seededRandom } from '../server/game/rng.js';
+import { formatMoney } from '../shared/format.js';
 import { scripted, newState, member, T0 } from './helpers.js';
 
 const CONTENT = { ...SHARED_CONTENT, ...STORY };
@@ -186,6 +187,27 @@ describe('outcome lines and The Wire', () => {
     assert.deepEqual(posted('kneecap'), []);
   });
 
+  test('violent jobs are flagged for the blood on the report, and every job that posts blood is one', () => {
+    assert.deepEqual(OPS.filter((o) => o.violent).map((o) => o.id).sort(), ['cement_shoes', 'contract_hit', 'corner_war', 'kneecap', 'pimp_war']);
+    for (const o of OPS) assert.ok(o.violent === undefined || o.violent === true, `${o.id}: violent is a flag`);
+    for (const id of BLOODY) assert.ok(OPS_BY_ID[id].violent, `${id} draws blood`);
+    for (const o of OPS) {
+      const posts = runOnce(o.id, scripted([0.99, 0.99])).posts;
+      if (posts.some((p) => p.kind === 'blood')) assert.ok(o.violent, `${o.id} posts blood on the Wire but is not violent`);
+    }
+  });
+
+  test('The Wire has a label and an icon for vice and blood posts', () => {
+    const src = readFileSync(new URL('../public/js/views/common.js', import.meta.url), 'utf8');
+    const sprite = new Set(JSON.parse(readFileSync(new URL('../public/assets/icons.json', import.meta.url), 'utf8')));
+    for (const table of ['WIRE_ICONS', 'WIRE_LABEL']) {
+      const line = src.split('\n').find((l) => l.startsWith(`const ${table} =`));
+      assert.ok(line, table);
+      for (const kind of ['vice', 'blood']) assert.match(line, new RegExp(`\\b${kind}: '[^']+'`), `${table}.${kind}`);
+      if (table === 'WIRE_ICONS') for (const [, ic] of line.matchAll(/: '([^']+)'/g)) assert.ok(sprite.has(ic), `wire icon ${ic}`);
+    }
+  });
+
   test('buying the motel or the burlesque club posts its own line, any rank', () => {
     for (const id of ['motel', 'burlesque']) {
       const f = FRONTS_BY_ID[id];
@@ -281,6 +303,114 @@ describe(`Odette Marchand's arc (story flags)`, () => {
     assert.match(joined, /unknown front "moon_base"/);
     assert.match(joined, /effect flag must be a flag name/);
     assert.match(EV.listContentErrors({ ...CONTENT, OUTCOME_LINES: { ...CONTENT.OUTCOME_LINES, success: { ...CONTENT.OUTCOME_LINES.success, nope: ['x'] } } }).join('\n'), /unknown category "nope"/);
+  });
+});
+
+describe('Roxie on Pell Avenue (the flash scene)', () => {
+  const def = () => CONTENT.EVENTS.find((e) => e.id === 'pell_avenue_flash');
+  const runner = (extra = {}) => newState({ respect: rankThreshold(1), stash: 5000, heat: 10, ...extra });
+
+  test('a street character of her own, met from Runner on', () => {
+    assert.ok(NPCS.roxie.name && NPCS.roxie.title && NPCS.roxie.blurb);
+    const e = def();
+    assert.equal(e.npc, 'roxie');
+    assert.equal(e.minRank, 1);
+    assert.match(e.text, /Pell Avenue|this avenue/);
+    assert.match(e.text, /fifteen years/i);
+    assert.equal(EV.isEligible(e, newState({ respect: rankThreshold(1) - 1 }), T0), false, 'not for a Street Rat');
+    assert.equal(EV.isEligible(e, runner(), T0), true, 'a Runner with no crew');
+    assert.equal(EV.isEligible(e, newState({ respect: rankThreshold(9) }), T0), true, 'still around at the top');
+    assert.ok(!e.when, 'no story flags: never part of an arc');
+  });
+
+  test('sending her away is free; the look costs a cheap street job, scales with rank and plays the scene', () => {
+    const shown = E.devEvent(runner(), T0, seededRandom(1), { eventId: 'pell_avenue_flash' });
+    shown.view = buildView(shown.state, T0);
+    assert.equal(shown.view.event.options[0].id, 'wave');
+    assert.equal(shown.view.event.options[0].cost, 0);
+    const look = shown.view.event.options[1];
+    assert.equal(look.id, 'flash');
+    assert.equal(look.cost, def().options[1].cost * 2, 'Runner pays base × 2');
+    assert.ok(look.cost <= OPS_BY_ID.pickpocket.pay[1] * 2, 'about one cheap street job');
+    assert.ok(shown.view.event.text.includes(formatMoney(look.cost)), '{amount} is her price');
+    assert.equal(JSON.stringify(shown.view).includes('scene'), false, 'the scene is not announced in the view');
+
+    const waved = E.chooseEvent(shown.state, T0, seededRandom(1), { optionId: 'wave' });
+    assert.deepEqual(waved.result.effects, []);
+    assert.equal(waved.result.scene, undefined);
+    assert.equal(waved.state.stash, shown.state.stash);
+
+    const paid = E.chooseEvent(shown.state, T0, seededRandom(1), { optionId: 'flash' });
+    assert.equal(paid.result.scene, 'flash');
+    assert.equal(paid.state.stash, shown.state.stash - look.cost);
+    assert.equal(paid.state.heat, shown.state.heat, 'no heat');
+    assert.ok(paid.state.respect - shown.state.respect <= 1, 'next to no respect');
+    assert.ok(paid.result.text.length > 0 && paid.result.text.length <= 160, 'a short closing line');
+
+    const boss = E.devEvent(newState({ respect: rankThreshold(8), stash: 1e9 }), T0, seededRandom(1), { eventId: 'pell_avenue_flash' });
+    assert.equal(buildView(boss.state, T0).event.options[1].cost, def().options[1].cost * 2 ** 8);
+  });
+
+  test('repeatable, with a long cooldown that stays on the server', () => {
+    const e = def();
+    assert.ok(e.cooldown >= 180, `cooldown ${e.cooldown} min`);
+    EV.useEvents([e]);
+    try {
+      const s = runner();
+      assert.ok(EV.spawnEvent(s, T0, seededRandom(1)));
+      assert.equal(s.eventCooldowns.pell_avenue_flash, T0 + e.cooldown * 60_000);
+      s.event = null;
+      assert.equal(EV.spawnEvent(s, T0 + 60_000, seededRandom(1)), null, 'not again a minute later');
+      assert.equal(EV.isEligible(e, s, T0 + e.cooldown * 60_000 - 1), false);
+      assert.equal(EV.isEligible(e, s, T0 + e.cooldown * 60_000), true, 'back once the cooldown has passed');
+      assert.equal(buildView(s, T0).state.eventCooldowns, undefined, 'the view never shows cooldowns');
+      // the dev endpoint can always call her (the scene is reachable for testing)
+      const again = E.devEvent(s, T0 + 60_000, seededRandom(1), { eventId: 'pell_avenue_flash' });
+      assert.equal(again.state.event.id, 'pell_avenue_flash');
+      // expired cooldowns are dropped; old saves without the field load cleanly
+      const later = E.tick(s, T0 + e.cooldown * 60_000 + 1000, seededRandom(1)).state;
+      assert.deepEqual(later.eventCooldowns, {});
+      const old = runner();
+      delete old.eventCooldowns;
+      assert.deepEqual(E.tick(old, T0 + 1000, seededRandom(1)).state.eventCooldowns, {});
+    } finally {
+      EV.useEvents();
+    }
+  });
+
+  test('the validator knows scenes and cooldowns', () => {
+    const bad = [{
+      id: 'x', npc: 'roxie', weight: 1, minRank: 0, cooldown: -5, title: 't', text: 't',
+      options: [{ id: 'a', label: 'a', scene: 'striptease', outcomes: [{ chance: 1, text: 'z' }] }]
+    }];
+    const joined = EV.listContentErrors({ ...CONTENT, EVENTS: bad }).join('\n');
+    assert.match(joined, /cooldown must be a positive number/);
+    assert.match(joined, /unknown scene "striptease"/);
+    assert.deepEqual(EV.SCENES, ['flash']);
+  });
+
+  test('the client keeps the censor on by default and the owner image slot in one place', () => {
+    const cfg = readFileSync(new URL('../public/js/flash-config.js', import.meta.url), 'utf8');
+    assert.match(cfg, /censor:\s*true/);
+    assert.match(cfg, /revealImage:\s*'\/assets\/art\/flash-reveal\.webp'/);
+    const art = readFileSync(new URL('../public/js/flash.js', import.meta.url), 'utf8');
+    assert.match(art, /id="flash-reveal" data-layer="reveal"/);
+    assert.match(art, /id="flash-censor"/);
+    assert.match(art, /PAID IN FULL/);
+    assert.doesNotMatch(art, /\son[a-z]+="/, 'no inline handlers (CSP)');
+  });
+});
+
+describe('the age gate', () => {
+  const src = readFileSync(new URL('../public/js/title.js', import.meta.url), 'utf8');
+  test('the title screen asks before anyone can sign up, and remembers the answer', () => {
+    assert.match(src, /Adults only\./);
+    assert.match(src, /RED LEDGER contains blood, vice and adult language\./);
+    assert.match(src, /I'm 18 or older/);
+    assert.match(src, /data-age="no">Leave</);
+    assert.match(src, /'rl\.age18'/);
+    assert.match(src, /about:blank/);
+    assert.doesNotMatch(src, /\son[a-z]+="/, 'no inline handlers (CSP)');
   });
 });
 

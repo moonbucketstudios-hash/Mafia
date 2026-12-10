@@ -109,6 +109,10 @@ operations are how you rise.
   fourteen only happens to motel owners) and **story flags**: a choice can be remembered (silently, server-side)
   so a later scene follows up on it. Odette Marchand's arc runs offer → her client book → the night the Vescaris
   burn her house, and ends early if you sell her out, or get greedy at the first meeting and are shown the door.
+- **Repeatable encounters** carry a cooldown (server-side, per event), so a light scene stays a rare treat: Roxie,
+  fifteen years on Pell Avenue, offers a three-second look under her coat for the price of a cheap street job (no
+  heat, next to no respect). Paying plays a full-screen scene before her closing line (an option's `scene`; the
+  flash scene and its owner switches are described in the README).
 - **Payout buffs** from dialogues (a tip-off, a discount, a blind eye) last 24 hours. All buffs on one job add up
   to at most +100%; buffs that do not fit under that cap wait for the next job. A buff for "any job" ignores jobs
   that are small change at your rank (under 5% of the best job you have unlocked).
@@ -141,7 +145,9 @@ and bad decisions. The agreed lines, for every writer and every future feature:
   in the harbor, blood on the floor, a chalk outline); prostitution as one of the city's vice rackets (women on
   the Avenue, a cathouse, a high-end escort ring, a madam, blackmail photographs of a john who is a judge or a
   councilman); a burlesque club; adult language, in character and with restraint; drugs and guns.
-- **Out:** nudity or sex acts on screen; sexual violence of any kind; anything involving minors (every sex worker
+- **Out:** sex acts on screen, and nudity beyond the one censored flash scene (Roxie on Pell Avenue opens her
+  coat for three seconds: a plain skin-tone torso with no anatomical detail, under a red PAID IN FULL stamp that is
+  on by default; README "Owner notes: the flash scene"); sexual violence of any kind; anything involving minors (every sex worker
   and every character is an adult, and nobody is described as young or girlish in a sexual way); trafficking or
   forced prostitution as something the player runs (the vice racket is run with adult workers who set their own
   rates; exploitation exists only as something villains do, which the player can fight, expose or blackmail);
@@ -149,8 +155,10 @@ and bad decisions. The agreed lines, for every writer and every future feature:
 - **Agency:** every scene offers a ruthless and a decent way through, and both have a price in heat, respect,
   loyalty or money. Decency is often rewarded (the women on Pell Avenue remember who picked up the phone), and
   cruelty is remembered too.
-- The title screen states the 18+ rating before anyone signs up (an age gate: a short notice and an "I am 18 or older"
-  confirmation; owned by the visual and UI side).
+- The title screen states the 18+ rating before anyone signs up: on a first visit an age gate ("Adults only. RED LEDGER
+  contains blood, vice and adult language.") sits over the blurred, inert title with **I'm 18 or older** and
+  **Leave** (Leave goes to a blank page). The answer is kept in localStorage `rl.age18` (for this visit only when
+  storage is blocked); `public/js/title.js`, styles in `public/css/vice.css`.
 
 ---
 

@@ -87,7 +87,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/heat/laylow` | `{ on: boolean }` | `{ view }` |
 | `POST /api/heat/bribe` | | `{ view }` |
 | `POST /api/jail/bail` | | `{ view }` |
-| `POST /api/events/choose` | `{ optionId }` | `{ view, result: { title, text, effects: ["-$400", "Heat -15", …] } }` |
+| `POST /api/events/choose` | `{ optionId }` | `{ view, result: { title, text, effects: ["-$400", "Heat -15", …], scene? } }` (`scene: 'flash'`: the client plays that full-screen scene before the text) |
 | `POST /api/tutorial/done` | | `{ view }` |
 | `GET /api/leaderboard?limit=100` | | `{ rows, you, total }` |
 | `GET /api/wire?limit=40` | | `{ items }` |
@@ -160,6 +160,7 @@ All return `{ view }`.
   nextEventAt,
   recentEvents: [eventId],                 // last few events seen (newest first), make repeats less likely
   storyFlags: [flag],                      // choices dialogues remember (e.g. 'madam_partner'); server-only, like recentEvents
+  eventCooldowns: { [eventId]: ms },       // repeatable events with a `cooldown` cannot come back by chance until then; server-only
   log: [{ t, kind, text }],                // newest first, max GAME.maxLog; kinds: op bust raid crew front upgrade event rank wage jail system
   stats: { opsStarted, opsSuccess, opsBotched, busts, raids, earned, seized, wagesPaid, bribesPaid, eventsSeen, jailSeconds, bestScore },
   flags: { tutorialDone: false, phoneChecked: true, phoneGrandfathered?: true },  // the phone migration (docs/PHONE.md)
@@ -177,7 +178,7 @@ Crew status is derived with `crewStatus(m, now)`: `jailed` › `busy` (has runId
 ```js
 view = {
   now,                      // server ms; the browser keeps an offset to its own clock
-  state,                    // the persisted state with `event`, `recentEvents` and `storyFlags` removed
+  state,                    // the persisted state with `event`, `recentEvents`, `eventCooldowns` and `storyFlags` removed
   event: null | { id, npc, crew: null | { id, name, nick, gender, seed, role }, title, text,
                   options: [{ id, label, hint, cost, disabled, reason }] },   // cost already scaled; text tokens already filled
   derived: {

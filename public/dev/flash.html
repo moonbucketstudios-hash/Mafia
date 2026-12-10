@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>RED LEDGER · flash scene lab</title>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/screens.css">
+<link rel="stylesheet" href="/css/vice.css">
+<style>
+  body { margin: 0; background: #070707; color: var(--bone); font: 13px/1.4 var(--f-body); }
+  .lab__bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 20px; background: rgba(7, 7, 7, .94); border-bottom: 1px solid var(--line); }
+  .lab__bar h1 { margin: 0 12px 0 0; font: 600 15px/1 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--ember); }
+  .lab__bar label { display: inline-flex; gap: 6px; align-items: center; color: var(--dust); }
+  .lab__stage { position: relative; height: calc(100dvh - 58px); }
+</style>
+</head>
+<body>
+<div class="lab__bar">
+  <h1>Flash scene</h1>
+  <button class="btn btn--primary btn--sm" type="button" data-play>Play</button>
+  <label><input type="checkbox" id="censor" checked> censor</label>
+  <label>still <select id="still"><option value="open">open</option><option value="shut">shut</option></select></label>
+  <span id="info" class="lab__info"></span>
+</div>
+<div class="lab__stage" id="stage"></div>
+<script type="module" src="/dev/flash.js"></script>
+</body>
+</html>

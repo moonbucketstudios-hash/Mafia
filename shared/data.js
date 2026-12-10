@@ -159,7 +159,8 @@ export const ROLE_ORDER = ['lookout', 'dealer', 'muscle', 'driver', 'gunrunner',
 
 // Operations. time in seconds, pay = [min, max] before bonuses, risk = base bust chance (0..1),
 // heat = heat added on start, crew = required roles {role: count}, support = optional extra crew slots (any role
-// except lawyers), cost = cash paid up front (product, gear, bribes).
+// except lawyers), cost = cash paid up front (product, gear, bribes), violent = the job draws blood (the
+// operation report spatters its stamp on a clean job; every job whose Wire kind is 'blood' is violent).
 export const OPS = [
   // STREET
   { id: 'pickpocket', cat: 'street', name: 'Lift Some Wallets', icon: 'robber-hand', rank: 0, cost: 0, time: 8, pay: [15, 45], respect: 2, heat: 1, risk: 0.03, crew: {}, support: 1,
@@ -170,7 +171,7 @@ export const OPS = [
     desc: 'Uptown sedans, chop shop on 9th. Twenty minutes and it never existed.' },
   { id: 'liquor_store', cat: 'street', name: 'Stick Up a Liquor Store', icon: 'revolver', rank: 2, cost: 0, time: 60, pay: [700, 1100], respect: 12, heat: 9, risk: 0.1, crew: { muscle: 1 }, support: 2,
     desc: 'Masks on, register open, nobody plays hero.' },
-  { id: 'kneecap', cat: 'street', name: `Break a Deadbeat's Legs`, icon: 'broken-bone', rank: 2, cost: 0, time: 75, pay: [950, 1250], respect: 15, heat: 10, risk: 0.09, crew: { muscle: 1 }, support: 2,
+  { id: 'kneecap', cat: 'street', name: `Break a Deadbeat's Legs`, icon: 'broken-bone', rank: 2, cost: 0, time: 75, pay: [950, 1250], respect: 15, heat: 10, risk: 0.09, crew: { muscle: 1 }, support: 2, violent: true,
     desc: 'A Saltmarket bookie pays a third of whatever you collect. The deadbeat stopped answering his door, so your Muscle brings a bat.' },
 
   // NARCOTICS
@@ -182,7 +183,7 @@ export const OPS = [
     desc: 'A farmhouse lab, blacked-out windows, and a chemist who does not ask questions.' },
   { id: 'move_kilo', cat: 'drugs', name: 'Move a Kilo', icon: 'powder-bag', rank: 4, cost: 20000, time: 600, pay: [48000, 60000], respect: 90, heat: 14, risk: 0.1, crew: { dealer: 2, driver: 1 }, support: 2,
     desc: 'Break it down, step on it, and spread it across three neighborhoods by morning.' },
-  { id: 'corner_war', cat: 'drugs', name: 'Take Back the Corners', icon: 'gunshot', rank: 5, cost: 20000, time: 840, pay: [60000, 74000], respect: 140, heat: 20, risk: 0.12, crew: { muscle: 2, dealer: 1 }, support: 2,
+  { id: 'corner_war', cat: 'drugs', name: 'Take Back the Corners', icon: 'gunshot', rank: 5, cost: 20000, time: 840, pay: [60000, 74000], respect: 140, heat: 20, risk: 0.12, crew: { muscle: 2, dealer: 1 }, support: 2, violent: true,
     desc: 'A rival crew shot one of your dealers on Ferris Street and set up shop on his corner. Tonight the corner changes hands again, loudly.' },
   { id: 'coast_run', cat: 'drugs', name: 'Run the Coast', icon: 'speed-boat', rank: 6, cost: 120000, time: 1800, pay: [280000, 350000], respect: 260, heat: 20, risk: 0.12, crew: { driver: 1, muscle: 2, dealer: 1 }, support: 3,
     desc: 'Go-fast boats, no lights, a beach drop at 3 a.m. The Coast Guard is the only thing faster.' },
@@ -208,7 +209,7 @@ export const OPS = [
     desc: 'A back room, a green table, and the house always wins.' },
   { id: 'loan_shark', cat: 'rackets', name: 'Loan Shark', icon: 'pay-money', rank: 4, cost: 10000, time: 600, pay: [22000, 28000], respect: 60, heat: 7, risk: 0.06, crew: { muscle: 1, accountant: 1 }, support: 2,
     desc: 'Twenty points a week, compounded with a baseball bat.' },
-  { id: 'cement_shoes', cat: 'rackets', name: 'Cement Shoes at Pier Eleven', icon: 'cement-shoes', rank: 4, cost: 3000, time: 480, pay: [17000, 21000], respect: 70, heat: 11, risk: 0.08, crew: { muscle: 1, driver: 1 }, support: 2,
+  { id: 'cement_shoes', cat: 'rackets', name: 'Cement Shoes at Pier Eleven', icon: 'cement-shoes', rank: 4, cost: 3000, time: 480, pay: [17000, 21000], respect: 70, heat: 11, risk: 0.08, crew: { muscle: 1, driver: 1 }, support: 2, violent: true,
     desc: 'Another family has a problem rolled up in a carpet. You have a rowboat, two bags of cement and a night watchman who sleeps through anything.' },
   { id: 'fix_fight', cat: 'rackets', name: 'Fix a Prize Fight', icon: 'boxing-glove', rank: 5, cost: 40000, time: 1200, pay: [95000, 120000], respect: 140, heat: 10, risk: 0.08, crew: { muscle: 2 }, support: 2,
     desc: 'The champ goes down in the fourth. The odds were forty to one.' },
@@ -224,7 +225,7 @@ export const OPS = [
     desc: 'The route changes every Tuesday. Your inside man does not.' },
   { id: 'bank_vault', cat: 'heists', name: 'Crack a Bank Vault', icon: 'strongbox', rank: 6, cost: 100000, time: 2700, pay: [300000, 450000], respect: 380, heat: 30, risk: 0.15, crew: { hacker: 1, muscle: 2, driver: 1 }, support: 3,
     desc: 'First National on Carmine Ave. The vault is old. The alarm is new. Bring someone who can fix that.' },
-  { id: 'contract_hit', cat: 'heists', name: 'Fill a Contract', icon: 'silenced', rank: 7, cost: 120000, time: 2400, pay: [360000, 450000], respect: 360, heat: 30, risk: 0.14, crew: { triggerman: 1, hacker: 1, driver: 1 }, support: 3,
+  { id: 'contract_hit', cat: 'heists', name: 'Fill a Contract', icon: 'silenced', rank: 7, cost: 120000, time: 2400, pay: [360000, 450000], respect: 360, heat: 30, risk: 0.14, crew: { triggerman: 1, hacker: 1, driver: 1 }, support: 3, violent: true,
     desc: 'A grand-jury witness in a motel off Route 9, two marshals in the next room, and a client who pays on the obituary.' },
   { id: 'casino_job', cat: 'heists', name: 'Rob the Casino', icon: 'slot-machine', rank: 8, cost: 600000, time: 7200, pay: [1800000, 2600000], respect: 1200, heat: 35, risk: 0.16, crew: { hacker: 2, triggerman: 1, driver: 1, muscle: 2 }, support: 3,
     desc: 'The Golden Mile counting room on fight night. Eleven cameras, three guards, one chance.' },
@@ -239,7 +240,7 @@ export const OPS = [
     desc: 'Feathers onstage, sailors at the bar, and your Muscle on the door of the Paradise Lounge, counting the cover twice and reporting it once.' },
   { id: 'cathouse', cat: 'vice', name: 'Run a Cathouse Night', icon: 'lipstick', rank: 3, cost: 3000, time: 360, pay: [11500, 14500], respect: 40, heat: 9, risk: 0.08, crew: { muscle: 1, lookout: 1 }, support: 2,
     desc: 'A brownstone on Saltmarket Street, a stocked bar and a piano player who never looks up. The women set the rates; the house keeps the door.' },
-  { id: 'pimp_war', cat: 'vice', name: 'Run Off a Pimp', icon: 'spiked-bat', rank: 4, cost: 4000, time: 420, pay: [21000, 26000], respect: 62, heat: 15, risk: 0.09, crew: { muscle: 2 }, support: 2,
+  { id: 'pimp_war', cat: 'vice', name: 'Run Off a Pimp', icon: 'spiked-bat', rank: 4, cost: 4000, time: 420, pay: [21000, 26000], respect: 62, heat: 15, risk: 0.09, crew: { muscle: 2 }, support: 2, violent: true,
     desc: 'A Southside pimp puts his hands on the women who work for him. They came to you. Your crew goes to see him, and his cash box.' },
   { id: 'blackmail_photos', cat: 'vice', name: `The Councilman's Photographs`, icon: 'photo-camera', rank: 5, cost: 15000, time: 900, pay: [55000, 72000], respect: 110, heat: 12, risk: 0.1, crew: { lookout: 1, driver: 1 }, support: 2,
     desc: 'Room 512, a camera behind the mirror, and a councilman who thinks nobody knows about his Tuesdays. Now somebody does.' },

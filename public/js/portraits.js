@@ -548,10 +548,17 @@ function render(T, size, mood, framing) {
       ln('collar', P0`M${cx + 6} ${nb + 40}C${cx + 16} ${nb + 28} ${cx + 30} ${nb + 30} ${cx + sw - 14} ${nb + 36}`, RIM1, 1, 0.55);
       ln('collar', P0`M${cx + 22} ${nb + 48}C${cx + 26} ${nb + 60} ${cx + 24} 200 ${cx + 30} 214`, RIM2, 1.4, 0.25);
       for (const s of [-1, 1]) ln('collar', P0`M${cx + s * (sw - 20)} ${nb + 36}C${cx + s * (sw - 22)} ${nb + 20} ${cx + s * (nw + 14)} ${nb + 2} ${cx + s * (nw + 10)} ${nb - 4}`, '#0c0808', 2.2);
+      return dd;
     },
     fur() {
       this.dress();
       furCollar();
+    },
+    velvet() {
+      // black velvet (a wide, soft sheen where the nap catches the light) under a dark mink stole
+      const dd = this.dress();
+      fp('collar', dd, rad('vv', cx + 30, nb + 62, 58, st(0, '#4a1418', 0.42) + st(0.55, '#2a0b0e', 0.18) + st(1, '#2a0b0e', 0)));
+      furCollar(true);
     },
     robe() {
       shape('body', 'tor', torsoD, '#0a0707');
@@ -605,12 +612,37 @@ function render(T, size, mood, framing) {
       shoulderSheen(0.3);
     }
   };
-  function furCollar() {
-    const fill = linB('fu', 0.9, 0, 0.2, 1, st(0, '#3e2c2a') + st(0.5, '#1f1615') + st(1, '#110b0b'));
+  function furCollar(mink = false) {
+    const fill = mink
+      ? linB('fm', 0.9, 0, 0.2, 1, st(0, '#2e201f') + st(0.45, '#170f0f') + st(1, '#090505'))
+      : linB('fu', 0.9, 0, 0.2, 1, st(0, '#3e2c2a') + st(0.5, '#1f1615') + st(1, '#110b0b'));
     for (const s of [-1, 1]) {
       const X = (x) => cx + s * x;
       const outer = [[X(nw - 1), nb - 16], [X(nw + 9), nb - 11], [X(nw + 20), nb - 6], [X(sw - 24), shY - 12], [X(sw - 12), shY - 7], [X(sw - 3), shY + 2], [X(sw - 4), shY + 16], [X(sw - 9), shY + 30], [X(sw - 13), 214]];
       const inner = [[X(19), 214], [X(17), nb + 52], [X(14), nb + 34], [X(nw + 2), nb + 12], [X(nw - 1), nb - 16]];
+      if (mink) {
+        // plush, close pelt: many small bumps, then fine guard hairs along the edges instead of loose tufts
+        const dense = (pts) => pts.flatMap((p, i) => i ? [[(pts[i - 1][0] + p[0]) / 2, (pts[i - 1][1] + p[1]) / 2], p] : [p]);
+        const o2p = dense(outer), i2p = dense(inner);
+        const d = bumpy(o2p, [1.5, 2.1, 1.2, 1.8], X(nw + 14), nb + 34) + bumpy(i2p, [1.2, 1.7], X(sw + 20), nb + 20, false) + 'Z';
+        shape('collar', 'fu' + (s > 0 ? 'r' : 'l'), d, fill);
+        let gl = '', gd = '';
+        for (let i = 1; i < o2p.length; i++) {
+          const [x0, y0] = o2p[i - 1], [x1, y1] = o2p[i];
+          for (let j = 0; j < 2; j++) {
+            const t = (j + RR.r(0.1, 0.9)) / 2, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+            const dx = x - X(nw + 14), dy = y - (nb + 34), l = Math.hypot(dx, dy) || 1, r = RR.r(1.6, 3);
+            const seg = P`M${x - (dx / l) * 2} ${y - (dy / l) * 2}q${(dx / l) * r * 0.6 + s * 0.6} ${(dy / l) * r * 0.4} ${(dx / l) * r} ${(dy / l) * r}`;
+            if (y > shY + 26) continue; // down the front the pelt lies flat: no guard hairs to catch the light
+            if (s > 0) gl += seg; else if (!j) gd += seg; // the shadow side shows half as many (they barely read there)
+          }
+        }
+        if (gl) ln('collar', gl, RIM2, 0.45, 0.45);
+        if (gd) ln('collar', gd, C.dust, 0.4, 0.16);
+        ln('collar', bumpy(inner, 1.4, X(sw + 20), nb + 20), C.black, 1.2, 0.5);
+        ln('collar', P`M${X(nw + 12)} ${nb - 4}C${X(sw - 28)} ${shY - 10} ${X(sw - 14)} ${shY - 4} ${X(sw - 8)} ${shY + 8}`, s > 0 ? RIM2 : C.bone, 2.4, s > 0 ? 0.22 : 0.05);
+        continue;
+      }
       const d = bumpy(outer, [2.6, 3.4, 2.2], X(nw + 14), nb + 34) + bumpy(inner, [2, 2.8], X(sw + 20), nb + 20, false) + 'Z';
       shape('collar', 'fu' + (s > 0 ? 'r' : 'l'), d, fill);
       let fl = '';
@@ -719,10 +751,15 @@ function render(T, size, mood, framing) {
   if (F.age > 0.4) for (const s of [-1, 1]) ln('face', P`M${nx + s * (nwid + 1.5)} ${noseY - 1.5}C${nx + s * (nwid + 4)} ${noseY + 3} ${mx + s * (mw + 2.5)} ${mouthY - 3} ${mx + s * (mw + 2)} ${mouthY + 2.5}`, s > 0 ? RIM2 : C.black, 0.9, s > 0 ? 0.3 : 0.55);
   // mouth
   const sm = F.smile * 0.9;
+  // smirk (hand-tuned faces only): the right corner lifts further than the left, a knowing half-smile
+  const smk = F.smirk || 0;
   if (A.lipstick) {
-    fp('face', P`M${mx - mw} ${mouthY}C${mx - mw * 0.5} ${mouthY - F.lip * 1.1} ${mx - 1.5} ${mouthY - F.lip * 1.4} ${mx} ${mouthY - F.lip * 0.8}C${mx + 1.5} ${mouthY - F.lip * 1.4} ${mx + mw * 0.5} ${mouthY - F.lip * 1.1} ${mx + mw} ${mouthY}C${mx + mw * 0.5} ${mouthY + F.lip * 1.6} ${mx - mw * 0.5} ${mouthY + F.lip * 1.6} ${mx - mw} ${mouthY}Z`, linB('lp2', 1, 0, 0, 1, st(0, C.b500) + st(1, C.b900)), 0.9);
+    // lipDark (hand-tuned faces only): an oxblood shade instead of the usual crimson
+    const lipG = F.lipDark ? linB('lp3', 1, 0, 0, 1, st(0, C.b700) + st(0.55, '#4a0509') + st(1, C.b900)) : linB('lp2', 1, 0, 0, 1, st(0, C.b500) + st(1, C.b900));
+    fp('face', P`M${mx - mw} ${mouthY}C${mx - mw * 0.5} ${mouthY - F.lip * 1.1} ${mx - 1.5} ${mouthY - F.lip * 1.4} ${mx} ${mouthY - F.lip * 0.8}C${mx + 1.5} ${mouthY - F.lip * 1.4} ${mx + mw * 0.5} ${mouthY - F.lip * 1.1 - smk * 0.4} ${mx + mw} ${mouthY - smk}C${mx + mw * 0.5} ${mouthY + F.lip * 1.6 - smk * 0.3} ${mx - mw * 0.5} ${mouthY + F.lip * 1.6} ${mx - mw} ${mouthY}Z`, lipG, F.lipDark ? 0.95 : 0.9);
   }
-  ln('face', P`M${mx - mw} ${mouthY - sm * 0.6}C${mx - mw * 0.4} ${mouthY + 0.9} ${mx + mw * 0.4} ${mouthY + 0.9} ${mx + mw} ${mouthY - sm * 0.6 - 0.2}`, C.black, 1.3);
+  ln('face', P`M${mx - mw} ${mouthY - sm * 0.6}C${mx - mw * 0.4} ${mouthY + 0.9} ${mx + mw * 0.4} ${mouthY + 0.9 - smk * 0.3} ${mx + mw} ${mouthY - sm * 0.6 - 0.2 - smk}`, C.black, 1.3);
+  if (smk) ln('face', P`M${mx + mw - 0.6} ${mouthY - sm * 0.6 - smk - 1.2}c1 0.6 1.6 1.6 1.5 2.8`, C.black, 0.8, 0.55);
   ln('face', P`M${mx - mw * 0.3} ${mouthY + F.lip + 1.4}C${mx + mw * 0.1} ${mouthY + F.lip + 2.4} ${mx + mw * 0.5} ${mouthY + F.lip + 1.8} ${mx + mw * 0.75} ${mouthY + F.lip * 0.6 + 0.8}`, RIM1, 0.9, A.lipstick ? 0.55 : 0.3);
   add('face', `<ellipse cx="${n(mx)}" cy="${n(mouthY + F.lip + 4.2)}" rx="${n(mw * 0.45)}" ry="1.4" fill="#00000059"/>`);
   if (A.goldTooth) fp('face', P`M${mx + 2} ${mouthY - 0.2}h2.6v1.6h-2.6Z`, C.parch, 0.9);
@@ -878,6 +915,27 @@ function render(T, size, mood, framing) {
       sheenLines(ls, 0.7, 0.7);
       break;
     }
+    case 'chignon': {
+      // hair swept back off the face into a knot at the back of the head, which shows past the crown on the far side
+      const s = F.turn < 0 ? -1 : 1, bx = cx + s * hw * (s > 0 ? kR : kL) * 0.62, byc = top + 3, rx = 9.5, ry = 8.5;
+      shape('back', 'hb', P`M${bx - rx} ${byc}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0Z`, hairFill);
+      ln('back', P`M${bx - s * 6} ${byc - 5}C${bx} ${byc - 8} ${bx + s * 6} ${byc - 5} ${bx + s * 8} ${byc + 1}`, s > 0 ? SH : C.bone, 0.8, s > 0 ? 0.45 : 0.12);
+      hairShape(sym(cx, 0, top - 4.2, [
+        [(hw + 3) * 0.58, top - 4.2, hw + 3.4, top + Hh * 0.12 - 1.6, hw + 2.6, templeY + 1],
+        [hw + 1.8, templeY + 5, hw + 0.6, sbY - 9, hw - 0.2, sbY - 5],
+        [hw - 3.2, sbY - 6.5],
+        [hw - 3.8, templeY + 1, hw - 4.6, hl + 2, hw * 0.66, hl - 1.6],
+        [hw * 0.38, hl - 3.4, hw * 0.14, hl + 0.2, 0, hl + 0.9]
+      ], kR, kL));
+      const ls = [];
+      for (let i = 0; i < 6; i++) {
+        const x0 = cx + (-0.52 + i * 0.22) * hw, y0 = hl - 1 - Math.abs(i - 2.4) * 0.7;
+        ls.push([P`M${x0} ${y0}C${x0 + s * 0.5} ${y0 - 7} ${cx + s * hw * (0.05 + i * 0.05)} ${top - 2.4} ${cx + s * hw * (0.62 + i * 0.03)} ${top + 4 + i * 1.6}`, i >= 4 ? 0.45 + (i - 4) * 0.35 : 0]);
+      }
+      sheenLines(ls, 0.7, 0.8);
+      gloss(cx + hw * 0.42, top + 3, hw * 0.36, 4.2, 24, 0.5);
+      break;
+    }
     case 'waves': case 'bob': case 'pony': case 'bun': case 'updo': case 'short': {
       if (hair === 'waves') {
         shape('back', 'hb', sym(cx, 0, top - 5, [[hw * 0.7, top - 5, hw + 8, top + 8, hw + 9, templeY + 8], [hw + 10, eyeY + 16, hw + 6, chin - 4, hw + 12, chin + 12], [hw + 16, nb, hw + 14, nb + 18, hw + 20, nb + 32], [hw + 8, nb + 36, hw - 2, nb + 30, 0, nb + 28]], kR, kL), hairFill);
@@ -925,6 +983,26 @@ function render(T, size, mood, framing) {
       break;
     }
     default: break;
+  }
+  // a silver streak swept back from one temple (hand-tuned faces only, on hair pulled back from the face)
+  if (T.streak && T.hat === 'none' && (hair === 'bun' || hair === 'chignon' || hair === 'updo')) {
+    const s = T.streak === 'r' ? 1 : -1, k = s > 0 ? kR : kL, X = (x) => cx + s * x * k;
+    const strand = (t) => {
+      const sx = hw * (0.8 - t * 0.24), sy = hl - 0.2 - t * 2.6, ex = hw * (0.44 - t * 0.3), ey = top - 3.6 + t * 0.5;
+      return [sx, sy, sx - 1.2 + t, sy - 10, ex + 5, top + 2, ex, ey];
+    };
+    const a = strand(0), b = strand(1);
+    const band = P`M${X(a[0])} ${a[1]}C${X(a[2])} ${a[3]} ${X(a[4])} ${a[5]} ${X(a[6])} ${a[7]}L${X(b[6])} ${b[7]}C${X(b[4])} ${b[5]} ${X(b[2])} ${b[3]} ${X(b[0])} ${b[1]}Z`;
+    // the lock itself: brightest where it leaves the hairline, fading as it turns away over the crown
+    fp('hair', band, lin('stk', X(a[0]), a[1], X(b[6]), b[7], st(0, '#9a908a', 0.8) + st(0.45, '#6e6562', 0.7) + st(1, '#3a3332', 0.35)));
+    let lt = '', dk = '';
+    for (const [t, light] of [[0.22, 0], [0.5, 1], [0.78, 0]]) {
+      const q = strand(t);
+      const d = P`M${X(q[0])} ${q[1] - 0.6}C${X(q[2])} ${q[3]} ${X(q[4])} ${q[5]} ${X(q[6])} ${q[7]}`;
+      if (light) lt += d; else dk += d;
+    }
+    ln('hair', dk, '#2a2423', 0.55, 0.4);
+    ln('hair', lt, C.bone, 0.5, 0.35);
   }
   // soft contact shadow of the hair on the face (clipped to the head)
   const hk = ['hr', 'hwr', 'hwl'].filter((k) => sil.includes(k));
@@ -1047,7 +1125,17 @@ function render(T, size, mood, framing) {
   // earrings
   const lobe = (s) => [cx + s * hw * 0.96 * (s > 0 ? kR : kL) + s * 2.4, earBot + 0.5];
   if (A.hoops) for (const s of [-1, 1]) { const [x, y] = lobe(s); ln('acc', P`M${x} ${y}a4.4 4.8 0 1 0 0.1 0`, s > 0 ? C.parch : C.dust, 1.1, s > 0 ? 0.8 : 0.45); }
-  else if (A.earring) for (const s of [-1, 1]) { const [x, y] = lobe(s); add('acc', `<circle cx="${n(x - s)}" cy="${n(y + 0.8)}" r="${f ? 1.3 : 1}" fill="${hexA(s > 0 ? C.parch : C.dust, s > 0 ? 0.75 : 0.35)}"/>`); }
+  else if (A.drops) {
+    // drop earrings: a small stud, a fine chain and a garnet teardrop that catches the rim light on the lit side
+    const gem = linB('gm', 0.8, 0, 0.2, 1, st(0, C.b500) + st(0.5, C.b700) + st(1, '#1a0204'));
+    for (const s of [-1, 1]) {
+      const [x0, y0] = lobe(s), x = x0 - s * 0.8, y = y0 + 0.6, lit = s > 0;
+      add('acc', `<circle cx="${n(x)}" cy="${n(y)}" r="1.1" fill="${hexA(lit ? C.parch : C.dust, lit ? 0.85 : 0.4)}"/>`);
+      ln('acc', P`M${x} ${y + 1}L${x} ${y + 5.6}`, lit ? C.parch : C.dust, 0.5, lit ? 0.7 : 0.3);
+      fp('acc', P`M${x} ${y + 5.2}C${x + 2.3} ${y + 8} ${x + 2.4} ${y + 11.2} ${x} ${y + 11.4}C${x - 2.4} ${y + 11.2} ${x - 2.3} ${y + 8} ${x} ${y + 5.2}Z`, gem, lit ? 1 : 0.7);
+      if (lit) add('acc', `<circle cx="${n(x + 0.8)}" cy="${n(y + 8.6)}" r=".55" fill="${hexA(C.hot, 0.9)}"/>`);
+    }
+  } else if (A.earring) for (const s of [-1, 1]) { const [x, y] = lobe(s); add('acc', `<circle cx="${n(x - s)}" cy="${n(y + 0.8)}" r="${f ? 1.3 : 1}" fill="${hexA(s > 0 ? C.parch : C.dust, s > 0 ? 0.75 : 0.35)}"/>`); }
   if (A.pearls) {
     for (let i = -7; i <= 7; i++) {
       const t = i / 7, x = cx + t * (nw + 3.5), y = nb - 6 + (1 - t * t) * 8;
@@ -1081,7 +1169,19 @@ function render(T, size, mood, framing) {
   }
   // mouth props
   const mc = [mx + mw * 0.55, mouthY + 0.6];
-  if (A.cigarette || A.cigar || A.toothpick) {
+  if (A.holder) {
+    // a long lacquered cigarette holder with a thin gold ferrule, the cigarette at its far end
+    const ang = 0.3, cs = Math.cos(ang), sn = Math.sin(ang), len = 26, cig = 8.5;
+    const [x0, y0] = [mc[0] - 0.4, mc[1] - 0.2], hx = x0 + cs * len, hy = y0 + sn * len, ex = hx + cs * cig, ey = hy + sn * cig;
+    ln('acc', P`M${x0} ${y0}L${hx} ${hy}`, lin('hld', x0, 0, hx, 0, st(0, '#050303') + st(1, '#1c1212')), 1.7, 1, ' stroke-linecap="butt"');
+    ln('acc', P`M${x0 + 3} ${y0 - 0.7}L${hx - 1} ${hy - 0.75}`, RIM1, 0.45, 0.55);
+    ln('acc', P`M${hx - cs * 2.2} ${hy - sn * 2.2}L${hx} ${hy}`, lin('fer', 0, hy - 1.2, 0, hy + 1.2, st(0, C.hot) + st(0.5, C.parch) + st(1, '#5c4a32')), 2.3, 1, ' stroke-linecap="butt"');
+    ln('acc', P`M${hx} ${hy}L${ex} ${ey}`, lin('cg', hx, 0, ex, 0, st(0, C.parch) + st(1, C.bone)), 1.9, 1, ' stroke-linecap="butt"');
+    add('acc', `<circle cx="${n(ex)}" cy="${n(ey)}" r="6.5" fill="${bbr('em', st(0, C.ember, 0.75) + st(0.35, C.crimson, 0.3) + st(1, C.crimson, 0))}"/><circle cx="${n(ex)}" cy="${n(ey)}" r=".85" fill="${hexA(HOT, .9)}"/>`);
+    const sg = linB('smk', 0, 1, 0, 0, st(0, C.bone, 0.45) + st(1, C.bone, 0));
+    ln('smoke', P`M${ex} ${ey - 1}C${ex + 5} ${ey - 9} ${ex - 4} ${ey - 15} ${ex + 2} ${ey - 25}S${ex + 11} ${ey - 38} ${ex + 3} ${ey - 50}S${ex + 12} ${ey - 62} ${ex + 7} ${ey - 76}`, sg, 2, 0.5);
+    ln('smoke', P`M${ex + 1} ${ey - 4}C${ex - 4} ${ey - 12} ${ex + 8} ${ey - 19} ${ex + 6} ${ey - 30}S${ex - 4} ${ey - 44} ${ex + 2} ${ey - 58}`, sg, 0.9, 0.45);
+  } else if (A.cigarette || A.cigar || A.toothpick) {
     const cig = !!A.cigarette, len = A.cigar ? 18 : cig ? 17 : 12, ang = A.cigar ? 0.3 : 0.42, w = A.cigar ? 5 : cig ? 2 : 0.9;
     const ex = mc[0] + Math.cos(ang) * len, ey = mc[1] + Math.sin(ang) * len;
     if (A.toothpick) ln('acc', P`M${mc[0]} ${mc[1]}L${ex} ${ey}`, C.parch, 0.9, 0.7);
@@ -1154,7 +1254,13 @@ const NPC_LOOKS = {
   bartender: { seed: 1411, g: 'f', face: { age: 0.3, turn: 0.2, smile: 0.6 }, hair: 'waves', hairColor: 'auburn', hat: 'none', out: { kind: 'dress' }, acc: { hoops: true, lipstick: true }, light: 'l', bg: { bokeh: true, haze: true } },
   cousin: { seed: 1512, g: 'm', face: { age: 0.25, turn: -0.1, smile: 1, jawK: 0.8 }, hair: 'curls', hat: 'none', facial: 'stubble', out: { kind: 'loud' }, acc: { chain: true }, light: 'r' },
   judge: { seed: 1613, g: 'm', face: { age: 1, jawK: 0.78, turn: 0.12, smile: -0.2, browTilt: -0.4 }, hair: 'receding', hairColor: 'silver', facial: 'none', hat: 'none', out: { kind: 'robe' }, acc: { glasses: true }, light: 'r' },
-  doctor: { seed: 1714, g: 'm', face: { age: 0.8, jawK: 0.76, turn: 0.2 }, hair: 'bald', hairColor: 'dark', facial: 'stubble', hat: 'none', out: { kind: 'scrubs' }, acc: { headlamp: true, maskDown: true }, light: 'l' }
+  doctor: { seed: 1714, g: 'm', face: { age: 0.8, jawK: 0.76, turn: 0.2 }, hair: 'bald', hairColor: 'dark', facial: 'stubble', hat: 'none', out: { kind: 'scrubs' }, acc: { headlamp: true, maskDown: true }, light: 'l' },
+  // Odette Marchand: early fifties, dark hair swept back into a chignon with a silver streak, oxblood lipstick, black velvet
+  // under a fur stole, garnet drops, a cigarette in a long holder and a smile that already knows your price.
+  madam: { seed: 1815, g: 'f', face: { age: 0.6, hw: 28.2, jawK: 0.66, turn: -0.2, smile: 0.35, smirk: 1.2, browTilt: 0.6, lipDark: true }, hair: 'chignon', hairColor: 'dark', streak: 'l', hat: 'none', out: { kind: 'velvet' }, acc: { holder: true, lipstick: true, drops: true }, light: 'r', bg: { haze: true, bokeh: true, blinds: false, rain: false } },
+  // Roxie: mid-thirties, a sleek black bob with a blunt fringe, red lipstick and hoop earrings, a trench coat with the
+  // collar up against the rain on Pell Avenue, and a grin that has heard every line twice.
+  roxie: { seed: 1916, g: 'f', face: { age: 0.36, hw: 27.6, jawK: 0.7, turn: 0.16, smile: 0.8, smirk: 0.9, browTilt: 0.5 }, hair: 'bob', hairColor: 'dark', hat: 'none', out: { kind: 'trench', tie: null }, acc: { lipstick: true, hoops: true }, light: 'l', bg: { rain: true, haze: true, blinds: false, bokeh: true } }
 };
 
 function npcTraits(id) {
@@ -1162,7 +1268,7 @@ function npcTraits(id) {
   if (!spec) return genTraits(hashStr('npc:' + id), hashStr(String(id)) % 3 === 0 ? 'f' : 'm', undefined);
   const T = genTraits(spec.seed, spec.g, undefined);
   Object.assign(T.face, spec.face || {});
-  for (const k of ['hair', 'hairColor', 'facial', 'hat', 'hatBand', 'light']) if (spec[k] !== undefined) T[k] = spec[k];
+  for (const k of ['hair', 'hairColor', 'facial', 'hat', 'hatBand', 'light', 'streak']) if (spec[k] !== undefined) T[k] = spec[k];
   T.out = { ...spec.out };
   T.acc = { ...spec.acc };
   if (spec.bg) Object.assign(T.bg, spec.bg);

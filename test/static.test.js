@@ -79,3 +79,24 @@ describe('static: the phone', () => {
     }
   });
 });
+
+describe('static: optional owner art', () => {
+  let ctx;
+  before(async () => { ctx = await boot(); });
+  after(() => ctx.close());
+
+  test('a missing image in /assets/art answers 204 (nothing to log), anything else missing is still a 404', async () => {
+    for (const method of ['HEAD', 'GET']) {
+      const res = await fetch(ctx.base + '/assets/art/flash-reveal.webp', { method });
+      assert.equal(res.status, 204, method);
+      assert.equal(res.headers.get('cache-control'), 'no-store');
+      assert.equal((await res.arrayBuffer()).byteLength, 0);
+    }
+    for (const path of ['/assets/art/flash-reveal.PNG', '/assets/art/flash-reveal.jpg']) assert.equal((await fetch(ctx.base + path, { method: 'HEAD' })).status, 204, path);
+    for (const path of ['/assets/art/notes.txt', '/assets/nope.webp', '/assets/art/x.svg']) {
+      const res = await fetch(ctx.base + path);
+      assert.equal(res.status, 404, path);
+      await res.arrayBuffer();
+    }
+  });
+});

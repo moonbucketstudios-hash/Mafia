@@ -9,6 +9,7 @@ Event definition schema (interpreted by server/game/events.js):
 {
   id: string, npc: NPCS key | 'crew'   ('crew' = a random eligible crew member speaks; available as {crew} in text)
   weight: number (relative pick chance), minRank: number (rank index),
+  cooldown?: minutes (a repeatable event cannot come back by chance until this long after it last appeared),
   when?: { heatMin?, heatMax?, role?: roleId (player must own an idle member of this role), minCrew?,
            lowLoyalty?: true (some member has loyalty < 30; that member becomes the {crew} target),
            cashMin?: base amount (× rankScale), front?: frontId (player owns that front),
@@ -31,6 +32,7 @@ Event definition schema (interpreted by server/game/events.js):
                              flag?: name | [names] (sets story flags, silently; a later event's when.flag /
                                     when.noFlag reads them, so a story can follow up on a choice) } }],
     boost?: { role: roleId, per: 0.1 }   first outcome's chance +per for each idle member of role (max 0.95)
+    scene?: 'flash'                      the client plays this full-screen illustration before the outcome line
   }]
 }
 
@@ -56,7 +58,8 @@ Content rating: RED LEDGER is an adults-only (18+) game. Agreed lines for every 
 - IN: blood and violence told noir-style, vividly and briefly (beatings, knee-cappings, hits, bodies in the harbor,
   a chalk outline); prostitution as one of the city's vice rackets (the Avenue, a cathouse, an escort ring, a madam,
   blackmail photographs of a judge or a councilman); burlesque; drugs and guns; adult language, with restraint.
-- OUT: nudity or sex acts on screen; sexual violence of any kind; anything involving minors (every worker and every
+- OUT: sex acts on screen, and nudity beyond the one censored flash scene (Roxie's coat: a plain skin-tone torso
+  with no anatomical detail under a PAID IN FULL stamp; README "Owner notes: the flash scene"); sexual violence of any kind; anything involving minors (every worker and every
   character is an adult; nobody is ever described as young or girlish in a sexual way); trafficking or forced
   prostitution as something the player does (villains do it; the player can fight it, expose it, or blackmail the
   men behind it); slurs; lingering anatomical gore.
@@ -189,6 +192,20 @@ export const EVENTS = [
           { chance: 0.4, text: '{crew} says nothing at all. That silence is going to cost you later.', effects: { crewLoyalty: -10 } },
           { chance: 0.25, text: '"Sure, boss." {crew} says it in the tone people use right before they start talking to detectives.', effects: { crewLoyalty: -20 } }
         ] }
+    ]
+  },
+
+  // Roxie: a light, repeatable street encounter (not part of any arc). The flash option plays the full-screen
+  // flash scene (public/js/flash.js) before her closing line; the long cooldown keeps her a rare treat.
+  {
+    id: 'pell_avenue_flash', npc: 'roxie', weight: 6, minRank: 1, cooldown: 360,
+    title: 'Three Seconds on Pell Avenue',
+    text: `A woman in a belted trench coat falls into step beside you under the Hotel Marlowe sign. "Roxie. Fifteen years on this avenue, sugar, and you look like you need cheering up. {amount} buys a look. Three seconds. No touching, no refunds."`,
+    options: [
+      { id: 'wave', label: 'Send her on her way', hint: 'No harm done',
+        outcomes: [{ chance: 1, text: `"Your loss, sugar." Roxie blows you a kiss and strolls back up the avenue, and the cabbies on the corner honk for her like it is a parade.` }] },
+      { id: 'flash', label: 'Pay for the three seconds', hint: 'Cheap thrills', cost: 25, scene: 'flash',
+        outcomes: [{ chance: 1, text: `Roxie belts the coat, tucks your money in her boot and winks. "Pleasure doing business. Tell your friends, sugar. The avenue is open all night."`, effects: { respect: 1 } }] }
     ]
   },
 

@@ -41,6 +41,9 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
   Don Vescari, Agent Hale of the FBI, Cousin Tony, and Odette Marchand, madam of the Lantern House, whose story
   remembers what you chose. Ruthless and decent choices both pay, in heat, respect, loyalty and money: a dead woman
   in room fourteen of your motel, a judge caught in a Saltmarket doorway, a woman who wants out, a hit gone loud.
+- **Adults only:** a first visit opens on an 18+ age gate. Clean violent jobs leave blood on the operation report,
+  and Roxie, who has worked Pell Avenue for fifteen years, sometimes falls into step beside you with an offer: three
+  seconds under her coat, for the price of a cheap street job (see the owner notes below).
 - **Endless progression:** ranks from Street Rat to Kingpin, then Legend I, II, III… Front and hideout levels
   never cap.
 - **The phone is the hub:** you start as a noob on the street with no phone; save $600 at Two-Tone's pawn counter
@@ -141,14 +144,41 @@ About `TRUST_PROXY`: the rate limits key on the client's IP address. If players 
 Either attach a persistent volume mounted at `/app/data` (for SQLite), or add a PostgreSQL database and set
 `DATABASE_URL`. Set `NODE_ENV=production`. Put it behind HTTPS (all three do this for you).
 
+## Owner notes: the flash scene
+
+Pay Roxie on Pell Avenue (event `pell_avenue_flash`, from Runner on, back at most every six hours) and a full-screen
+scene plays before her closing line: a rainy night under the buzzing HOTEL sign, her trench coat folding open on its
+side seams, three seconds (a thin red timer counts them), then it fades. A tap, any key or Escape ends it early;
+with reduced motion the coat is simply open for the three seconds. The art is procedural SVG in
+`public/js/flash.js`; the switches are in `public/js/flash-config.js`:
+
+```js
+export const FLASH = {
+  censor: true,                               // the red "PAID IN FULL" stamp bar across her chest
+  revealImage: '/assets/art/flash-reveal.webp' // optional image for the torso layer ('' = never look)
+};
+```
+
+- **The reveal layer** is `<g id="flash-reveal" data-layer="reveal">` inside the figure SVG (viewBox 0 0 600 1000):
+  a plain skin-tone torso with soft shading only, from the base of the neck to the waistband (about x 220–380,
+  y 220–454, the `TORSO` outline in `flash.js`).
+- **Your own image:** drop `flash-reveal.webp` (or `.png` / `.jpg`, same name) into `public/assets/art/`. The game
+  asks for it once per visit and, if it is there, draws it in the reveal layer, cropped to that outline
+  (`preserveAspectRatio="xMidYMid slice"` over a 160 × 234 box, so a portrait-shaped image about 2:3 fits best).
+  While no file is there, the server answers the check with 204 No Content, so nothing is logged in the console.
+- **The censor** is its own element, `<g id="flash-censor">`, drawn on top of the reveal layer. It is on by default;
+  set `censor: false` to leave it out.
+- **Testing it:** with `RL_DEV=1`, open `/dev/flash.html` (stills with and without the censor, and a Play button),
+  or call her in a running game with `POST /api/dev/event { "eventId": "pell_avenue_flash" }` (at Runner or above).
+
 ## How it's built
 
 - `shared/` — game data, formulas and client-safe content (characters, tutorial, tips), used by both the server
   (authoritative) and the browser (previews). Everything in it is public. **Balance lives in `shared/data.js`.**
 - `server/` — Express 5 API, game engine, dialogue events and their odds (`server/game/story.js`, never served), SQLite/Postgres storage, sessions, leaderboard, The Wire.
 - `public/` — the browser client: vanilla ES modules, no build step. Character portraits are generated in
-  `public/js/portraits.js` and the hideout scenes in `public/js/hideouts.js` (previews at `/dev/portraits.html` and
-  `/dev/hideouts.html` with `RL_DEV=1`); the background music player is `public/js/music.js`. Self-hosted assets live in
+  `public/js/portraits.js` and the hideout scenes in `public/js/hideouts.js` (previews at `/dev/portraits.html`,
+  `/dev/hideouts.html` and `/dev/flash.html` with `RL_DEV=1`); the background music player is `public/js/music.js`. Self-hosted assets live in
   `public/assets/` (icon sprite, fonts, and the music in `public/assets/audio/`).
 - `docs/DESIGN.md` — game and visual design. `docs/CONTRACT.md` — API, state and engine rules.
 

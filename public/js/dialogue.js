@@ -312,6 +312,13 @@ export function playEvent(ev) {
       if (!m.open) return;
       phase = 'result';
       const res = data.result || { title: '', text: '', effects: [] };
+      if (res.scene === 'flash') {
+        // A full-screen illustration (flash.js) plays over the panel before the closing line is typed.
+        if (data.view) setView(data.view);
+        data.view = null;
+        await import('./flash.js').then((mod) => mod.playFlash()).catch(() => {});
+        if (!m.open) return;
+      }
       opts.classList.remove('is-choosing');
       const header = m.panel.querySelector('.dlg__header');
       if (header) header.innerHTML = `<span class="dlg__case dlg__case--result">${icon('wax-seal')}${esc(res.title || 'What happened')}</span>`;

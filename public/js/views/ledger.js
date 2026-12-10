@@ -72,7 +72,7 @@ export const wireView = {
       ${pageHead('The Wire', {
         kicker: 'Port Carmine after dark',
         ic: 'newspaper',
-        sub: 'Arrivals, promotions, heists, busts and raids, as the street tells it.',
+        sub: 'Arrivals, promotions, heists, vice and bloodshed, busts and raids, as the street tells it.',
         right: `<button class="btn btn--ghost btn--sm" type="button" data-act="wire-refresh">${icon('radio-tower')}Refresh</button>`,
         bare: frame === 'phone'
       })}
