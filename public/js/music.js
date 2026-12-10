@@ -308,6 +308,30 @@ export function musicStatus() {
 
 export const musicPrefs = () => ({ ...prefs });
 
+/**
+ * A soft two-note text tone (the burner's first text). Only while the music is on and audible: the music toggle is
+ * the game's one sound setting, and the AudioContext exists only after a gesture.
+ */
+export function textTone() {
+  if (musicStatus() !== 'playing' || !ctx || ctx.state !== 'running') return;
+  try {
+    const t = ctx.currentTime;
+    const peak = 0.05 + 0.1 * prefs.vol;
+    for (const [freq, at] of [[987.77, 0], [1318.51, 0.12]]) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t + at);
+      g.gain.exponentialRampToValueAtTime(peak, t + at + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.32);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t + at);
+      osc.stop(t + at + 0.36);
+    }
+  } catch { /* no tone */ }
+}
+
 // ───────────────────────────── controls (HTML builders) ─────────────────────────────
 // The button tells the truth: pressed only while the music actually plays. "Paused" (on, silent) is not pressed,
 // and pressing it starts the music (pressMusic).

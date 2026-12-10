@@ -17,6 +17,7 @@ import { hourlyFlow, statusChips, isOffline, announce, buzzPhone } from '../shel
 import { installWallpaper, installWideWallpaper } from '../wallpaper.js';
 import { isBooted, markBooted, deliverTexts, unreadCount, appSeen, markAppSeen, seedApps, needsAppSeed } from '../phonebook.js';
 import { burnerSVG } from './phone-art.js';
+import { textTone } from '../music.js';
 import { jobsView, isStreetRun, workRoute } from './ops.js';
 import crewView from './crew.js';
 import marketView, { payrollSection } from './market.js';
@@ -115,6 +116,7 @@ let focusTitle = false; // an app just opened: its title takes the focus after t
 let focusIcon = ''; // back on the home screen: the icon of the app just closed takes the focus (if focus was lost)
 let scrollBottom = false; // a thread just opened: show its newest text
 let boot = null; // the boot sequence while it plays: { timer, onKey }
+let holdHome = 0; // after the boot, the home screen shows for a moment before a deep-linked app opens (timer id)
 let bootSoon = false; // reduced motion: no sequence, the phone is simply on
 let banner = null; // { t: text, leaving }
 let bannerTimers = [];
@@ -340,11 +342,15 @@ function startBoot() {
     return;
   }
   const onKey = (e) => { if (!e.repeat) finishBoot(); };
-  boot = { timer: setTimeout(() => finishBoot(), 3200), onKey };
+  boot = { timer: setTimeout(() => finishBoot(false, { played: true }), 3200), onKey };
   document.addEventListener('keydown', onKey, true);
 }
 
-function finishBoot(force = false) {
+/**
+ * The phone is on. `played`: the sequence ran to its end, so a deep-linked app (a purchase from #/crew/recruit…)
+ * waits about a second: the new home screen is the moment, the app comes after it.
+ */
+function finishBoot(force = false, { played = false } = {}) {
   if (!boot && !force) return;
   if (boot) {
     clearTimeout(boot.timer);
@@ -358,7 +364,16 @@ function finishBoot(force = false) {
   const fresh = deliverTexts(v);
   const n = unreadCount(v);
   announce(`Phone unlocked.${n ? ` ${n} new message${n > 1 ? 's' : ''}.` : ''}`);
-  if (fresh.length && onPhoneRoute) showBanner(fresh);
+  if (fresh.length && onPhoneRoute) {
+    showBanner(fresh);
+    // the first text lands: a short buzz (only after a tap or click, as browsers require) and a soft tone if sound is on
+    try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(60); } catch { /* no vibration */ }
+    textTone();
+  }
+  if (played && here.app) {
+    clearTimeout(holdHome);
+    holdHome = setTimeout(() => { holdHome = 0; rerender(); }, 1000);
+  }
   rerender();
 }
 
@@ -398,8 +413,8 @@ function bannerHtml() {
 }
 
 const bootHtml = () => `<div class="phboot" data-key="ph-boot" data-act="phone-boot-skip">
-  <span class="phboot__mark" aria-hidden="true">${icon('gun-rose')}</span>
-  <span class="phboot__sim" aria-hidden="true"><span class="phboot__nosim">No SIM</span><span class="phboot__found">SIM found · Carmine Tel</span><i class="phboot__line"></i></span>
+  <span class="phboot__mark" aria-hidden="true">${icon('gun-rose')}<span class="phboot__word"><b>RED</b> LEDGER</span></span>
+  <span class="phboot__sim" aria-hidden="true"><span class="phboot__nosim">No SIM</span><span class="phboot__found">${signal(4)}Carmine Tel</span><i class="phboot__line"></i></span>
   <button class="phboot__skip" type="button" data-act="phone-boot-skip">Skip</button>
 </div>`;
 
@@ -465,6 +480,7 @@ export default {
   enter(params) {
     const { app, sub } = parse(params);
     if (boot) finishBoot(); // going somewhere mid-boot: the phone is on
+    if (holdHome) { clearTimeout(holdHome); holdHome = 0; } // the player chose: no pause
     if (here.app === 'msgs' && app !== 'msgs') messagesApp.leave();
     if (app !== here.app || (sub[0] || '') !== (here.sub[0] || '')) {
       focusTitle = !!app;
@@ -483,6 +499,7 @@ export default {
     if (here.app === 'msgs') messagesApp.leave();
     here = { app: '', sub: [] };
     if (boot) finishBoot();
+    if (holdHome) { clearTimeout(holdHome); holdHome = 0; }
     clearBanner();
     focusTitle = false;
     focusIcon = '';
@@ -498,7 +515,7 @@ export default {
     if (!boot && needsAppSeed()) seedApps(Object.keys(APPS).filter((id) => isOpen(id, v)));
     const booting = !!boot;
     const { app, sub } = parse(params);
-    const showApp = app && !booting;
+    const showApp = app && !booting && !holdHome;
     const key = showApp ? `${app}${sub[0] ? `-${sub[0]}` : ''}` : 'home';
     const inner = showApp ? appFrame(app, sub, v, now) : home(v, now);
     const nested = showApp && parentOf(app, sub).href !== '#/phone';
@@ -527,7 +544,7 @@ export default {
   afterRender(root, { params } = {}) {
     fitDevice(root);
     const { app, sub } = parse(params);
-    const b = app && !boot && store.view && hasPhone(store.view.state) && isOpen(app, store.view) ? bodyFor(app, sub) : null;
+    const b = app && !boot && !holdHome && store.view && hasPhone(store.view.state) && isOpen(app, store.view) ? bodyFor(app, sub) : null;
     try { b?.view.afterRender?.(root, { params: b.params }); } catch (e) { console.warn('[phone] app afterRender failed', e); }
     const title = root.querySelector('.app__title');
     if (focusTitle && title) {

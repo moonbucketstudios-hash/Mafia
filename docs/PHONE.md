@@ -563,7 +563,8 @@ Top to bottom:
    dashed box.
 8. **Link**: `street-light` "Meanwhile, work the street" → `#/street`.
 
-The `phone-buy` action is `act('/upgrades/buy', { upgradeId: 'burners' }, { btn })`, with no toast. The boot sequence
+The `phone-buy` action is `act('/upgrades/buy', { upgradeId: 'burners', level: 0 }, { btn })`, with no toast (the
+level makes a stale second tab fail instead of buying level 2). The boot sequence
 is the feedback.
 
 Other places that point here before the burner:
@@ -588,16 +589,17 @@ whole content area on mobile and the device screen on desktop.
 | t (s) | Beat |
 |---|---|
 | 0.00 | The purchase succeeds. The Phone tab's padlock disc pops off (scale 1 → 0, 180ms). The surface is black glass: `#000` with a faint 118° glare. |
-| 0.15–0.90 | The `gun-rose` mark fades and scales in (.96 → 1) at the centre. Below it, "NO SIM" in Oswald 500 10.5px .2em, dust. A 1px hairline fills under it. |
-| 0.90–1.60 | "NO SIM" cross-fades to **"SIM found · CARMINE TEL"** in bone. The strip's signal bars light one by one (90ms each), then the battery appears. |
-| 1.60–2.20 | The wallpaper fades in behind (400ms). The mark fades out. The clock appears. |
-| 2.20–2.80 | Widgets rise 12px and fade in, staggered 60ms. App tiles pop in (scale .6 → 1, fade, staggered 35ms, `--ease-out`). The dock comes last. |
-| 2.80–3.20 | The **first text** drops in as a notification banner (section 7.2): Matteo Ferro, "New number. Good. I have it, and nobody else needs to." The Messages badge counts up. |
+| 0.15–0.90 | The `gun-rose` mark fades and scales in (.96 → 1) at the centre, with the RED LEDGER wordmark under it (Playfair italic 900 24px, RED in crimson). Below, "NO SIM" in Oswald 500 12.5px .2em, parchment. A 1px hairline fills under it. |
+| 0.90–1.60 | "NO SIM" cross-fades to **"CARMINE TEL"** in bone, with four signal bars that fill one by one (150ms apart). The strip's bars light too, then the battery appears. |
+| 1.70–2.40 | The wallpaper fades in behind (500ms) while the boot screen fades out (from 1.85s). The clock appears. |
+| 1.95–2.50 | Widgets rise 12px and fade in, staggered 60ms, under the fading boot screen (the skyline never sits there alone). App tiles pop in (scale .6 → 1, fade, staggered 35ms, `--ease-out`). The dock comes last. |
+| 3.20 | The **first text** drops in as a notification banner (section 7.2), with a 60ms vibration (where the browser allows it after a tap) and a soft two-note tone when the music is on (the game's one sound setting). The Messages badge counts up. |
 
 - **Skip**: a "Skip" text button (bottom right, 44px target). Any click, tap or key also jumps to the final frame.
 - **Reduced motion**: there is no sequence. The home screen renders immediately, with the banner shown statically.
 - **Announcement**: an `aria-live="polite"` region says "Phone unlocked. 2 new messages."
-- **Deep link**: if a deep-linked app was waiting (section 2.2), it opens after the final frame instead of home.
+- **Deep link**: if a deep-linked app was waiting (section 2.2), the new home screen stays up for about a second after
+  the final frame, then the app opens. A skip, or the player going somewhere, opens it at once.
 
 ---
 
