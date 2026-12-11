@@ -1,6 +1,7 @@
 // RED LEDGER — client-safe narrative content: story characters, tutorial, Consigliere tips, title quotes.
 // Served to the browser at /shared/content.js. Dialogue events and outcome lines (odds, effects) are
 // server-only: see server/game/story.js.
+import { LIVE } from './play/features.js';
 
 // Story characters. `id` is what portraits.js draws via npcPortraitSVG(id).
 export const NPCS = {
@@ -45,8 +46,9 @@ export const TUTORIAL = [
 // `from` is a thread: 'ferro' (the Consigliere) or 'nico' (Two-Tone). `app` + `label` make a button that opens that
 // place: a page (ops, crew, fronts, market, ledger; `cat` picks a racket on Operations) or a phone app (recruits,
 // contacts, wire); public/js/routes.js textHref. A grandfathered boss gets the 'legacy' text and finds everything
-// already true in the history, read.
-export const PHONE_TEXTS = [
+// already true in the history, read. The texts of the play features (PLAY_TEXTS, below) join the list as each feature
+// goes live.
+const BASE_TEXTS = [
   { id: 'boot.1', from: 'ferro', when: 'boot', text: 'New number. Good. I have it, and nobody else needs to.' },
   { id: 'boot.2', from: 'ferro', when: 'boot', text: 'This phone is how business finds you now: work, people, the market. Lose it and you lose all three.' },
   { id: 'crew.1', from: 'ferro', when: 'boot', app: 'recruits', label: 'Find recruits', text: 'A boss without a crew is a thief with ambitions. A Lookout keeps you out of handcuffs; a Dealer earns while you sleep. Pay them every hour. Unpaid crew have long memories.' },
@@ -74,6 +76,22 @@ export const PHONE_TEXTS = [
   { id: 'rank.11', from: 'ferro', when: 'rank:11', text: 'Kingpin. There is nobody left to climb past, only people climbing after you. Watch the stairs.' },
   { id: 'legend', from: 'ferro', when: 'legend', app: 'ledger', label: 'Open The Ledger', text: 'Another line in The Ledger with your name on it. They will tell stories about you. Make sure they get the details wrong.' }
 ];
+
+// The Release 1 play texts (docs/plays/README.md), written once here so no feature package edits this file. Each one
+// waits for its `feature` (a kind id in shared/play/features.js LIVE): until that feature ships the text is not in
+// PHONE_TEXTS at all, so no boss hears about a move the game cannot make yet, and the server does not accept its id.
+// When it ships, every boss its `when` already holds for gets it on the next look at the phone.
+export const PLAY_TEXTS = [
+  { id: 'nico.squeeze', feature: 'squeeze', from: 'nico', when: 'rank:1', text: 'A fence always keeps a little more in his sock. Next time you collect, lean on him. Let go before he snaps.' },
+  { id: 'nico.wheel', feature: 'chase', from: 'nico', when: 'rank:2', app: 'recruits', label: 'Find recruits', text: 'Next time the sirens come, have a Wheelman behind the wheel. Crew, Recruit.' },
+  { id: 'jail.call', feature: 'yard', from: 'ferro', when: 'jail', text: 'They give you one call. Make it to me. Dial from memory; the guards do not lend paper.' }
+];
+
+/** The phone's texts with the play texts of the live features (`live`: a LIVE-shaped map, for tests). */
+export function phoneTexts(live = LIVE) {
+  return [...BASE_TEXTS, ...PLAY_TEXTS.filter((t) => live?.[t.feature] === true)];
+}
+export const PHONE_TEXTS = phoneTexts();
 
 // The two people who text you, by thread id. `npc` is the portrait (NPCS).
 export const PHONE_CONTACTS = {
