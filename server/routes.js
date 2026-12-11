@@ -575,6 +575,7 @@ export function createApp({
     action('/dev/grant', engine.devGrant, (b) => ({ cash: num(b.cash), clean: num(b.clean), respect: num(b.respect), heat: num(b.heat) }));
     action('/dev/finish', engine.devFinish);
     action('/dev/event', engine.devEvent, (b) => ({ eventId: str(b.eventId) }));
+    action('/dev/tip', engine.devTip, (b) => ({ kind: str(b.kind), fuseS: num(b.fuseS) }));
   }
 
   api.get('/leaderboard', async (req, res) => {

@@ -18,6 +18,7 @@ import { imposeJail } from './jail.js';
 import { GameError } from './errors.js';
 import * as P from './play.js';
 import { kinds } from './kinds/index.js';
+import { devTip as devStreetTip } from './kinds/tips.js';
 import { normalizeDay } from './day.js';
 import { planRun, normalizeRun } from './runmods.js';
 
@@ -1191,10 +1192,18 @@ export function devEvent(state, now, rng = cryptoRandom, { eventId } = {}) {
   });
 }
 
+/** Dev only: a street tip of `kind` now (`fuseS` shortens its fuse), or without a kind the next tip due now. */
+export function devTip(state, now, rng = cryptoRandom, { kind, fuseS } = {}) {
+  return mutate(state, now, rng, (s) => {
+    devStreetTip(s, now, rng, { kind, fuseS });
+    return null;
+  });
+}
+
 // ───────────────────────────── registry ─────────────────────────────
 
 export const ACTIONS = {
   startOp, collectOp, collectAll, hireCrew, rerollRecruits, fireCrew, trainCrew, bonusCrew,
   buyFront, upgradeFront, upgradeHideout, buyUpgrade, hirePayroll, dropPayroll, layLow, bribe, postBail,
-  tutorialDone, chooseEvent, visitRoxie, startPlay, finishPlay, forfeitPlay, nextPlay, passPlay, devGrant, devFinish, devEvent
+  tutorialDone, chooseEvent, visitRoxie, startPlay, finishPlay, forfeitPlay, nextPlay, passPlay, devGrant, devFinish, devEvent, devTip
 };
