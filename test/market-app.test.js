@@ -48,15 +48,31 @@ describe('the Black Market app', () => {
     assert.match(a, /data-heat-label>Warm</);
     assert.match(a, /data-heat-gauge/);
     assert.match(a, /<div class="tool tool--low" data-key="m-low">[\s\S]*?data-act="laylow-on"/);
-    assert.match(a, /10 minutes off the street\. Heat cools 3× faster\./, 'a short line in the phone');
+    assert.match(a, /10 min off the street, no new jobs\. Heat cools 3× faster\./, 'a short line in the phone, with what it costs');
     const grease = a.slice(a.indexOf('tool--grease'));
     assert.match(grease, /<button class="btn btn--primary" type="button" data-act="bribe"\s+data-cost="(\d+)" aria-label="Grease the precinct for \$[\d,]+">/, 'red, priced, greyed by live.js while short');
     // laying low: the button counts down and ends it
     const low = app(view({ heat: 40, low: true }));
     assert.match(low, /class="tool tool--low is-on"[\s\S]*?data-act="laylow-off"[\s\S]*?data-cd="/);
-    // nothing to grease: blocked, quiet label
+    // a little heat but too little to grease: blocked, quiet label (the Lay low tool is still there)
+    const cool = app(view({ heat: 6 }));
+    assert.match(cool, /data-act="laylow-on"/);
+    assert.doesNotMatch(cool, /heatcard--calm/);
+    const page2 = page(view({ heat: 2 }));
+    assert.match(page2, /data-act="bribe" data-block="1" disabled[^>]*>.*Nobody is looking/, 'the Business page keeps the full card');
+  });
+
+  test('nothing to cool: the phone folds the heat card to one row, so the gear comes up the screen', () => {
     const cold = app(view({ heat: 2 }));
-    assert.match(cold, /data-act="bribe" data-block="1" disabled[^>]*>.*All quiet/);
+    const card = cold.slice(cold.indexOf('data-key="m-heat"') - 80, cold.indexOf('</section>', cold.indexOf('data-key="m-heat"')));
+    assert.match(card, /class="panel heatcard heatcard--phone heatcard--calm heatcard--cold" data-key="m-heat"/);
+    assert.match(card, /<h2>Heat <b data-live="heat">2<\/b><em data-heat-label>Cold<\/em><\/h2>/, 'the number stays live');
+    assert.match(card, /class="heatcalm__chip">[\s\S]*?All quiet<\/span>/);
+    assert.doesNotMatch(card, /data-act=|disabled|heatcard__tools|heatcard__gauge/, 'no greyed-out tools');
+    assert.ok(cold.indexOf('data-key="m-heat"') < cold.indexOf('data-key="gear-burners"'));
+    // laying low (even cold) keeps the tool and its countdown; heat brings the big number back
+    assert.match(app(view({ heat: 2, low: true })), /class="tool tool--low is-on"[\s\S]*?data-act="laylow-off"/);
+    assert.match(app(view({ heat: 5 })), /heatcard__gauge[\s\S]*?data-act="bribe"/);
   });
 
   test('equipment: red Buy buttons with the price, locked gear says the rank, nothing reads "Burner first"', () => {

@@ -43,7 +43,8 @@ function pips(level, max) {
  * The Black Market, for both doors to it: the Business page (#/market, frame 'page') and the phone's Black Market app
  * (#/phone/market, frame 'phone'). Bail when jailed, the heat card (Lay low, Grease the precinct), the equipment cards
  * and the payroll card. Same rules, actions (bail-prompt, laylow-on/off, bribe, gear, phone-buy) and live counters
- * (data-live, data-cd, data-cost) in both; the phone sets the two heat tools side by side with shorter lines.
+ * (data-live, data-cd, data-cost) in both; the phone sets the two heat tools side by side with shorter lines, and
+ * folds the heat card to one row while there is nothing to cool.
  */
 export function marketBody(v, now, { frame = 'page' } = {}) {
   const s = v.state;
@@ -63,7 +64,7 @@ export function marketBody(v, now, { frame = 'page' } = {}) {
   const lowText = inPhone
     ? (locked ? 'You promised to stay dark.'
       : low ? `Heat cools ${mult}× faster.${giveBack >= 1 ? ` Ending early puts back ${giveBack} heat.` : ''}`
-        : `${GAME.layLowMinutes} minutes off the street. Heat cools ${mult}× faster.`)
+        : `${GAME.layLowMinutes} min off the street, no new jobs. Heat cools ${mult}× faster.`)
     : locked
       ? `You promised to stay dark. Heat cools ${mult}× faster once every job is back in.`
       : low
@@ -71,6 +72,9 @@ export function marketBody(v, now, { frame = 'page' } = {}) {
         : `${GAME.layLowMinutes} minutes off the street. Heat cools ${mult}× faster once every job is back in; no new jobs meanwhile.`;
   const lowLeft = `<span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((s.layLowUntil - now) / 1000)}</span>`;
   const quiet = heat < 5;
+  // In the phone, nothing to cool (and not laying low): the card folds to one row, so the gear and its red Buy
+  // buttons are on the first screen instead of two greyed-out tools. Heat brings the big number and the tools back.
+  const calm = inPhone && quiet && !low;
 
   const jail = jailed ? `
       <section class="panel jailcard" data-key="m-jail">
@@ -84,7 +88,12 @@ export function marketBody(v, now, { frame = 'page' } = {}) {
           <button class="btn btn--primary btn--lg" type="button" data-act="bail-prompt">${icon('padlock-open')}Post bail</button></div>
       </section>` : '';
 
-  const heatTools = `
+  const heatTools = calm ? `
+      <section class="panel heatcard heatcard--phone heatcard--calm heatcard--${lvl.id}" data-key="m-heat">
+        ${medal('flame', { size: 'sm' })}
+        <div class="heatcalm__text"><h2>Heat <b data-live="heat">${Math.round(heat)}</b><em data-heat-label>${esc(lvl.label)}</em></h2><p>${esc(lvl.desc)}</p></div>
+        <span class="heatcalm__chip">${icon('checked-shield')}All quiet</span>
+      </section>` : `
       <section class="${cls('panel heatcard', inPhone && 'heatcard--phone', `heatcard--${lvl.id}`)}"${inPhone ? '' : ' data-focus="market"'} data-key="m-heat">
         ${sectionHead('Heat', { ic: 'flame', sub: esc(lvl.desc) })}
         <div class="heatcard__gauge"><b data-live="heat">${Math.round(heat)}</b><span>/ 100 · <em data-heat-label>${esc(lvl.label)}</em></span>${heatGauge(heat, { extra: 'heat--big' })}</div>
@@ -203,7 +212,7 @@ registerActions({
     const ok = await confirmDialog({ title: `Stop paying the ${def.name}?`, text: `The ${formatMoney(def.upfront)} you paid up front is gone for good. Hiring them back costs it again.`, confirm: 'Stop paying', danger: true, ic: 'exit-door', host: phoneHost(el) });
     if (ok) act('/payroll/drop', { payrollId: el.dataset.id }, { success: `The ${def.name} is off the payroll.`, successKind: 'info' });
   },
-  'laylow-on': (el) => act('/heat/laylow', { on: true }, { btn: el, success: `Lights off, phones off. ${GAME.layLowMinutes} minutes.`, successIcon: 'shadow-follower' }),
+  'laylow-on': (el) => act('/heat/laylow', { on: true }, { btn: el, success: `Lights off, phones off. No new jobs for ${GAME.layLowMinutes} minutes.`, successIcon: 'shadow-follower' }),
   bribe: (el) => act('/heat/bribe', {}, { btn: el, success: 'The right desk got the right newspaper. Heat drops.', successIcon: 'pay-money' })
 });
 
