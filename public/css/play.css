@@ -183,28 +183,42 @@
   .stage__thumb { min-height: 112px; }
   .stage__head { height: 50px; }
 }
-/* a phone held upright: the thumb deck is a console of a fixed share of the screen at the bottom, in the thumb's
-   reach, with a pad sized to it. The art takes the space left above it, edge to edge and centred, its top fading into
-   the sheet and a wet-street reflection under it (the --pool under the art, a share of the width); the countdown, the
-   "Too early" cue and the stamp centre on the art, not on its reflection. After the round the console stays lit:
-   the stamp lands on the art, what it did and the next step sit in the console. */
+/* a phone held upright: the art on top, edge to edge, as large as the screen's width allows, its top fading into the
+   sheet and a short wet-street lip under it (--lip: the reflection); the console takes all the height left under it,
+   down to the footer, in the thumb's reach: no empty band between the two, whatever bar a kind puts over the play.
+   The console never drops under --deck: on a short screen the art gives way instead (narrower, still whole and
+   centred). The play surface and the console are size containers (play, deck), so the art is sized from the play's
+   height and every pad sizes its controls from the console's (cqh), not from the screen. The countdown, the "Too
+   early" cue and the stamp centre on the art, not on its lip. After the round the console stays lit: the stamp lands
+   on the art, what it did and the next step sit in the console. */
 @media (max-width: 759px) and (min-height: 521px) {
-  .stage__play { --deck: clamp(184px, 31dvh, 272px); --pool: 30%; grid-template: "area" minmax(0, 1fr) "thumb" var(--deck) / minmax(0, 1fr); }
+  .stage__play {
+    --deck: clamp(184px, 31dvh, 272px); --gap: 10px;
+    container: play / size; gap: var(--gap); grid-template: "area" auto "thumb" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .stage__area, .stage__count, .stage__early, .stage__stamp {
+    --lip: clamp(14px, 6.4cqw, 26px);
+    /* the art's width: the screen's, edge to edge, unless the console would then drop under --deck */
+    --art-w: min(100cqw + 32px, (100cqh - var(--deck) - var(--gap) - var(--lip)) * 358 / 230);
+  }
   .stage__area {
-    align-self: center; width: auto; height: auto; max-height: 100%; aspect-ratio: auto; margin: 0 -16px; padding-bottom: var(--pool);
-    border-radius: 0; background: radial-gradient(90% 30% at 50% 100%, rgba(110, 9, 16, .45), transparent 80%); box-shadow: none;
-    -webkit-mask: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 8px), transparent);
-    mask: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 8px), transparent);
+    align-self: start; justify-self: start; width: var(--art-w); height: auto; max-height: none; aspect-ratio: auto;
+    margin: 0 calc((100cqw - var(--art-w)) / 2); padding-bottom: var(--lip);
+    border-radius: 0; background: radial-gradient(90% 40% at 50% 100%, rgba(110, 9, 16, .45), transparent 80%); box-shadow: none;
+    -webkit-mask: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 6px), transparent);
+    mask: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 6px), transparent);
   }
   .stage__area > svg {
     width: 100%; height: auto; aspect-ratio: 358 / 230;
     -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .28));
   }
   .stage__area::after { background: radial-gradient(130% 80% at 50% 36%, transparent 60%, rgba(0, 0, 0, .45)); }
-  .stage__count, .stage__stamp { padding-bottom: var(--pool); }
-  .stage__early { padding-bottom: calc(var(--pool) + 16px); }
-  .stage__thumb { min-height: 0; }
-  .stage .ndl-pad, .stage .pour-pad { --pad: clamp(104px, calc(var(--deck) - 96px), 164px); padding: 14px 14px 12px; }
+  .stage__count, .stage__stamp { padding-bottom: var(--lip); }
+  .stage__early { padding-bottom: calc(var(--lip) + 16px); }
+  /* the console: every pad inside sizes from its height (--deck there is the console's own: 100cqh) */
+  .stage__thumb { min-height: 0; container: deck / size; }
+  .stage__thumb > * { --deck: 100cqh; }
+  .stage .ndl-pad, .stage .pour-pad { --pad: clamp(104px, calc(var(--deck) - 104px), 196px); padding: 14px 14px 12px; }
   .stage .ndl-pad__ring { width: var(--pad); height: var(--pad); }
   .stage .ndl-pad__core { width: calc(var(--pad) * .77); height: calc(var(--pad) * .77); }
   .stage .ndl-pad__core b { font-size: max(17px, calc(var(--pad) * .13)); }
@@ -218,10 +232,9 @@
   .stage__actions { width: 100%; max-width: 340px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .stage__actions .btn { --h: 50px; min-width: 0; }
 }
-/* a tall phone: the art cannot grow past the screen's width, so the height it would leave as a deep, empty pool goes
-   to the console instead (a shallower reflection, a larger pad) */
+/* a tall phone: the console's least height grows with the screen */
 @media (max-width: 759px) and (min-height: 780px) {
-  .stage__play { --deck: clamp(184px, 35dvh, 312px); --pool: 20%; }
+  .stage__play { --deck: clamp(184px, 33dvh, 300px); }
 }
 /* a short landscape screen (a phone on its side, a squat window): the whole screen, the art on the left sized by
    the height, the thumb zone on the right, the footer still under both */

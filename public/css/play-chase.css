@@ -210,6 +210,8 @@
 @keyframes jxbubble { from { opacity: .3; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 
 .jx-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; align-self: center; height: min(100%, 230px); min-height: 108px; }
+/* an upright phone: the streets grow with the console (play.css), up to 290 px */
+@media (max-width: 759px) and (min-height: 521px) { .jx-cards { height: min(100%, 290px); } .jx-card__icon .icon { width: 40px; height: 40px; } }
 .jx-card {
   position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 108px; padding: 10px 6px 9px; overflow: hidden;
   border-radius: 10px; border: 1px solid rgba(236, 227, 211, .18); text-align: center; isolation: isolate;

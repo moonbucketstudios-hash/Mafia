@@ -104,6 +104,15 @@
 .stage.is-practice .lift-pad .ghost-finger { opacity: 0; }
 .stage.is-practice .lift-pad.is-demo .ghost-finger { opacity: .9; }
 
+/* an upright phone: the pace dial and the strip grow with the console (--deck is its height there, play.css) */
+@media (max-width: 759px) and (min-height: 521px) {
+  .lift-pad { justify-content: space-evenly; }
+  .lift-pace { flex: 0 1 auto; height: clamp(96px, calc(var(--deck) - 170px), 176px); grid-template-rows: minmax(0, 1fr); }
+  .lift-pace svg { height: 100%; max-height: none; max-width: 100%; }
+  .lift-strip { --strip: clamp(56px, calc(var(--deck) * .15), 68px); height: var(--strip); border-radius: calc(var(--strip) / 2); }
+  .lift-strip::before { border-radius: calc(var(--strip) / 2 - 5px); }
+  .lift-strip__grip { width: calc(var(--strip) - 8px); height: calc(var(--strip) - 8px); }
+}
 /* a short phone: the dial gives way to the strip */
 @media (max-height: 640px) and (max-width: 759px) { .lift-pad { gap: 4px; padding: 6px 10px 8px; } .lift-pace svg { max-height: 66px; } }
 @media (max-height: 520px) and (min-width: 560px) { .lift-pad { gap: 4px; padding: 6px 8px; } .lift-pad__hint { display: none; } .lift-pad__short { display: block; } .lift-strip { height: 50px; } .lift-strip__grip { width: 42px; height: 42px; } }

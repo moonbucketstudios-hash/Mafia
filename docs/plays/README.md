@@ -701,7 +701,15 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
   stub ("This round is not open yet.") or a renderer that fails to load or comes up too late.
 - Layout: the play surface is a grid of two cells, the art and the thumb zone, stacked; on a short landscape screen
   (at most 520 px tall) the sheet takes the whole screen with the art on the left, sized by the height, and the pad
-  beside it. The countdown and the "Too early" cue share the art's cell.
+  beside it. The countdown and the "Too early" cue share the art's cell. On an upright phone (under 760 px wide, over
+  520 px tall) the art sits on top, edge to edge, with a short wet-street lip, and the console takes every pixel left
+  down to the footer, so no empty band opens between the two whatever bar the kind sets over the play. The console
+  keeps at least `--deck` (`clamp(184px, 31dvh, 272px)`, up to 300 px on a phone 780 px tall or more); on a shorter
+  screen the art narrows instead. The play surface (`play`) and the console (`deck`) are CSS size containers: inside
+  the console `--deck` is its own height (`100cqh`), and every pad (the COUNT's buttons, the LIFT's pace dial and
+  strip, the SCAN's map and mark, the POUR's key and the tachometer's, the MONTE's three keys, the SORT's buttons, the
+  guard's plate, the junction's cards) sizes its controls from it, never under 44 px; the COUNT drops its cue, then
+  its par, then its fakes list as the console gets shorter (`@container deck`). Desktop and landscape are unchanged.
 
 **Renderers** (`public/js/play/engines/<engine>.js`): default export `mount(el, params, api)` →
 `{ slots?, inputs(t), frame?(t), press?(t), release?(t), end?(t), destroy(), holdAcrossGo? }`. `api = { area, thumb, art, params,

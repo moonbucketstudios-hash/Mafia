@@ -210,14 +210,20 @@
 .stage.is-over .cnt-pad__chev i { animation: none; }
 @media (hover: none) { .cnt-pad__keys { display: none; } }
 
-/* an upright phone: the pad grows with the console; the art reflects into the pool under it (play.css) */
+/* an upright phone: the pad grows with the console (--deck is its height there, play.css), the lines spread over it
+   and the buttons get taller; the art reflects into the lip under it */
 @media (max-width: 759px) and (min-height: 521px) {
   .stage__area > .cnt-stage { -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .26)); }
-  .stage .cnt-pad { --btn: clamp(52px, calc(var(--deck) - 170px), 88px); padding: 12px 12px 14px; }
+  .stage .cnt-pad { --btn: clamp(52px, calc(var(--deck) - 190px), 100px); justify-content: space-evenly; padding: 12px 12px 14px; }
+  .stage .cnt-pad__cue { margin-top: 0; }
 }
-@media (max-height: 779px) and (max-width: 759px) { .stage .cnt-pad { gap: 10px; } .cnt-pad__cue { display: none; } .cnt-pad__btns { margin-top: auto; } }
-@media (max-height: 700px) and (max-width: 759px) { .cnt-pad__par { display: none; } }
-@media (max-height: 640px) and (max-width: 759px) { .cnt-pad__tells { display: none; } .stage .cnt-pad { padding: 8px; } }
+/* a console with less room says less: the flick cue goes first, then the par line, then the tells (the console's
+   own height on an upright phone; a screen too short for that layout drops all three) */
+@media (max-height: 779px) and (max-width: 759px) { .stage .cnt-pad { gap: 10px; } }
+@container deck (max-height: 329px) { .cnt-pad__cue { display: none; } }
+@container deck (max-height: 259px) { .cnt-pad__par { display: none; } }
+@container deck (max-height: 219px) { .cnt-pad__tells { display: none; } .stage .cnt-pad { padding: 8px; } }
+@media (max-height: 520px) and (max-width: 759px) { .cnt-pad__cue, .cnt-pad__par, .cnt-pad__tells { display: none; } .stage .cnt-pad { padding: 8px; } }
 /* a short landscape screen: the buttons stack in the thumb column */
 @media (max-height: 520px) and (min-width: 560px) {
   .cnt-pad { --btn: 46px; padding: 8px 8px 8px; gap: 6px; }

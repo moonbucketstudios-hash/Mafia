@@ -76,6 +76,13 @@
 .stage.is-practice .scan-pad .ghost-finger { opacity: 0; }
 .stage.is-practice .scan-pad.is-demo .scan-map .ghost-finger, .stage.is-practice .scan-pad.is-demohold .scan-mark .ghost-finger { opacity: .9; }
 
+/* an upright phone: the building and the mark grow with the console (--deck is its height there, play.css) */
+@media (max-width: 759px) and (min-height: 521px) {
+  .scan-pad__row { gap: 14px; }
+  .scan-map { max-height: clamp(132px, calc(var(--deck) - 176px), 200px); }
+  .scan-mark { width: clamp(clamp(104px, 34vw, 136px), calc(var(--deck) - 200px), 156px); }
+  .scan-mark b { font-size: clamp(15px, calc(var(--deck) * .04), 17px); }
+}
 @media (max-height: 640px) and (max-width: 759px) { .scan-pad { gap: 4px; padding: 6px 10px 8px; } .scan-mark { width: clamp(92px, 28vw, 116px); } }
 @media (max-height: 520px) and (min-width: 560px) { .scan-pad { gap: 4px; padding: 6px 8px; } .scan-pad__hint { display: none; } .scan-pad__short { display: block; } .scan-pad__row { gap: 10px; } .scan-mark { width: 96px; } }
 

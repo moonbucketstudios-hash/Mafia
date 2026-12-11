@@ -219,6 +219,11 @@
 @keyframes letgo { to { box-shadow: inset 0 0 0 2px var(--ember), 0 1px 0 #0a0203, 0 0 40px 0 rgba(255, 59, 74, .95); } }
 .grd-pad[data-mode="caught"] .grd-slide, .grd-pad[data-mode="slipped"] .grd-slide { filter: grayscale(.6) brightness(.6); }
 .modal--stage.is-reduced .grd-slide__chev path, .modal--stage.is-reduced .grd-slide { animation: none; }
+/* an upright phone: the plate grows with the console (--deck is its height there, play.css) */
+@media (max-width: 759px) and (min-height: 521px) {
+  .grd-pad { justify-content: space-evenly; }
+  .grd-slide { margin: 0; height: clamp(80px, calc(var(--deck) * .27), 116px); width: min(100%, 330px); border-radius: 60px; }
+}
 /* short phones and a squat landscape zone: the plate gives up a little height */
 @media (max-height: 700px) {
   .grd-pad { gap: 8px; padding: 10px 12px 10px; }

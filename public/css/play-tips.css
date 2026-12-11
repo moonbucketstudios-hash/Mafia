@@ -273,6 +273,19 @@
 @media (min-width: 760px) and (max-height: 520px) {
   .whk-pad, .mnt-pad, .rpm-pad { padding: 10px 10px 8px; gap: 8px; }
 }
+/* an upright phone: the three keys stand like cards and the key's button grows with the console (--deck is its
+   height there, play.css) */
+@media (max-width: 759px) and (min-height: 521px) {
+  .mnt-pad__row { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 320px); gap: 12px; }
+  .mnt-pad__key { height: clamp(62px, calc(var(--deck) - 220px), 148px); gap: 6px; border-radius: 12px; }
+  .mnt-pad__key b { font-size: clamp(18px, calc(var(--deck) * .06), 26px); }
+  .mnt-pad__key em { font-size: 10.5px; }
+  .rpm-pad__btn { --key: clamp(120px, calc(var(--deck) - 118px), 196px); width: var(--key); height: var(--key); }
+  .rpm-pad__cap { width: calc(var(--key) * .8); height: calc(var(--key) * .8); gap: 4px; }
+  .rpm-pad__cap .icon { width: calc(var(--key) * .19); height: calc(var(--key) * .19); }
+  .rpm-pad__cap b { font-size: clamp(14px, calc(var(--key) * .1), 18px); }
+  .rpm-pad__cap em { font-size: clamp(11.5px, calc(var(--key) * .085), 15px); }
+}
 
 /* ───────────────────────────── reduced motion: no tremble, no slide; the states still read ───────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

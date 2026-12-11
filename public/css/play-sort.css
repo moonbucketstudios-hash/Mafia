@@ -157,6 +157,9 @@
 /* an upright phone whose stage reflects the art under it (play.css): the deck is HTML over the art, so it reflects too */
 @media (max-width: 759px) and (min-height: 521px) {
   .stage__area > .sort-stage { -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .28)); }
+  /* the pad spreads over the console (--deck is its height there, play.css): the cue in the middle, taller buttons */
+  .sort-pad { justify-content: space-evenly; }
+  .sort-pad__btn { height: clamp(56px, calc(var(--deck) * .19), 76px); width: min(168px, calc(50% - 5px)); }
 }
 @media (max-height: 640px) and (max-width: 759px) { .sort-pad__track, .sort-pad__keys { display: none; } .sort-pad { justify-content: space-around; padding: 8px; } }
 @media (max-height: 520px) and (min-width: 560px) {

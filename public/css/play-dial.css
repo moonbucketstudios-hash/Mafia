@@ -8,6 +8,8 @@
 .dial-stage > .dialv-lock { will-change: transform; }
 @media (max-width: 759px) and (min-height: 521px) {
   .stage__area > .dial-stage { -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .28)); }
+  /* the dial as big as the console allows: a larger wheel turns finer under the thumb */
+  .dial-pad__dial { max-height: 320px; }
 }
 .dialv__slip { font: 600 7.2px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: #8a0c18; }
 .dialv__slipk { font: 600 10px var(--f-ui); fill: rgba(42, 29, 18, .55); }
