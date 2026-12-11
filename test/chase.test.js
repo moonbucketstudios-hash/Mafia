@@ -1125,6 +1125,10 @@ describe('The Getaway on the client', () => {
     for (const e of Object.values(EXITS)) assert.match(sprite, new RegExp(`id="gi-${e.icon}"`), e.icon);
     const css = src('public/css/play-chase.css');
     for (const c of ['stamp--gotaway', 'stamp--winged', 'sirens', 'jx-card', 'chasecard']) assert.match(css, new RegExp(`\\.${c}\\b`), c);
+    // The stage's stamp lands on the map and its chips follow right under it, with no empty box below them.
+    assert.match(css, /\.stage--junction \.stage__after \{ justify-content: flex-start;/);
+    assert.match(css, /\.stage--junction \.stage__result \{ background: none; \}/);
+    assert.match(css, /\.stage--junction\.has-result \.stage__thumb \{ background: none; box-shadow: none; \}/);
     assert.match(src('public/index.html'), /href="\/css\/play-chase\.css"/);
   });
 

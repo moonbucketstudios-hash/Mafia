@@ -133,6 +133,8 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   sweeps down the street and across its card. A clean turn: 'tap', skid sparks, the map slides away; a crash: 'shot',
   a jolt, a cracked windshield, a 40 ms buzz. Reduced motion: no slide, no jolt, no strobe; the light is a still
   dashed outline with a word ("Lights on the tunnel"), also said to screen readers.
+- **The stage's stamp**: GOT AWAY, WINGED or BOXED IN lands on the map, its chips right under it (the veil darkens the
+  map alone and the zone's frame goes with the cards), for a beat before the stage closes.
 - **The result** (`onReport`): the report shows GOT AWAY, WINGED or BOXED IN where SIRENS was, the chips of what it
   changed, who walked, the result's line in place of the bust's ("Before the chase" over the bust's numbers), Post
   bail repriced or gone, and its buttons back ("Back to work" when the run put the boss back on the street; a boss

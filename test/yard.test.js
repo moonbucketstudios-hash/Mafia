@@ -855,6 +855,14 @@ describe('Do Your Time on the page', () => {
     assert.ok(Number(rot.match(/^const RH = (\d+);/m)[1]) >= 24, 'finger holes 48 units across');
     // The stage's report: line, chips, then Done in thumb reach.
     assert.match(src('public/js/play/kinds/yard.js'), /if \(fxs\) fxs\.after\(done\);/);
+    // … right under the stamped art, not adrift in the middle of the tall zone the dial needed, with no empty box
+    // left under them (the veil on the art alone, the zone's frame gone); centred beside it on a landscape screen.
+    const css = src('public/css/play-yard.css');
+    assert.match(css, /:is\(\.stage--rotary, \.stage--guard\) \.stage__after \{ justify-content: flex-start;/);
+    assert.match(css, /:is\(\.stage--rotary, \.stage--guard\) \.stage__result \{ background: none; \}/);
+    assert.match(css, /:is\(\.stage--rotary, \.stage--guard\) \.stage__stamp \{[^}]*background: linear-gradient/);
+    assert.match(css, /:is\(\.stage--rotary, \.stage--guard\)\.has-result \.stage__thumb \{ background: none; box-shadow: none; \}/);
+    assert.match(css, /@media \(max-height: 520px\) and \(min-width: 560px\) \{ :is\(\.stage--rotary, \.stage--guard\) \.stage__after \{ justify-content: center;/);
     // Esc or the X mid-round says the attempt is spent.
     assert.match(src('public/js/play/kinds/yard.js'), /toast\(w\.ref === 'call' \? YARD_UI\.hungUp : YARD_UI\.pulledBack/);
   });

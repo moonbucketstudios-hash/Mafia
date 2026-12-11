@@ -188,7 +188,9 @@ A practice guard freezes the envelope while he looks and says "He would have see
   CAUGHT (handcuffs, the BUSTED look, 'busted'). MISS uses the stage's own stamp with the report's word.
 - `onReport` puts the report's line over the effect chips: CONNECTED with Ferro's portrait, typed; the rest plain.
   A Done button after the chips (line, chips, then Done in thumb reach) closes the stage; it closes by itself once the
-  line has been read.
+  line has been read. The three follow right under the stamped art (the veil darkens the art alone and the thumb
+  zone's frame goes with the dial), not adrift in the middle of the tall zone the dial needed; side by side on a
+  short landscape screen they stay centred beside it.
 - Esc or the X before the round is over forfeits it, and the attempt was spent when it started: once the stage has
   gone a toast says so ("You hung up. That call is spent." / "You kept the envelope. That try is spent.").
 - **Where to find it.** On the Hideout the jail banner (with the row) is the first thing in the column while the boss

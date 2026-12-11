@@ -232,6 +232,15 @@
 
 /* ───────────────────────────── after the stamp ───────────────────────────── */
 .stage__stamp .stamp--yard { font-size: 32px; }
+/* The stamp lands on the art, and Ferro's line, the chips and Done follow right under it, not adrift in the middle
+   of the tall thumb zone the dial and the slide needed. The veil darkens the art alone, and the zone's frame goes
+   with the dial, so what is left under them is the sheet, not an empty box. Side by side (a short landscape screen)
+   they stay centred. */
+:is(.stage--rotary, .stage--guard) .stage__result { background: none; }
+:is(.stage--rotary, .stage--guard) .stage__stamp { border-radius: 12px; background: linear-gradient(180deg, rgba(7, 6, 6, .45), rgba(7, 6, 6, .74)); }
+:is(.stage--rotary, .stage--guard) .stage__after { justify-content: flex-start; padding-top: clamp(14px, 3.6dvh, 32px); }
+:is(.stage--rotary, .stage--guard).has-result .stage__thumb { background: none; box-shadow: none; }
+@media (max-height: 520px) and (min-width: 560px) { :is(.stage--rotary, .stage--guard) .stage__after { justify-content: center; padding-top: 12px; } }
 .yard-line { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; max-width: 340px; animation: fxin .4s var(--ease-out) .5s both; }
 .yard-line:not(.yard-line--ferro) { grid-template-columns: 1fr; text-align: center; }
 .yard-line__face { width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 59, 74, .6), 0 0 18px -4px rgba(255, 59, 74, .7); }

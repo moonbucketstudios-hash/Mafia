@@ -111,6 +111,14 @@
 /* ───────────────────────────── JUNCTION: the dispatch map ───────────────────────────── */
 /* the stage's WATCH word (practice) sits in the map's top-left block, clear of the north exit's plate and of the car */
 .stage--junction .stage__cd--watch { align-self: start; justify-self: start; margin: 10px 0 0 10px; }
+/* After the last corner the stamp lands on the map and its chips follow right under it, not adrift in the middle of
+   the tall zone the exit cards needed: the veil darkens the map alone and the zone's frame goes with the cards, so
+   what is left under them is the sheet. Side by side (a short landscape screen) they stay centred. */
+.stage--junction .stage__result { background: none; }
+.stage--junction .stage__stamp { border-radius: 12px; background: linear-gradient(180deg, rgba(7, 6, 6, .45), rgba(7, 6, 6, .74)); }
+.stage--junction .stage__after { justify-content: flex-start; padding-top: clamp(14px, 3.6dvh, 32px); }
+.stage--junction.has-result .stage__thumb { background: none; box-shadow: none; }
+@media (max-height: 520px) and (min-width: 560px) { .stage--junction .stage__after { justify-content: center; padding-top: 12px; } }
 .jx-map { will-change: transform, opacity; }
 .jx-plate rect { fill: rgba(7, 6, 6, .86); stroke: rgba(255, 59, 74, .55); stroke-width: 1; }
 .jx-plate text { font: 600 9.5px var(--f-ui); letter-spacing: .18em; text-transform: uppercase; fill: var(--bone); }
