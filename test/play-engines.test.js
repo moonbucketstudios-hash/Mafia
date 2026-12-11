@@ -2,7 +2,7 @@
 // grade perfect, edge, malformed and practice inputs as the plan says, and keep the generic timing rules; the ids not
 // built yet are stubs that grade everything as not open (each built engine has tests of its own: ROTARY and GUARD in
 // test/yard.test.js, SORT and DIAL in test/play-sort-dial.test.js, WHACK and MONTE in test/tips.test.js, HOLD in
-// test/squeeze.test.js).
+// test/squeeze.test.js, COUNT in test/play-count.test.js, LIFT and SCAN in test/play-lift-scan.test.js).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -47,7 +47,7 @@ function holdsAt(params, errs) {
 
 describe('play engines: the registry and the shared parts', () => {
   test('the ten Release 1 ids and the engines since are listed and built; a stub (an id not built yet) grades as not open', () => {
-    assert.deepEqual([...ENGINE_IDS], ['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard', 'count']);
+    assert.deepEqual([...ENGINE_IDS], ['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard', 'count', 'lift', 'scan']);
     assert.deepEqual(Object.keys(ENGINES), [...ENGINE_IDS]);
     for (const id of ENGINE_IDS) {
       const E = engineFor(id);

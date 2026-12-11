@@ -5,17 +5,24 @@
 // the route's enum and the engine both refuse it.
 // An engine with decks (the SORT: crates, door) takes the deck as a part of the ref too: 'sort:door', 'sort:door:practice';
 // so does the COUNT's art (roll, envelope, register): 'count:envelope', 'count:register:practice'.
+// An engine with drill looks (the LIFT's coats: camel, navy, tweed) takes the look the same way: 'lift:navy:practice'.
 import { GameError } from '../errors.js';
 import { prepare } from '../play.js';
 import { engineBuilt, engineFor } from '../../../shared/play/index.js';
 
-/** The ref's parts after the engine: at most one deck the engine has and at most one 'practice', else null. */
+/**
+ * The ref's parts after the engine: at most one deck the engine has, at most one of its drill looks and at most one
+ * 'practice', else null.
+ */
 function drillMods(engine, mods) {
-  const decks = engineFor(engine)?.decks || [];
-  const out = { practice: false, deck: undefined };
+  const E = engineFor(engine);
+  const decks = E?.decks || [];
+  const looks = E?.drillLooks || {};
+  const out = { practice: false, deck: undefined, look: undefined };
   for (const m of mods) {
     if (m === 'practice' && !out.practice) out.practice = true;
     else if (decks.includes(m) && out.deck === undefined) out.deck = m;
+    else if (Object.hasOwn(looks, m) && out.look === undefined) out.look = looks[m];
     else return null;
   }
   return out;
@@ -28,9 +35,9 @@ export default {
     const [engine, ...rest] = String(ref ?? '').split(':');
     const mods = engineBuilt(engine) ? drillMods(engine, rest) : null;
     if (!mods) {
-      throw new GameError('Drill on a built engine: needle, pour, sort (add :door for the Door), count (add :envelope or :register), whack, monte, hold, junction, rotary, guard or dial (add :practice for a practice round).', 'bad_ref');
+      throw new GameError('Drill on a built engine: needle, pour, sort (add :door for the Door), count (add :envelope or :register), whack, monte, hold, junction, rotary, guard, lift (add :navy or :tweed for the coat), scan or dial (add :practice for a practice round).', 'bad_ref');
     }
-    const opts = mods.deck ? { deck: mods.deck } : undefined;
+    const opts = mods.deck || mods.look ? { ...(mods.deck ? { deck: mods.deck } : {}), ...(mods.look || {}) } : undefined;
     return { ...prepare(s, now, rng, engine, { practice: mods.practice, reduced, opts, count: false }), skin: 'drill', meta: { drill: true } };
   },
   finish(s, play, graded) {

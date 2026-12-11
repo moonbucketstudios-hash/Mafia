@@ -36,6 +36,8 @@ import { stageLook, reportHook } from './kinds/index.js';
 import { loadRenderer, startPlay } from './start.js';
 import { SORT_LOOKS, DIAL_LOOKS } from '/shared/play/decks.js';
 import { COUNT_LOOKS } from '/shared/play/count.js';
+import { LIFT_LOOKS } from '/shared/play/lift.js';
+import { SCAN_LOOKS } from '/shared/play/scan.js';
 
 export { preloadEngine, preloadEngines, startBody, startPlay } from './start.js';
 
@@ -56,9 +58,11 @@ const LOOKS = {
   whack: { windows: { title: 'Snitch in the Window', icon: 'hooded-figure', hint: 'Tap the window he shows in. Empty windows cost you' } },
   monte: { crate: { title: 'Three-Card Monte', icon: 'card-ace-spades', hint: 'Watch the red queen through the shuffle, then tap her' } },
   hold: { face: { title: 'The Squeeze', icon: 'fist', hint: 'Hold to squeeze. Let go before he snaps' } },
-  count: COUNT_LOOKS // roll, envelope, register (Count the Roll, Count the Envelope, Empty the Drawer)
+  count: COUNT_LOOKS, // roll, envelope, register (Count the Roll, Count the Envelope, Empty the Drawer)
+  lift: LIFT_LOOKS, // coat (The Lift): draw the wallet out of his coat
+  scan: SCAN_LOOKS // tenement (Find the Rat): binoculars on a tenement
 };
-const FIRST_ART = { needle: 'sweep', pour: 'scale', sort: 'crates', dial: 'dial', whack: 'windows', monte: 'crate', hold: 'face', count: 'roll' };
+const FIRST_ART = { needle: 'sweep', pour: 'scale', sort: 'crates', dial: 'dial', whack: 'windows', monte: 'crate', hold: 'face', count: 'roll', lift: 'coat', scan: 'tenement' };
 /** A result's sound when its stamp type has none. */
 const RESULT_SOUND = { PERFECT: 'cash', GOOD: 'coins', MISS: 'deny' };
 const STAMP_AT = 230; // ms: the stamp lands (outcome.js thud, sfx-rules STAMP_AT)

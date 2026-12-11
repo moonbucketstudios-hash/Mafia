@@ -45,7 +45,7 @@ describe('COUNT: the deal', () => {
     assert.equal(engineFor('count'), count);
     assert.ok(engineBuilt('count') && !count.stub);
     assert.equal(ENGINES.count, count);
-    assert.equal(ENGINE_IDS.at(-1), 'count');
+    assert.equal(ENGINE_IDS.indexOf('count'), 10, 'right after the ten Release 1 ids (LIFT and SCAN came after it)');
     assert.equal(count.id, 'count');
     assert.deepEqual([...count.decks], ['roll', 'envelope', 'register']);
     assert.deepEqual([...ART_IDS], [...count.decks]);

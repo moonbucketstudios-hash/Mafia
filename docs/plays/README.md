@@ -37,7 +37,7 @@ Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State ·
 | `shared/play/index.js` | engine id → engine; the ten Release 1 ids and the engines since, unbuilt ones as stubs |
 | `shared/play/core.js` | grade words, band grading, the timing rules, `worstGrade`, `stubEngine` |
 | `shared/play/rand.js` | the seeded PRNG (mulberry32) and its helpers; `server/game/rng.js` re-exports it |
-| `shared/play/<engine>.js` | the built engines, one file each (§7): WHACK and MONTE are in [tips.md](tips.md) §4, HOLD in [squeeze.md](squeeze.md); `count.js` also holds the COUNT's art looks and every word it shows |
+| `shared/play/<engine>.js` | the built engines, one file each (§7): WHACK and MONTE are in [tips.md](tips.md) §4, HOLD in [squeeze.md](squeeze.md); `count.js`, `lift.js` and `scan.js` also hold their art's looks and every word they show |
 | `shared/play/features.js` | `LIVE`: which features have shipped (§14) |
 
 Everything under `shared/` is served to the browser, so engines hold no secrets. A round's params are public, and so,
@@ -306,8 +306,8 @@ whose pace is set by the game rather than the player (the NEEDLE) slows down for
 reduced round is never easier in time: what moves slower on screen gets narrower on screen, and every window lasts
 as many ms as in the normal round (`test/play-engines.test.js` checks it).
 
-`shared/play/index.js` maps the ten Release 1 ids, and the engines added since (`count`), to engines (`engineFor(id)`,
-`engineBuilt(id)`). Unbuilt ones are
+`shared/play/index.js` maps the ten Release 1 ids, and the engines added since (`count`, `lift`, `scan`), to engines
+(`engineFor(id)`, `engineBuilt(id)`). Unbuilt ones are
 `stubEngine(id)`: they generate nothing, grade everything as "not open", and `prepare()` refuses them with
 "Not open yet.".
 
@@ -324,6 +324,8 @@ as many ms as in the normal round (`test/play-engines.test.js` checks it).
 | rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | built |
 | guard | Do Your Time | `{ path: [[t, x]] }` | built |
 | count | Work It (Street, Rackets) | `{ calls: [[t, 'U'\|'L']], at? }` | built (below) |
+| lift | Street Tips (the Fat Wallet), Work It (the pickpocket) | `{ path: [[t, p 0..1000]] }` | built (LIFT below) |
+| scan | Street Tips (the Snitch) | `{ taps: [[t, w 0..11]] }` | built (SCAN below) |
 
 **Shared parts** (`shared/play/core.js`): `GRADES`, `bandGrade(score, bands, { practice })` (a practice round never
 grades below GOOD), `scaleBands` (fewer parts, smaller bands), `timingFault(times, count, { minGapMs, maxInputs,
@@ -415,6 +417,78 @@ target, so reading it against the target, and stopping there, is the player's jo
   too), `deny` on a fake counted, an over or a short slap (and, at gain 0.4, on a "Too early"), `coins` on the square
   slap; `api.vibrate(12)` on the good actions only (a count, a fake tossed, the square slap).
 
+**LIFT.** (The Fat Wallet tip, in place of the NEEDLE's tap.) Close behind a man in a camel coat at an evening tram
+stop, two fingers on the corner of a fat wallet at his slash pocket: drag to draw it out (anywhere on the stage, or
+the thumb zone's draw strip: 200-320 px of finger for the whole 1000-unit track, so the grip stays under the finger;
+lift and take it again to carry on). On a desk Space or → is a throttle (`liftThrottle` on `LIFT.key`): held, the pace
+climbs from 0.25× his pace by 1.5× a second up to 2×; let go, it falls away (to 1/e every 300 ms). It runs on the
+clock in 25 ms steps, each a move at its own time, so a slow frame (a laptop drawing at 15 fps) or a stall draws the
+same lift as 60 fps. His attention (0 … 1) is a meter walked one vertex
+at a time (`liftMeter`, the same walk on the page and the server): each stretch between two samples moves at one
+velocity and changes attention at `liftRate`'s rate. Outside a stir, past his seeded comfortable pace (`ease`,
+0.36-0.46 units/ms: 2.2-2.8 s steady) it heats 0.0011/ms per step of pace over; at or under it, it cools (0.0002/ms
+still, 40% of that at full pace). The corner where a stretch starts adds a jolt (`joltOf`: a speed-up's gain, a
+reversal's whole change, 0.4 of an easing-off; past 0.85× his pace each step of pace changed costs 0.38). Two seeded
+stirs of 400-700 ms (the first 1.3-2.0 s after GO, the next 0.9-1.5 s after it ends), each told 700 ms ahead (his head
+goes to the street, his shoulders roll, two soft footfalls, and the pace dial's brass band drops from Easy to Crawl):
+while he stirs a crawl of 0.1-0.3× his pace moves with him (it cools at half the still rate); faster heats 0.0017/ms
+per step of pace over 0.3 (on top of any rush); a dead stop with the wallet out tugs it against your fingers (0.0008/ms,
+tapering to nothing at 0.1×); a jolt counts double. At 1 he turns. Clear of the pocket (p = 1000) with peak attention
+under 0.5 = 1.0, PERFECT; clear before he turns = 0.7, GOOD (the tip says LIFTED); he turned (fumbled), or the 7.5 s
+limit came first (his tram pulls in for the last 1.5 s and he walks; `still` when the wallet never moved) = 0, MISS.
+The window: anywhere from 0.65× to his pace, crawling through both stirs, is clean and clears inside the limit;
+freezing through a stir is felt (often GOOD); pushing on at his pace through them rarely stays clean; 1.4× is GOOD and
+1.6× turns him. `floorMs` = 1,200 (the stage finishes no sooner than the floor + 160 ms). `minGapMs` 30, `maxInputs`
+300; a progress outside 0..1000, times that do not increase, or a first sample at 0 ms away from 0 are malformed;
+samples after the limit do not count, nor anything after the clear or the turn. Practice: heat, stir heat, the tug and
+jolts ×0.7, one stir told 900 ms ahead, the same 7.5 s clock (the first lift teaches the real pace). Reduced motion:
+the very same round (the stirs are his), drawn without the sway: an ember edge along his shoulder and the dial's band
+tell it. The stage records with `liftRecorder` (pure, tested in Node): a vertex every 40 ms of movement, a stop pinned
+after 100 ms of real time with nothing moving it and a rest's end just before the next move, nothing past the limit;
+it takes coalesced pointer moves at their own times, so a busy frame never reads as a jerk, and feeds each vertex to
+its own `liftMeter`, so the page's meter, its pre-grade and the server agree.
+Params: `{ v, art: 'coat', coat, label, track, ease, heat, cool, coolMove, stirFree, stirLow, stirCool, stirHeat,
+stirStill, jerkFree, jerk, slowDown, stirJerk, tellMs, leaveMs, perfect, limitMs, floorMs, practice, reduced, s,
+stirs: [{ a, b }] }` (stirs in ms from GO; `s` seeds the art). The grade adds `marks` (perfect, good, fumbled, walked,
+still), `peak`, `drawn`, `clearAt` and `turnedAt`. A feature picks the look with `gen` opts `coat` (`camel` by
+default, `navy`, `tweed`) and `label` (the wallet's word on the art, at most 16 characters, `Wallet` by default),
+passed through `prepare(…, { opts })`; the stage's default look is `LIFT_LOOKS.coat` ({ title: 'The Lift', icon:
+'robber-hand', hint }), which the play's skin (`{ title, icon, hint }`) overrides. Every word on the art and pad is in
+`LIFT_UI`.
+
+**SCAN.** (The Snitch tip, in place of the WHACK.) Night, through binoculars, across the street at a tenement of
+twelve lit windows, 3 across and 4 floors, bigger than the glasses. Drag the art to look round (the facade moves with
+the finger; a flick glides, then the glasses pull focus), or drag the frame on the thumb zone's small map of the
+facade (the frame follows the thumb); a tap on a window, in the eyepieces or on the map, glides the glasses to it in
+350 ms. The glasses drift in your hands (a slow wander and the breath; none under reduced motion). The rat is a man
+on the telephone (receiver to his ear, the cord to the stand), his notebook and a card on the sill, head bowed to the
+unmarked car at the curb. The other windows hold ordinary grown-up lives (an old man and his paper, a woman ironing,
+a man shaving, a couple dancing, washing on a line, a cat on the sill, at most one dark window) and, after the first
+read, two lookalikes with one of his tells each (a man on the phone to his bookie, a man at his crossword): the read
+takes two tells, never colour alone. A mark is a steadied hold: the window under the sights is boxed (between windows
+nothing is), and holding Mark him fills the box and the button's ring over `holdMs` = 450 ms while the sights stay on
+that window (on the clock: a slow frame counts all its time), with a key detent at each third; a slide of the thumb on the button steers the sights at half its
+travel, against the drift. Off the window the fill starts again; let go early and nothing is marked ("Hold to mark",
+or "Sights on a window"). Full, the mark is taken (a carriage click) at that moment, never before the focus. On a
+desk the arrows glide the glasses window to window (350 ms a step) and Enter or Space is the hold. The glasses open on
+a seeded window at least 2 (floors + columns) from his and focus over the first 500 ms: a mark before that is a guess
+and counts as a wrong window (the stage does not send one). His window within par = 2,500 + 450 ms × that distance
+(room for the hold on top of the read), with no wrong window = 1.0, PERFECT; his window after par, or after one wrong
+window = 0.7, GOOD (the tip says CLEAN); a second wrong window (burned: he saw the glasses) or no mark on him by the
+6.5 s limit (lost) = 0, MISS. Marking him or burning the read ends the round; marks after that, or after the limit, do
+not count. A wrong window is struck through and named above it (or below, where that is taken); after a burned or
+lost read the glasses swing to him and ring him with his word under the window. `floorMs` = 500, `minGapMs` 100,
+`maxInputs` 2; a window that is not a whole number 0-11 is malformed. Practice: no lookalikes, par ×1.4, the limit
+×1.35 (8.8 s). Reduced motion: the same layout and times; the glasses move without a glide, a focus pull or a drift.
+Params: `{ v, art: 'tenement', label, street, cols, rows, rat, start, par, minMs, holdMs, limitMs, wrongMax,
+practice, reduced, s, windows: [{ k: scene, l: 'w' | 'c' | 'd' (warm, cold, dark), c: curtain 0-3 }] }`.
+`markOf(params, t, w)` is the one rule for a mark (`early`, `found`, `wrong`). The grade adds `marks` (perfect, good,
+burned, missed), `foundAt`, `wrong`, `wild` (the wrong windows), `taps` and `par`. A feature words it with `gen` opts
+`label` (his word on the art, `The rat` by default) and `street` (the street sign, `Delancey St.`); the stage's
+default look is `SCAN_LOOKS.tenement` ({ title: 'Find the Rat', icon: 'binoculars', hint }), which the play's skin
+overrides. Every word on the art and pad, the wrong windows' captions included, is in `SCAN_UI`.
+
+
 An engine package adds its file, replaces its stub line in `shared/play/index.js`, and adds its tests to
 `test/play-engines.test.js` (or a test file of its own): perfect, edge, missing, late and malformed inputs.
 
@@ -422,7 +496,8 @@ An engine package adds its file, replaces its stub line in `shared/play/index.js
 
 A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
 `POST /api/play/start { kind: 'drill', ref: 'needle' }` (or any built engine's id; `sort:crates`, `sort:door` for a
-deck, `count:roll`, `count:envelope`, `count:register` for the COUNT's art; add `:practice` for practice params, and
+deck, `count:roll`, `count:envelope`, `count:register` for the COUNT's art, `lift:navy`, `lift:tweed` for the LIFT's
+coat; add `:practice` for practice params, and
 `reduced: true` for the reduced-motion pace), then
 `POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
 `marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
@@ -431,7 +506,9 @@ the open play.
 It exists only with `RL_DEV=1` (the same gate as `/api/dev/*`, see CONTRACT §2): outside dev mode the route's enum
 leaves `drill` out and the engine refuses it too (`devOnly`), both as "No such play.". Any other ref is refused with
 "Drill on a built engine: needle, pour, sort (add :door for the Door), count (add :envelope or :register), whack, monte,
-hold, junction, rotary, guard or dial (add :practice for a practice round)."
+hold, junction, rotary, guard, lift (add :navy or :tweed for the coat), scan or dial (add :practice for a practice
+round)." An engine lists its drill looks in `drillLooks` (the LIFT: `camel`, `navy`, `tweed`, each the `gen` opts it
+deals); the sandbox offers them as `lift:coat:navy` and `lift:coat:tweed`.
 
 ## 9. Presence
 
@@ -541,6 +618,8 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
   flicks, TOSS never counts, a resting or second thumb blocks nothing, a thumb set down before GO flicks after it, the
   buttons held at the limit), the drill on each art, the copy and the hint by label, and the renderer's use of the
   shared helpers.
+- `test/play-lift-scan.test.js`: LIFT and SCAN (generation, the meter and the read, practice and reduced motion,
+  malformed and mistimed inputs, the drill end to end, the copy check, the stage's wiring).
 - `test/play-core.test.js`: the lifecycle on a throwaway drill (`registerKind`) over both engines; every finish check;
   single use; forfeit; one stage play; expiry; the hidden-state rule; choices, passes and side plays; a broken kind
   (an expire, forfeit, choice default, housekeeping or onCollect that throws; a finish the kind refuses); the engine
@@ -559,7 +638,7 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
 |---|---|
 | `public/js/play/stage.js` | the stage sheet: countdown, time base, input, finish, stamp, next step, forfeit on close |
 | `public/js/play/start.js` | `startPlay`, `startBody` and the renderer loader (`preloadEngine`, `preloadEngines`): a leaf module kinds import |
-| `public/js/play/engines/{needle,pour}.js` | the renderers, loaded by engine id on first use (and `sort`, `dial`, `count`) |
+| `public/js/play/engines/<engine>.js` | the renderers, loaded by engine id on first use (`pour-rpm.js` is the POUR's running-engine art) |
 | `public/js/play/kinds/{work,tips,squeeze,chase,yard}.js` | one module of client hooks per kind (empty stubs until their package ships) |
 | `public/js/play/kinds/index.js` | collects the hooks for the views (a hook that throws is logged and skipped) |
 | `public/js/play/rail.js` | the "Right now" rail under On the clock, and `fuseRing()` |
