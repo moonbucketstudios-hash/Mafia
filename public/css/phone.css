@@ -730,6 +730,12 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 .heatcard--phone .tool__body span { grid-area: 2 / 1 / 3 / 3; align-self: start; font-size: 12.5px; line-height: 1.4; }
 .heatcard--phone .tool .btn { grid-area: 3 / 1 / 4 / 3; width: 100%; min-width: 0; padding: 0 8px; }
 .heatcard--phone .tool.is-on { border-color: rgba(255, 59, 74, .45); box-shadow: inset 0 0 24px -10px rgba(255, 59, 74, .5); }
+/* a narrow phone (360): "Grease the precinct" keeps to two lines beside its medal */
+@container screen (max-width: 370px) {
+  .heatcard--phone .tool { gap: 8px; padding-left: 10px; padding-right: 10px; }
+  .heatcard--phone .tool > .medal { --s: 34px; }
+  .heatcard--phone .tool__body b { font-size: 12px; letter-spacing: .06em; }
+}
 .app--market .market__gear { display: grid; gap: 4px; }
 .app--market .gears { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .app--market .gear { padding: 14px 14px 12px; gap: 9px; }
