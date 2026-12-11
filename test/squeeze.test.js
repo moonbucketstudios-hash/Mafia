@@ -5,6 +5,7 @@
 // behind the switch, the client's squeeze row, and the routes.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
@@ -581,6 +582,15 @@ describe('the squeeze row (client)', async () => {
 
   test('every word on the row keeps the copy rules', () => {
     assert.equal(copyCheck('SQUEEZE_UI', K.SQUEEZE_UI, { nightlife: true }), true);
+  });
+
+  test('a result is never silent: a report closed early hears it in a toast; a finger still down sends nothing', () => {
+    for (const g of ['SQUEEZED', 'FOLDED', 'WALKED']) assert.match(K.SQUEEZE_UI.toast[g], /\{money\}/, g);
+    assert.match(K.SQUEEZE_UI.toast.WALKED, /from your stash/);
+    const code = readFileSync(new URL('../public/js/play/kinds/squeeze.js', import.meta.url), 'utf8');
+    assert.match(code, /function release\(t\) \{\s*if \(state !== 'held'\) return;\s*if \(!modal\.open\) \{ lapse\(\); return; \}/, 'let go after the close: no finish');
+    assert.match(code, /modal\.closed\.then\(\(\) => \{[\s\S]{0,200}if \(landed && performance\.now\(\) - landed\.at < SEEN_MS/, 'closed right after the answer: said again');
+    assert.match(code, /if \(!modal\.open\) \{[^}]*if \(rep && RESULTS\.has\(rep\.grade\)\) tell\(rep\);/, 'the answer came back after the close: said in a toast');
   });
 
   test('the heartbeat is a fixed curve from one beat a second to one every 0.35 s, whatever the snap', async () => {

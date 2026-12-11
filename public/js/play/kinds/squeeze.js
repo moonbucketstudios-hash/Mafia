@@ -11,7 +11,7 @@ import { isLive } from '/shared/play/features.js';
 import { HOLD, bonusAt } from '/shared/play/hold.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from '../../util.js';
-import { icon } from '../../ui.js';
+import { icon, toast } from '../../ui.js';
 import { post } from '../../api.js';
 import { serverNow, setView } from '../../store.js';
 import { refreshAfterError } from '../../actions.js';
@@ -50,6 +50,12 @@ export const SQUEEZE_UI = Object.freeze({
     SQUEEZED: 'You squeezed out {money} more.',
     FOLDED: 'He folded: {money} more.',
     WALKED: 'He walked and kept {money}.'
+  },
+  // The report closed before the answer came back (Back to work right after letting go): said in a toast instead.
+  toast: {
+    SQUEEZED: 'The squeeze: {money} more into the stash.',
+    FOLDED: 'He folded: {money} more into the stash.',
+    WALKED: 'He walked: {money} from your stash.'
   },
   stamp: { SQUEEZED: 'Squeezed', FOLDED: 'He folded', WALKED: 'He walked' }
 });
@@ -140,6 +146,8 @@ function wire(panel, modal, q) {
   let flareAt = 0;
   let keyHeld = null;
   let slipTimer = 0;
+  let landed = null; // { at, rep }: the result on the row, and when it landed there
+  const SEEN_MS = 1500; // a report closed sooner than this after the result landed: the result is said again, in a toast
   const timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const say = (text) => { sayEl.textContent = text; };
@@ -175,6 +183,8 @@ function wire(panel, modal, q) {
   function tick() {
     raf = 0;
     if (state !== 'held') return;
+    // The report is closing (Esc, the X) with the button still down: the squeeze lapses, nothing is sent.
+    if (!modal.open) { lapse(); return; }
     const h = performance.now() - down;
     draw(h);
     if (h >= nextBeat && nextBeat < full) {
@@ -217,8 +227,16 @@ function wire(panel, modal, q) {
     if (take) take.textContent = formatMoney(base, { sign: true });
   }
 
+  /** The report went with the button held: no grade, no sound; the squeeze lapses on the server like an ignored one. */
+  function lapse() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    setState('gone');
+  }
+
   function release(t) {
     if (state !== 'held') return;
+    if (!modal.open) { lapse(); return; } // let go after the report was closed: that never counts
     cancelAnimationFrame(raf);
     raf = 0;
     const holdMs = Math.max(0, Math.min(full, Math.round(t - down)));
@@ -250,7 +268,11 @@ function wire(panel, modal, q) {
       err = e;
       refreshAfterError(e);
     }
-    if (!modal.open) return;
+    if (!modal.open) {
+      // Closed while the answer was on its way: the stash has already moved, so say by how much.
+      if (rep && RESULTS.has(rep.grade)) tell(rep);
+      return;
+    }
     if (rep && RESULTS.has(rep.grade)) result(rep);
     else if (err) quiet(err.code === 'network' || err.code === 'timeout' ? SQUEEZE_UI.noLine : SQUEEZE_UI.gone);
     else quiet(rep?.refused || (rep?.grade === 'EXPIRED' ? SQUEEZE_UI.late : SQUEEZE_UI.gone));
@@ -268,8 +290,16 @@ function wire(panel, modal, q) {
     say(text);
   }
 
+  /** The result in a toast: the report is gone, or went before anyone could read the row. */
+  function tell(rep) {
+    const cash = Math.round(Number(rep.cash) || 0);
+    toast(fill(SQUEEZE_UI.toast[rep.grade], { money: formatMoney(Math.abs(cash)) }), rep.grade === 'WALKED' ? 'error' : 'money', { ic: STAMP_ICON[rep.grade] });
+    sfx(rep.grade === 'WALKED' ? 'deny' : 'coins');
+  }
+
   function result(rep) {
     setState('done');
+    landed = { at: performance.now(), rep };
     const g = rep.grade;
     const cash = Math.round(Number(rep.cash) || 0);
     const respect = Math.max(0, Math.round(Number(rep.respect) || 0));
@@ -350,6 +380,8 @@ function wire(panel, modal, q) {
   later(() => { if (state === 'wait') setState('ready'); }, reduced ? SQZ_UI_MS.armReduced : SQZ_UI_MS.arm);
   later(() => gone(SQUEEZE_UI.late), Math.max(0, Number(q.until) - SQZ_UI_MS.closeBefore - serverNow()));
   modal.closed.then(() => {
+    // Back to work a moment after letting go: the row's answer was only on screen for a blink, so it is said again.
+    if (landed && performance.now() - landed.at < SEEN_MS + 220) tell(landed.rep);
     for (const t of timers) clearTimeout(t);
     clearTimeout(slipTimer);
     cancelAnimationFrame(raf);

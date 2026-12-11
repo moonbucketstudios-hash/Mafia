@@ -59,7 +59,7 @@ export function tellsSvg(id) {
   const slash = (x, y, a, len) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 -1.6 L${len} -0.4 L${len + 3} 0 L${len} 0.4 L0 1.6 Z"/>`;
   return `<svg class="tells" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="${id}-drop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ece3d3"/><stop offset="1" stop-color="#8b7f76"/></linearGradient></defs>
-    <g class="tells__sweat"><path d="M0 -6 C2.6 -1.6 4 1.2 4 3.2 A4 4 0 0 1 -4 3.2 C-4 1.2 -2.6 -1.6 0 -6Z" fill="url(#${id}-drop)" stroke="#070606" stroke-width=".8"/><ellipse cx="-1.3" cy="2.4" rx=".9" ry="1.4" fill="#fff" opacity=".85"/></g>
+    <g class="tells__sweat"><path class="tells__trail" d="M0.3 -5 C-0.4 -10 0.6 -15 -0.2 -21" fill="none" stroke="#ece3d3" stroke-width="1.1" stroke-linecap="round"/><path d="M0 -6 C2.6 -1.6 4 1.2 4 3.2 A4 4 0 0 1 -4 3.2 C-4 1.2 -2.6 -1.6 0 -6Z" fill="url(#${id}-drop)" stroke="#070606" stroke-width=".8"/><ellipse cx="-1.3" cy="2.4" rx=".9" ry="1.4" fill="#fff" opacity=".85"/></g>
     <g class="tells__burst">
       <g fill="#070606" stroke="#070606" stroke-width="2.4" stroke-linejoin="round">${slash(70, 15, -40, 9)}${slash(75, 27, -12, 8)}${slash(62, 8, -72, 7)}${slash(30, 15, -140, 9)}${slash(25, 28, -168, 7)}</g>
       <g fill="#ff3b4a">${slash(70, 15, -40, 9)}${slash(75, 27, -12, 8)}${slash(62, 8, -72, 7)}${slash(30, 15, -140, 9)}${slash(25, 28, -168, 7)}</g>

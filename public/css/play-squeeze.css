@@ -31,7 +31,7 @@
 }
 .moodface { position: absolute; inset: 0; opacity: 0; transition: opacity .12s linear; }
 .moodface .portrait { width: 100%; height: 100%; background: none; }
-.moodface .portrait > svg { position: absolute; left: 50%; top: 0; width: auto; height: 100%; aspect-ratio: 1; translate: -50% 0; }
+.moodface .portrait > svg { position: absolute; left: 50%; top: 0; width: auto; height: 100%; aspect-ratio: 1; translate: -50% 0; filter: brightness(1.22) contrast(1.04); }
 .moodface--calm { opacity: 1; }
 :is(.sqz, .holdstage).is-hot .moodface--hot { opacity: 1; }
 :is(.sqz, .holdstage).is-walked .moodface--cold { opacity: 1; }
@@ -42,13 +42,21 @@
   background: radial-gradient(120% 100% at 50% 35%, transparent 55%, rgba(0, 0, 0, .55));
   box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .06);
 }
+/* a warm lamp from the right (where the hold button burns), so the face reads in the dark */
+.sqz__face::before, .holdstage__face::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(105deg, transparent 52%, rgba(255, 120, 80, calc(.16 + var(--tension) * .14)) 86%, rgba(255, 170, 120, .26));
+}
 .sqz__flash { position: absolute; inset: 0; z-index: 2; opacity: 0; pointer-events: none; background: radial-gradient(circle at 50% 40%, rgba(255, 217, 210, .85), rgba(255, 59, 74, .35) 55%, transparent 80%); }
 
 .tells { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* a bead of sweat breaks at his temple, under the hat brim, and runs down to the jaw as you lean on him; its wet
+   trail grows behind it (a tear would start at the eye: this starts above it, and stays small) */
 .tells__sweat {
   opacity: clamp(0, calc((var(--tension) - .18) * 4), 1);
-  transform: translate(65px, calc(34px + var(--tension) * 30px)) scale(calc(.7 + var(--tension) * .45));
+  transform: translate(69px, calc(23px + var(--tension) * 27px)) scale(calc(.5 + var(--tension) * .22));
 }
+.tells__trail { opacity: calc(var(--tension) * .55); }
 .tells__burst { opacity: 0; transform-box: fill-box; transform-origin: center; }
 .tells__crack path { stroke-dasharray: 220; stroke-dashoffset: 220; }
 :is(.sqz, .holdstage).is-flare .tells__burst { animation: tellburst .5s var(--ease-out); }
@@ -152,8 +160,9 @@
 @keyframes flarejolt { 0% { transform: none; } 25% { transform: translateX(-3px) rotate(-1.5deg); } 55% { transform: translateX(2px) rotate(1deg); } 100% { transform: none; } }
 
 /* the stamp: the report's own rubber stamp, small, on the ring where the button was (his face and words stay in view) */
+/* wider than the button's column, so it hangs from the row's right edge into his words, never out past the border */
 .sqz .sqz__stamp {
-  position: absolute; left: 50%; top: 50%; z-index: 3; margin: 0; translate: -50% -50%;
+  position: absolute; right: -6px; top: 50%; z-index: 3; margin: 0; translate: 0 -50%;
   gap: 6px; padding: 5px 8px; border-width: 4px; border-radius: 6px; white-space: nowrap;
   font: 700 15px/1 var(--f-ui); letter-spacing: .1em; background: rgba(8, 5, 5, .78);
 }
@@ -186,7 +195,7 @@
 
 /* the Take figure in the report's stats, while and after you squeeze */
 .ostat--pay b.sqz-take--up { color: var(--cash-hot); animation: takeup .55s var(--ease-out); }
-.ostat--pay b.sqz-take--down { color: var(--ember); text-shadow: 0 0 18px rgba(255, 59, 74, .5); animation: takedown .42s ease-out; }
+.ostat--pay b.sqz-take--down { color: var(--bone); text-shadow: none; animation: takedown .42s ease-out; } /* the take he left you: what he took is the red −$X in the row */
 @keyframes takeup { 30% { transform: scale(1.12); } }
 @keyframes takedown { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
 
@@ -197,6 +206,16 @@
   .sqz__line { font-size: 14px; }
   .sqz__gain { font-size: 26px; }
   .sqz .sqz__stamp { font-size: 18px; }
+}
+/* a phone from 385 px up has room for a bigger face */
+@media (min-width: 385px) and (max-width: 759px) {
+  .sqz { grid-template-columns: 74px minmax(0, 1fr) 96px; }
+  .sqz__face { width: 74px; }
+}
+/* phones: a smaller stamp */
+@media (max-width: 759px) {
+  .sqz .sqz__stamp { font-size: 13px; letter-spacing: .05em; padding: 4px 7px; border-width: 3px; }
+  .sqz .sqz__stamp .icon { width: 14px; height: 14px; }
 }
 @media (max-width: 359px) {
   .sqz { grid-template-columns: 56px minmax(0, 1fr) 88px; column-gap: 8px; padding: 8px; }

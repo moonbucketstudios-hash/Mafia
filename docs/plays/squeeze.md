@@ -31,10 +31,14 @@ Code: `shared/play/hold.js` (the HOLD engine), `server/game/kinds/squeeze.js` (t
    - **HE FOLDED** (a cold one, held the full squeeze): +25% and half the job's respect again, a white flash and
      'rankup'.
    - **HE WALKED** (held up to or past the snap): −10% of the take from the stash, the photo and the ring crack, a
-     broken-skull flash, the Take figure drops in crimson with a 6 px shake (not under reduced motion), his face goes
-     cold, 'deny' then 'sting'. The streak resets.
+     broken-skull flash, the Take figure drops to the job's take less what he took, in bone, with a 6 px shake (not
+     under reduced motion; the loss itself is the crimson −$N on the row), his face goes cold, 'deny' then 'sting'.
+     The streak resets.
 7. The squeeze stays open 60 s from the collect; the row goes quiet 4 s before that ("Too late. He already put it
-   away."). Closing the report lets it lapse with no effect.
+   away."). Closing the report before letting go lets it lapse with no effect: a finger still down when the report
+   closes sends nothing. A result is never silent: if the report closes while the answer is on its way, or within
+   about 1.5 s of the row showing it, a toast says what happened ("The squeeze: $N more into the stash.", "He folded:
+   $N more into the stash.", "He walked: $N from your stash.") with its sound.
 
 ## Who gets one
 
@@ -145,7 +149,8 @@ report is open waits its turn: no buzz or toast over the hold, and its pocket pi
 closes ([tips.md](tips.md) §5).
 
 The stage renderer (`engines/hold.js`) plays the HOLD for the dev drill and the sandbox (`hold:face`): the same face,
-tells and ring; a drill deals demo flares from its seed and grades how far you held (no snap).
+tells and ring (the sweat bead starts at his temple and runs down his cheek with a short trail as the tension
+climbs); a drill deals demo flares from its seed and grades how far you held (no snap).
 
 ## Phone
 
