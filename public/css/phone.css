@@ -178,7 +178,7 @@
 }
 /* desktop: a pocket in the bottom-right corner, over the page (the content keeps the corner clear at the bottom) */
 @media (min-width: 760px) {
-  :root { --pk-dev-w: 72px; --pk-dev-h: 134px; --pk-show: 104px; --pk-lift: 15px; --pk-tilt: -6deg; --pk-win-l: 68px; --pk-win-r: 20px; }
+  :root { --pk-dev-w: 72px; --pk-dev-h: 134px; --pk-show: 92px; --pk-lift: 15px; --pk-tilt: -6deg; --pk-win-l: 68px; --pk-win-r: 20px; }
   .pocket { right: 24px; bottom: 18px; width: 120px; }
   /* a patch pocket: the handset comes out of its top edge, the label is sewn on below. The link reaches up over the
      handset (all of it is the button); the patch is drawn in its lower part. */

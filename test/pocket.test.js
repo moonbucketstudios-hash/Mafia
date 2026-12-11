@@ -152,7 +152,7 @@ describe('the phone in your pocket: its size', () => {
     const desk = vars('@media (min-width: 760px)');
     assert.equal(desk['pk-dev-w'], '72px', 'was 84px');
     assert.equal(desk['pk-dev-h'], '134px', 'was 158px');
-    assert.equal(desk['pk-show'], '104px', 'was 122px');
+    assert.equal(desk['pk-show'], '92px', 'was 122px, then 104px: tucked lower, it covers less of the row above it');
     assert.ok(72 / 84 > 0.8 && 72 / 84 < 0.9);
     assert.match(css, /\.pocket \{ right: 24px; bottom: 18px; width: 120px; \}/);
     assert.match(src('public/css/app.css'), /\.content \{[^}]*padding: 26px 30px 172px;/, 'the content still keeps the corner clear');
