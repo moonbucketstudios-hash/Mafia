@@ -1,10 +1,10 @@
-// WHACK on the stage (PLAN §3.2, Snitch in the Window): a tenement front at night, six lit windows in a 3×2 grid. A
-// hooded figure rises behind one of them five times; tap that window while he shows (the window itself, its key on the
-// pad in the thumb zone, or the number keys 1-6). A hit flashes the window white-hot, throws sparks, knocks (and buzzes
-// the phone while sound is on); he ducks and the blind snaps down. A tap on an empty window costs −0.5: it flashes red
-// and the stage shakes. When and where he shows comes from the shared engine (params.pops, popAt), the same params the
-// server grades with; the page pre-grades each tap by the same rule (the first tap on his window while he shows, or
-// within the grace after he ducks).
+// WHACK on the stage (the dev drill only: the Snitch in the Window deals SCAN): a tenement front at night, six lit
+// windows in a 3×2 grid. A hooded figure rises behind one of them five times; tap that window while he shows (the
+// window itself, its key on the pad in the thumb zone, or the number keys 1-6). A hit flashes the window white-hot,
+// throws sparks, knocks (and buzzes the phone while sound is on); he ducks and the blind snaps down. A tap on an empty
+// window costs −0.5: it flashes red and the stage shakes. When and where he shows comes from the shared engine
+// (params.pops, popAt), the same params the server grades with; the page pre-grades each tap by the same rule (the
+// first tap on his window while he shows, or within the grace after he ducks).
 //
 // params (shared/play/whack.js gen): { windows, cols, limitMs, graceMs, wild, practice, reduced, pops: [{ w, at, ms }] }.
 // mount(el, params, api) → { slots, inputs(t), frame(t), press(t), end(t), destroy() }; api is the stage's.

@@ -1,6 +1,7 @@
 /* RED LEDGER — hands-on play, Street tips (PLAN §3.2, docs/plays/tips.md): the tip card in the "Right now" rail, the
-   pocket pill, the pocket's buzz, the red edge flash, the stage's money ladder, and the art of the Snitch's windows
-   (WHACK), the Monte's crate (MONTE) and the Running Engine's tachometer (the POUR's 'rpm' art). */
+   pocket pill, the pocket's buzz, the red edge flash, the stage's money ladder, the Monte's crate (MONTE) and the
+   Running Engine's tachometer (the POUR's 'rpm' art). The Snitch in the Window deals SCAN (play-scan.css); the WHACK's
+   windows below are the dev drill's only. */
 
 /* ───────────────────────────── the tip card ───────────────────────────── */
 /* The card answers to its own width: the full 358 when it is alone in the rail, 160 beside other cards. */
@@ -158,7 +159,7 @@
 .whk__call.is-close, .mnt__call.is-close, .rpm__call.is-close { fill: var(--parchment); }
 .whk__call.is-miss, .mnt__call.is-miss, .rpm__call.is-miss { fill: var(--ember); }
 
-/* ───────────────────────────── WHACK: the Snitch in the Window ───────────────────────────── */
+/* ───────────────────────────── WHACK: the windows (the dev drill only) ───────────────────────────── */
 .whk__num { font: 600 7px var(--f-ui); letter-spacing: .1em; fill: rgba(236, 227, 211, .55); }
 .whk__win { cursor: pointer; }
 .whk__fig { transition: none; }
