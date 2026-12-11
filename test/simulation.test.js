@@ -49,6 +49,17 @@ function checkInvariants(s, now, where) {
   JSON.stringify(v);
 }
 
+/** PLAN §4.6: a play action's result has no key named L, secret or seed (nor hidden, seedUsed) outside the params. */
+function assertCleanResult(x, where, path = '$') {
+  if (Array.isArray(x)) return x.forEach((v, i) => assertCleanResult(v, where, `${path}[${i}]`));
+  if (!x || typeof x !== 'object') return;
+  for (const [k, v] of Object.entries(x)) {
+    if (k === 'params') continue;
+    assert.ok(!['L', 'secret', 'seed', 'seedUsed', 'hidden'].includes(k), `${where}: ${path}.${k} in a play result`);
+    assertCleanResult(v, where, `${path}.${k}`);
+  }
+}
+
 /**
  * The bot. With `plays` it also starts, finishes, forfeits and answers plays (the stubs refuse, the dev drill plays
  * real rounds); without, its action list and its draws are exactly the original bot's.
@@ -129,7 +140,12 @@ function runBot({ seed = 2024, steps = 4000, plays = false } = {}) {
         if (report.fault || report.late) rounds.faults[report.fault || 'late'] = (rounds.faults[report.fault || 'late'] || 0) + 1;
         return out;
       };
-      actions.push(
+      const checked = (fn) => () => {
+        const out = fn();
+        assertCleanResult(out.result, `step ${step}`);
+        return out;
+      };
+      actions.push(...[
         () => E.startPlay(state, now, rng, { kind: pick(kinds), ref: ref(), dev: rng() < 0.9 }),
         drillRound,
         () => E.finishPlay(state, now, rng, { id: state.plays.open?.id ?? pick(['p1', 'bogus', undefined]), inputs: pick([{ taps: [100, 800, 1500] }, undefined, null]) }),
@@ -137,7 +153,7 @@ function runBot({ seed = 2024, steps = 4000, plays = false } = {}) {
         () => E.nextPlay(state, now, rng, { id: state.plays.choice?.id ?? 'p1', choice: pick(['walk', 'again']) }),
         () => E.passPlay(state, now, rng, { kind: pick(kinds), ref: ref(), dev: rng() < 0.5 }),
         () => E.tick(state, now, rng, { present: true })
-      );
+      ].map(checked));
     }
     const weighted = [actions[0], actions[0], actions[0], actions[1], actions[1], actions[2], actions[3], actions[3], actions[10], ...actions];
     if (rng() < 0.7) weighted.splice(weighted.indexOf(actions[5]), 1); // firing is rarer

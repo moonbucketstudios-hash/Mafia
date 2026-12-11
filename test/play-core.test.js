@@ -67,6 +67,16 @@ function assertNothingHidden(x, numbers) {
     if (typeof v === 'number') assert.ok(!numbers.includes(v), `${path} carries a hidden number (${v})`);
   });
 }
+/** …and a play action's result has no key named L, secret or seed (nor hidden, seedUsed) outside the public params. */
+function assertCleanResult(x, path = '$') {
+  if (Array.isArray(x)) return x.forEach((v, i) => assertCleanResult(v, `${path}[${i}]`));
+  if (!x || typeof x !== 'object') return;
+  for (const [k, v] of Object.entries(x)) {
+    if (k === 'params') continue;
+    assert.ok(!['L', 'secret', 'seed', 'seedUsed', 'hidden'].includes(k), `${path}.${k} in a play result`);
+    assertCleanResult(v, `${path}.${k}`);
+  }
+}
 
 /** The throwaway drill: counts the attempt on start (burn on start), keeps a secret, records every call. */
 function testDrill(calls) {
@@ -128,6 +138,7 @@ describe('the play lifecycle (a throwaway drill on NEEDLE and POUR)', () => {
     assert.equal(view.state.hidden, undefined);
     assert.equal(view.state.plays.open.id, play.id);
     assertNothingHidden({ result, view }, [hidden.seed, SECRET]);
+    assertCleanResult(result);
     // A fresh seed every time.
     const again = begin(state, 'needle', T0 + 1000, seededRandom(10));
     assert.notEqual(again.state.hidden.plays[again.play.id].seed, hidden.seed);
@@ -169,6 +180,7 @@ describe('the play lifecycle (a throwaway drill on NEEDLE and POUR)', () => {
     const fin = calls.find((c) => c[0] === 'finish');
     assert.deepEqual(fin[3], { at: T0, seed, secret: { L: SECRET } });
     assertNothingHidden({ report: perfect.report, view: buildView(perfect.state, T0) }, [seed, SECRET]);
+    assertCleanResult(perfect.report);
 
     const good = finish(state, play, { taps: best.taps.slice(0, 2) });
     assert.equal(good.report.grade, 'GOOD');
@@ -315,34 +327,48 @@ describe('the play lifecycle (a throwaway drill on NEEDLE and POUR)', () => {
     assert.equal(later.hidden.plays.stray, undefined);
   });
 
-  test('the hidden-state rule holds over a whole session of plays', () => {
+  test('the hidden-state rule holds over a seeded session of plays, with perfect and random inputs', () => {
+    const rng = seededRandom(4242);
     let s = newState();
     const numbers = [SECRET];
-    const seen = [];
+    const results = [];
+    const views = [];
     let now = T0;
-    for (let i = 0; i < 12; i++) {
-      const ref = ['needle', 'pour', 'needle:practice', 'pour:practice'][i % 4];
-      const started = begin(s, ref, now, seededRandom(100 + i));
+    const randomInputs = () => {
+      const n = Math.floor(rng() * 4);
+      return rng() < 0.5
+        ? { taps: Array.from({ length: n }, () => Math.floor(rng() * 7000)).sort((a, b) => a - b) }
+        : { holds: Array.from({ length: n }, () => [Math.floor(rng() * 3000), Math.floor(rng() * 9000)]) };
+    };
+    for (let i = 0; i < 60; i++) {
+      const ref = ['needle', 'pour', 'needle:practice', 'pour:practice'][Math.floor(rng() * 4)];
+      const started = begin(s, ref, now, rng);
       s = started.state;
       numbers.push(s.hidden.plays[started.play.id].seed);
-      seen.push(started.result, buildView(s, now));
-      now = honestAt(started.play, ideal(started.play));
-      if (i % 3 === 0) {
-        const f = finish(s, started.play, ideal(started.play), now);
+      results.push(started.result);
+      views.push(buildView(s, now));
+      const way = rng();
+      const inputs = way < 0.4 ? ideal(started.play) : randomInputs();
+      now = honestAt(started.play, ideal(started.play)) + Math.floor(rng() * 4000);
+      if (way < 0.75) {
+        const f = E.finishPlay(s, now, rng, { id: started.play.id, inputs });
         s = f.state;
-        seen.push(f.report);
-      } else if (i % 3 === 1) {
-        const f = E.forfeitPlay(s, now, seededRandom(1), { id: started.play.id });
+        results.push(f.result);
+      } else if (way < 0.9) {
+        const f = E.forfeitPlay(s, now, rng, { id: started.play.id });
         s = f.state;
-        seen.push(f.result);
+        results.push(f.result);
       } else {
         now = started.play.deadline + PLAY.expireAfterMs + 1;
-        s = E.tick(s, now, seededRandom(1)).state;
+        s = E.tick(s, now, rng).state;
       }
-      seen.push(buildView(s, now));
-      now += 1000;
+      views.push(buildView(s, now));
+      now += Math.floor(rng() * 20_000);
     }
-    assertNothingHidden(seen, numbers);
+    assert.equal(results.length > 60, true);
+    for (const v of views) assert.equal(v.state.hidden, undefined);
+    assertCleanResult(results);
+    assertNothingHidden([results, views], numbers);
   });
 });
 
@@ -431,6 +457,7 @@ describe('choices, passes and side plays', () => {
 
       const again = E.nextPlay(done.state, at + 1000, seededRandom(2), { id: play.id, choice: 'again' });
       const p2 = again.result.play;
+      assertCleanResult(again.result);
       assert.equal(p2.engine, 'pour');
       assert.equal(p2.ref, 'table');
       assert.deepEqual(p2.meta, { round: 2 });
