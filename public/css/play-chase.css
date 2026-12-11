@@ -45,7 +45,10 @@
 .sirens.is-done { animation: none; border-color: rgba(236, 227, 211, .2); box-shadow: var(--hi); background: rgba(10, 7, 7, .6); padding: 12px; }
 .sirens.is-done.is-boxed-in, .sirens.is-done.is-hands-up { border-color: rgba(255, 59, 74, .5); }
 .sirens.is-done .sirens__bars, .sirens.is-done::before { display: none; }
-.sirens__done { display: grid; place-items: center; gap: 12px; min-height: 104px; }
+.sirens__done { display: grid; place-items: center; gap: 12px; min-height: 104px; padding: 4px 0 2px; }
+/* a little smaller than the report's own stamp, with room for its tilt above the chips */
+.sirens__done .stamp { font-size: 38px; margin: 12px 0 10px; }
+.sirens__done .stamp .icon { width: 34px; height: 34px; }
 .sirens__freed { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--parchment); }
 .sirens__freed .icon { width: 18px; height: 18px; color: var(--bone); flex: none; }
 /* while the sirens wait, the report's own buttons step aside: it is Floor it or Hands up (or the X) */
