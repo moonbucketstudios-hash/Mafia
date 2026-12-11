@@ -95,6 +95,15 @@ describe('play kinds: the hook slots', () => {
     assert.match(html, new RegExp(`class="fuse" data-fuse="${T0}:${T0 + 60_000}"`));
     assert.match(html, /--fuse:0\.75/);
     assert.match(html, /--fuse-s:48px/);
+    // Drawn without a `now`, the ring starts at the fill live.js keeps (the server's clock), not the device's.
+    const keep = store.offset;
+    store.offset = -30_000; // this device's clock runs 30 s fast
+    try {
+      const start = Date.now() + store.offset - 30_000;
+      assert.match(rail.fuseRing(start, start + 60_000), /--fuse:0\.5\d*;/);
+    } finally {
+      store.offset = keep;
+    }
     const live = src('public/js/live.js');
     assert.match(live, /querySelectorAll\('\[data-fuse\]'\)/);
     assert.match(live, /setProperty\('--fuse'/);

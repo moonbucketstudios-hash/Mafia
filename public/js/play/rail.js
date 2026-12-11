@@ -3,13 +3,15 @@
 // from the play kinds (kinds/index.js railCards); with none, nothing is drawn at all.
 import { esc, cls } from '../util.js';
 import { icon } from '../ui.js';
+import { serverNow } from '../store.js';
 import { railCards } from './kinds/index.js';
 
 /**
  * A burning fuse ring around `inner` (a medal, an icon): live.js burns it down from `start` to `end` (server ms) with
- * data-fuse; the last 10 s flicker (.is-low), and an empty one is .is-out. `size` in px.
+ * data-fuse; the last 10 s flicker (.is-low), and an empty one is .is-out. `size` in px. `now` is on the server's
+ * clock, as live.js burns it, so a device whose clock is off still draws the ring at the fill it keeps.
  */
-export function fuseRing(start, end, inner = '', { size = 56, extra = '', now = Date.now() } = {}) {
+export function fuseRing(start, end, inner = '', { size = 56, extra = '', now = serverNow() } = {}) {
   const left = end > start ? Math.max(0, Math.min(1, (end - now) / (end - start))) : 0;
   return `<span class="${cls('fuse', extra)}" data-fuse="${Math.round(start)}:${Math.round(end)}" style="--fuse:${left.toFixed(4)};--fuse-s:${size}px">${inner}</span>`;
 }
