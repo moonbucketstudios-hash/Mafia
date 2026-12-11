@@ -109,7 +109,7 @@ function stageSvg(id, n) {
     </defs>
     ${streetSvg(id)}
     <text class="whk__hud" x="16" y="15" data-hud-left></text>
-    <text class="whk__hud whk__hud--r" x="${W - 16}" y="15" text-anchor="end">Empty window −${esc(String(WHACK.wild))}</text>
+    <text class="whk__hud whk__hud--r" x="${W - 16}" y="15" text-anchor="end">Only hit him</text>
     ${wins}
     <g data-fx></g>
   </svg>`;
@@ -288,9 +288,9 @@ export default function mount(el, params, api) {
       api.sfx('deny');
       flash(w, 'is-bad');
       keyFlash(w, 'is-bad');
-      callout(w, `Empty −${WHACK.wild}`, 'miss');
+      callout(w, 'Wrong', 'miss');
       api.shake();
-      api.say('Empty window');
+      api.say('Wrong window');
     }
   }
 

@@ -1243,6 +1243,19 @@ describe('Street Tips on the page', async () => {
     assert.match(quiet.tipsQuietToggle(), /aria-pressed="false"/);
   });
 
+  test('the pill says what is on the table: the clean take, the Monte\'s first pot, or the heat off', () => {
+    const tag = (html) => html.match(/class="tippill__tag"[^>]*>([^<]*)</)?.[1];
+    const wallet = offered(boss(), 'wallet');
+    const w = tag(kinds.pocketPill(viewOf(wallet), T0, { route: 'fronts' }));
+    assert.ok(w, 'a tag under the fuse');
+    const k = wallet.tips.offer.clean / 1000;
+    assert.equal(w, wallet.tips.offer.clean < 1000 ? `$${wallet.tips.offer.clean}` : `$${k.toFixed(k < 10 ? 1 : 0).replace(/\.0$/, '')}K`);
+    const monte = offered(boss({ respect: HUSTLER }), 'monte');
+    assert.match(tag(kinds.pocketPill(viewOf(monte), T0, { route: 'fronts' })), /^\$[\d.]+K?$/);
+    assert.equal(tag(kinds.pocketPill(viewOf(offered(boss({ respect: RUNNER, heat: 40 }), 'snitch')), T0, { route: 'fronts' })), 'Heat −10');
+    assert.match(src('public/css/play-tips.css'), /:root:has\(#pocket-pill \.tippill\) \.content \{[^}]*padding-bottom/, 'the page makes room for it on phones');
+  });
+
   test('the feature switch off: no card and no pill, whatever the view says', async () => {
     const { makeTipHooks } = await load('public/js/play/kinds/tips.js');
     const v = viewOf(offered(boss(), 'wallet'));
@@ -1271,6 +1284,45 @@ describe('Street Tips on the page', async () => {
     assert.equal(second.nextLabels.again, 'Double it');
     assert.match(second.bar, /is-won[^>]*>\$1,595/);
     assert.equal(tips.stage({ kind: 'drill', meta: { drill: true } }), null);
+  });
+
+  test('the Monte\'s ladder keeps one format: whole dollars, or every step short once a pot reaches $100K', () => {
+    const steps = (pots) => [...tips.stage({ kind: 'tip', meta: { kind: 'monte', name: 'Three-Card Monte', stake: 1, pots, level: 0 } }).bar
+      .matchAll(/tipladder__step[^>]*>([^<]*)</g)].map((m) => m[1]);
+    assert.deepEqual(steps([1595, 3190, 6380]), ['$1,595', '$3,190', '$6,380']);
+    assert.deepEqual(steps([13689, 27378, 54756]), ['$13,689', '$27,378', '$54,756']);
+    assert.deepEqual(steps([27378, 54756, 109512]), ['$27.4K', '$54.8K', '$109.5K']);
+    // Clean and Perfect, over the stage and on the card, the same way.
+    const bar = tips.stage({ kind: 'tip', meta: { kind: 'wallet', name: 'Fat Wallet', clean: 67623, perfect: 101434 } }).bar;
+    assert.match(bar, /\$67\.6K[\s\S]*\$101\.4K/);
+    assert.doesNotMatch(bar, /67,623/);
+    const s = offered(boss(), 'wallet');
+    Object.assign(s.tips.offer, { clean: 67623, perfect: 101434 });
+    const card = kinds.railCards(viewOf(s), T0)[0].html;
+    assert.match(card, /\$67\.6K[\s\S]*\$101\.4K/);
+  });
+
+  test('closing the stage on the Monte\'s choice is the walk, said out loud; nothing else waits on the close', () => {
+    const ctl = () => { const c = { waits: 0, closed: { then: () => { c.waits += 1; } } }; return c; };
+    const won = ctl();
+    assert.equal(tips.onReport({ id: 'p1', grade: 'WON', pot: 1595, next: { options: ['walk', 'again'], pot: 1595 } }, won), false);
+    assert.equal(won.waits, 1);
+    for (const rep of [{ grade: 'WON', pot: 6380 }, { grade: 'BANKED' }, { grade: 'LOST' }, { grade: 'CLEAN' }]) {
+      const c = ctl();
+      tips.onReport({ id: 'p2', ...rep }, c);
+      assert.equal(c.waits, 0, rep.grade);
+    }
+    const code = src('public/js/play/kinds/tips.js');
+    assert.match(code, /plays\?\.choice\?\.id !== id\) return;/, 'a choice already answered on the stage is left alone');
+    assert.match(code, /post\('\/play\/next', \{ id, choice: 'walk' \}/);
+  });
+
+  test('toasts never sit over the stage\'s pad, and a tip clears its own toasts when it is taken', () => {
+    assert.match(src('public/css/play-tips.css'), /:root:has\(\.modal--stage\) \.toasts \.toast \{ pointer-events: none; \}/);
+    const code = src('public/js/play/kinds/tips.js');
+    assert.match(code, /'tip-take'[\s\S]{0,200}clearNotes\(\)/);
+    assert.match(code, /'tip-pass'[\s\S]{0,200}clearNotes\(\)/);
+    assert.match(src('public/js/ui.js'), /export function toast\([\s\S]*?return \(\) => \{ clearTimeout\(t\);/, 'toast() hands back its own close');
   });
 
   test('stamps and sounds: only the game\'s own sounds, one per stamp', () => {

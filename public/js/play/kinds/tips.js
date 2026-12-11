@@ -12,9 +12,10 @@ import { formatMoney } from '/shared/format.js';
 import { isLive } from '/shared/play/features.js';
 import { esc, cls, prefersReducedMotion } from '../../util.js';
 import { icon, medal, npcPortrait, toast, modalOpen, onModalClosed } from '../../ui.js';
-import { store, serverNow, subscribe, notify } from '../../store.js';
+import { store, serverNow, subscribe, notify, setView } from '../../store.js';
 import { sfx, sfxPrefs } from '../../sfx.js';
-import { act } from '../../actions.js';
+import { act, refreshAfterError } from '../../actions.js';
+import { post } from '../../api.js';
 import { startPlay } from '../start.js';
 import { fuseRing } from '../rail.js';
 import { tipsQuiet, setTipsQuiet } from '../tips-quiet.js';
@@ -31,8 +32,28 @@ const CRUMPLE_MS = 250;
 const SEEN_KEY = 'rl.tips.seen'; // the tips this device has buzzed for (never twice)
 const SEEN_MAX = 24;
 const TURN_MS = 250; // after the last modal closes, the director's next one (a queued report, an event) opens first
+const GUARD_MS = 600; // a card that just landed ignores taps this long: a finger on its way to a job must not hit it
+const OPEN_MS = 260; // the rail slides open this long when a tip brings it
 
 const money = (n) => formatMoney(Math.max(0, Math.round(Number(n) || 0)));
+/**
+ * Amounts shown side by side keep one format: all whole dollars, or (once one of them would be shortened) all short,
+ * so a row never reads "$67,623 · $101.4K". → a formatter for those amounts.
+ */
+function sameFormat(...amounts) {
+  const big = amounts.some((p) => Number(p) >= 100_000);
+  return (p) => {
+    const a = Math.max(0, Math.round(Number(p) || 0));
+    return !big ? money(a) : a >= 1e6 ? formatMoney(a) : `$${(a / 1000).toFixed(1)}K`;
+  };
+}
+/** A pill-sized amount: $920, $1.4K, $27K, $109.5K. */
+function short(n) {
+  const a = Math.max(0, Math.round(Number(n) || 0));
+  if (a < 1000) return `$${a}`;
+  if (a < 100_000) return `$${(a / 1000).toFixed(a < 10_000 ? 1 : 0).replace(/\.0$/, '')}K`;
+  return formatMoney(a);
+}
 
 /** Every word the page says about street tips (test/tips.test.js runs them through copyCheck). */
 export const COPY = {
@@ -48,6 +69,8 @@ export const COPY = {
   heatOff: (n) => `Heat −${n}`,
   from: 'Rosa, The Last Call',
   pill: (name) => `Street tip: ${name}. Open it on Operations`,
+  pillHeat: (n) => `Heat −${n}`,
+  walked: (pot) => `Walked away from the crate: ${money(pot)} into the stash.`,
   fresh: (name) => `New street tip: ${name}`,
   gone: 'The tip burnt out.',
   quiet: 'Rosa at The Last Call: "Street\'s gone quiet tonight."',
@@ -76,12 +99,17 @@ function liveOffer(v, now) {
 /** The money chips: what Clean and Perfect pay, the Monte's stake and first win, the Snitch's heat off. */
 function chips(o) {
   const chip = (label, value, hot = false) => `<span class="${cls('tipchip', hot && 'tipchip--hot')}"><i>${esc(label)}</i> ${esc(value)}</span>`;
-  if (o.kind === 'monte') return chip(COPY.stake, money(o.stake)) + chip(COPY.win, money(o.pots?.[0] ?? o.clean), true);
+  if (o.kind === 'monte') {
+    const win = o.pots?.[0] ?? o.clean;
+    const f = sameFormat(o.stake, win);
+    return chip(COPY.stake, f(o.stake)) + chip(COPY.win, f(win), true);
+  }
   if (o.kind === 'snitch') {
     const r = o.relief || { clean: 6, perfect: 10 };
     return chip(COPY.clean, COPY.heatOff(r.clean)) + chip(COPY.perfect, COPY.heatOff(r.perfect), true);
   }
-  return chip(COPY.clean, money(o.clean)) + chip(COPY.perfect, money(o.perfect), true);
+  const f = sameFormat(o.clean, o.perfect);
+  return chip(COPY.clean, f(o.clean)) + chip(COPY.perfect, f(o.perfect), true);
 }
 
 /** The card's sub: the move and the heat, in caps ("LIFT IT · HEAT +2"). */
@@ -141,6 +169,19 @@ function buzzPocket() {
   setTimeout(() => el.classList.remove('is-tipbuzz'), 640);
 }
 
+// The toasts this module shows (a new kind's name, the Monte's odds). Take it and Let it go take them away: a toast sits
+// above every modal, and one left over the stage's thumb zone would swallow the first taps of the round.
+const notes = new Set();
+function note(text, ic, ms) {
+  const close = toast(text, 'info', { ic, ms });
+  notes.add(close);
+  setTimeout(() => notes.delete(close), ms + 400);
+}
+function clearNotes() {
+  for (const close of notes) close();
+  notes.clear();
+}
+
 function arrive(o) {
   if (!tipsQuiet()) {
     sfx('buzz');
@@ -150,9 +191,10 @@ function arrive(o) {
       try { navigator.vibrate([24, 70, 24]); } catch { /* not allowed here */ }
     }
   }
-  if (o.fresh) toast(COPY.fresh(o.name), 'info', { ic: KINDS[o.kind].icon, ms: 4200 });
+  if (o.fresh) note(COPY.fresh(o.name), KINDS[o.kind].icon, 4200);
 }
 
+let taking = ''; // the offer whose Take it is on its way
 let burnTimer = 0;
 let burnFor = '';
 /** Redraws once the fuse is out and the card has crumpled, so it leaves the rail before the next poll. */
@@ -183,6 +225,30 @@ function yourTurn() {
 }
 onModalClosed(() => { if (waiting) setTimeout(yourTurn, TURN_MS); });
 
+// A card that lands on a poll pushes the page down under the player's finger. The rail it opens slides open instead of
+// jumping, and the card ignores taps for its first GUARD_MS: a tap meant for a job must not take or drop a tip.
+const landed = new WeakMap(); // card element → when it landed (performance.now())
+const drawn = new Set(); // offer keys this page has already seen arrive
+function land(o) {
+  const card = document.querySelector(`.tipcard[data-tip="${CSS.escape(o.id)}"]`);
+  if (!card) return; // not on Operations or the Hideout: it is drawn when the page is visited, where nothing moves
+  landed.set(card, performance.now());
+  const rail = card.closest('.nowrail');
+  if (!rail || rail.querySelectorAll('.nowcard').length !== 1 || prefersReducedMotion() || typeof rail.animate !== 'function') return;
+  const h = rail.offsetHeight;
+  const mb = getComputedStyle(rail).marginBottom;
+  rail.animate([
+    { height: '0px', marginBottom: '0px', opacity: 0, clipPath: 'inset(0 0 0 0)' },
+    { height: `${h}px`, marginBottom: mb, opacity: 1, clipPath: 'inset(0 0 0 0)' }
+  ], { duration: OPEN_MS, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+}
+/** True while the card around `el` has only just landed (its taps do nothing yet). */
+function settling(el) {
+  const card = el.closest('.tipcard');
+  const t = card ? landed.get(card) : 0;
+  return !!t && performance.now() - t < GUARD_MS;
+}
+
 let quietSeen = null;
 function onView(v) {
   if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
@@ -194,6 +260,11 @@ function onView(v) {
     const key = `${o.id}@${o.at}`;
     scheduleBurn(o, key);
     if (!isSeen(key)) arriveOrWait(o, key, now);
+    if (!drawn.has(key)) {
+      drawn.add(key);
+      // After the views have drawn this view (they subscribe after this module).
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => land(o));
+    }
   }
   // Rosa's line at the daily cap: once per quiet night, and only when it is news.
   if (Number.isFinite(t.quietAt) && t.quietAt !== quietSeen) {
@@ -206,6 +277,25 @@ function onView(v) {
   }
 }
 subscribe(onView);
+
+/**
+ * The stage closed on Walk away / Double it with no answer (Esc, the X): that is a walk, and it is said out loud, so a
+ * pot never lands in the stash unseen half a minute later (the server's default for an unanswered choice).
+ */
+async function walkAway(id, pot) {
+  if (!id || store.view?.state?.plays?.choice?.id !== id) return; // answered on the stage (a walk, a double)
+  try {
+    const data = await post('/play/next', { id, choice: 'walk' }, { quiet: true });
+    if (data.view) setView(data.view);
+    const rep = data.result?.report;
+    if (rep?.grade !== 'WON') return;
+    const cash = rep.effects?.find((e) => e.k === 'cash')?.v ?? rep.pot ?? pot;
+    toast(COPY.walked(cash), 'money', { ic: 'card-ace-spades', ms: 4200 });
+    sfx('cash');
+  } catch (e) {
+    refreshAfterError(e);
+  }
+}
 
 /** A red flash around the screen's edge (a fumble, a lost hand). */
 function edgeFlash() {
@@ -221,7 +311,8 @@ function edgeFlash() {
 function ladder(m) {
   const pots = Array.isArray(m.pots) ? m.pots : [];
   const level = Number.isInteger(m.level) ? m.level : 0;
-  return `<div class="tipladder" aria-label="${esc(COPY.ladder)}">${medal('card-ace-spades', { size: 'xs', tone: 'ember' })}${pots.map((p, i) => `<span class="${cls('tipladder__step', i < level && 'is-won', i === level && 'is-now')}">${esc(money(p))}</span>`).join('<i aria-hidden="true">›</i>')}</div>`;
+  const fmt = sameFormat(...pots); // $1,595 › $3,190 › $6,380, or $27.4K › $54.8K › $109.5K
+  return `<div class="tipladder" aria-label="${esc(COPY.ladder)}">${medal('card-ace-spades', { size: 'xs', tone: 'ember' })}${pots.map((p, i) => `<span class="${cls('tipladder__step', i < level && 'is-won', i === level && 'is-now')}">${esc(fmt(p))}</span>`).join('<i aria-hidden="true">›</i>')}</div>`;
 }
 /** What a tip promised, over the stage: Clean and Perfect, or the Snitch's heat. */
 function stakes(m) {
@@ -230,7 +321,8 @@ function stakes(m) {
     return `<div class="tipladder">${medal('hooded-figure', { size: 'xs', tone: 'ember' })}<span class="tipladder__step is-now">${esc(COPY.clean)} ${esc(COPY.heatOff(r.clean))}</span><i aria-hidden="true">·</i><span class="tipladder__step">${esc(COPY.perfect)} ${esc(COPY.heatOff(r.perfect))}</span></div>`;
   }
   const K = KINDS[m.kind] || KINDS.wallet;
-  return `<div class="tipladder">${medal(K.icon, { size: 'xs', tone: 'ember' })}<span class="tipladder__step is-now">${esc(COPY.clean)} ${esc(money(m.clean))}</span><i aria-hidden="true">·</i><span class="tipladder__step">${esc(COPY.perfect)} ${esc(money(m.perfect))}</span></div>`;
+  const f = sameFormat(m.clean, m.perfect);
+  return `<div class="tipladder">${medal(K.icon, { size: 'xs', tone: 'ember' })}<span class="tipladder__step is-now">${esc(COPY.clean)} ${esc(f(m.clean))}</span><i aria-hidden="true">·</i><span class="tipladder__step">${esc(COPY.perfect)} ${esc(f(m.perfect))}</span></div>`;
 }
 
 /**
@@ -257,7 +349,9 @@ export const makeTipHooks = ({ live = () => isLive('tip') } = {}) => ({
     const o = offerOf(v);
     if (!o || now > o.until) return '';
     const K = KINDS[o.kind];
-    return `<button class="${cls('tippill', `tippill--${o.kind}`)}" type="button" data-act="tip-open" data-tip="${esc(o.id)}" data-sfx="open" data-key="tippill-${esc(o.id)}" aria-label="${esc(COPY.pill(o.name))}" title="${esc(COPY.pill(o.name))}">${fuseRing(o.at, o.until, icon(K.icon), { size: 44, extra: 'tippill__fuse', now })}</button>`;
+    // What it is worth, on a tag under the ring: what a clean job pays, the Monte's first pot, the Snitch's heat off.
+    const tag = o.kind === 'snitch' ? COPY.pillHeat(o.relief?.perfect ?? 10) : short(o.kind === 'monte' ? o.pots?.[0] ?? o.clean : o.clean);
+    return `<button class="${cls('tippill', `tippill--${o.kind}`)}" type="button" data-act="tip-open" data-tip="${esc(o.id)}" data-sfx="open" data-key="tippill-${esc(o.id)}" aria-label="${esc(COPY.pill(o.name))}" title="${esc(COPY.pill(o.name))}">${fuseRing(o.at, o.until, icon(K.icon), { size: 44, extra: 'tippill__fuse', now })}<span class="tippill__tag" aria-hidden="true">${esc(tag)}</span></button>`;
   },
 
   outcomeExtra: () => null,
@@ -272,9 +366,13 @@ export const makeTipHooks = ({ live = () => isLive('tip') } = {}) => ({
     return { kicker: COPY.monteKicker(level), bar: ladder(m), nextLabels: { walk: COPY.walk(pot), again: COPY.again } };
   },
 
-  /** A fumble or a lost hand flashes the screen's edge red. */
-  onReport(report) {
+  /** A fumble or a lost hand flashes the screen's edge red. Closing on a Monte's choice walks with the pot. */
+  onReport(report, ctl) {
     if (report?.grade === 'FUMBLED' || report?.grade === 'LOST') edgeFlash();
+    const next = report?.next;
+    if (report?.grade === 'WON' && Array.isArray(next?.options) && next.options.includes('walk') && typeof ctl?.closed?.then === 'function') {
+      ctl.closed.then(() => walkAway(report.id, next.pot));
+    }
     return false;
   },
 
@@ -289,13 +387,22 @@ export const makeTipHooks = ({ live = () => isLive('tip') } = {}) => ({
     /** Take it: arms the tip and opens the stage (the director opens it from the result). */
     'tip-take': (el) => {
       const id = el.getAttribute('data-tip');
-      if (!id) return;
-      startPlay('tip', id, { btn: el, engine: el.getAttribute('data-engine') || undefined });
+      if (!id || settling(el)) return;
+      clearNotes();
+      // Let it go waits while the take is on its way (a second tap there would crumple a card being taken).
+      const pass = el.closest('.tipcard')?.querySelector('.tipcard__pass');
+      taking = id;
+      if (pass) pass.disabled = true;
+      startPlay('tip', id, { btn: el, engine: el.getAttribute('data-engine') || undefined }).finally(() => {
+        if (taking === id) taking = '';
+        if (pass?.isConnected) pass.disabled = false;
+      });
     },
     /** Let it go: the card crumples to ash, then the server lets the offer go. */
     'tip-pass': (el) => {
       const id = el.getAttribute('data-tip');
-      if (!id) return;
+      if (!id || taking === id || settling(el)) return;
+      clearNotes();
       const card = el.closest('.tipcard');
       card?.classList.add('is-crumpling');
       setTimeout(() => {
@@ -322,7 +429,7 @@ export const makeTipHooks = ({ live = () => isLive('tip') } = {}) => ({
     /** The Monte's odds, in plain words. */
     'tip-odds': () => {
       const o = offerOf(store.view);
-      if (o?.kind === 'monte') toast(COPY.oddsText(o), 'info', { ic: 'card-ace-spades', ms: 7000 });
+      if (o?.kind === 'monte') note(COPY.oddsText(o), 'card-ace-spades', 7000);
     },
     /** Street tips: quiet (the Dossier's and the phone's Settings). */
     'tips-quiet': () => {

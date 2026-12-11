@@ -99,7 +99,7 @@ const settingsView = {
     ];
     // Street tips: quiet (the same switch as the Dossier's, kept on this device).
     const tips = [
-      `<li class="prow has-lead" data-key="set-tips"><div class="prow__main">${glyph('robber-hand')}<span class="prow__text"><span class="prow__title">Street tips: quiet</span><span class="prow__sub">No buzz, no pill. The card still shows on Operations</span></span></div>
+      `<li class="prow has-lead" data-key="set-tips"><div class="prow__main">${glyph('robber-hand')}<span class="prow__text"><span class="prow__title">Street tips: quiet</span><span class="prow__sub">No buzz. Tips wait on Operations</span></span></div>
         <div class="prow__trail">${tipsQuietToggle({ extra: 'pswitch', key: 'set-tips-sw' })}</div></li>`
     ];
     const account = [

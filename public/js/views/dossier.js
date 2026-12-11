@@ -65,7 +65,7 @@ export function settingsPanel({ id = 'settings', head = true } = {}) {
             </div>
             <div class="settings__group">
               <h3 class="settings__title">${icon('robber-hand')}Street tips</h3>
-              <p class="settings__note">Quiet: a new tip neither buzzes nor shows its pill beside your phone. Its card still shows on Operations and in the Hideout.</p>
+              <p class="settings__note">Quiet: a new tip makes no buzz and no fuse beside your phone. It still waits on Operations and in the Hideout.</p>
               <div class="sound sound--tips">${tipsQuietToggle({ extra: 'btn btn--ghost music-btn--wide', text: true })}</div>
             </div>
             <div class="settings__group">

@@ -12,8 +12,8 @@
 }
 .tipcard__fuse { grid-area: fuse; }
 .tipcard__fuse .medal { --s: calc(var(--fuse-s) - 10px); }
-.tipcard__face { display: block; width: calc(var(--fuse-s) - 10px); height: calc(var(--fuse-s) - 10px); border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 59, 74, .6), 0 0 16px -4px rgba(255, 59, 74, .7); }
-.tipcard__face svg { display: block; width: 100%; height: 100%; }
+.tipcard__face { display: block; width: calc(var(--fuse-s) - 10px); height: calc(var(--fuse-s) - 10px); border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 59, 74, .75), inset 0 0 0 1px rgba(255, 140, 110, .35), 0 0 16px -4px rgba(255, 59, 74, .8); background: radial-gradient(circle at 50% 30%, #4a1a16, #170707 70%); }
+.tipcard__face svg { display: block; width: 100%; height: 100%; filter: brightness(1.3) contrast(1.05); } /* Rosa, lit: a bar's dark eats her otherwise */
 .tipcard__text { grid-area: text; display: grid; gap: 3px; min-width: 0; }
 .tipcard__sub { font: 500 10.5px/1.1 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--ember); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tipcard__title { margin: 0; font: italic 700 16px/1.2 var(--f-display); color: var(--bone); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: balance; }
@@ -27,12 +27,14 @@
 .tipchip--hot { color: var(--white-hot); background: rgba(212, 20, 42, .18); box-shadow: inset 0 0 0 1px rgba(255, 59, 74, .5), 0 0 12px -4px rgba(255, 59, 74, .7); }
 .tipchip--hot i { color: rgba(255, 217, 210, .7); }
 .tipcard__odds {
-  display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; cursor: pointer;
+  position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; cursor: pointer;
   font: 600 11px/1 var(--f-ui); color: var(--parchment); background: transparent; border: 1px solid rgba(236, 227, 211, .3);
 }
+.tipcard__odds::before { content: ''; position: absolute; inset: -12px -9px; border-radius: 50%; } /* a 38×44 finger target round the 20 px glyph */
 .tipcard__odds:hover, .tipcard__odds:focus-visible { color: var(--bone); border-color: var(--ember); outline: none; }
-.tipcard__acts { grid-area: acts; display: grid; gap: 6px; }
+.tipcard__acts { grid-area: acts; display: grid; gap: 8px; }
 .tipcard__acts .btn { --h: 32px; min-width: 0; justify-content: center; }
+@media (max-width: 759px) { .tipcard__acts .btn { --h: 44px; } } /* a phone's finger: the game's 44 px rule */
 .tipcard__take { box-shadow: inset 0 1px 0 rgba(255, 217, 210, .35), 0 0 0 1px rgba(255, 59, 74, .45), 0 0 22px -4px rgba(255, 59, 74, .75); animation: tipglow 1.6s ease-in-out infinite; }
 .tipcard__pass .icon { display: none; }
 .tipcard__line, .tipcard__coach { grid-column: 1 / -1; margin: 0; }
@@ -40,6 +42,13 @@
 .tipcard__line b { font-weight: 400; color: var(--white-hot); }
 .tipcard__coach { padding: 7px 10px 7px 12px; border-radius: 0 var(--r-sm) var(--r-sm) 0; font: italic 400 13.5px/1.35 var(--f-display); color: var(--bone); background: linear-gradient(90deg, rgba(212, 20, 42, .2), rgba(212, 20, 42, .04)); box-shadow: inset 3px 0 0 var(--ember); }
 @media (min-width: 760px) { .tipcard__title { font-size: 17px; } }
+/* a desk's wide rail: the words and the two buttons stay together on the left, the buttons side by side */
+@container tipcard (min-width: 640px) {
+  .tipcard { grid-template-columns: 56px minmax(0, 440px) auto; justify-content: start; column-gap: 18px; }
+  .tipcard__acts { grid-auto-flow: column; align-self: center; }
+  .tipcard__acts .btn { --h: 36px; padding: 0 16px; }
+  .tipcard__line, .tipcard__coach { max-width: 720px; }
+}
 
 /* 160 px beside other cards: the ring, the move and the title on top, Take it and a small Let it go below. */
 @container tipcard (max-width: 300px) {
@@ -50,12 +59,18 @@
   .tipcard__chips .tipchip:not(.tipchip--hot), .tipcard__odds, .tipcard__line, .tipcard__coach { display: none; }
   .tipchip { padding: 1px 5px; font-size: 10px; }
   .tipchip i { font-size: 8.5px; letter-spacing: .1em; }
-  .tipcard__acts { grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; }
+  .tipcard__acts { grid-template-columns: minmax(0, 1fr) 32px; gap: 8px; }
   .tipcard__acts .btn { --h: 28px; padding: 0 8px; font-size: 11px; }
   .tipcard__take .icon { display: none; }
   .tipcard__pass { padding: 0 !important; }
   .tipcard__pass span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tipcard__pass .icon { display: block; margin: 0; }
+}
+@media (max-width: 759px) {
+  @container tipcard (max-width: 300px) {
+    .tipcard__acts { grid-template-columns: minmax(0, 1fr) 44px; }
+    .tipcard__acts .btn { --h: 44px; }
+  }
 }
 
 /* the last 10 s: the ring flickers (play.css) and the card trembles 2 px; burnt out or let go, it crumples to ash */
@@ -77,6 +92,12 @@
 }
 .tippill .fuse { --fuse-s: 44px; }
 .tippill .icon { width: 21px; height: 21px; filter: drop-shadow(0 0 4px rgba(255, 59, 74, .7)); }
+/* what it is worth, on a tag hanging under the ring ($1.4K, Heat −10): a pill that says it pays */
+.tippill__tag {
+  position: absolute; left: 50%; bottom: -8px; translate: -50% 0; z-index: 1; padding: 2px 5px 1px; border-radius: 999px; white-space: nowrap;
+  font: 600 9.5px/1.1 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--white-hot); font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #a10d19, #5c060d); box-shadow: 0 0 0 1px rgba(255, 140, 120, .55), 0 3px 8px -2px #000; pointer-events: none;
+}
 .tippill:hover, .tippill:focus-visible { outline: none; color: var(--white-hot); box-shadow: 0 8px 18px -6px #000, 0 0 0 1px var(--ember), 0 0 28px -2px rgba(255, 59, 74, .95); }
 .tippill:has(.fuse.is-low) { animation: tippulse .5s ease-in-out infinite alternate; }
 .tippill:has(.fuse.is-out) { animation: tipcrumple .25s ease-in forwards; pointer-events: none; }
@@ -84,6 +105,12 @@
 /* an operation report, the stage, a dialogue or a sheet on screen: the pill steps aside and its tip waits its turn
    (kinds/tips.js); when the screen is free again it pops back in */
 .has-modal .tippill, .has-modal .tippill:has(.fuse.is-low) { visibility: hidden; animation: none; pointer-events: none; }
+/* the pill sits over the foot of a page on a phone: the page gets the room to scroll its last row clear of it */
+@media (max-width: 759px) {
+  :root:has(#pocket-pill .tippill) .content { padding-bottom: calc(var(--tb-h, 66px) + var(--pk-rise, 30px) + 22px + 52px); }
+}
+/* A toast sits above every modal. Over a play's stage it lets taps through to the round: it must never eat one. */
+:root:has(.modal--stage) .toasts .toast { pointer-events: none; }
 @keyframes tippillin { from { opacity: 0; transform: translateY(12px) scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes tippulse { to { transform: scale(1.08); } }
 
@@ -135,6 +162,7 @@
   width: 100%; height: 100%; padding: 14px 14px 12px; pointer-events: none;
 }
 .whk-pad__grid { position: relative; display: grid; grid-template-columns: repeat(3, 58px); grid-auto-rows: 44px; gap: 8px; pointer-events: auto; }
+@media (max-width: 759px) { .whk-pad__grid { grid-template-columns: repeat(3, minmax(84px, 96px)); grid-auto-rows: 60px; gap: 10px; } } /* a thumb's keys */
 .whk-pad__key {
   display: grid; place-items: center; border-radius: 8px; cursor: pointer;
   background: linear-gradient(180deg, #2a0b0e, #140405); box-shadow: inset 0 0 0 1px rgba(212, 20, 42, .5), inset 0 1px 0 rgba(255, 217, 210, .1), 0 4px 0 #0a0203;

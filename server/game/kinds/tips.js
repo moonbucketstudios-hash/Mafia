@@ -56,7 +56,7 @@ export const TIPS = Object.freeze({
 export const TIP_KINDS = Object.freeze({
   wallet: {
     rank: 0, engine: 'needle', art: 'sweep', icon: 'robber-hand', name: 'Fat Wallet', move: 'Lift it', stamp: 'LIFTED',
-    hint: 'Tap when the hand is over the pocket',
+    hint: 'Tap when the needle hits the red',
     titles: ["A sailor's fat roll", 'A drunk alderman', "A tout's fat take"],
     lines: [
       'A sailor on shore leave is flashing a roll at the bar on Pier 9.',
@@ -108,7 +108,7 @@ export const FIRST_TIP = Object.freeze({
   from: 'bartender',
   title: 'The camel coat',
   line: 'The camel coat just paid with a hundred. He is drunk.',
-  coach: 'Tap Take it, then tap when the hand is over the pocket.'
+  coach: 'Tap Take it, then tap when the needle hits the red.'
 });
 /** What Rosa says at the daily cap (a Log line; the client shows it once as a toast). */
 export const QUIET_LINE = 'Rosa at The Last Call: "Street\'s gone quiet tonight."';

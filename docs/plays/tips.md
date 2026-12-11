@@ -55,8 +55,8 @@ both are pruned on every tick.
   the background sweep. Nothing spawns while the tutorial is open, in jail, while a dialogue event is pending, while
   a play or a choice is open, or while an offer waits.
 - **The first tip is scripted:** 90 s after the first presence tick past the tutorial, Rosa at The Last Call sends
-  the Fat Wallet "The camel coat" with a coach line ("Tap Take it, then tap when the hand is over the
-  pocket."). It waits while the boss lays low.
+  the Fat Wallet "The camel coat" with a coach line ("Tap Take it, then tap when the needle hits the
+  red."). It waits while the boss lays low.
 - After that, a seeded gap of 240-420 s, counted from a take, a pass or the burnout. Never the same kind twice in a
   row. Laying low: the Snitch only (taking any other kind is refused, and an offer of another kind goes when the
   boss starts laying low).
@@ -134,13 +134,26 @@ Client hooks (`public/js/play/kinds/tips.js`, through `kinds/index.js` only):
   ring round the kind's medal (Rosa's portrait for the scripted one), the move and the heat, the title, the stakes
   (Clean and Perfect, Heat −6 and −10, or Stake and Win with a `?`), **Take it** (`data-act="tip-take"`) and **Let it
   go** (`data-act="tip-pass"`, a 250 ms crumple first). The fuse trembles in its last 10 s; a burnt card crumples
-  and leaves without waiting for the next poll. Narrow rails (under 300 px) get a compact card.
-- `pocketPill(view, now, { route })`: a 44 px pill beside the phone (`data-act="tip-open"`) with the fuse ring, off
-  Operations, the Hideout and the phone, and never while quiet. Tapping it opens Operations, scrolls to the card and
-  focuses Take it.
+  and leaves without waiting for the next poll. Narrow rails (under 300 px) get a compact card; on phones both
+  buttons are 44 px high with 8 px between them, and on a wide desktop rail (640 px and up) the card is one row with
+  the buttons beside the text. The `?` keeps a 12 px halo of tap area around it.
+- A card that lands on a poll does not shove the page under the player's finger: the rail it opens slides open
+  (260 ms, none under reduced motion), and the card ignores taps for its first 600 ms. While Take it is on its way,
+  Let it go is disabled, and taking or passing clears the tip's own toasts (arrival, the `?`) so none sit over the
+  stage.
+- `pocketPill(view, now, { route })`: a 44 px pill beside the phone (`data-act="tip-open"`) with the fuse ring and a
+  small tag under it (the clean take, the stake, or "Heat −10"), off Operations, the Hideout and the phone, and never
+  while quiet. On phones the page gets room at its foot so the pill never covers the last row. Tapping it opens
+  Operations, scrolls to the card and focuses Take it.
 - `stage(meta)`: the kicker "Street tip · NAME" and the stakes bar; for a Monte, the level ("First hand", "Double",
-  "Second double"), the pot ladder, and the choice labels "Walk away · bank $X" and "Double it".
-- `onReport`: a red edge flash on FUMBLED or LOST. `stamps`: CLEAN, FUMBLED, WON, LOST.
+  "Second double"), the pot ladder, and the choice labels "Walk away · bank $X" and "Double it". Amounts shown side by
+  side (the ladder, Clean and Perfect on the card and over the stage, Stake and Win) keep one format: exact dollars,
+  or all short (`$27.4K › $54.8K › $109.5K`) once one of them reaches $100K.
+- `onReport`: a red edge flash on FUMBLED or LOST. On a Monte win, closing the stage on the choice (the ×, Esc) is
+  the walk: the client sends `next` with `walk` at once and says so ("Walked away from the crate: $X into the
+  stash."), instead of leaving the server to walk it quietly later. `stamps`: CLEAN, FUMBLED, WON, LOST.
+- While the stage is up, toasts let taps through to it (`pointer-events: none`), so a toast can never eat a tap on
+  the pad.
 - On a new offer: one buzz (sfx `buzz`, the pocket shakes, a short vibration only after the page has had a tap), and
   never twice for the same tip, a reload included (`localStorage['rl.tips.seen']`, the last 24 offers).
 
