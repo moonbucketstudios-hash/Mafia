@@ -108,3 +108,107 @@ describe('gesture: capture() on the stage', () => {
     }
   });
 });
+
+describe('gesture: classify and swipeOf agree', () => {
+  test('every press classify calls a swipe has a direction in swipeOf, diagonals included', () => {
+    assert.equal(g.classify({ dx: 30, dy: 30, ms: 200 }), 'drag', '42 px on the diagonal, but no axis reaches 40');
+    assert.equal(g.classify({ dx: 39, dy: -39, ms: 200 }), 'drag');
+    assert.equal(g.classify({ dx: 40, dy: 40, ms: 200 }), 'swipe');
+    for (let dx = -80; dx <= 80; dx += 3) {
+      for (let dy = -80; dy <= 80; dy += 3) {
+        for (const ms of [50, 300, 700, 900]) {
+          const p = { dx, dy, ms };
+          if (g.classify(p) === 'swipe') assert.ok(g.swipeOf(p), `${dx},${dy},${ms}`);
+        }
+      }
+    }
+  });
+});
+
+describe('gesture: drag end', () => {
+  test('a release a fraction of a ms after the last sample adds no second sample at the same whole ms', () => {
+    const s = g.sampler(50);
+    s.push({ t: 0, x: 0, y: 0 });
+    s.push({ t: 50, x: 1, y: 0 });
+    s.end({ t: 50.4, x: 2, y: 0 });
+    assert.deepEqual(s.path.map((p) => p.t), [0, 50]);
+    s.end({ t: 50.6, x: 3, y: 0 });
+    assert.deepEqual(s.path.map((p) => p.t), [0, 50, 51]);
+  });
+});
+
+/** A stand-in element and pointer events for capture() under node. */
+function fakeEl() {
+  const listeners = {};
+  const captured = new Set();
+  const el = {
+    style: {},
+    addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
+    removeEventListener: (type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); },
+    getBoundingClientRect: () => ({ left: 10, top: 20 }),
+    setPointerCapture: (id) => captured.add(id),
+    releasePointerCapture: (id) => captured.delete(id),
+    fire(type, { id = 1, x = 0, y = 0, age = 0, pointerType = 'touch', button = 0 } = {}) {
+      const e = { pointerId: id, pointerType, button, clientX: x + 10, clientY: y + 20, timeStamp: performance.now() - age, preventDefault() {} };
+      for (const fn of listeners[type] || []) fn(e);
+    },
+    listeners,
+    captured
+  };
+  return el;
+}
+
+describe('gesture: capture() timing and pointers', () => {
+  test('an input is timed when the finger touched, not when its handler got to run', () => {
+    const el = fakeEl();
+    const got = [];
+    let now = 1000;
+    g.capture(el, { press: (i) => got.push(['press', i.t]), release: (i) => got.push(['release', i.t]) }, { clock: () => now });
+    el.fire('pointerdown', { age: 30 }); // the main thread was busy for 30 ms
+    now = 1200;
+    el.fire('pointerup', { age: 0 });
+    assert.ok(Math.abs(got[0][1] - 970) < 2, `press at ${got[0][1]}`);
+    assert.ok(Math.abs(got[1][1] - 1200) < 2);
+    assert.equal(g.eventAge({ timeStamp: performance.now() - 25 }) > 20, true);
+    assert.equal(g.eventAge({ timeStamp: Date.now() }), 0, 'an epoch stamp is not on this time base');
+    assert.equal(g.eventAge({}), 0);
+  });
+
+  test('one pointer at a time: a second finger takes over from a resting thumb', () => {
+    const el = fakeEl();
+    const got = [];
+    const gest = g.capture(el, { press: (i) => got.push(['press', i.id]), release: (i) => got.push(['release', i.id, i.cancelled]) }, { clock: () => 0 });
+    el.fire('pointerdown', { id: 1 });
+    el.fire('pointerdown', { id: 2 });
+    assert.deepEqual(got, [['press', 1], ['release', 1, true], ['press', 2]]);
+    assert.ok(gest.pressed);
+    el.fire('pointerup', { id: 1 }); // the thumb lifts later: already let go
+    el.fire('pointerup', { id: 2 });
+    assert.deepEqual(got.at(-1), ['release', 2, false]);
+    assert.equal(gest.pressed, false);
+  });
+
+  test('multi: every pointer is followed on its own', () => {
+    const el = fakeEl();
+    const got = [];
+    const gest = g.capture(el, { press: (i) => got.push(['press', i.id]), release: (i) => got.push(['release', i.id]), tap: (i) => got.push(['tap', i.id]) }, { clock: () => 0, multi: true });
+    el.fire('pointerdown', { id: 1 });
+    el.fire('pointerdown', { id: 2 });
+    el.fire('pointerup', { id: 2 });
+    assert.ok(gest.pressed, 'the first finger is still down');
+    el.fire('pointerup', { id: 1 });
+    assert.deepEqual(got, [['press', 1], ['press', 2], ['release', 2], ['tap', 2], ['release', 1], ['tap', 1]]);
+    assert.equal(gest.pressed, false);
+  });
+
+  test('a diagonal flick short of 40 px on both axes is a drag, never a swipe without a direction', () => {
+    const el = fakeEl();
+    const got = [];
+    g.capture(el, { swipe: (i) => got.push(['swipe', i.dir]), drag: () => got.push(['drag']) }, { clock: () => 0 });
+    el.fire('pointerdown', { x: 100, y: 100 });
+    el.fire('pointerup', { x: 130, y: 130 });
+    el.fire('pointerdown', { x: 100, y: 100 });
+    el.fire('pointerup', { x: 160, y: 110 });
+    assert.deepEqual(got, [['drag'], ['swipe', 'right']]);
+  });
+});

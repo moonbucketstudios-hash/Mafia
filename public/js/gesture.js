@@ -4,7 +4,8 @@
 //
 // capture() makes its element the only place with touch-action: none (the page around it still scrolls and zooms),
 // and stops the long-press menu, text selection and image drags on it. A thumb that drifts off the element still
-// counts: the pointer is captured from the press to the release.
+// counts: the pointer is captured from the press to the release. Every input is timed when the finger touched (the
+// event's own timeStamp), not when its handler got to run, so a busy main thread never makes an honest tap late.
 
 /** A press shorter than this (and still inside the slop) is a tap; longer is a hold. */
 export const TAP_MAX_MS = 300;
@@ -22,9 +23,9 @@ export const DRAG_EVERY_MS = 50;
  * it lasted.
  */
 export function classify({ dx = 0, dy = 0, ms = 0 } = {}, { tapMax = TAP_MAX_MS, slop = SLOP_PX, swipeMin = SWIPE_MIN_PX, swipeMax = SWIPE_MAX_MS } = {}) {
-  const dist = Math.hypot(dx, dy);
-  if (dist < slop) return ms <= tapMax ? 'tap' : 'hold';
-  if (dist >= swipeMin && ms <= swipeMax) return 'swipe';
+  if (Math.hypot(dx, dy) < slop) return ms <= tapMax ? 'tap' : 'hold';
+  // A swipe is measured the way swipeOf measures it, along the longer axis, so every swipe has a direction.
+  if (Math.max(Math.abs(dx), Math.abs(dy)) >= swipeMin && ms <= swipeMax) return 'swipe';
   return 'drag';
 }
 
@@ -64,7 +65,8 @@ export function sampler(every = DRAG_EVERY_MS) {
     },
     end(p) {
       const last = path[path.length - 1];
-      if (!last || p.t > last.t) path.push({ t: Math.round(p.t), x: p.x, y: p.y });
+      // Compared in whole ms, the way the path keeps them: times stay strictly increasing.
+      if (!last || Math.round(p.t) > last.t) path.push({ t: Math.round(p.t), x: p.x, y: p.y });
       return path;
     }
   };
@@ -97,64 +99,89 @@ export function rotationOf(points, cx, cy) {
 }
 
 /**
+ * How long ago an event happened (ms), from its own timeStamp: the time a handler that ran late must take off its
+ * clock. 0 when the browser gives no usable stamp (none, or one on another time base).
+ */
+export function eventAge(e, now = performance.now()) {
+  const age = now - Number(e?.timeStamp);
+  return Number.isFinite(age) && age > 0 && age < 1000 ? age : 0;
+}
+
+/**
  * Wires the recognizers to `el` with pointer capture. Handlers (all optional), each given an info object:
- *   press({ t, x, y })                 the moment the pointer goes down (timing games use this, not the release)
- *   release({ t, x, y, dx, dy, ms, cancelled })
+ *   press({ t, x, y, id })             the moment the pointer goes down (timing games use this, not the release)
+ *   release({ t, x, y, dx, dy, ms, cancelled, id })
  *   tap(info) | hold({ down, up, ms }) | swipe({ dir, distance, velocity, t }) | drag({ path })   after a release
  *   move({ t, x, y, dx, dy, path })    while pressed, sampled every `every` ms
  *   rotate({ t, angle, delta })        while pressed, when `center` is given (cumulative degrees, clockwise)
  * Positions are in px from the element's top-left. `clock()` gives the time base (performance.now() by default; the
- * stage passes its "ms since GO"). Returns { destroy() }.
+ * stage passes its "ms since GO"); every time is the event's own (clock() less eventAge(e)). One pointer at a time,
+ * unless `multi`: a second finger takes over (the first is released as cancelled), so a thumb resting on the stage
+ * never blocks a tap. With `multi: true` every pointer is followed on its own (id tells them apart). Returns
+ * { pressed, destroy() }.
  */
-export function capture(el, handlers = {}, { clock = () => performance.now(), center = null, every = DRAG_EVERY_MS, swipeMin = SWIPE_MIN_PX } = {}) {
-  let active = null; // { id, t0, x0, y0, sampler, angle, turned }
+export function capture(el, handlers = {}, { clock = () => performance.now(), center = null, every = DRAG_EVERY_MS, swipeMin = SWIPE_MIN_PX, multi = false } = {}) {
+  const active = new Map(); // pointerId → { id, t0, x0, y0, sampler, c, angle, turned }
   const local = (e) => {
     const r = el.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  const timeOf = (e) => clock() - eventAge(e);
   const stop = (e) => e.preventDefault();
 
+  const end = (a, e, cancelled) => {
+    active.delete(a.id);
+    const t = timeOf(e);
+    const { x, y } = e.clientX == null ? { x: a.x0, y: a.y0 } : local(e);
+    const info = { t, x, y, dx: x - a.x0, dy: y - a.y0, ms: t - a.t0, cancelled, id: a.id };
+    handlers.release?.(info);
+    if (cancelled) return;
+    const kind = classify(info, { swipeMin });
+    const swipe = kind === 'swipe' ? swipeOf(info, { min: swipeMin }) : null;
+    if (kind === 'tap') handlers.tap?.(info);
+    else if (kind === 'hold') handlers.hold?.(holdOf(a.t0, t));
+    else if (swipe) handlers.swipe?.({ ...swipe, t });
+    else handlers.drag?.({ path: a.sampler.end({ t, x, y }) });
+  };
+
   const down = (e) => {
-    if (active || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (active.has(e.pointerId) || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
+    // One pointer at a time: the newest finger takes over from one still resting on the stage.
+    if (!multi) {
+      for (const a of [...active.values()]) {
+        try { el.releasePointerCapture?.(a.id); } catch { /* already gone */ }
+        end(a, { timeStamp: e.timeStamp }, true); // at the new press, where the old finger last was
+      }
+    }
     try { el.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
-    const t = clock();
+    const t = timeOf(e);
     const { x, y } = local(e);
     const s = sampler(every);
     s.push({ t, x, y });
     const c = typeof center === 'function' ? center() : center;
-    active = { id: e.pointerId, t0: t, x0: x, y0: y, sampler: s, c, angle: c ? angleAt(c.x, c.y, x, y) : 0, turned: 0 };
-    handlers.press?.({ t, x, y });
+    active.set(e.pointerId, { id: e.pointerId, t0: t, x0: x, y0: y, sampler: s, c, angle: c ? angleAt(c.x, c.y, x, y) : 0, turned: 0 });
+    handlers.press?.({ t, x, y, id: e.pointerId });
   };
 
   const move = (e) => {
-    if (!active || e.pointerId !== active.id) return;
-    const t = clock();
+    const a = active.get(e.pointerId);
+    if (!a) return;
+    const t = timeOf(e);
     const { x, y } = local(e);
-    if (active.c) {
-      const a = angleAt(active.c.x, active.c.y, x, y);
-      const delta = turnBetween(active.angle, a);
-      active.angle = a;
-      active.turned += delta;
-      if (delta) handlers.rotate?.({ t, angle: active.turned, delta });
+    if (a.c) {
+      const ang = angleAt(a.c.x, a.c.y, x, y);
+      const delta = turnBetween(a.angle, ang);
+      a.angle = ang;
+      a.turned += delta;
+      if (delta) handlers.rotate?.({ t, angle: a.turned, delta });
     }
-    if (active.sampler.push({ t, x, y })) handlers.move?.({ t, x, y, dx: x - active.x0, dy: y - active.y0, path: active.sampler.path });
+    if (a.sampler.push({ t, x, y })) handlers.move?.({ t, x, y, dx: x - a.x0, dy: y - a.y0, path: a.sampler.path });
   };
 
   const up = (e, cancelled = false) => {
-    if (!active || e.pointerId !== active.id) return;
-    const a = active;
-    active = null;
-    const t = clock();
-    const { x, y } = local(e);
-    const info = { t, x, y, dx: x - a.x0, dy: y - a.y0, ms: t - a.t0, cancelled };
-    handlers.release?.(info);
-    if (cancelled) return;
-    const kind = classify(info, { swipeMin });
-    if (kind === 'tap') handlers.tap?.(info);
-    else if (kind === 'hold') handlers.hold?.(holdOf(a.t0, t));
-    else if (kind === 'swipe') handlers.swipe?.({ ...swipeOf(info, { min: swipeMin }), t });
-    else handlers.drag?.({ path: a.sampler.end({ t, x, y }) });
+    const a = active.get(e.pointerId);
+    if (a) end(a, e, cancelled);
   };
   const cancel = (e) => up(e, true);
 
@@ -170,9 +197,9 @@ export function capture(el, handlers = {}, { clock = () => performance.now(), ce
   for (const type of ['contextmenu', 'selectstart', 'dragstart']) el.addEventListener(type, stop);
   return {
     /** Whether a pointer is down right now. */
-    get pressed() { return !!active; },
+    get pressed() { return active.size > 0; },
     destroy() {
-      active = null;
+      active.clear();
       el.removeEventListener('pointerdown', down);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
