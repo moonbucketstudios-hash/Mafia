@@ -85,7 +85,7 @@ export const TIP_KINDS = Object.freeze({
     lost: 'The snitch in the window saw you coming and stayed put.'
   },
   monte: {
-    rank: 2, engine: 'monte', icon: 'card-ace-spades', name: 'Three-Card Monte', move: 'Find the queen', stamp: 'WON',
+    rank: 2, engine: 'monte', icon: 'card-ace-spades', name: 'Three-Card Monte', move: 'Find her', stamp: 'WON',
     hint: 'Watch the red queen through the shuffle, then tap her',
     titles: ['Cards on a crate', 'Monte on Canal'],
     lines: [

@@ -986,6 +986,8 @@ describe('Street Tips copy', () => {
       assert.equal(K.titles.length, K.lines.length, `${id}: titles and lines pair up`);
       // the stage's one-line head holds about 20 characters of its title font at 360 px before it cuts the title short
       for (const t of K.titles) assert.ok(t.length <= 20, `${id}: "${t}" fits the stage head`);
+      // the card's kicker ("SPOOK HIM · NO HEAT") holds one line at 360 px up to about 19 characters in all
+      assert.ok(K.move.length <= 9, `${id}: the move "${K.move}" leaves room for the heat on the card's kicker`);
     }
     assert.ok(FIRST_TIP.title.length <= 20, 'the scripted title fits the stage head');
     copyCheck('tips.first', FIRST_TIP);

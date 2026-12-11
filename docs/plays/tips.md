@@ -15,7 +15,7 @@ The foundation's rules ([README.md](README.md)) hold throughout; this page says 
 | `wallet` Fat Wallet | 0 | NEEDLE, one stop (`sweep`) | Lift it | +2 | the tip's worth | 1.5 × Clean | FUMBLED, +4 heat |
 | `engine` Running Engine | 0 | POUR, one bag (`rpm`) | Boost it | +4 | the tip's worth | 1.5 × Clean | FUMBLED, +4 heat |
 | `snitch` Snitch in the Window | 1 | WHACK (`windows`) | Spook him | 0 | heat −6 | heat −10, respect | FUMBLED, no heat |
-| `monte` Three-Card Monte | 2 | MONTE (`crate`) | Find the queen | +3 | pot 1 sm | ladder to 4 sm | LOST: the stake |
+| `monte` Three-Card Monte | 2 | MONTE (`crate`) | Find her | +3 | pot 1 sm | ladder to 4 sm | LOST: the stake |
 
 - **Worth.** A tip's worth is a seeded 1.5-2.5 street minutes (`streetMinute(rank)`), and no tip pays more than
   3.75 street minutes (the cap). Respect is 8 × minutes × the slot factor, on a Clean or a Perfect (the Snitch: on a
