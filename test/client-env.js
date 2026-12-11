@@ -14,7 +14,7 @@ register('data:text/javascript,' + encodeURIComponent(
 /** This "browser's" localStorage. */
 export const storage = new Map();
 const classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
-globalThis.document = { addEventListener() {}, querySelectorAll: () => [], documentElement: { classList } };
+globalThis.document = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: { classList, style: { setProperty() {}, removeProperty() {} } } };
 globalThis.window = {
   localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) },
   matchMedia: () => ({ matches: false, addEventListener() {} }),
