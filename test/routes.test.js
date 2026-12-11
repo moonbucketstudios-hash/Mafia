@@ -1,5 +1,5 @@
 // Routing after the restructure: the five sections (Hideout · Ops · Crew · Business · Ledger), the phone as the
-// handset in your pocket with five apps, every old address redirecting to where its page lives now, and every link
+// handset in your pocket with six apps (the Black Market is one again), every old address redirecting to where its page lives now, and every link
 // pointing at a current route.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +25,6 @@ describe('routes: old addresses redirect', () => {
     assert.equal(aliasOf(hash('#/phone/crew')), '#/crew');
     assert.equal(aliasOf(hash('#/phone/crew/recruit')), '#/phone/recruits', 'inside the phone, recruiting stays a phone app');
     assert.equal(aliasOf(hash('#/phone/fronts')), '#/fronts');
-    assert.equal(aliasOf(hash('#/phone/market')), '#/market');
     assert.equal(aliasOf(hash('#/phone/ledger')), '#/ledger');
     assert.equal(aliasOf(hash('#/phone/ledger/abc123')), '#/player/abc123');
   });
@@ -47,10 +46,23 @@ describe('routes: old addresses redirect', () => {
 
   test('current routes and the phone apps that stayed are left alone', () => {
     for (const h of ['#/hideout', '#/ops', '#/ops/heists', '#/crew', '#/crew/recruit', '#/fronts', '#/market', '#/ledger', '#/wire',
-      '#/player/abc', '#/dossier', '#/phone', '#/phone/msgs', '#/phone/msgs/ferro', '#/phone/recruits', '#/phone/wire',
-      '#/phone/contacts', '#/phone/settings']) {
+      '#/player/abc', '#/dossier', '#/phone', '#/phone/msgs', '#/phone/msgs/ferro', '#/phone/recruits', '#/phone/market',
+      '#/phone/wire', '#/phone/contacts', '#/phone/settings']) {
       assert.equal(aliasOf(hash(h)), null, h);
     }
+  });
+
+  test('the Black Market is a phone app again, and still a Business page', () => {
+    assert.equal(aliasOf(hash('#/phone/market')), null, 'no longer redirected to the page');
+    assert.equal(aliasOf(hash('#/phone/market/anything')), '#/phone/market');
+    assert.equal(aliasOf(hash('#/market')), null, 'the page stays');
+    assert.equal(textHref('market'), '#/phone/market', "a text's button opens the app (texts are read in the phone)");
+    const phone = read('public/js/views/phone.js');
+    assert.match(phone, /case 'market': return \{ view: marketApp, params: \[\] \};/);
+    const market = read('public/js/views/market.js');
+    assert.match(market, /export const marketApp = \{[\s\S]*?marketBody\(v, now, \{ frame: 'phone' \}\)/, 'the app reuses the page renderer');
+    assert.match(market, /export default \{[\s\S]*?marketBody\(v, now, \{ frame: 'page' \}\)/);
+    assert.match(phone, /statusChips\(v, now, \{ prefix: 'pc', lowHref: '#\/phone\/market' \}\)/, "the phone's Laying low chip opens the app");
   });
 
   test('ids in old dossier links are kept, encoded', () => {
@@ -101,16 +113,16 @@ describe('routes: the navigation', () => {
     assert.match(phone, /class="phome__back" href="\$\{r\.href\}"/, 'a visible way back');
   });
 
-  test('the phone holds five apps; the rest are pages', () => {
+  test('the phone holds six apps; the rest are pages', () => {
     const phone = read('public/js/views/phone.js');
     const apps = phone.slice(phone.indexOf('export const APPS'), phone.indexOf('};', phone.indexOf('export const APPS')));
-    assert.deepEqual([...apps.matchAll(/^\s{2}([a-z]+): \{/gm)].map((m) => m[1]), ['msgs', 'recruits', 'wire', 'contacts', 'settings']);
+    assert.deepEqual([...apps.matchAll(/^\s{2}([a-z]+): \{/gm)].map((m) => m[1]), ['msgs', 'recruits', 'market', 'wire', 'contacts', 'settings']);
   });
 });
 
 describe('routes: every link points at a current place', () => {
   test('no client file links to a retired address', () => {
-    const retired = /#\/(street\b|phone\/(jobs|crew|fronts|market|ledger)\b)/;
+    const retired = /#\/(street\b|phone\/(jobs|crew|fronts|ledger)\b)/;
     for (const f of clientFiles()) {
       if (f === 'public/js/routes.js') continue; // the redirect table
       const lines = read(f).split('\n');

@@ -1,6 +1,7 @@
-// Black Market (#/market, Business): heat tools (lay low, grease the precinct), bail and equipment as cards with level
-// pips. Deals are made by phone: before the burner the Burner Phones card sells the phone itself and the rest waits for
-// it (lay low and bail never do). The people on the payroll (payrollSection, phone rows) live in the phone's Contacts
+// Black Market: heat tools (lay low, grease the precinct), bail and equipment as cards with level pips. Two doors, one
+// renderer (marketBody): the Business page (#/market) and the phone's Black Market app (#/phone/market, marketApp).
+// Deals are made by phone: before the burner the Burner Phones card sells the phone itself and the rest waits for it
+// (lay low and bail never do). The people on the payroll (payrollSection, phone rows) live in the phone's Contacts
 // app; the hideout upgrade lives on the Hideout screen.
 import { GAME, UPGRADES, PAYROLL } from '/shared/data.js';
 import { NPCS } from '/shared/content.js';
@@ -38,31 +39,42 @@ function pips(level, max) {
   return `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 
-export default {
-  id: 'market',
-  title: 'Black Market',
-  render({ view: v, now }) {
-    const s = v.state;
-    const phone = hasPhone(s);
-    const rankIndex = v.derived.rank.index;
-    const eco = economyAt(now);
-    const jailed = s.jail && s.jail.until > now;
-    const low = s.layLowUntil && s.layLowUntil > now;
-    const heat = eco.heat;
-    const lvl = heatLevel(Math.round(heat)); // same rounding as the number shown (see live.js)
-    const bribe = bribeCost(heat, rankIndex);
-    // A lay-low promised in a dialogue cannot be ended early; ending a chosen one early gives back the heat it shed.
-    const locked = low && s.layLowLockedUntil > now;
-    const giveBack = Math.round(s.layLowBonus || 0);
-    const lowText = locked
-      ? `You promised to stay dark. Heat cools ${GAME.layLowDecayMult}× faster once every job is back in.`
+/**
+ * The Black Market, for both doors to it: the Business page (#/market, frame 'page') and the phone's Black Market app
+ * (#/phone/market, frame 'phone'). Bail when jailed, the heat card (Lay low, Grease the precinct), the equipment cards
+ * and the payroll card. Same rules, actions (bail-prompt, laylow-on/off, bribe, gear, phone-buy) and live counters
+ * (data-live, data-cd, data-cost) in both; the phone sets the two heat tools side by side with shorter lines.
+ */
+export function marketBody(v, now, { frame = 'page' } = {}) {
+  const s = v.state;
+  const inPhone = frame === 'phone';
+  const phone = hasPhone(s);
+  const rankIndex = v.derived.rank.index;
+  const eco = economyAt(now);
+  const jailed = s.jail && s.jail.until > now;
+  const low = s.layLowUntil && s.layLowUntil > now;
+  const heat = eco.heat;
+  const lvl = heatLevel(Math.round(heat)); // same rounding as the number shown (see live.js)
+  const bribe = bribeCost(heat, rankIndex);
+  // A lay-low promised in a dialogue cannot be ended early; ending a chosen one early gives back the heat it shed.
+  const locked = low && s.layLowLockedUntil > now;
+  const giveBack = Math.round(s.layLowBonus || 0);
+  const mult = GAME.layLowDecayMult;
+  const lowText = inPhone
+    ? (locked ? 'You promised to stay dark.'
+      : low ? `Heat cools ${mult}× faster.${giveBack >= 1 ? ` Ending early puts back ${giveBack} heat.` : ''}`
+        : `${GAME.layLowMinutes} minutes off the street. Heat cools ${mult}× faster.`)
+    : locked
+      ? `You promised to stay dark. Heat cools ${mult}× faster once every job is back in.`
       : low
-        ? `Heat cools ${GAME.layLowDecayMult}× faster once every job is back in.${giveBack >= 1 ? ` Ending early puts back the ${giveBack} heat shed so far.` : ' Ending early gives back the extra heat.'}`
-        : `${GAME.layLowMinutes} minutes off the street. Heat cools ${GAME.layLowDecayMult}× faster once every job is back in; no new jobs meanwhile.`;
+        ? `Heat cools ${mult}× faster once every job is back in.${giveBack >= 1 ? ` Ending early puts back the ${giveBack} heat shed so far.` : ' Ending early gives back the extra heat.'}`
+        : `${GAME.layLowMinutes} minutes off the street. Heat cools ${mult}× faster once every job is back in; no new jobs meanwhile.`;
+  const lowLeft = `<span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((s.layLowUntil - now) / 1000)}</span>`;
+  const quiet = heat < 5;
 
-    const jail = jailed ? `
-      <section class="panel jailcard">
-        ${medal('imprisoned', { size: 'xl', tone: 'ember' })}
+  const jail = jailed ? `
+      <section class="panel jailcard" data-key="m-jail">
+        ${medal('imprisoned', { size: inPhone ? 'lg' : 'xl', tone: 'ember' })}
         <div class="jailcard__body">
           <span class="kicker">County lock-up · ${esc(s.jail.reason || 'Booked')}</span>
           <h2>You are in jail</h2>
@@ -72,39 +84,39 @@ export default {
           <button class="btn btn--primary btn--lg" type="button" data-act="bail-prompt">${icon('padlock-open')}Post bail</button></div>
       </section>` : '';
 
-    const heatTools = `
-      <section class="panel heatcard" data-focus="market">
+  const heatTools = `
+      <section class="${cls('panel heatcard', inPhone && 'heatcard--phone', `heatcard--${lvl.id}`)}"${inPhone ? '' : ' data-focus="market"'} data-key="m-heat">
         ${sectionHead('Heat', { ic: 'flame', sub: esc(lvl.desc) })}
         <div class="heatcard__gauge"><b data-live="heat">${Math.round(heat)}</b><span>/ 100 · <em data-heat-label>${esc(lvl.label)}</em></span>${heatGauge(heat, { extra: 'heat--big' })}</div>
         <div class="heatcard__tools">
-          <div class="tool">
+          <div class="${cls('tool tool--low', low && 'is-on')}" data-key="m-low">
             ${medal('shadow-follower', { size: 'md' })}
             <div class="tool__body"><b>Lay low</b><span>${lowText}</span></div>
             ${low && locked
-              ? `<button class="btn btn--ghost" type="button" disabled title="You promised to stay dark">${icon('padlock')}<span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((s.layLowUntil - now) / 1000)}</span> · Promised</button>`
+              ? `<button class="btn btn--ghost" type="button" disabled title="You promised to stay dark">${icon('padlock')}${lowLeft} · Promised</button>`
               : low
-              ? `<button class="btn btn--ghost" type="button" data-act="laylow-off">${icon('stopwatch')}<span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="0:00">${clock((s.layLowUntil - now) / 1000)}</span> · End</button>`
+              ? `<button class="btn btn--ghost" type="button" data-act="laylow-off">${icon('stopwatch')}${lowLeft} · End</button>`
               : `<button class="btn btn--ghost" type="button" data-act="laylow-on" ${heat < 1 ? 'disabled' : ''}>${icon('shadow-follower')}Lay low</button>`}
           </div>
-          <div class="tool">
+          <div class="tool tool--grease" data-key="m-grease">
             ${medal('pay-money', { size: 'md' })}
             <div class="tool__body"><b>Grease the precinct</b><span>A folded newspaper on the right desk. Heat −${GAME.bribeHeatDrop} at once.</span></div>
-            ${!phone ? burnerFirst : `<button class="btn btn--primary" type="button" data-act="bribe" ${heat < 5 ? 'data-block="1" disabled' : ''} data-cost="${bribe}">${icon('envelope')}<span>${heat < 5 ? 'Nobody is looking' : esc(formatMoney(bribe))}</span></button>`}
+            ${!phone ? burnerFirst : `<button class="btn btn--primary" type="button" data-act="bribe" ${quiet ? 'data-block="1" disabled' : ''} data-cost="${bribe}"${inPhone ? ` aria-label="${esc(quiet ? 'Grease the precinct: nobody is looking' : `Grease the precinct for ${formatMoney(bribe)}`)}"` : ''}>${icon('envelope')}<span>${quiet ? (inPhone ? 'All quiet' : 'Nobody is looking') : esc(formatMoney(bribe))}</span></button>`}
           </div>
         </div>
       </section>`;
 
-    const equip = Object.entries(UPGRADES).map(([id, def]) => {
-      const level = s.upgrades[id] || 0;
-      const cost = upgradeCost(id, level);
-      const locked = rankIndex < def.rank;
-      const maxed = cost === null;
-      // Before the burner the Burner Phones card sells the phone (the boot plays in the handset); the rest waits.
-      const buy = !phone && id === 'burners'
-        ? `<button class="btn btn--primary btn--sm" type="button" data-act="phone-buy" data-cost="${cost}">${icon('smartphone')}Buy a burner</button>`
-        : !phone ? burnerFirst
-        : `<button class="btn btn--primary btn--sm" type="button" data-act="gear" data-id="${id}" data-level="${level}" data-cost="${cost}">${icon('swap-bag')}Buy</button>`;
-      return `<article class="${cls('gear', locked && 'is-locked', maxed && 'is-max')}" data-key="gear-${id}">
+  const equip = Object.entries(UPGRADES).map(([id, def]) => {
+    const level = s.upgrades[id] || 0;
+    const cost = upgradeCost(id, level);
+    const locked = rankIndex < def.rank;
+    const maxed = cost === null;
+    // Before the burner the Burner Phones card sells the phone (the boot plays in the handset); the rest waits.
+    const buy = !phone && id === 'burners'
+      ? `<button class="btn btn--primary btn--sm" type="button" data-act="phone-buy" data-cost="${cost}">${icon('smartphone')}Buy a burner</button>`
+      : !phone ? burnerFirst
+      : `<button class="btn btn--primary btn--sm" type="button" data-act="gear" data-id="${id}" data-level="${level}" data-cost="${cost}" aria-label="${esc(`Buy ${def.name} level ${level + 1} for ${formatMoney(cost)}`)}">${icon('swap-bag')}Buy</button>`;
+    return `<article class="${cls('gear', locked && 'is-locked', maxed && 'is-max', level > 0 && 'is-owned')}" data-key="gear-${id}">
         <div class="gear__head">${medal(def.icon, { size: 'lg', extra: locked ? 'medal--locked' : '' })}<div><h3>${esc(def.name)}</h3>${pips(level, def.max)}</div></div>
         <p class="gear__desc">${esc(def.desc)}</p>
         <p class="gear__fx">${level ? `<span class="now">Now: ${esc(EFFECT_TEXT[id](level))}</span>` : ''}${!maxed ? `<span class="next">${level ? 'Next' : 'Level 1'}: ${esc(EFFECT_TEXT[id](level + 1))}</span>` : ''}</p>
@@ -113,16 +125,32 @@ export default {
           : maxed ? `<span class="maxed">${icon('checked-shield')}Fully kitted out</span>`
           : `<div class="price"><span>Level ${level + 1}</span><b data-cost="${cost}">${esc(formatMoney(cost))}</b></div>${buy}`}</footer>
       </article>`;
-    }).join('');
+  }).join('');
 
+  return `${jail}
+      ${!phone && !inPhone ? burnerBanner({ text: 'The man behind the counter sells to numbers he knows. The burner is the first thing he sells you.' }) : ''}
+      ${heatTools}
+      <section class="market__gear" data-key="m-gear">${sectionHead('Equipment', { ic: 'gears', sub: 'Five levels each. Bought once, works forever.' })}<div class="gears">${equip}</div></section>
+      ${phone ? payrollLink(v) : ''}`;
+}
+
+export default {
+  id: 'market',
+  title: 'Black Market',
+  render({ view: v, now }) {
     return `<div class="view view--market">
       ${pageHead('Black Market', { kicker: 'Everything has a price', ic: 'swap-bag', sub: 'Better gear and a quiet word at the precinct. Money spent here keeps you out of the newspapers.' })}
-      ${jail}
-      ${!phone ? burnerBanner({ text: 'The man behind the counter sells to numbers he knows. The burner is the first thing he sells you.' }) : ''}
-      ${heatTools}
-      <section>${sectionHead('Equipment', { ic: 'gears', sub: 'Five levels each. Bought once, works forever.' })}<div class="gears">${equip}</div></section>
-      ${phone ? payrollLink(v) : ''}
+      ${marketBody(v, now, { frame: 'page' })}
     </div>`;
+  }
+};
+
+/** The phone's Black Market app (#/phone/market): the same counter as the Business page, sized for the handset. */
+export const marketApp = {
+  id: 'market',
+  title: 'Black Market',
+  render({ view: v, now }) {
+    return `<div class="view view--market view--market-app">${marketBody(v, now, { frame: 'phone' })}</div>`;
   }
 };
 

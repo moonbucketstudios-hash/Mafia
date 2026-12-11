@@ -24,7 +24,7 @@ import { burnerSVG } from './phone-art.js';
 import { textTone, musicToggle, musicVolume } from '../music.js';
 import { sfxToggle, sfxVolume } from '../sfx.js';
 import { recruitsApp } from './crew.js';
-import { payrollSection } from './market.js';
+import { payrollSection, marketApp } from './market.js';
 import { phoneWireView } from './ledger.js';
 import { messagesApp, contactOf, threadIds, onMessagesChange } from './messages.js';
 import { WIRE_KIND_LABEL, wireHot } from './common.js';
@@ -35,12 +35,13 @@ import { row, group, glyph, face, pill } from './phone-kit.js';
 export const APPS = {
   msgs: { label: 'Messages', ic: 'chat-bubble' },
   recruits: { label: 'Recruits', ic: 'fedora-crew' },
+  market: { label: 'Black Market', short: 'Market', ic: 'swap-bag' },
   wire: { label: 'The Wire', ic: 'newspaper' },
   contacts: { label: 'Contacts', ic: 'id-card', desc: 'Cops, clerks and judges who take an envelope and look the other way.' },
   settings: { label: 'Settings', ic: 'settings-knobs' }
 };
 /** The dock: every app but The Wire, whose widget is how it opens from the home screen. */
-const DOCK = ['msgs', 'recruits', 'contacts', 'settings'];
+const DOCK = ['msgs', 'recruits', 'market', 'settings'];
 const isApp = (id) => Object.hasOwn(APPS, id);
 
 /** The rank an app opens at: the lowest rank of anything inside it (shared/formulas.js phoneAppRank). */
@@ -95,6 +96,7 @@ function bodyFor(app, sub) {
   switch (app) {
     case 'msgs': return { view: messagesApp, params: sub };
     case 'recruits': return { view: recruitsApp, params: [] };
+    case 'market': return { view: marketApp, params: [] };
     case 'wire': return { view: phoneWireView, params: [] };
     case 'contacts': return { view: contactsView, params: [] };
     case 'settings': return { view: settingsView, params: [] };
@@ -150,7 +152,7 @@ function strip() {
 
 /** What the hidden HUD used to say (jail, laying low, a postponed event, no line to the city), under the strip. */
 function chips(v, now) {
-  const list = statusChips(v, now, { prefix: 'pc' });
+  const list = statusChips(v, now, { prefix: 'pc', lowHref: '#/phone/market' });
   if (isOffline()) list.unshift(`<button class="schip schip--net" type="button" data-act="net-retry" data-key="pc-net">${icon('radio-tower')}<span><b>Lost contact</b> · retrying</span></button>`);
   return list.length ? `<div class="pchips" data-key="ph-chips">${list.join('')}</div>` : '';
 }

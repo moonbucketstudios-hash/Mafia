@@ -9,6 +9,7 @@
   --ph-strip-h: 44px;                               /* phone status strip (50px inside the desktop device) */
   --ph-app: 60px;                                   /* app icon (52px on a short screen) */
   --ph-dock-gap: 18px;                              /* mobile: between the dock and the tab bar */
+  --ph-app-bg: #050505;                             /* an open app's surface */
   /* desktop device */
   --dev-bezel: 12px;
   --dev-r: 58px;
@@ -235,7 +236,7 @@
 .pstrip__right { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--bone); }
 .pstrip__carrier { font: 500 10px/1 var(--f-ui); letter-spacing: .2em; color: var(--parchment); text-transform: uppercase; }
 .pstrip svg { display: block; }
-.phone--app .pstrip { background: var(--ph-app-bg); }
+.phone--app .pstrip { background: rgba(8, 8, 8, .84); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
 .phone--home .pstrip { text-shadow: 0 1px 6px #000; }
 .is-offline .pstrip__carrier { color: var(--ember); }
 
@@ -681,6 +682,32 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 .pheat__acts .pbtn [data-cd] { font-variant-numeric: tabular-nums; }
 .pheat__note { font: 400 12.5px/1.45 var(--f-body); color: var(--dust); }
 
+/* ───────────── the Black Market app: the page's cards (market.js marketBody), sized for the handset ───────────── */
+.view--market-app { gap: 18px; }
+.app--market .app__body { padding-top: 16px; }
+.app--market .panel { padding: 16px 14px 14px; }
+.heatcard--phone { gap: 12px; }
+.heatcard--phone .heatcard__gauge > b { font-size: 54px; }
+/* the two heat tools side by side: a medal and the name, one line, the button at the foot */
+.heatcard--phone .heatcard__tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.heatcard--phone .tool {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; align-items: center; gap: 8px 10px;
+  padding: 12px 11px 11px; border-radius: 12px;
+}
+.heatcard--phone .tool > .medal { --s: 38px; grid-area: 1 / 1; }
+.heatcard--phone .tool__body { display: contents; }
+.heatcard--phone .tool__body b { grid-area: 1 / 2; font-size: 13px; line-height: 1.2; letter-spacing: .1em; }
+.heatcard--phone .tool__body span { grid-area: 2 / 1 / 3 / 3; align-self: start; font-size: 12.5px; line-height: 1.4; }
+.heatcard--phone .tool .btn { grid-area: 3 / 1 / 4 / 3; width: 100%; min-width: 0; padding: 0 8px; }
+.heatcard--phone .tool.is-on { border-color: rgba(255, 59, 74, .45); box-shadow: inset 0 0 24px -10px rgba(255, 59, 74, .5); }
+.app--market .market__gear { display: grid; gap: 4px; }
+.app--market .gears { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.app--market .gear { padding: 14px 14px 12px; gap: 9px; }
+.app--market .gear:hover:not(.is-locked) { transform: none; }
+.app--market .gear__head h3 { font-size: 20px; }
+.app--market .gear.is-owned:not(.is-locked) { border-color: rgba(212, 20, 42, .32); }
+.app--market .gear__foot .btn { min-width: 112px; }
+
 /* a sheet's content: a face, a name, its rows and its actions */
 .psheet { display: grid; gap: 18px; }
 .psheet__head { display: grid; justify-items: center; gap: 6px; padding-top: 6px; text-align: center; }
@@ -1025,6 +1052,9 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   .front__body { padding: 12px 12px 10px; }
   .wash { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   /* Black Market */
+  .paylink { grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; }
+  .paylink__faces { grid-column: 1 / -1; grid-row: 2; }
+  .paylink__go { grid-column: 2; grid-row: 2; justify-self: end; }
   .jailcard { flex-wrap: wrap; gap: 12px; }
   .jailcard__act { width: 100%; justify-content: space-between; }
   .tool { flex-wrap: wrap; }

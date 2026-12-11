@@ -271,7 +271,7 @@ function rate(n, { wash = false } = {}) {
  * The status chips (jail, laying low, a postponed event), for the status bar and for the phone's chip row under its
  * strip (the HUD is hidden on the phone route on small screens, so the phone carries them). Keys get a prefix.
  */
-export function statusChips(v, now, { prefix = 'chip' } = {}) {
+export function statusChips(v, now, { prefix = 'chip', lowHref = '#/market' } = {}) {
   const s = v.state;
   const chips = [];
   if (s.jail && s.jail.until > now) {
@@ -279,8 +279,8 @@ export function statusChips(v, now, { prefix = 'chip' } = {}) {
       ${icon('handcuffs')}<span><b>In jail</b> <span data-cd="${s.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="Release…">…</span></span><em>Bail</em></button>`);
   }
   if (s.layLowUntil && s.layLowUntil > now) {
-    // The lay-low controls are on the Black Market page.
-    chips.push(`<a class="schip schip--low" href="#/market" data-key="${prefix}-low">${icon('shadow-follower')}<span><b>Laying low</b> <span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="Done">…</span></span></a>`);
+    // The lay-low controls are on the Black Market (the page; inside the phone, its app).
+    chips.push(`<a class="schip schip--low" href="${lowHref}" data-key="${prefix}-low">${icon('shadow-follower')}<span><b>Laying low</b> <span data-cd="${s.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="Done">…</span></span></a>`);
   }
   if (v.event && document.documentElement.classList.contains('event-snoozed')) {
     chips.push(`<button class="schip schip--event" type="button" data-act="open-event" data-key="${prefix}-event">${icon('envelope')}<span><b>Someone wants a word</b></span></button>`);

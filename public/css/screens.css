@@ -861,8 +861,6 @@ a.wire:hover { background: rgba(138, 11, 20, .12); border-color: var(--line); }
 .tool__body b { font: 500 14px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; }
 .tool__body span { font-size: 12.5px; color: var(--dust); }
 .tool .btn { flex: none; min-width: 140px; }
-/* The Black Market is a phone app: its heat card keeps the one-column phone layout at every window size. */
-}
 .gears { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
 .gear { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--hi), var(--shadow); transition: border-color .25s, transform .25s var(--ease); }
 .gear:hover:not(.is-locked) { border-color: rgba(212, 20, 42, .45); transform: translateY(-2px); }
