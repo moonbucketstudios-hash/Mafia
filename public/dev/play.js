@@ -1,0 +1,72 @@
+// Stage sandbox (dev preview page, public/dev/play.html). Loaded as an external module so it runs under the app's
+// Content-Security-Policy. Plays the NEEDLE (sweep or gauge) and the POUR on the real stage (play/stage.js), either
+// graded here with the shared engine, or against the server as a drill: POST /api/play/start { kind: 'drill',
+// ref: 'needle' | 'pour' (+ ':practice') } and the stage's own /api/play/finish.
+import { engineFor } from '/shared/play/index.js';
+import { openStage } from '/js/play/stage.js';
+import { post } from '/js/api.js';
+import { initSfx } from '/js/sfx.js';
+
+const $ = (id) => document.getElementById(id);
+const PRACTICE_DEMO_MS = 2000; // the server adds this to a practice round's lead
+const out = (text, err = false) => {
+  $('out').textContent = text;
+  $('out').classList.toggle('is-err', err);
+};
+const choice = () => {
+  const [engine, art] = $('engine').value.split(':');
+  return { engine, art, practice: $('practice').checked, reduced: $('reduced').checked, lead: Number($('lead').value) || 1200 };
+};
+const reroll = () => { $('seed').value = String(Math.floor(Math.random() * 2 ** 31)); };
+
+function show(report, extra = {}) {
+  if (!report) { out('Forfeited (closed before the end).'); return; }
+  const lines = [
+    `grade   ${report.grade}${report.fault ? `  (fault: ${report.fault})` : ''}`,
+    `score   ${report.score ?? ''}`,
+    `parts   ${JSON.stringify(report.parts || [])}`,
+    `marks   ${JSON.stringify(report.marks || [])}`,
+    ...(report.inputs ? [`inputs  ${JSON.stringify(report.inputs)}`] : []),
+    ...Object.entries(extra).map(([k, v]) => `${k.padEnd(7)} ${typeof v === 'string' ? v : JSON.stringify(v)}`)
+  ];
+  out(lines.join('\n'));
+}
+
+/** A round graded on this page: the play the server would send, built here from the seed. */
+function playHere() {
+  const { engine, art, practice, reduced, lead } = choice();
+  const E = engineFor(engine);
+  const seed = Number($('seed').value) >>> 0;
+  const params = E.gen(seed, { practice });
+  const now = Date.now();
+  const goAt = now + lead + (practice ? PRACTICE_DEMO_MS : 0);
+  const play = { id: `local-${seed}`, kind: 'drill', engine, skin: { art }, params, goAt, deadline: goAt + E.limitMs(params), now };
+  out(`Playing ${engine} (${art}), seed ${seed}${practice ? ', practice' : ''}…`);
+  openStage(play, { local: true, reduced }).closed.then((report) => show(report, { seed, params }));
+}
+
+/** A drill on the server: the stage posts the finish itself. */
+async function playServer(btn) {
+  const { engine, art, practice, reduced } = choice();
+  btn.disabled = true;
+  out(`Starting a ${engine} drill on the server…`);
+  try {
+    const data = await post('/play/start', { kind: 'drill', ref: practice ? `${engine}:practice` : engine }, { quiet: true });
+    const play = data.result?.play;
+    if (!play) throw new Error('The server answered without a play.');
+    // The drill's skin is the server's; the art picked here only chooses between the NEEDLE's two looks.
+    const ctl = openStage({ ...play, skin: { art } }, { reduced });
+    out(`Drill ${play.id} open: GO in ${Math.max(0, play.goAt - play.now)} ms, deadline ${play.deadline - play.goAt} ms after GO.`);
+    ctl.closed.then((report) => show(report, { id: play.id, params: play.params }));
+  } catch (e) {
+    out(`Play against server failed: ${e.message || e}${e.status ? ` (HTTP ${e.status}${e.code ? `, ${e.code}` : ''})` : ''}`, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+initSfx();
+reroll();
+$('reroll').addEventListener('click', reroll);
+$('local').addEventListener('click', playHere);
+$('server').addEventListener('click', (e) => playServer(e.currentTarget));
