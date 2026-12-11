@@ -518,6 +518,7 @@ describe('kinds that are not open, unknown kinds and refs', () => {
     assert.deepEqual(KIND_IDS, ['work', 'tip', 'squeeze', 'chase', 'yard']);
     const s = newState();
     for (const kind of KIND_IDS) {
+      if (isLive(kind)) { assert.notEqual(kindFor(kind).stub, true, kind); continue; } // shipped: its own test file covers it
       assert.equal(kindFor(kind).stub, true, kind);
       for (const hook of ['housekeeping', 'onCollect', 'take']) assert.equal(kindFor(kind)[hook], undefined, `${kind}.${hook}`);
       throwsGame(() => E.startPlay(s, T0, seededRandom(1), { kind, ref: 'r1' }), /^Not open yet\.$/, 'not_open');
@@ -1038,11 +1039,10 @@ describe('money units: street minutes', () => {
 describe('the play texts wait for their features', () => {
   const ids = ['nico.squeeze', 'nico.wheel', 'jail.call'];
   test('not in the phone, and not accepted, until the feature ships', () => {
-    assert.deepEqual(Object.values(LIVE), [false, false, false, false, false]);
-    assert.equal(isLive('squeeze'), false);
-    for (const id of ids) {
-      assert.ok(!PHONE_TEXTS.some((t) => t.id === id), id);
-      assert.equal(E.isPhoneTextId(id), false, id);
+    assert.deepEqual(Object.keys(LIVE), ['work', 'tip', 'squeeze', 'chase', 'yard']);
+    for (const t of PLAY_TEXTS) {
+      assert.equal(PHONE_TEXTS.some((p) => p.id === t.id), isLive(t.feature), t.id);
+      assert.equal(E.isPhoneTextId(t.id), isLive(t.feature), t.id);
     }
     assert.deepEqual(PLAY_TEXTS.map((t) => [t.id, t.feature, t.when]), [
       ['nico.squeeze', 'squeeze', 'rank:1'], ['nico.wheel', 'chase', 'rank:2'], ['jail.call', 'yard', 'jail']
@@ -1112,7 +1112,7 @@ describe('the play routes', () => {
     const again = await c.post('/api/play/finish', { id: play.id, inputs: ideal(play) });
     assert.equal(again.status, 400);
     assert.equal(again.body.code, 'play_gone');
-    for (const kind of KIND_IDS) {
+    for (const kind of KIND_IDS.filter((k) => !isLive(k))) {
       const r = await c.post('/api/play/start', { kind, ref: 'r1' });
       assert.equal(r.status, 400, kind);
       assert.equal(r.body.error, 'Not open yet.');
