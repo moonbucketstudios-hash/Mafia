@@ -34,10 +34,11 @@ Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State ·
 | `server/game/day.js` | the rolling 24 h ledger `s.day` (§11) |
 | `server/game/runmods.js` | `run.planned`, `run.mods`, `run.work` and the one clamp on `endsAt` (§12) |
 | `server/game/copycheck.js` | the copy rules every kind's strings are tested against (§15) |
-| `shared/play/index.js` | engine id → engine; the ten ids, unbuilt ones as stubs |
+| `shared/play/index.js` | engine id → engine; the ten Release 1 ids and the two added since, unbuilt ones as stubs |
 | `shared/play/core.js` | grade words, band grading, the timing rules, `worstGrade`, `stubEngine` |
 | `shared/play/rand.js` | the seeded PRNG (mulberry32) and its helpers; `server/game/rng.js` re-exports it |
-| `shared/play/{needle,pour}.js` | the two built engines (§7) |
+| `shared/play/{needle,pour}.js` | the two foundation engines (§7) |
+| `shared/play/{lift,scan}.js` | LIFT and SCAN, the Street Tips engines for the Fat Wallet and the Snitch (§7) |
 | `shared/play/features.js` | `LIVE`: which features have shipped (§14) |
 
 Everything under `shared/` is served to the browser, so engines hold no secrets. A round's params are public, and so,
@@ -306,7 +307,7 @@ whose pace is set by the game rather than the player (the NEEDLE) slows down for
 reduced round is never easier in time: what moves slower on screen gets narrower on screen, and every window lasts
 as many ms as in the normal round (`test/play-engines.test.js` checks it).
 
-`shared/play/index.js` maps the ten ids to engines (`engineFor(id)`, `engineBuilt(id)`). Unbuilt ones are
+`shared/play/index.js` maps the ten Release 1 ids, then `lift` and `scan`, to engines (`engineFor(id)`, `engineBuilt(id)`). Unbuilt ones are
 `stubEngine(id)`: they generate nothing, grade everything as "not open", and `prepare()` refuses them with
 "Not open yet.".
 
@@ -322,6 +323,8 @@ as many ms as in the normal round (`test/play-engines.test.js` checks it).
 | junction | The Getaway | `{ turns: [{ j, d: 'L'\|'U'\|'R', at }] }` | stub |
 | rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | stub |
 | guard | Do Your Time | `{ path: [[t, x]] }` | stub |
+| lift | Street Tips (the Fat Wallet) | `{ path: [[t, p 0..1000]] }` | built (LIFT below) |
+| scan | Street Tips (the Snitch) | `{ taps: [[t, w 0..11]] }` | built (SCAN below) |
 
 **Shared parts** (`shared/play/core.js`): `GRADES`, `bandGrade(score, bands, { practice })` (a practice round never
 grades below GOOD), `scaleBands` (fewer parts, smaller bands), `timingFault(times, count, { minGapMs, maxInputs,
@@ -349,13 +352,65 @@ released there. PERFECT ≥ 1.8, GOOD ≥ 1.0. Practice: tolerances ×1.5, fill 
 Params: `{ v, exp, gapMs, limitMs, spill, tol, practice, bags: [{ g, hit, drift }] }`. The grade adds `marks` and
 `fills` (grams on the scale).
 
+**LIFT.** (The Fat Wallet tip, in place of the NEEDLE's tap.) Close behind a man in a camel coat on an evening
+street, two fingers on the corner of a fat wallet at his slash pocket: drag to draw it out (the thumb zone's draw
+strip, 200-320 px of finger for the whole 1000-unit track, so the grip stays under the finger; on a desk hold → or
+Space to draw at 0.9× his pace). His attention (0 … 1) is a meter walked one vertex at a time (`liftMeter`, the same
+walk on the page and the server): each stretch between two samples moves at one velocity. Past his seeded
+comfortable pace (`ease`, 0.36-0.46 units/ms: 2.2-2.8 s steady) it heats 0.0011/ms per step of pace over; at or
+under it, it cools (0.0002/ms still, 40% of that at full pace). The corner where a stretch starts adds a jolt
+(`joltOf`: a speed-up's gain, a reversal's whole change, 0.4 of an easing-off; past 0.85× his pace each step of pace
+changed costs 0.38). Two seeded stirs of 400-700 ms (the first 0.8-1.5 s after GO, the next 0.7-1.3 s after it ends):
+while he stirs any movement heats 0.0017/ms per step of pace, nothing cools and a jolt counts double; the stage tells
+each one 300 ms ahead (the coat sways, the shoulder rolls). At 1 he turns. Clear of the pocket (p = 1000) with peak
+attention under 0.5 = 1.0, PERFECT; clear before he turns = 0.7, GOOD (the tip says LIFTED); he turned (fumbled), or
+the 6 s limit came first (he walks; `still` when the wallet never moved) = 0, MISS. `floorMs` = 1,200 (the stage
+finishes no sooner than the floor + 160 ms). `minGapMs` 30, `maxInputs` 300; a progress outside 0..1000, times that
+do not increase, or a first sample at 0 ms away from 0 are malformed; samples after the limit do not count, nor
+anything after the clear or the turn. Practice: heat, stir heat and jolts ×0.7, one stir told 400 ms ahead, the limit
+×1.3 (7.8 s). Reduced motion: the very same round (the stirs are his), drawn as a shape instead of a sway. The stage
+sends a vertex every 40 ms of movement, pins a stop after 100 ms with nothing moving it and a rest's end just before a
+move, and takes coalesced pointer moves at their own times, so a busy frame never reads as a jerk.
+Params: `{ v, art: 'coat', coat, label, track, ease, heat, cool, coolMove, stirHeat, jerkFree, jerk, slowDown,
+stirJerk, tellMs, perfect, limitMs, floorMs, practice, reduced, s, stirs: [{ a, b }] }` (stirs in ms from GO; `s`
+seeds the art). The grade adds `marks` (perfect, good, fumbled, walked, still), `peak`, `drawn`, `clearAt` and
+`turnedAt`. A feature picks the look with `gen` opts `coat` (`camel` by default, `navy`, `tweed`) and `label` (the
+wallet's word on the art, at most 16 characters, `Wallet` by default), passed through `prepare(…, { opts })`; the
+stage's default look is `LIFT_LOOKS.coat` ({ title: 'The Lift', icon: 'robber-hand', hint }), which the play's skin
+(`{ title, icon, hint }`) overrides. Every word on the art and pad is in `LIFT_UI`.
+
+**SCAN.** (The Snitch tip, in place of the WHACK.) Night, through binoculars, across the street at a tenement of
+twelve lit windows, 3 across and 4 floors, bigger than the glasses: drag anywhere to look round (a flick glides, then
+the glasses pull focus; the thumb zone has a small map of the facade with a frame for the glasses). The rat is a man
+on the telephone (receiver to his ear, the cord to the stand), his notebook and a card on the sill, head bowed to the
+unmarked car at the curb. The other windows hold ordinary grown-up lives (an old man and his paper, a woman ironing,
+a man shaving, a couple dancing, washing on a line, a cat on the sill, at most one dark window) and, after the first
+read, two lookalikes with one of his tells each (a man on the phone to his bookie, a man at his crossword): the read
+takes two tells, never colour alone. Tap his window inside the eyepieces, or put it in the sights and press Mark him
+(Enter or Space; the arrows step the glasses window to window). The glasses open on a seeded window at least 2
+(floors + columns) from his and focus over the first 500 ms: a mark before that is a guess and counts as a wrong
+window (the stage does not send one). His window within par = 2,000 + 450 ms × that distance, with no wrong window =
+1.0, PERFECT; his window after par, or after one wrong window = 0.7, GOOD (the tip says CLEAN); a second wrong window
+(burned: he saw the glasses) or no mark on him by the 6 s limit (lost) = 0, MISS. Marking him or burning the read ends
+the round; marks after that, or after the limit, do not count. `floorMs` = 500, `minGapMs` 100, `maxInputs` 2; a
+window that is not a whole number 0-11 is malformed. Practice: no lookalikes, par ×1.4, the limit ×1.35 (8.1 s).
+Reduced motion: the same layout and times; the glasses move without a glide or a focus pull.
+Params: `{ v, art: 'tenement', label, street, cols, rows, rat, start, par, minMs, limitMs, wrongMax, practice,
+reduced, s, windows: [{ k: scene, l: 'w' | 'c' | 'd' (warm, cold, dark), c: curtain 0-3 }] }`. `markOf(params, t, w)`
+is the one rule for a mark (`early`, `found`, `wrong`). The grade adds `marks` (perfect, good, burned, missed),
+`foundAt`, `wrong`, `wild` (the wrong windows), `taps` and `par`. A feature words it with `gen` opts `label` (his word
+on the art, `The rat` by default) and `street` (the street sign, `Delancey St.`); the stage's default look is
+`SCAN_LOOKS.tenement` ({ title: 'Find the Rat', icon: 'binoculars', hint }), which the play's skin overrides. Every
+word on the art and pad, the wrong windows' captions included, is in `SCAN_UI`.
+
 An engine package adds its file, replaces its stub line in `shared/play/index.js`, and adds its tests to
 `test/play-engines.test.js` (or a test file of its own): perfect, edge, missing, late and malformed inputs.
 
 ## 8. The drill (dev only)
 
 A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
-`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`, `sort`, `sort:crates`, `sort:door`, `dial`; add `:practice` for practice params, and
+`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`, `sort`, `sort:crates`, `sort:door`, `dial`, `lift`,
+`scan`; add `:practice` for practice params, and
 `reduced: true` for the reduced-motion pace), then
 `POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
 `marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
@@ -363,7 +418,8 @@ the open play.
 
 It exists only with `RL_DEV=1` (the same gate as `/api/dev/*`, see CONTRACT §2): outside dev mode the route's enum
 leaves `drill` out and the engine refuses it too (`devOnly`), both as "No such play.". Any other ref is refused with
-"Drill on a built engine: needle, pour, sort (add :door for the Door) or dial (add :practice for a practice round)."
+"Drill on a built engine: needle, pour, sort (add :door for the Door), lift, scan or dial (add :practice for a practice
+round)."
 
 ## 9. Presence
 
@@ -465,6 +521,8 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
 - `test/play-engines.test.js`: the engine registry and stubs, the PRNG, bands and timing rules, and NEEDLE and POUR
   (generation, perfect, edge, missing, late, malformed, practice and reduced-motion inputs; a reduced round's
   windows last as many ms as a normal one's).
+- `test/play-lift-scan.test.js`: LIFT and SCAN (generation, the meter and the read, practice and reduced motion,
+  malformed and mistimed inputs, the drill end to end, the copy check, the stage's wiring).
 - `test/play-core.test.js`: the lifecycle on a throwaway drill (`registerKind`) over both engines; every finish check;
   single use; forfeit; one stage play; expiry; the hidden-state rule; choices, passes and side plays; a broken kind
   (an expire, forfeit, choice default, housekeeping or onCollect that throws; a finish the kind refuses); the engine
@@ -483,7 +541,7 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
 |---|---|
 | `public/js/play/stage.js` | the stage sheet: countdown, time base, input, finish, stamp, next step, forfeit on close |
 | `public/js/play/start.js` | `startPlay`, `startBody` and the renderer loader (`preloadEngine`, `preloadEngines`): a leaf module kinds import |
-| `public/js/play/engines/{needle,pour}.js` | the renderers, loaded by engine id on first use |
+| `public/js/play/engines/{needle,pour,sort,dial,lift,scan}.js` | the renderers, loaded by engine id on first use |
 | `public/js/play/kinds/{work,tips,squeeze,chase,yard}.js` | one module of client hooks per kind (empty stubs until their package ships) |
 | `public/js/play/kinds/index.js` | collects the hooks for the views (a hook that throws is logged and skipped) |
 | `public/js/play/rail.js` | the "Right now" rail under On the clock, and `fuseRing()` |
