@@ -40,7 +40,7 @@ The foundation's rules ([README.md](README.md)) hold throughout; this page says 
   the background sweep. Nothing spawns while the tutorial is open, in jail, while a dialogue event is pending, while
   a play or a choice is open, or while an offer waits.
 - **The first tip is scripted:** 90 s after the first presence tick past the tutorial, Rosa at The Last Call sends
-  the Fat Wallet "A camel coat, a fat wallet" with a coach line ("Tap Take it, then tap when the hand is over the
+  the Fat Wallet "The camel coat" with a coach line ("Tap Take it, then tap when the hand is over the
   pocket."). It waits while the boss lays low.
 - After that, a seeded gap of 240-420 s, counted from a take, a pass or the burnout. Never the same kind twice in a
   row. Laying low: the Snitch only (taking any other kind is refused, and an offer of another kind goes when the

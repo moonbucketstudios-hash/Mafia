@@ -52,7 +52,7 @@ export const TIP_KINDS = Object.freeze({
   wallet: {
     rank: 0, engine: 'needle', art: 'sweep', icon: 'robber-hand', name: 'Fat Wallet', move: 'Lift it', stamp: 'LIFTED',
     hint: 'Tap when the hand is over the pocket',
-    titles: ['A sailor with a fat roll', "A drunk alderman's wallet", 'A tout counting his take'],
+    titles: ["A sailor's fat roll", 'A drunk alderman', "A tout's fat take"],
     lines: [
       'A sailor on shore leave is flashing a roll at the bar on Pier 9.',
       'The alderman sent his driver home. His billfold rides in the back pocket.',
@@ -64,7 +64,7 @@ export const TIP_KINDS = Object.freeze({
   engine: {
     rank: 0, engine: 'pour', art: 'rpm', icon: 'car-key', name: 'Running Engine', move: 'Boost it', stamp: 'BOOSTED',
     hint: 'Hold the key. Let go in the green, before the alarm',
-    titles: ['A Packard left running', 'A cab with the meter on', 'A bread truck, keys in it'],
+    titles: ['A purring Packard', 'A cab, still warm', 'The bread truck'],
     lines: [
       'The driver ran into the cigar shop and left her purring at the curb.',
       'A cabbie stepped into the diner for pie. The engine is still warm.',
@@ -87,7 +87,7 @@ export const TIP_KINDS = Object.freeze({
   monte: {
     rank: 2, engine: 'monte', icon: 'card-ace-spades', name: 'Three-Card Monte', move: 'Find the queen', stamp: 'WON',
     hint: 'Watch the red queen through the shuffle, then tap her',
-    titles: ['Three cards on a crate', 'Monte on Canal Street'],
+    titles: ['Cards on a crate', 'Monte on Canal'],
     lines: [
       'A dealer on Water Street is running three cards on a crate. Follow the red queen.',
       'The crowd around the crate on Canal is betting big. Honest dealer, fast hands.'
@@ -101,7 +101,7 @@ const ORDER = Object.freeze(['wallet', 'engine', 'snitch', 'monte']);
 /** The scripted first tip: Rosa, the bartender at The Last Call. */
 export const FIRST_TIP = Object.freeze({
   from: 'bartender',
-  title: 'A camel coat, a fat wallet',
+  title: 'The camel coat',
   line: 'The camel coat just paid with a hundred. He is drunk.',
   coach: 'Tap Take it, then tap when the hand is over the pocket.'
 });

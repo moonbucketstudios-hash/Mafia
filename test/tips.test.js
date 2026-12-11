@@ -984,10 +984,10 @@ describe('Street Tips copy', () => {
     for (const [id, K] of Object.entries(TIP_KINDS)) {
       copyCheck(`tips.${id}`, { name: K.name, move: K.move, hint: K.hint, titles: K.titles, lines: K.lines, won: K.won, lost: K.lost });
       assert.equal(K.titles.length, K.lines.length, `${id}: titles and lines pair up`);
-      // the stage's one-line head holds about 26 characters at 390 px before it cuts the title short
-      for (const t of K.titles) assert.ok(t.length <= 26, `${id}: "${t}" fits the stage head`);
+      // the stage's one-line head holds about 20 characters of its title font at 360 px before it cuts the title short
+      for (const t of K.titles) assert.ok(t.length <= 20, `${id}: "${t}" fits the stage head`);
     }
-    assert.ok(FIRST_TIP.title.length <= 26, 'the scripted title fits the stage head');
+    assert.ok(FIRST_TIP.title.length <= 20, 'the scripted title fits the stage head');
     copyCheck('tips.first', FIRST_TIP);
     copyCheck('tips.quiet', QUIET_LINE);
     copyCheck('tips.errors', TIP_ERRORS);
