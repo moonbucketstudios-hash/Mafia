@@ -855,6 +855,11 @@ describe('Do Your Time on the page', () => {
     assert.match(take, /waiting = how\.auto \? \{ d, key: true \} : \{ d, pointerId: how\.pointerId, angle: how\.angle \}/);
     assert.match(rot, /if \(waiting && !grab && !spring && t >= lockUntil\)/);
     assert.ok(Number(rot.match(/^const RH = (\d+);/m)[1]) >= 24, 'finger holes 48 units across');
+    // On an upright phone the dial's console keeps the height 44 px holes need (the art above gives way): 50% of a
+    // 667 px screen holds a 268 px dial (45 px holes), and a 568 px screen drops the hint to fit one.
+    const yardCss = src('public/css/play-yard.css');
+    assert.match(yardCss, /@media \(max-width: 759px\) and \(min-height: 521px\) \{ \.stage--rotary \.stage__play \{ --deck: clamp\(250px, 50dvh, 340px\); \} \}/);
+    assert.match(yardCss, /@container deck \(max-height: 299px\) \{ \.rot-pad > \.stage__hint \{ display: none; \} \}/);
     // The stage's report: line, chips, then Done in thumb reach.
     assert.match(src('public/js/play/kinds/yard.js'), /if \(fxs\) fxs\.after\(done\);/);
     // … right under the stamped art, not adrift in the middle of the tall zone the dial needed, with no empty box

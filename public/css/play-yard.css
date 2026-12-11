@@ -121,7 +121,12 @@
 .rot-slip.is-gone .rot-slip__front { display: block; }
 .modal--stage.is-reduced .rot-slip.is-gone .rot-slip__paper { transform: none; }
 
-/* the dial needs room: a desk's thumb zone grows for it */
+/* the dial needs room: on an upright phone its console keeps the height 44 px holes need (the art above gives way,
+   narrower and still whole: play.css --deck), and a console still short of it (a 568 px screen) drops the hint, which
+   the number scratched on the wall already gives */
+@media (max-width: 759px) and (min-height: 521px) { .stage--rotary .stage__play { --deck: clamp(250px, 50dvh, 340px); } }
+@container deck (max-height: 299px) { .rot-pad > .stage__hint { display: none; } }
+/* … and a desk's thumb zone grows for it */
 @media (min-width: 760px) and (min-height: 700px) { .stage--rotary .stage__thumb { min-height: 300px; } }
 /* … and on a desk the sheet keeps, from the start, the room the result needs under the art (Ferro's line, the chips,
    County's clock and Done), so it does not grow when the stamp lands: the call's zone and the envelope's alike */
