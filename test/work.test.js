@@ -396,6 +396,27 @@ describe('Work It: the lifecycle', () => {
     assert.equal(c.play.goAt, T0 + 30_000 + PLAY.countdownMs, 'the full count for the first three plays of an engine');
   });
 
+  test('a practice round lifted to GOOD says WARM-UP on its stamp; one earned says GOOD', () => {
+    // nothing right on a practice round: the foundation's floor makes it a GOOD (and its cut), the stamp says WARM-UP
+    let s = withRun(100_000);
+    const a = start(s, T0 + 1000);
+    assert.equal(a.play.params.practice, true);
+    const warm = finish(a.state, a.play, 'MISS');
+    assert.equal(warm.report.grade, 'GOOD', 'practice never grades below GOOD');
+    assert.match(warm.report.stamp, /^WARM-UP −\d:\d\d$/);
+    assert.ok(warm.report.effects.some((e) => e.k === 'time' && e.v < 0), 'the GOOD cut still lands');
+    // an earned GOOD on a practice round is a GOOD
+    s = withRun(100_000);
+    const b = start(s, T0 + 1000);
+    const good = finish(b.state, b.play, 'GOOD');
+    assert.equal(good.report.grade, 'GOOD');
+    assert.match(good.report.stamp, /^GOOD −\d:\d\d$/);
+    // past practice, a MISS is a MISS
+    s = seasoned(withRun(100_000));
+    const c = start(s, T0 + 1000);
+    assert.equal(finish(c.state, c.play, 'MISS').report.stamp, 'MISS');
+  });
+
   test('the play and the report: skin, meta, stamp, effects, run and the next job', () => {
     const s = seasoned(withRun(100_000, { opId: 'club_pills', startedAt: T0 - 50_000 }));
     // Another job: its round 1 is done, its round 2 opens at 40%, 8 s from now.
@@ -681,7 +702,7 @@ describe('Work It: the shared table and the copy', () => {
     copyCheck('work refusals', messages, { max: 80 });
     const client = src('public/js/play/kinds/work.js');
     // Every line the client puts in front of the player, each checked to be really there.
-    const lines = ['Work it', 'Work it:', 'do the job yourself and it finishes sooner.', 'Worked', 'Work the board', ' ready', ' first', 'Got it', 'Perfect', 'Round ', ' of ', 'Old business'];
+    const lines = ['Work it', 'Work it:', 'do the job yourself and it finishes sooner.', 'Worked', 'Work the board', ' ready', ' first', 'Got it', 'Perfect', 'Round ', ' of ', 'Old business', 'Round given up. The job runs on.'];
     for (const line of lines) assert.ok(client.includes(line), line);
     copyCheck('work client', lines, { max: 80 });
   });
@@ -707,6 +728,8 @@ describe('Work It: the client\'s hooks', () => {
       }
       const [engine, medalIcon] = want[run.opId];
       assert.match(html, new RegExp(`data-act="work-it" data-run="${run.runId}" data-engine="${engine}"`), run.opId);
+      // a hidden countdown redraws the row the moment the round's window closes, so the button never outlives it
+      assert.ok(html.includes(`<i class="wbtn__cd" data-cd="${run.endsAt - minLeftMs(engine) + 1}" data-cd-on="run" hidden></i>`), `${run.opId} window`);
       assert.ok(html.includes(`#gi-${medalIcon}`), `${run.opId} medal`);
       assert.equal((html.match(/class="wpip[ "]/g) || []).length, 2, `${run.opId}: a pip a round`);
       assert.equal(roundReady(run, v, T0), true, run.opId);
@@ -730,6 +753,13 @@ describe('Work It: the client\'s hooks', () => {
     assert.match(wait, /Round 2 · <b data-cd="\d+" data-cd-fmt="clock" data-cd-on="run"/);
     a.work.done.push('G');
     assert.match(K.runExtras(a, v, T0 + 50_000), /wchip--done.*Worked −0:10/s);
+    // every round given up (Esc, the X): nothing came off the clock, and the row says nothing
+    const given = viewOf(['dime_bags']).state.active[0];
+    given.work.done.push('F', 'F');
+    given.work.lastAt = T0;
+    assert.equal(K.runExtras(given, v, T0 + 50_000), '');
+    given.work.done[1] = 'M';
+    assert.match(K.runExtras(given, v, T0 + 50_000), /wchip--done.*>Worked</s, 'a round played to its end, even a MISS, says Worked');
     const jailed = { ...v, state: { ...v.state, jail: { since: T0, until: T0 + 60_000 } } };
     assert.equal(K.runExtras(b, jailed, T0 + 5000), '');
     assert.equal(roundReady(b, jailed, T0 + 5000), false);
@@ -745,9 +775,20 @@ describe('Work It: the client\'s hooks', () => {
     assert.match(card.html, /Work the board/);
     assert.match(card.html, /2 rounds ready<\/span><span class="wcard__job">(Fence Stolen Pistols|Smash a Jewelry Store) first</);
     assert.match(card.html, /data-act="work-it" data-run="r\d" data-engine="(sort|dial)"/);
+    // it opens the round the server would offer as Next job ›, whatever order the jobs are in
+    for (const active of [v.state.active, v.state.active.slice().reverse()]) {
+      const pick = nextRound(active, T0, lastWorkAt(active)).run.runId;
+      const [c] = K.railCards({ ...v, state: { ...v.state, active } }, T0);
+      assert.match(c.html, new RegExp(`data-act="work-it" data-run="${pick}"`));
+    }
     const play = { id: 'p1', kind: 'work', ref: 'r2', engine: 'dial', skin: { title: 'Crack the Dial', icon: 'combination-lock', art: 'dial', kicker: 'Heists' }, meta: { round: 1, of: 2 } };
     const look = K.stage(play, v, T0);
     assert.equal(look.kicker, 'Heists · Round 1 of 2');
+    assert.equal(look.given, 'Round given up. The job runs on.', 'walking away says the round is spent');
+    const stageJs = src('public/js/play/stage.js');
+    assert.match(stageJs, /if \(!local && hook\.given\) toast\(hook\.given, 'info'/, 'the stage toasts it once the sheet goes');
+    // a dead line never says "try again": the round is spent either way
+    assert.match(stageJs, /return 'The line went dead\. This round may not have counted\.';/);
     assert.match(look.bar, /data-wbar/);
     assert.match(look.bar, /Perfect<\/b> −0:10/);
   });

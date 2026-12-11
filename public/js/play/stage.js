@@ -25,7 +25,7 @@ import { engineFor as sharedEngine } from '/shared/play/index.js';
 import { gradeRound } from '/shared/play/core.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion, clock, sleep } from '../util.js';
-import { icon, medal, openModal } from '../ui.js';
+import { icon, medal, openModal, toast } from '../ui.js';
 import { post } from '../api.js';
 import { act, refreshAfterError } from '../actions.js';
 import { setView, serverNow, store } from '../store.js';
@@ -437,10 +437,10 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     showResult(report, graded, error);
   }
 
-  /** What a failed finish says: what went wrong, and whether the round counted. */
+  /** What a failed finish says: what went wrong, and whether the round counted (it cannot be played again). */
   function finishError(e) {
     const msg = e?.message || 'The line went dead.';
-    if (e?.code === 'network' || e?.code === 'timeout') return `${msg} This round may not have counted.`;
+    if (e?.code === 'network' || e?.code === 'timeout') return 'The line went dead. This round may not have counted.';
     if (Number(e?.status) >= 500) return `${msg} This round did not count.`;
     return msg;
   }
@@ -539,6 +539,8 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     if ((was === 'loading' || was === 'ready' || was === 'playing') && why !== 'replaced') {
       sfx('close');
       if (!local && play.id) post('/play/forfeit', { id: play.id }, { quiet: true }).then((d) => d?.view && setView(d.view)).catch(refreshAfterError);
+      // The kind's word for a round given up (Work It: the round is spent), once the sheet is on its way out.
+      if (!local && hook.given) toast(hook.given, 'info', { ic: 'exit-door' });
     }
   }
   /** The sheet is gone (after its fade): the renderer goes, and closed resolves to the report. */

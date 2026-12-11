@@ -546,7 +546,7 @@ copy, and drops input the engine would refuse (a tap during the NEEDLE's restart
 **Kind hooks** (`public/js/play/kinds/<file>.js`, default export, all optional): `kind`, `runExtras(run, v, now)`,
 `railCards(v, now)` → `[{ key, html, ready?, order? }]`, `blockerExtras('jail' | 'laylow', v, now)`, `pocketPill(v, now,
 { route })`, `outcomeExtra(o, v)` → `{ html, wire?(panel, modal), replacesStamp? }`, `stage(play, v, now)` → `{ kicker,
-title, icon, art, bar, hint, nextLabels }`, `onReport(report, ctl, play)`, `stamps` (`{ TYPE: { icon, cls, label,
+title, icon, art, bar, hint, nextLabels, given }` (`given`: a toast when the player walks away from the round), `onReport(report, ctl, play)`, `stamps` (`{ TYPE: { icon, cls, label,
 sound } }`), `actions` (`{ name: (el, event) => void }`, registered for `data-act`). They render in: `runRow`
 (`.run__extra`, in place of the ETA on a running job, before Collect on a finished one), the jail and lay-low banners on
 Operations and the Hideout (`.banner__extra`), the rail after On the clock, `#pocket-pill` beside the handset, and the

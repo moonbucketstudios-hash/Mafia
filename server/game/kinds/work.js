@@ -18,6 +18,8 @@ import { prepare, isPractice } from '../play.js';
 import { addRunMod, applyRunMods } from '../runmods.js';
 import { OPS_BY_ID } from '../../../shared/formulas.js';
 import { isLive } from '../../../shared/play/features.js';
+import { engineFor } from '../../../shared/play/index.js';
+import { roundScore } from '../../../shared/play/core.js';
 import { workSkin, workRound, lastWorkAt, nextRound, roundShare, spanClock, WORK } from '../../../shared/play/skins.js';
 
 /** How long ahead a next round may still be offered as Next job › (its button burns down until then). */
@@ -63,6 +65,16 @@ function nextJob(s, now, selfId, live) {
   const best = nextRound(runs, now, lastWorkAt(s.active), { selfId, waitMs: NEXT_WAIT_MS });
   if (!best) return null;
   return { runId: best.run.runId, ...(best.at > now ? { at: best.at } : {}) };
+}
+
+/**
+ * The word on a round's stamp. A practice round never grades below GOOD (the foundation's gift, and the cut is a GOOD's);
+ * when the gift is all that made it a GOOD, the stamp says WARM-UP, so it does not call a board of misses good.
+ */
+function stampWord(play, graded, grade) {
+  const bands = engineFor(play.engine)?.bands;
+  const gift = play.params?.practice && grade === 'GOOD' && bands && roundScore(graded.score) < bands.good;
+  return gift ? 'WARM-UP' : grade;
 }
 
 /** The stats of a round played to its end (finished or expired): rounds, perfects and the PERFECT streak. */
@@ -170,9 +182,10 @@ export const makeWorkKind = ({ live = () => isLive('work') } = {}) => ({
     countRound(s, grade);
     // The stamp rounds the cut to the nearest second: it never claims more than was taken off.
     const said = spanClock(cut, { nearest: true });
+    const word = stampWord(play, graded, grade);
     return {
       grade,
-      stamp: cut < 0 && said !== '0:00' ? `${grade} −${said}` : grade,
+      stamp: cut < 0 && said !== '0:00' ? `${word} −${said}` : word,
       effects,
       run: { runId: run.runId, endsAt: run.endsAt },
       next: nextJob(s, now, run.runId, live)
