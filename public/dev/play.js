@@ -1,7 +1,8 @@
 // Stage sandbox (dev preview page, public/dev/play.html). Loaded as an external module so it runs under the app's
-// Content-Security-Policy. Plays the NEEDLE (sweep or gauge), the POUR, the SORT (crates or door) and the DIAL on the
-// real stage (play/stage.js), either graded here with the shared engine, or against the server as a drill: POST
-// /api/play/start { kind: 'drill', ref: 'needle' | 'pour' | 'sort' | 'sort:door' | 'dial' (+ ':practice'), reduced? }
+// Content-Security-Policy. Plays the NEEDLE (sweep or gauge), the POUR, the SORT (crates or door), the DIAL, the LIFT
+// and the SCAN on the real stage (play/stage.js), either graded here with the shared engine, or against the server as
+// a drill: POST /api/play/start { kind: 'drill', ref: 'needle' | 'pour' | 'sort' | 'sort:door' | 'dial' | 'lift' |
+// 'scan' (+ ':practice'), reduced? }
 // and the stage's own /api/play/finish. Against the server, the
 // last round shows the server's grade next to the one this page gave the same inputs, and whether they agree. The
 // Reduced motion box starts at the device's setting, so the sandbox deals what a player on this device is dealt.
