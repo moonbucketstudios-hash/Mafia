@@ -1,87 +1,125 @@
-// TEMP (client package P0-C): a stand-in for the server package's shared/play/pour.js, so the dev sandbox can run.
-// POUR (PLAN §3.1): hold to pour powder onto the scale, release early: it drifts on. Two bags. The fill is
-// g(t) = a·t^1.6 (t in seconds held), with `a` seeded so the target falls at 0.9-1.6 s of holding; after the release it
-// drifts on for a seeded 200-450 ms. Targets from {3.5, 7, 14, 28} g. Error ≤ 1.5% = 1.0, ≤ 4% = 0.7, ≤ 8% = 0.3,
-// beyond that or over the line (+15%) = 0, "spilt". The next bag slides in 500 ms after the release. A 9 s limit.
-// Practice: 1.5× tolerances.
+// POUR (docs/plays/README.md, PLAN §3.1): hold to pour powder onto the scale, release before the target. The fill
+// keeps drifting on for a moment after you let go, so you release early. Two bags. Pure and public: the server grades
+// with it, the stage draws and pre-grades with the same functions.
 //
-// Inputs: { holds: [[downMs, upMs]] } (ms from GO).
-import { seededRandom, between, pickOf } from './rand.js';
-import { gradeOf, timesOk, scoreOf } from './core.js';
+// Input: { holds: [[downMs, upMs]] }, offsets from GO, one hold per bag. Bag 0 is on the scale at GO; each next bag
+// slides in `gapMs` after the previous release, so a press before it arrives is impossible (the stage ignores it).
+import { seededRandom, randInt, pick } from './rand.js';
+import { bandGrade, roundScore, scaleBands, isTime, worstGrade } from './core.js';
 
-const K = 1.6;
-const TARGETS = [3.5, 7, 14, 28];
-const GAP_MS = 500;
-const LIMIT_MS = 9000;
-const SPILL = 0.15;
-const TOL = [[0.015, 1], [0.04, 0.7], [0.08, 0.3]];
-const bands = { perfect: 1.8, good: 1.0 };
+export const POUR = Object.freeze({
+  targets: Object.freeze([3.5, 7, 14, 28]), // grams
+  exp: 1.6, // fill g(t) = a·t^1.6
+  hitMs: Object.freeze([900, 1600]), // seeded: holding this long (with no drift) reaches the target
+  driftMs: Object.freeze([200, 450]), // seeded: after release the fill drifts on this long
+  gapMs: 500,
+  limitMs: 9000,
+  tol: Object.freeze([0.015, 0.04, 0.08]), // error within these = 1.0, 0.7, 0.3; beyond = 0
+  spill: 0.15, // over the line by more than this: "spilt"
+  practice: Object.freeze({ band: 1.5, sweep: 1.3 }) // the first round of the engine: 1.5× tolerances, a 1.3× slower fill
+});
+const MAX_BAGS = 2;
+const PART = [1, 0.7, 0.3];
+const MARK = ['perfect', 'good', 'close'];
+/** Score bands for two bags (one bag scales them down). */
+const BANDS = Object.freeze({ perfect: 1.8, good: 1.0 });
 
-/** Grams on the pan after holding bag `i` for `ms` (before any drift). */
-export function fill(params, i, ms) {
-  const b = params.bags[i];
-  return b ? b.a * (Math.max(0, ms) / 1000) ** params.k : 0;
+/** Grams on the scale after `ms` of pouring (drift included by the caller): g × (ms / hit)^exp. */
+export function fillAt(bag, ms, exp = POUR.exp) {
+  return bag.g * (Math.max(0, ms) / bag.hit) ** exp;
 }
 
-/** Where bag `i` settles when released after `ms` held: the pour drifts on for the bag's drift. */
-export const settle = (params, i, ms) => fill(params, i, ms + (params.bags[i]?.drift || 0));
-
-/** The verdict on bag `i` released after `ms`: { grams, err (signed share of the target), spilt, part }. */
-export function verdict(params, i, ms) {
-  const b = params.bags[i];
-  if (!b) return { grams: 0, err: -1, spilt: false, part: 0 };
-  const grams = settle(params, i, ms);
-  const err = (grams - b.target) / b.target;
-  const spilt = err > SPILL;
-  const loose = params.practice ? 1.5 : 1;
-  let part = 0;
-  if (!spilt) for (const [tol, p] of TOL) if (Math.abs(err) <= tol * loose) { part = p; break; }
-  return { grams, err, spilt, part };
-}
-
-/** When bag `i` is on the pan (ms from GO), given the holds so far. */
-export const bagStart = (params, i, holds) => (i === 0 ? 0 : (holds[i - 1]?.[1] ?? Infinity) + params.gapMs);
-
-export default {
-  id: 'pour',
-  bands,
-  minGapMs: 30,
-  maxInputs: 2,
-  spill: SPILL,
-  gen(seed, { practice = false, bags = 2 } = {}) {
-    const rng = seededRandom(seed);
-    const n = Math.max(1, Math.min(2, bags | 0));
-    return {
-      k: K, gapMs: GAP_MS, limitMs: LIMIT_MS, practice: !!practice,
-      bags: Array.from({ length: n }, () => {
-        const target = pickOf(rng, TARGETS);
-        const at = between(rng, 0.9, 1.6);
-        return { target, a: Math.round((target / at ** K) * 10000) / 10000, drift: Math.round(between(rng, 200, 450)) };
-      })
-    };
-  },
-  fill,
-  settle,
-  verdict,
-  bagStart,
-  floorMs: (params) => (params.bags.length - 1) * params.gapMs + params.bags.length * 400,
-  limitMs: (params) => params.limitMs,
-  sanitize(inputs) {
-    const holds = inputs?.holds;
-    if (!Array.isArray(holds) || holds.length > 2) return null;
-    if (!holds.every((h) => Array.isArray(h) && h.length === 2 && h.every((t) => Number.isFinite(t)))) return null;
-    return { holds: holds.map(([d, u]) => [Math.round(d), Math.round(u)]) };
-  },
-  grade(params, inputs) {
-    const holds = inputs?.holds || [];
-    const flat = holds.flat();
-    const ok = holds.length <= params.bags.length && timesOk(flat, 1) && holds.every((h, i) => h[0] >= bagStart(params, i, holds));
-    const parts = params.bags.map((b, i) => {
-      const h = holds[i];
-      if (!ok || !h || h[1] > params.limitMs) return 0;
-      return verdict(params, i, h[1] - h[0]).part;
+/**
+ * Params for a seed. opts.practice: 1.5× tolerances and a 1.3× slower fill. opts.bags: 1-2 (default 2).
+ * → { v, exp, gapMs, limitMs, spill, tol: [3], practice, bags: [{ g: target grams, hit: ms to the target, drift: ms }] }
+ */
+function gen(seed, { practice = false, bags = MAX_BAGS } = {}) {
+  const rng = seededRandom(seed);
+  const n = Math.min(MAX_BAGS, Math.max(1, Math.floor(bags) || MAX_BAGS));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push({
+      g: pick(rng, POUR.targets),
+      hit: Math.round(randInt(rng, POUR.hitMs[0], POUR.hitMs[1]) * (practice ? POUR.practice.sweep : 1)),
+      drift: randInt(rng, POUR.driftMs[0], POUR.driftMs[1])
     });
-    const score = scoreOf(parts);
-    return { ok, parts, score, grade: gradeOf(score, bands, { practice: params.practice }) };
   }
-};
+  const tol = POUR.tol.map((t) => Math.round(t * (practice ? POUR.practice.band : 1) * 1e5) / 1e5);
+  return { v: 1, exp: POUR.exp, gapMs: POUR.gapMs, limitMs: POUR.limitMs, spill: POUR.spill, tol, practice: !!practice, bags: out };
+}
+
+/** Shape check only: { holds: [[down, up], …] } of finite ms (missing inputs = no holds), else null. */
+function sanitize(inputs) {
+  if (inputs === undefined) return { holds: [] };
+  if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) return null;
+  const holds = inputs.holds ?? [];
+  if (!Array.isArray(holds) || holds.length > 300) return null;
+  if (!holds.every((h) => Array.isArray(h) && h.length === 2 && isTime(h[0]) && isTime(h[1]))) return null;
+  return { holds: holds.map((h) => [h[0], h[1]]) };
+}
+
+/**
+ * → { ok, parts: [1 | 0.7 | 0.3 | 0 per bag], marks ('perfect' | 'good' | 'close' | 'miss' | 'spilt'), fills: [grams
+ * | null], score, grade }. A bag with no hold (or one pressed after the limit) scores 0; a hold still down at the limit
+ * is released there. A press before GO or before the bag slid in, or a release before the press, is malformed.
+ */
+function grade(params, inputs) {
+  const clean = sanitize(inputs);
+  if (!clean) return worstGrade('malformed');
+  const bags = params.bags;
+  if (clean.holds.length > bags.length) return worstGrade('count');
+  const parts = [];
+  const marks = [];
+  const fills = [];
+  let from = 0;
+  for (let i = 0; i < bags.length; i++) {
+    const h = clean.holds[i];
+    if (!h || h[0] > params.limitMs) {
+      parts.push(0);
+      marks.push('miss');
+      fills.push(null);
+      continue;
+    }
+    const [down, up] = h;
+    if (down < from || up <= down) return worstGrade('gap');
+    const bag = bags[i];
+    const fill = fillAt(bag, Math.min(up, params.limitMs) - down + bag.drift, params.exp);
+    const err = (fill - bag.g) / bag.g;
+    const band = params.tol.findIndex((t) => Math.abs(err) <= t);
+    parts.push(band < 0 ? 0 : PART[band]);
+    marks.push(band < 0 ? (err > params.spill ? 'spilt' : 'miss') : MARK[band]);
+    fills.push(Math.round(fill * 100) / 100);
+    from = up + params.gapMs;
+  }
+  const score = roundScore(parts.reduce((a, b) => a + b, 0));
+  const grade = bandGrade(score, scaleBands(BANDS, bags.length, MAX_BAGS), { practice: params.practice });
+  return { ok: true, parts, marks, fills, score, grade };
+}
+
+/** Inputs that land every bag exactly on its target (tests, bots, the stage's ghost-finger demo). */
+function ideal(params) {
+  const holds = [];
+  let from = 0;
+  for (const bag of params.bags) {
+    const up = from + Math.max(1, bag.hit - bag.drift);
+    holds.push([from, up]);
+    from = up + params.gapMs;
+  }
+  return { holds };
+}
+
+export default Object.freeze({
+  id: 'pour',
+  bands: BANDS,
+  minGapMs: 20,
+  maxInputs: MAX_BAGS,
+  gen,
+  grade,
+  sanitize,
+  /** Nobody pours every bag faster than the next ones can slide in. */
+  floorMs: (params) => Math.max(0, params.bags.length - 1) * params.gapMs,
+  limitMs: (params) => params.limitMs,
+  times: (inputs) => inputs.holds.flat(),
+  count: (inputs) => inputs.holds.length,
+  ideal
+});

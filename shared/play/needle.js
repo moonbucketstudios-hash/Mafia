@@ -1,83 +1,131 @@
-// TEMP (client package P0-C): a stand-in for the server package's shared/play/needle.js, so the dev sandbox can run.
-// NEEDLE (PLAN §3.1): a hand sweeps a 0-1000 track back and forth; tap when it crosses the red band. Three stops;
-// one full back-and-forth takes 1,100, then 900, then 750 ms; band half-widths 90/70/50 around seeded centres in
-// 250-750. After each tap the needle restarts from a seeded phase 600 ms later. Per stop: inside 35% of the band 1.0,
-// inside the band 0.7, within 60 units of it 0.3, else 0. A 6 s limit. Practice: 1.5× bands, a 1.3× slower sweep;
-// reduced motion: a 1.4× slower sweep.
+// NEEDLE (docs/plays/README.md, PLAN §3.1): a needle sweeps a 0-1000 track back and forth; tap when it crosses the
+// red band. Three stops, each faster and narrower than the last. Pure and public: the server grades with it, the stage
+// draws and pre-grades with the same functions.
 //
-// Inputs: { taps: [ms from GO] }.
-import { seededRandom, between } from './rand.js';
-import { gradeOf, timesOk, scoreOf } from './core.js';
+// Input: { taps: [ms] }, offsets from GO. Stop k uses tap k. The needle of stop 0 starts moving at GO; after each tap it
+// restarts from its own seeded phase `restartMs` later, so a tap during that pause is impossible (the stage drops it).
+import { seededRandom, randInt } from './rand.js';
+import { bandGrade, roundScore, scaleBands, isTime, worstGrade } from './core.js';
 
-const TRACK = 1000;
-const PERIODS = [1100, 900, 750];
-const HALF = [90, 70, 50];
-const GAP_MS = 600;
-const LIMIT_MS = 6000;
-const CLOSE = 60;
-const bands = { perfect: 2.7, good: 1.5 };
+export const NEEDLE = Object.freeze({
+  track: 1000,
+  sweepMs: Object.freeze([1100, 900, 750]), // one full back-and-forth, stop by stop
+  halfWidth: Object.freeze([90, 70, 50]), // band half-widths: 18%, 14% and 10% of the track
+  centre: Object.freeze([250, 750]), // seeded band centres
+  restartMs: 600,
+  limitMs: 6000,
+  core: 0.35, // |d| ≤ 0.35 × half-width = 1.0; inside the band = 0.7
+  close: 60, // within this many units of the band = 0.3 ("close"); else 0
+  practice: Object.freeze({ band: 1.5, sweep: 1.3 }) // the first round of the engine: wider bands, slower sweep
+});
+const MAX_STOPS = 3;
+/** Score bands for three stops (fewer stops scale them down). */
+const BANDS = Object.freeze({ perfect: 2.7, good: 1.5 });
 
-/** Where the hand is (0-1000) `ms` into stop `i` (ms counted from that stop's start). A triangle wave. */
-export function pos(params, i, ms) {
-  const s = params.stops[i];
-  if (!s) return 0;
-  const u = (((Math.max(0, ms) / s.period) + s.phase) % 1 + 1) % 1;
-  return (u < 0.5 ? u * 2 : (1 - u) * 2) * params.track;
+/** Needle position (0..track) `ms` after a stop's needle started moving. A triangle wave: up, then back down. */
+export function needleAt(stop, ms) {
+  const u = stop.ph + Math.max(0, ms) / stop.p;
+  const f = u - Math.floor(u);
+  return NEEDLE.track * (f < 0.5 ? 2 * f : 2 - 2 * f);
 }
 
-/** When stop `i` starts (ms from GO), given the taps so far. */
-export const stopStart = (params, i, taps) => (i === 0 ? 0 : (taps[i - 1] ?? Infinity) + params.gapMs);
-
-/** One stop's score for the hand at `x`: 1.0 in the core (35% of the band), 0.7 in the band, 0.3 close, else 0. */
-export function part(params, i, x) {
-  const s = params.stops[i];
-  if (!s) return 0;
-  const d = Math.abs(x - s.c);
-  if (d <= s.hw * 0.35) return 1;
-  if (d <= s.hw) return 0.7;
-  if (d <= s.hw + CLOSE) return 0.3;
-  return 0;
+/** The score of one stop with the needle at `pos`: 1 / 0.7 / 0.3 / 0, and its mark. */
+export function stopScore(stop, pos) {
+  const d = Math.abs(pos - stop.c);
+  if (d <= NEEDLE.core * stop.w) return [1, 'perfect'];
+  if (d <= stop.w) return [0.7, 'good'];
+  if (d <= stop.w + NEEDLE.close) return [0.3, 'close'];
+  return [0, 'miss'];
 }
 
-export default {
-  id: 'needle',
-  bands,
-  minGapMs: GAP_MS,
-  maxInputs: 3,
-  gen(seed, { practice = false, reduced = false, stops = 3 } = {}) {
-    const rng = seededRandom(seed);
-    const n = Math.max(1, Math.min(3, stops | 0));
-    const slow = (practice ? 1.3 : 1) * (reduced ? 1.4 : 1);
-    return {
-      track: TRACK, gapMs: GAP_MS, limitMs: LIMIT_MS, practice: !!practice,
-      stops: Array.from({ length: n }, (_, i) => ({
-        c: Math.round(between(rng, 250, 750)),
-        hw: Math.round(HALF[i] * (practice ? 1.5 : 1)),
-        period: Math.round(PERIODS[i] * slow),
-        phase: Math.round(rng() * 1000) / 1000
-      }))
-    };
-  },
-  pos,
-  part,
-  stopStart,
-  floorMs: (params) => (params.stops.length - 1) * params.gapMs + 300,
-  limitMs: (params) => params.limitMs,
-  sanitize(inputs) {
-    const taps = inputs?.taps;
-    if (!Array.isArray(taps) || taps.length > 3 || !taps.every((t) => Number.isFinite(t))) return null;
-    return { taps: taps.map((t) => Math.round(t)) };
-  },
-  grade(params, inputs) {
-    const taps = inputs?.taps || [];
-    const ok = timesOk(taps, params.gapMs) && taps.length <= params.stops.length;
-    const parts = params.stops.map((s, i) => {
-      const t = taps[i];
-      if (!ok || t == null || t > params.limitMs) return 0;
-      const start = stopStart(params, i, taps);
-      return t < start ? 0 : part(params, i, pos(params, i, t - start));
+/**
+ * Params for a seed. opts.practice: 1.5× bands and a 1.3× slower sweep. opts.stops: 1-3 (default 3).
+ * → { v, track, restartMs, limitMs, practice, stops: [{ c: band centre, w: half-width, p: sweep ms, ph: phase 0..1 }] }
+ */
+function gen(seed, { practice = false, stops = MAX_STOPS } = {}) {
+  const rng = seededRandom(seed);
+  const n = Math.min(MAX_STOPS, Math.max(1, Math.floor(stops) || MAX_STOPS));
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    out.push({
+      c: randInt(rng, NEEDLE.centre[0], NEEDLE.centre[1]),
+      w: Math.round(NEEDLE.halfWidth[k] * (practice ? NEEDLE.practice.band : 1)),
+      p: Math.round(NEEDLE.sweepMs[k] * (practice ? NEEDLE.practice.sweep : 1)),
+      ph: randInt(rng, 0, 999) / 1000
     });
-    const score = scoreOf(parts);
-    return { ok, parts, score, grade: gradeOf(score, bands, { practice: params.practice }) };
   }
-};
+  return { v: 1, track: NEEDLE.track, restartMs: NEEDLE.restartMs, limitMs: NEEDLE.limitMs, practice: !!practice, stops: out };
+}
+
+/** Shape check only: { taps: [finite ms] } (missing inputs = no taps), else null. */
+function sanitize(inputs) {
+  if (inputs === undefined) return { taps: [] };
+  if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) return null;
+  const taps = inputs.taps ?? [];
+  if (!Array.isArray(taps) || taps.length > 300 || !taps.every(isTime)) return null;
+  return { taps: [...taps] };
+}
+
+/**
+ * → { ok, parts: [1 | 0.7 | 0.3 | 0 per stop], marks, pos: [needle position at each tap | null], score, grade }.
+ * A stop with no tap (or one after the limit) scores 0. A tap before GO or during a restart pause is malformed.
+ */
+function grade(params, inputs) {
+  const clean = sanitize(inputs);
+  if (!clean) return worstGrade('malformed');
+  const stops = params.stops;
+  if (clean.taps.length > stops.length) return worstGrade('count');
+  const parts = [];
+  const marks = [];
+  const pos = [];
+  let from = 0;
+  for (let k = 0; k < stops.length; k++) {
+    const t = clean.taps[k];
+    if (t === undefined || t > params.limitMs) {
+      parts.push(0);
+      marks.push('miss');
+      pos.push(null);
+      continue;
+    }
+    if (t < from) return worstGrade('gap');
+    const p = needleAt(stops[k], t - from);
+    const [part, mark] = stopScore(stops[k], p);
+    parts.push(part);
+    marks.push(mark);
+    pos.push(Math.round(p));
+    from = t + params.restartMs;
+  }
+  const score = roundScore(parts.reduce((a, b) => a + b, 0));
+  const grade = bandGrade(score, scaleBands(BANDS, stops.length, MAX_STOPS), { practice: params.practice });
+  return { ok: true, parts, marks, pos, score, grade };
+}
+
+/** Inputs that hit the centre of every band as early as possible (tests, bots, the stage's ghost-finger demo). */
+function ideal(params) {
+  const taps = [];
+  let from = 0;
+  for (const stop of params.stops) {
+    const up = stop.c / (2 * NEEDLE.track); // phase on the way up where the needle is on the centre
+    const wait = Math.min(...[up, 1 - up].map((f) => ((((f - stop.ph) % 1) + 1) % 1) * stop.p));
+    const t = Math.round(from + wait);
+    taps.push(t);
+    from = t + params.restartMs;
+  }
+  return { taps };
+}
+
+export default Object.freeze({
+  id: 'needle',
+  bands: BANDS,
+  minGapMs: NEEDLE.restartMs,
+  maxInputs: MAX_STOPS,
+  gen,
+  grade,
+  sanitize,
+  /** Nobody makes all the stops faster than the restart pauses allow. */
+  floorMs: (params) => Math.max(0, params.stops.length - 1) * params.restartMs,
+  limitMs: (params) => params.limitMs,
+  times: (inputs) => inputs.taps,
+  count: (inputs) => inputs.taps.length,
+  ideal
+});

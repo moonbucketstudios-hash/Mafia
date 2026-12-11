@@ -1,7 +1,8 @@
-// TEMP (client package P0-C): a stand-in for the server package's shared/play/rand.js, so the dev sandbox can run.
-// The seeded PRNG (mulberry32) every play engine draws its public params from (PLAN §4.2).
+// Seedable randomness shared by the server and the browser (docs/plays/README.md). The play engines turn a play's
+// 32-bit seed into its public params with these, so the server and the stage draw the same round from the same seed.
+// Pure: no Math.random, no clock. server/game/rng.js re-exports seededRandom, randInt and pick from here.
 
-/** Small, fast, seedable PRNG (mulberry32): () => float in [0, 1). */
+/** Small, fast, seedable PRNG (mulberry32) for plays, tests and reproducible simulations. */
 export function seededRandom(seed = 1) {
   let a = seed >>> 0;
   return function rng() {
@@ -12,12 +13,20 @@ export function seededRandom(seed = 1) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+export const mulberry32 = seededRandom;
 
-/** Uniform float in [lo, hi). */
-export const between = (rng, lo, hi) => lo + rng() * (hi - lo);
-
-/** Integer in [lo, hi], inclusive. */
-export const intBetween = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+/** Integer in [min, max], inclusive. */
+export function randInt(rng, min, max) {
+  if (max < min) [min, max] = [max, min];
+  return min + Math.floor(rng() * (max - min + 1));
+}
 
 /** Uniform pick from a non-empty array. */
-export const pickOf = (rng, list) => list[Math.floor(rng() * list.length) % list.length];
+export function pick(rng, list) {
+  return list[Math.floor(rng() * list.length) % list.length];
+}
+
+/** A play seed: 32 bits drawn from any [0, 1) source (the server's injected rng). */
+export function seed32(rng) {
+  return Math.floor(rng() * 4294967296) >>> 0;
+}
