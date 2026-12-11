@@ -615,7 +615,7 @@ describe('Do Your Time on the page', () => {
   test('the buttons say what each does, how many are left, and why not in the server\'s words', () => {
     const fresh = yardClient.yardRow(view(jailed()), T0);
     assert.match(fresh, /Make your call[\s\S]*−20% time and bail/);
-    assert.match(fresh, /Slip an envelope[\s\S]*−30% time and bail · risky/);
+    assert.match(fresh, /Slip an envelope[\s\S]*−30% time and bail\u00a0·\u00a0risky/);
     assert.equal((fresh.match(/class="is-left"/g) || []).length, 2);
     assert.doesNotMatch(fresh, / disabled/);
     const first = yardClient.yardRow(view(jailed({ yard: freshYard({ first: true }) })), T0);
@@ -625,7 +625,7 @@ describe('Do Your Time on the page', () => {
     assert.match(used, /Call made/);
     assert.match(used, /This sentence is 20% shorter\. It stops at 50%\./);
     const law = yardClient.yardRow(view(jailed({ crew: [member('lawyer')] })), T0);
-    assert.match(law, /−35% time and bail · lawyer/);
+    assert.match(law, /−35% time and bail\u00a0·\u00a0lawyer/);
     const short = yardClient.yardRow(view(jailed({ left: 40_000 })), T0);
     assert.match(short, /data-act="yard-envelope" disabled[\s\S]*Under 45 s left/);
     const capped = yardClient.yardRow(view(jailed({ yard: { ...freshYard(), cut: 0.5 } })), T0);

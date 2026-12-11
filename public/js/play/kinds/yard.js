@@ -27,8 +27,9 @@ export const YARD_UI = Object.freeze({
   callUsed: 'Call made',
   envelope: 'Slip an envelope',
   envelopeUsed: 'Envelope spent',
-  callGain: (pct, lawyer) => `−${pct}% time and bail${lawyer ? ' · lawyer' : ''}`,
-  envGain: (pct) => `−${pct}% time and bail · risky`,
+  // The tag after the dot never wraps alone (no-break spaces): on a narrow phone the line breaks before "bail".
+  callGain: (pct, lawyer) => `−${pct}% time and bail${lawyer ? '\u00a0·\u00a0lawyer' : ''}`,
+  envGain: (pct) => `−${pct}% time and bail\u00a0·\u00a0risky`,
   short: (secs) => `Under ${secs} s left`,
   capped: 'Half the sentence is gone',
   cut: (pct) => `This sentence is ${pct}% shorter. It stops at ${Math.round(YARD.cap * 100)}%.`,

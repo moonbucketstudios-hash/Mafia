@@ -210,3 +210,9 @@
 .yard--report .yard__btns { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
 /* A report taller than the screen (fitReport in kinds/yard.js) scrolls, so its buttons stay in reach. */
 .modal--outcome .modal__panel.is-tall { overflow: auto; }
+/* The narrowest phones (360 wide, two envelopes' pips): the gain wraps instead of losing its last word ("risky"),
+   and the two buttons keep one height. */
+@media (max-width: 379px) {
+  .yard__btns { grid-auto-rows: 1fr; }
+  .yard__btn .yard__txt small { white-space: normal; }
+}

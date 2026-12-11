@@ -153,7 +153,8 @@ A practice guard freezes the envelope while he looks and says "He would have see
   says why in short ("Call made", "Envelope spent", "Under 30 s left", "Half the sentence is gone") and carries the
   server's own words as its title and label. A live button carries a hidden countdown (`data-cd`,
   `data-cd-on="refresh"`, `public/js/live.js`) to the moment too little time is left for it, so the page refreshes
-  then and the button goes out when the server would start refusing it, not at the next poll. Nothing for laying low.
+  then and the button goes out when the server would start refusing it, not at the next poll. On phones under 380 px
+  the gain wraps instead of losing its tag (no-break spaces keep "· risky" with its word). Nothing for laying low.
 - `outcomeExtra(o, v)` → the same row (`yardRow(v, now, { report: true })`, class `yard--report`) in the operation
   report of a bust or a raid that left the boss in County, before the report's buttons, when the call or the envelope
   can start right now (nothing otherwise). While SIRENS is up for that bust there is no row: the boss may still get
