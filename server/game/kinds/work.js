@@ -8,7 +8,7 @@
 //
 // The rules: round k opens at its mark (40% for the second of two, 30% and 60% for three) with at least 3 s left on
 // the job, 10 s after the job's last round started and 4 s after any round started; never from County; laying low is
-// fine (the job is already out). Starting a round spends it (run.work.done gets an 'O' and lastAt), so a forfeit, a
+// fine (the job is already out). Nightlife's door opens only once Roxie has given her word (skins.js). Starting a round spends it (run.work.done gets an 'O' and lastAt), so a forfeit, a
 // second start or a collect never hands the same round back for a re-roll. A finish writes the grade ('P', 'G' or
 // 'M'), a forfeit 'F', an expiry 'M' with no heat; a late finish counts as an expiry.
 import { GameError } from '../errors.js';
@@ -56,7 +56,7 @@ function nextJob(s, now, selfId) {
   const lastAny = lastWorkAt(s.active);
   let best = null;
   for (const run of s.active) {
-    if (!workSkin(opOf(run)).on) continue;
+    if (!workSkin(opOf(run), s).on) continue;
     const w = workRound(run, now, lastAny);
     if (w.state !== 'ready' && !(w.state === 'wait' && w.at - now <= NEXT_WAIT_MS)) continue;
     const at = Math.max(now, w.at);
@@ -101,11 +101,13 @@ export default {
     const run = runFor(s, ref);
     if (!run) throw new GameError('That job is not on your books.', 'bad_ref');
     if (s.jail && s.jail.until > now) throw new GameError('You can\'t work a job from County.', 'jailed');
-    const skin = workSkin(opOf(run));
+    const skin = workSkin(opOf(run), s);
     if (!skin.on) throw new GameError('Not open yet.', 'not_open');
     const w = workRound(run, now, lastWorkAt(s.active));
     if (w.state !== 'ready') throw new GameError(refusal(run, w, now), w.state === 'wait' ? 'wait' : 'no_round');
-    const spec = prepare(s, now, rng, skin.engine, { practice: isPractice(s, skin.engine), reduced });
+    // A SORT round is dealt from its racket's deck (Arms: the crates, Nightlife: the door).
+    const opts = skin.deck ? { deck: skin.deck } : undefined;
+    const spec = prepare(s, now, rng, skin.engine, { practice: isPractice(s, skin.engine), reduced, opts });
     // Starting spends the round: the params (and in effect the seed) are public from here on.
     run.work.done.push('O');
     run.work.lastAt = now;

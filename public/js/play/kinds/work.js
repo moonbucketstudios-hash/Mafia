@@ -30,7 +30,7 @@ const coachGone = () => storage()?.getItem(COACH_KEY) === '1';
  */
 export function workInfo(run, v, now = serverNow()) {
   if (!isLive('work') || !run || run.endsAt <= now + 500) return null;
-  const skin = workSkin(opOf(run));
+  const skin = workSkin(opOf(run), v?.state);
   if (!skin.on) return null;
   const w = workRound(run, now, lastWorkAt(v?.state?.active));
   if (w.state === 'none') return null;

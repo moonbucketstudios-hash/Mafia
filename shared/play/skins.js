@@ -3,12 +3,15 @@
 // client draws the Work it button, the pips and the countdown chip from the very same functions.
 //
 // A racket gets an engine (the move) and a skin (the art, the title, the medal); a job may have a title of its own.
-// A racket whose engine is not built yet (SORT for Arms and Nightlife, DIAL for Heists: a package of their own) is
-// listed but off: workSkin(op).on is false, so its jobs get no Work it button and no rounds, and the server refuses
-// them with "Not open yet.". The moment the engine's stub line in shared/play/index.js is swapped for the real
-// engine, those rackets turn on by themselves; nothing here changes.
+// Street, Rackets and Narcotics run on the NEEDLE and the POUR; Arms and Nightlife on the SORT (the crates and the
+// door decks), Heists on the DIAL, with their words from shared/play/decks.js. A racket whose engine is a stub is
+// listed but off (workSkin(op).on is false: no Work it button, no rounds, and the server refuses it as "Not open
+// yet."). Nightlife's door also waits for Roxie's word (the story flag vice_open): until she gives it, its jobs run
+// themselves, the way every racket's jobs did before Work It.
 import { CATEGORIES } from '../data.js';
+import { viceOpen } from '../formulas.js';
 import { engineBuilt } from './index.js';
+import { SORT_DECKS, DIAL_LOOK } from './decks.js';
 
 /**
  * The rules of the rounds. A job of `planned` ms gets 0-3 rounds (runmods.js workRounds: 0 under 20 s, 1 under 60 s,
@@ -26,9 +29,9 @@ export const WORK = Object.freeze({
 });
 
 /**
- * Every racket's round. `engine` is the move, `art` the renderer's look for it, `title`, `icon` and `hint` what the
- * stage shows, `jobs` per-job titles. Street, Rackets and Narcotics run on the NEEDLE and the POUR (built); Arms,
- * Nightlife and Heists wait for SORT and DIAL.
+ * Every racket's round. `engine` is the move, `art` the renderer's look for it (a SORT round's art is its deck),
+ * `title`, `icon` and `hint` what the stage shows, `jobs` per-job titles, `gate` a door the racket's rounds wait
+ * behind (Nightlife: Roxie's word).
  */
 export const WORK_SKINS = Object.freeze({
   street: Object.freeze({
@@ -40,23 +43,31 @@ export const WORK_SKINS = Object.freeze({
     engine: 'pour', art: 'scale', title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go',
     jobs: Object.freeze({ package: 'Weigh the Package', cook_batch: 'Cut the Batch' })
   }),
-  arms: Object.freeze({ engine: 'sort', art: 'crates', title: 'Check the Crates', icon: 'wooden-crate', hint: 'Swipe right on good iron, left on bad', jobs: Object.freeze({}) }),
-  vice: Object.freeze({ engine: 'sort', art: 'door', title: 'Work the Door', icon: 'door-watcher', hint: 'Swipe right to let them in, left to keep them out', jobs: Object.freeze({}) }),
-  heists: Object.freeze({ engine: 'dial', art: 'dial', title: 'Crack the Dial', icon: 'combination-lock', hint: 'Turn the dial, feel the click, lift on the number', jobs: Object.freeze({}) })
+  arms: Object.freeze({ engine: 'sort', art: 'crates', title: SORT_DECKS.crates.title, icon: SORT_DECKS.crates.icon, hint: SORT_DECKS.crates.hint, jobs: Object.freeze({}) }),
+  vice: Object.freeze({ engine: 'sort', art: 'door', title: SORT_DECKS.door.title, icon: SORT_DECKS.door.icon, hint: SORT_DECKS.door.hint, jobs: Object.freeze({}), gate: 'roxie' }),
+  heists: Object.freeze({ engine: 'dial', art: 'dial', title: DIAL_LOOK.title, icon: DIAL_LOOK.icon, hint: DIAL_LOOK.hint, jobs: Object.freeze({}) })
 });
 
 const RACKET_NAMES = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name]));
 
+/** The doors a racket's rounds wait behind: Roxie's word for the Nightlife door (the server's state or the view). */
+const GATES = Object.freeze({ roxie: (state) => viceOpen(state) });
+
 /**
- * The round a job gets: { cat, racket (the name players read: "Narcotics"), engine, art, title, icon, hint, on }. `op`
- * is the job ({ id, cat }); a job of an unknown racket counts as Street, like the rest of the game does. `on` is false
- * while the racket's engine is a stub.
+ * The round a job gets: { cat, racket (the name players read: "Narcotics"), engine, art, deck, title, icon, hint,
+ * on }. `op` is the job ({ id, cat }); a job of an unknown racket counts as Street, like the rest of the game does.
+ * `state` is the boss (the server's state or the view's): `on` is false while the racket's engine is a stub, or while
+ * its gate is shut for this boss (no state: shut). `deck` is the SORT deck the round is dealt from (else undefined).
  */
-export function workSkin(op) {
+export function workSkin(op, state) {
   const cat = op && Object.hasOwn(WORK_SKINS, op.cat) ? op.cat : 'street';
   const k = WORK_SKINS[cat];
   const title = op && Object.hasOwn(k.jobs, op.id) ? k.jobs[op.id] : k.title;
-  return { cat, racket: RACKET_NAMES[cat] || 'Street', engine: k.engine, art: k.art, title, icon: k.icon, hint: k.hint, on: engineBuilt(k.engine) };
+  const open = !k.gate || GATES[k.gate](state);
+  return {
+    cat, racket: RACKET_NAMES[cat] || 'Street', engine: k.engine, art: k.art, deck: k.engine === 'sort' ? k.art : undefined,
+    title, icon: k.icon, hint: k.hint, on: engineBuilt(k.engine) && open
+  };
 }
 
 /** The latest round start over the jobs on the clock (the 4 s gap between any two rounds runs from it). */
