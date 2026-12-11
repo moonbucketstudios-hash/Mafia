@@ -1,5 +1,14 @@
-// Jail terms, shared by busts and raids (engine.js) and dialogue outcomes (events.js).
+// Jail terms, shared by busts and raids (engine.js), dialogue outcomes (events.js) and the plays that change a sentence
+// already running: Do Your Time cuts it (docs/plays/yard.md), and The Getaway lengthens it for running (chase.md).
+//
+// A term is s.jail = { since, until, bail, reason, yard }: `bail` is the full bail at `since` (bailCost scales it by the
+// share of the stay still to come), and `yard` is Do Your Time's count for this sentence (shared/play/yard.js yardOf:
+// { call, env, cut, caught, first }). Every change to a running sentence goes through shortenJail or lengthenJail, so
+// bail stays proportional to the time left and stats.jailSeconds stays the time actually served.
 import { bailCost } from '../../shared/formulas.js';
+import { YARD, yardOf, freshYard } from '../../shared/play/yard.js';
+
+const round2 = (x) => Math.round(x * 100) / 100;
 
 /**
  * Puts the boss in jail for `seconds` with `bail` set for this charge. Mutates `s`.
@@ -7,7 +16,9 @@ import { bailCost } from '../../shared/formulas.js';
  * Overlapping terms: the release time is the later of the two (sentences run concurrently), and the charges stack:
  * the new full bail is what was still owed on the running term (bailCost at `now`) plus the new charge, so a second,
  * smaller bust can never make bail cheaper. The reason shown is the charge that keeps the boss inside longest.
- * stats.jailSeconds only grows by the time actually added to the stay.
+ * stats.jailSeconds only grows by the time actually added. Do Your Time's count (`yard`) carries over when a term
+ * merges into a running one, so a second bust cannot reset the call or the envelope; a fresh term starts it at
+ * nothing used, and marks the boss's very first term (`first`: the envelope waits for the second).
  * Returns { until, added } (added = seconds the stay grew by).
  */
 export function imposeJail(s, now, seconds, bail, reason) {
@@ -15,13 +26,78 @@ export function imposeJail(s, now, seconds, bail, reason) {
   const end = now + Math.max(0, Math.round(seconds)) * 1000;
   const until = Math.max(running ? running.until : 0, end);
   const owed = running ? bailCost(running, now) : 0;
+  const yard = running ? yardOf(running) : freshYard({ first: !((s.stats.jailSeconds || 0) > 0) });
   s.jail = {
     since: now,
     until,
     bail: Math.round(owed + Math.max(0, bail)),
-    reason: running && running.until > end ? running.reason : reason
+    reason: running && running.until > end ? running.reason : reason,
+    yard
   };
   const added = Math.max(0, Math.round((until - (running ? running.until : now)) / 1000));
   s.stats.jailSeconds = (s.stats.jailSeconds || 0) + added;
   return { until, added };
+}
+
+/** Milliseconds of the running sentence still to serve at `now` (0 when free). */
+export function jailLeft(s, now) {
+  return s.jail && s.jail.until > now ? s.jail.until - now : 0;
+}
+
+/**
+ * Moves the release of the running term to `newUntil` (never sooner than now + 5 s): bail scales with the stay, so
+ * bailCost at `now` changes by exactly the share of the time left that was cut or added, and stats.jailSeconds by the
+ * time itself. → { until, ms, bail }: the new release, and the signed change in the time left (ms) and in what bail
+ * costs right now ($). Nothing changes, and all three come back 0, when the boss is not in jail.
+ */
+function moveRelease(s, now, newUntil) {
+  const j = s.jail && s.jail.until > now ? s.jail : null;
+  if (!j || !Number.isFinite(newUntil)) return { until: j ? j.until : 0, ms: 0, bail: 0 };
+  const target = Math.round(Math.max(now + YARD.floorMs, newUntil));
+  // A term inside its last 5 s is left alone: the floor would only make it longer.
+  const until = newUntil < j.until ? Math.min(j.until, target) : Math.max(j.until, target);
+  if (until === j.until) return { until, ms: 0, bail: 0 };
+  const before = bailCost(j, now);
+  const span = Math.max(1, j.until - j.since);
+  j.bail = round2(Math.max(0, j.bail) * Math.max(0, until - j.since) / span);
+  const ms = until - j.until;
+  j.until = until;
+  s.stats.jailSeconds = Math.max(0, (s.stats.jailSeconds || 0) + Math.round(ms / 1000));
+  return { until, ms, bail: bailCost(j, now) - before };
+}
+
+/**
+ * Cuts `frac` (0..1) of the time left on the running sentence: newUntil = max(now + 5 s, now + left × (1 − frac)),
+ * and never later than it was. Bail shrinks with it (bail × (newUntil − since) / (until − since), so bailCost at `now`
+ * drops by the same share), and stats.jailSeconds by the seconds cut. → { until, ms (≤ 0), bail (≤ 0) }.
+ */
+export function shortenJail(s, now, frac) {
+  const left = jailLeft(s, now);
+  const f = Math.min(1, Math.max(0, Number(frac) || 0));
+  if (!left || !f) return { until: left ? s.jail.until : 0, ms: 0, bail: 0 };
+  return moveRelease(s, now, now + left * (1 - f));
+}
+
+/**
+ * The mirror image: adds `frac` (≥ 0) of the time left to the running sentence, newUntil = now + left × (1 + frac).
+ * Bail grows with it and stats.jailSeconds by the seconds added. → { until, ms (≥ 0), bail (≥ 0) }. The Getaway
+ * (chase.md) imports it for the penalty of running.
+ */
+export function lengthenJail(s, now, frac) {
+  const left = jailLeft(s, now);
+  const f = Math.max(0, Number(frac) || 0);
+  if (!left || !f) return { until: left ? s.jail.until : 0, ms: 0, bail: 0 };
+  return moveRelease(s, now, now + left * (1 + f));
+}
+
+/** shortenJail by a length of time (ms) rather than a share: cuts min(ms, time left), down to the 5 s floor. */
+export function shortenJailBy(s, now, ms) {
+  const left = jailLeft(s, now);
+  return shortenJail(s, now, left ? Math.max(0, Number(ms) || 0) / left : 0);
+}
+
+/** lengthenJail by a length of time (ms) rather than a share. */
+export function lengthenJailBy(s, now, ms) {
+  const left = jailLeft(s, now);
+  return lengthenJail(s, now, left ? Math.max(0, Number(ms) || 0) / left : 0);
 }
