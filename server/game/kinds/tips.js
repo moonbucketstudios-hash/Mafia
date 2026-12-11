@@ -387,12 +387,16 @@ const takeHeat = (m) => (Number.isFinite(m.heatAdded) ? m.heatAdded : Number(m.h
 /**
  * True when the round had no input at all: the wallet never moved, no hold, no mark. A practice round floors every
  * grade at GOOD, so the kind has to tell "tried and missed" (the practice gift) from "did nothing" (a fumble) itself.
+ * A round dealt on the old tap engines before the tips moved off them (an open play in a save from then) is still
+ * judged the way it was: no tap at all.
  */
 function untouched(engine, graded) {
   if (engine === 'lift') return graded.marks?.[0] === 'still'; // LIFT: the wallet never moved (a yank that turns him is a try)
   if (engine === 'scan') return !(graded.taps > 0); // SCAN: no window marked
   if (!Array.isArray(graded.marks) || graded.marks.some((k) => k !== 'miss')) return false;
   if (Array.isArray(graded.fills)) return graded.fills.every((f) => f == null); // POUR: where each hold settled
+  if (Array.isArray(graded.pos)) return graded.pos.every((p) => p == null); // NEEDLE (an old save): where each tap landed
+  if (engine === 'whack') return !(graded.wild > 0); // WHACK (an old save): five misses and no stray tap
   return false;
 }
 

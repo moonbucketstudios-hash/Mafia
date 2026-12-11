@@ -935,6 +935,24 @@ describe('the caps, exactly, and the edges of a round', () => {
     const stray = finish(s.state, s.play, { taps: [[p.minMs + 10, (p.rat + 1) % (p.cols * p.rows)]] });
     assert.equal(stray.report.grade, 'CLEAN', 'a wrong window is a try');
   });
+
+  test('a practice round an older save dealt on the NEEDLE or the WHACK is still a fumble with no tap at all', () => {
+    // Before the tips moved to the LIFT and the SCAN, a Fat Wallet was a NEEDLE and a Snitch a WHACK. A round left open
+    // in a save from then finishes on its own params, and nothing done is still nothing done.
+    for (const [kind, engine] of [['wallet', 'needle'], ['snitch', 'whack']]) {
+      const t = take(offered(boss({ respect: RUNNER, heat: 30 }), kind), T0 + 1000);
+      const E2 = engineFor(engine);
+      const params = E2.gen(1234, { practice: true });
+      t.state.plays.open = { ...t.state.plays.open, engine, params, deadline: t.state.plays.open.goAt + E2.limitMs(params) };
+      const old = { ...t.play, engine, params };
+      const at = old.goAt + E2.floorMs(params) + 100;
+      const none = finish(t.state, old, undefined, at);
+      assert.equal(none.report.grade, 'FUMBLED', `${engine}: no tap at all`);
+      assert.equal(none.state.stash, t.state.stash, engine);
+      const tried = finish(t.state, old, E2.ideal(params), old.goAt + Math.max(E2.floorMs(params), ...E2.times(E2.sanitize(E2.ideal(params)))) + 100);
+      assert.notEqual(tried.report.grade, 'FUMBLED', `${engine}: a round played still pays`);
+    }
+  });
 });
 
 // ───────────────────────────── with The Squeeze ─────────────────────────────
