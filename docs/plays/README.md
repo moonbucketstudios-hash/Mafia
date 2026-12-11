@@ -507,7 +507,8 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
   finger too (only the key that pressed lets go, and a window blur or a hidden tab lets go). Inputs are timed by the
   event's own `timeStamp` (`gesture.js` `eventAge`), not by when the handler got to run, and each frame is drawn for
   the moment it reaches the screen. A finger already down at GO holds from 0 on a renderer that sets `holdAcrossGo`
-  (the POUR); on a tapping engine a press before GO shows "Too early" and counts for nothing. While a stage is open,
+  (the POUR); on a tapping engine a press before GO shows "Too early" and counts for nothing (except in the first 300 ms after
+  the stage opens: that is the second tap of the double tap that opened it, and it is ignored). While a stage is open,
   `main.js` holds back page redraws (the view poll) and draws once when it closes (`onStageClosed`).
 - Looks: kicker from the kind (`Work it`, `Street tip`, …, plus " · Round X of Y" from `meta.round`/`meta.of`), title,
   icon and hint from the engine's default art, then the play's `skin` (a string names an art; an object may set

@@ -117,6 +117,7 @@ const SENDING_AFTER = 250; // ms of waiting on /play/finish before the stage say
 const FINISH_TIMEOUT = 8000; // ms a finish may take before it counts as a dead line
 const LATE_MOUNT = 300; // ms past GO a renderer may still come up; later, the round is given back
 const EARLY_FOR = 650; // ms the "Too early" cue stays up
+const EARLY_GRACE = 300; // ms after the stage opens when a stray tap (the second tap of the one that opened it) is ignored
 
 function mountStage(play, { onReport, local, reduced: wantReduced }) {
   const engine = engineFor(play.engine);
@@ -138,6 +139,7 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   const lead = Math.max(0, (Number(play.goAt) || 0) - (Number.isFinite(play.now) ? play.now : serverNow()));
   const t0 = performance.now() + lead;
   const now = () => performance.now() - t0;
+  const opened = performance.now(); // a tap in the first moments is the tap that opened the stage (a double tap), not early
   const limit = Number.isFinite(play.deadline) && Number.isFinite(play.goAt) ? play.deadline - play.goAt : (engine?.limitMs?.(params) || 6000);
   // The full 3-2-1 for the long lead (an engine's first plays: 1,200 ms, plus the 2 s demo on a practice round).
   const full = typeof meta.countdown === 'boolean' ? meta.countdown : lead - (practice ? 2000 : 0) >= 1100;
@@ -246,7 +248,7 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
 
   /** A tap before GO on an engine that does not hold across it: say so, rather than drop it without a word. */
   function tooEarly() {
-    if (!r || r.holdAcrossGo) return;
+    if (!r || r.holdAcrossGo || performance.now() - opened < EARLY_GRACE) return;
     clearTimeout(earlyTimer);
     stageEl.classList.add('is-early');
     sfx('deny', { gain: 0.4 });
