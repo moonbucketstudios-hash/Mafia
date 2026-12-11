@@ -46,8 +46,8 @@ function holdsAt(params, errs) {
 }
 
 describe('play engines: the registry and the shared parts', () => {
-  test('all ten ids are listed and built; a stub (an id not built yet) grades as not open', () => {
-    assert.deepEqual([...ENGINE_IDS], ['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard']);
+  test('the ten Release 1 ids and the engines since are listed and built; a stub (an id not built yet) grades as not open', () => {
+    assert.deepEqual([...ENGINE_IDS], ['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard', 'count']);
     assert.deepEqual(Object.keys(ENGINES), [...ENGINE_IDS]);
     for (const id of ENGINE_IDS) {
       const E = engineFor(id);

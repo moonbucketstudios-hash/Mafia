@@ -3,7 +3,8 @@
 // (or any other built engine; add ':practice' for practice params, and reduced: true for the reduced-motion pace). It
 // never counts towards an engine's practice round or countdown, and changes nothing but the open play. Outside dev mode
 // the route's enum and the engine both refuse it.
-// An engine with decks (the SORT: crates, door) takes the deck as a part of the ref too: 'sort:door', 'sort:door:practice'.
+// An engine with decks (the SORT: crates, door) takes the deck as a part of the ref too: 'sort:door', 'sort:door:practice';
+// so does the COUNT's art (roll, envelope, register): 'count:envelope', 'count:register:practice'.
 import { GameError } from '../errors.js';
 import { prepare } from '../play.js';
 import { engineBuilt, engineFor } from '../../../shared/play/index.js';
@@ -27,7 +28,7 @@ export default {
     const [engine, ...rest] = String(ref ?? '').split(':');
     const mods = engineBuilt(engine) ? drillMods(engine, rest) : null;
     if (!mods) {
-      throw new GameError('Drill on a built engine: needle, pour, sort (add :door for the Door), whack, monte, hold, junction, rotary, guard or dial (add :practice for a practice round).', 'bad_ref');
+      throw new GameError('Drill on a built engine: needle, pour, sort (add :door for the Door), count (add :envelope or :register), whack, monte, hold, junction, rotary, guard or dial (add :practice for a practice round).', 'bad_ref');
     }
     const opts = mods.deck ? { deck: mods.deck } : undefined;
     return { ...prepare(s, now, rng, engine, { practice: mods.practice, reduced, opts, count: false }), skin: 'drill', meta: { drill: true } };

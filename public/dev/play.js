@@ -1,10 +1,12 @@
 // Stage sandbox (dev preview page, public/dev/play.html). Loaded as an external module so it runs under the app's
-// Content-Security-Policy. Plays the built engines (the NEEDLE as sweep or gauge, the POUR, the SORT as crates or
-// door, the DIAL, the JUNCTION, the ROTARY and the GUARD) on the real stage (play/stage.js), either graded here with
-// the shared engine, or against the server as a drill: POST /api/play/start { kind: 'drill', ref: <engine> (+ ':door'
-// for the SORT's door, + ':practice'), reduced? } and the stage's own /api/play/finish. Against the server, the last
-// round shows the server's grade next to the one this page gave the same inputs, and whether they agree. The Reduced
-// motion box starts at the device's setting, so the sandbox deals what a player on this device is dealt.
+// Content-Security-Policy. Plays the built engines (the NEEDLE as sweep or gauge, the POUR as scale or rpm, the SORT
+// as crates or door, the DIAL, the COUNT as roll, envelope or register, the WHACK, the MONTE, the HOLD, the JUNCTION,
+// the ROTARY and the GUARD) on the real stage (play/stage.js), either graded here with the shared engine, or against
+// the server as a drill: POST /api/play/start { kind: 'drill', ref: <engine> (+ ':door' for the SORT's door,
+// ':envelope' or ':register' for the COUNT's art, + ':practice'), reduced? } and the stage's own /api/play/finish.
+// Against the server, the last round shows the server's grade next to the one this page gave the same inputs, and
+// whether they agree. The Reduced motion box starts at the device's setting, so the sandbox deals what a player on
+// this device is dealt.
 import { engineFor } from '/shared/play/index.js';
 import { openStage } from '/js/play/stage.js';
 import { post } from '/js/api.js';
@@ -61,7 +63,8 @@ async function playServer(btn) {
   out(`Starting a ${engine} drill on the server…`);
   try {
     // The box has the last word on the pace; it starts at the device's setting, as the game's startBody() asks.
-    // A SORT drill names its deck (sort:door); the other engines' looks are only art, picked on this page.
+    // A SORT drill names its deck (sort:door), a COUNT drill its art (count:envelope); the other engines' looks are
+    // only art, picked on this page.
     const deck = engineFor(engine)?.decks?.includes(art) ? `:${art}` : '';
     const data = await post('/play/start', { kind: 'drill', ref: `${engine}${deck}${practice ? ':practice' : ''}`, ...(reduced ? { reduced: true } : {}) }, { quiet: true });
     const play = data.result?.play;

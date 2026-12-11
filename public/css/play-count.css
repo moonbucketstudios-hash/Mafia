@@ -1,0 +1,246 @@
+/* COUNT on the stage (public/js/play/engines/count.js): counting cash by hand. A 358×230 box over the art: the scene
+   (one SVG), the tally down the right (the target, the brass counter, the tape), the bills as HTML layers (each its own
+   SVG, so a bill can ride the finger and fly to the pile without redrawing anything) and an fx layer on top. The pad
+   has the hint, the flick cue and three buttons: TOSS, COUNT and SQUARE. */
+
+/* ───────────────────────────── the box, the layers ───────────────────────────── */
+.stage__area > .cnt-stage { position: relative; width: 100%; aspect-ratio: 358 / 230; }
+.cnt-stage { overflow: hidden; contain: layout paint; }
+.cnt-stage > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cnt-stage > svg.cnt-tally { left: 73.18%; width: 26.82%; z-index: 20; overflow: visible; }
+.cnt-stage > svg.cnt-over { z-index: 30; pointer-events: none; }
+.cnt-stage > svg.cnt-pile { z-index: 5; pointer-events: none; }
+.cnt-stage > svg.cnt-fx { z-index: 40; pointer-events: none; overflow: visible; }
+.cnt-bills { position: absolute; inset: 0; z-index: 10; }
+
+/* the flash: warm over the pile on a count, white-hot at the gutter on a fake tossed, an ember rim round the art on a
+   bad call, brass on the slap */
+.cnt-stage::before, .cnt-stage::after { content: ''; position: absolute; inset: 0; z-index: 38; pointer-events: none; opacity: 0; }
+.cnt-stage::before { background: radial-gradient(34% 40% at 37% 22%, rgba(255, 240, 194, .22), rgba(255, 194, 122, .08) 55%, transparent 80%); }
+.cnt-stage::after { box-shadow: inset 0 0 0 2px var(--ember), inset 0 0 50px -8px rgba(255, 59, 74, .8); }
+.cnt-stage.is-hit::before { animation: whitehot .34s ease-out; }
+.cnt-stage.is-toss::before { background: radial-gradient(26% 44% at 3% 62%, rgba(255, 246, 242, .5), rgba(255, 59, 74, .2) 50%, transparent 78%); animation: whitehot .46s ease-out; }
+.cnt-stage.is-slap::before { background: radial-gradient(46% 50% at 37% 23%, rgba(255, 240, 194, .55), rgba(208, 168, 78, .2) 50%, transparent 78%); animation: whitehot .7s ease-out; }
+.cnt-stage.is-miss::after { animation: whitehot .55s ease-out; }
+
+/* ───────────────────────────── a bill ───────────────────────────── */
+.cnt-bill {
+  position: absolute; left: 8.94%; top: 46.52%; width: 55.87%; height: 37.39%; border-radius: 1.4% / 3.2%;
+  transform-origin: 50% 50%; will-change: transform; touch-action: none;
+  box-shadow: 0 10px 18px -8px rgba(0, 0, 0, .85), 0 2px 3px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(42, 29, 16, .6);
+  transition: transform .2s var(--ease-out), box-shadow .2s, opacity .2s;
+}
+.cnt-bill > svg { display: block; width: 100%; height: 100%; border-radius: inherit; }
+/* under the one in the hand: the next bills peek out, darker the deeper they sit */
+.cnt-bill::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #120a06; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.cnt-bill[data-depth="1"]::after { opacity: .3; }
+.cnt-bill[data-depth="2"]::after { opacity: .52; }
+.cnt-bill[data-depth="3"] { opacity: 0; }
+.cnt-bill[data-depth="0"] { box-shadow: 0 16px 26px -10px rgba(0, 0, 0, .95), 0 3px 5px rgba(0, 0, 0, .55), 0 0 0 .5px rgba(42, 29, 16, .6), 0 0 34px -14px rgba(255, 210, 160, .5); }
+.cnt-bill.is-drag { transition: none; cursor: grabbing; box-shadow: 0 26px 34px -12px rgba(0, 0, 0, .95), 0 0 0 1px rgba(255, 210, 160, .35); }
+/* a tap with no flick: the bill lifts a hair (the way to go), COUNT and the flick cue pulse */
+.cnt-bill.is-nudge { animation: cntnudge .5s var(--ease-out); }
+@keyframes cntnudge { 35% { translate: 0 -7%; } }
+.cnt-pad__btn--count.is-nudge { animation: cntpulse .7s ease-out; }
+@keyframes cntpulse { 30% { box-shadow: inset 0 1px 0 rgba(255, 217, 210, .5), 0 0 0 2px var(--white-hot), 0 0 30px -2px rgba(255, 59, 74, .95); } }
+.cnt-pad__cue.is-nudge { animation: cntcue .7s ease-out; }
+@keyframes cntcue { 30% { color: var(--bone); } }
+/* counted: up the table onto the pile with a little overshoot, then down flat */
+.cnt-bill.is-counted { transition: transform .26s cubic-bezier(.25, 1.25, .45, 1), box-shadow .26s; box-shadow: 0 6px 10px -4px rgba(0, 0, 0, .8); }
+.cnt-bill.is-landed { box-shadow: 0 1.5px 0 #cdbf9f, 0 2.5px 0 #6f5a3c, 0 3px 4px rgba(0, 0, 0, .55), 0 0 0 .5px rgba(42, 29, 16, .5); }
+/* the pile's edge under the bills: a sheet for every bill counted, two paper tones, so the pile thickens */
+.cnt-pile__sheet { fill: #efe4c8; stroke: #3a2a16; stroke-opacity: .5; stroke-width: .45px; animation: cntline .2s ease-out both; }
+.cnt-pile__sheet.is-alt { fill: #cdbf9c; }
+.cnt-pile__shadow { fill: #000; filter: blur(5px); transition: opacity .3s; }
+/* tossed: off the left edge into the gutter, turning as it goes */
+.cnt-bill.is-tossed { transition: transform .42s cubic-bezier(.4, 0, .9, .6), opacity .42s ease-in; opacity: .2; pointer-events: none; }
+/* the slap: every bill on the pile knocks square */
+.cnt-stage.is-square .cnt-bill.is-counted { transition: transform .16s cubic-bezier(.5, 0, .3, 1.4); }
+.cnt-bill.is-fake .cntb__stamp { opacity: 1; animation: cntstamp .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes cntstamp { 0% { opacity: 0; transform: translate(100px, 44px) rotate(-9deg) scale(1.8); } 100% { opacity: 1; transform: translate(100px, 44px) rotate(-9deg) scale(1); } }
+
+/* on the bill (SVG text: the font size of the numerals comes from the markup, so no font shorthand there) */
+.cntb__bank { font: 600 7.4px var(--f-ui); letter-spacing: .34em; text-transform: uppercase; }
+.cntb__note { font: italic 600 5.6px var(--f-display); letter-spacing: .08em; }
+.cntb__word { font: 600 5.3px var(--f-ui); letter-spacing: .3em; text-transform: uppercase; }
+.cntb__num { font-family: var(--f-display); font-weight: 900; letter-spacing: -.02em; paint-order: stroke; stroke: rgba(255, 250, 235, .5); stroke-width: .6px; }
+.cntb__serial { font: 400 4.6px var(--f-type); letter-spacing: .08em; }
+.cntb__stamp { opacity: 0; }
+.cntb__stamp rect { fill: rgba(176, 16, 28, .12); stroke: #b0101c; stroke-width: 2.6px; }
+.cntb__stamp text { font: 700 19px var(--f-ui); letter-spacing: .34em; text-transform: uppercase; fill: #b0101c; }
+
+/* the practice demo: two bills of its own, the ghost finger riding them */
+.cnt-bill.is-demo { opacity: 0; transform: translateY(4%) scale(.98); }
+.cnt-bill.is-demo.is-up { opacity: 1; transform: none; }
+.cnt-bill.is-demo.is-tossed { opacity: 0; }
+.cnt-bill.is-demo.is-gone { opacity: 0; transition: opacity .3s; }
+.cnt-ghost { left: 54%; top: 44%; z-index: 3; opacity: 0; transition: opacity .25s, transform .14s; }
+.cnt-bill.is-demo.is-up .cnt-ghost { opacity: .92; }
+.cnt-bill.is-demo.is-counted .cnt-ghost, .cnt-bill.is-demo.is-tossed .cnt-ghost { opacity: 0; }
+.cnt-bill.is-demo.is-touch .cnt-ghost { transform: translate(-6px, -6px) scale(.86); box-shadow: 0 0 24px 4px rgba(255, 59, 74, .55); }
+
+/* ───────────────────────────── the scenes ───────────────────────────── */
+.cnt__key { font: 600 5.2px var(--f-ui); fill: #3a3536; letter-spacing: .02em; }
+.cnt__key--red { font-size: 4.4px; letter-spacing: .14em; text-transform: uppercase; fill: #ffd9d2; }
+.cnt__key--total { font-size: 7px; letter-spacing: .3em; text-transform: uppercase; fill: #2a1d06; }
+.cnt-hand { transition: transform .16s var(--ease-out); }
+.cnt-hand.is-lift { animation: cntlift .26s var(--ease-out); }
+@keyframes cntlift { 30% { transform: translate(-1.2px, -2.4px); } }
+.cnt-ember { animation: cntember 1.8s ease-in-out infinite; }
+@keyframes cntember { 50% { opacity: .55; } }
+.cnt-smoke { animation: cntsmoke 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes cntsmoke { 0%, 100% { transform: none; opacity: .9; } 50% { transform: translateX(3px) skewX(-4deg); opacity: .6; } }
+.cnt-roll [data-roll-body] { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .25s var(--ease-out); }
+
+/* ───────────────────────────── the tally: the target, the counter, the tape ───────────────────────────── */
+.cnt__pencil--label, .cnt__type--label, .cnt__flaglabel { font: 600 9px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; }
+.cnt__pencil--label { fill: #4a4440; }
+.cnt__pencil--sum { font: italic 700 17px var(--f-display); fill: #2a2622; letter-spacing: .01em; }
+.cnt__type--label { fill: #6e0910; }
+.cnt__type--sum { font: 400 15px var(--f-type); fill: #1c1410; }
+.cnt__flaglabel { fill: rgba(236, 227, 211, .7); }
+.cnt__flags { font: 600 17px var(--f-ui); letter-spacing: .06em; fill: #ff3b4a; paint-order: stroke; stroke: rgba(255, 59, 74, .35); stroke-width: 2.4px; filter: drop-shadow(0 0 3px rgba(255, 59, 74, .8)); }
+.cnt__dollar { font: 700 13px var(--f-ui); fill: #2a1d06; }
+.cnt-stage--register .cnt__dollar { fill: #1a1a1a; }
+.cnt__digit { font: 600 18px var(--f-ui); fill: var(--bone); }
+.cnt__wheel { transition: transform .3s cubic-bezier(.3, 1.35, .5, 1), opacity .3s; }
+.cnt__wheel.is-lead { opacity: .3; }
+.cnt-tally.is-on .cnt__digit { fill: var(--white-hot); }
+.cnt-tally.is-on .cnt__glass { stroke: #fff0c2; stroke-width: 1.4; filter: drop-shadow(0 0 4px rgba(255, 240, 194, .9)); }
+.cnt-tally.is-over .cnt__digit { fill: var(--ember); }
+.cnt-tally.is-over .cnt__glass { stroke: var(--ember); stroke-width: 1.4; filter: drop-shadow(0 0 4px rgba(255, 59, 74, .9)); }
+/* the tape: the newest line at the top, under the counter, the older ones rolling down */
+.cnt__line { font: 400 10px var(--f-type); fill: #2a2420; transition: transform .2s var(--ease-out); animation: cntline .22s ease-out both; }
+.cnt__line--pencil { font: italic 600 11.5px var(--f-display); fill: #3b3733; }
+.cnt__line.is-bad { fill: #b0101c; font-weight: 700; }
+.cnt__line.is-total { fill: #6e0910; font-weight: 700; text-decoration: underline; }
+@keyframes cntline { from { opacity: 0; } to { opacity: 1; } }
+
+/* ───────────────────────────── the fx: floaters, dust, the words, the strap ───────────────────────────── */
+.cnt-float { font: 700 11px var(--f-ui); letter-spacing: .06em; fill: #fff0c2; paint-order: stroke; stroke: #0a0505; stroke-width: 3px; animation: cntfloat .75s var(--ease-out) both; }
+@keyframes cntfloat { 0% { opacity: 0; transform: translateY(4px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px); } }
+.cnt-dust { fill: #e9dcc0; opacity: 0; animation: cntdust .6s ease-out both; }
+@keyframes cntdust { 0% { opacity: .75; transform: none; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.cnt-call { pointer-events: none; transform-box: fill-box; transform-origin: 50% 50%; animation: callout .6s var(--ease-out) both; }
+.cnt-call.is-big { animation-duration: 1.4s; }
+/* the words sit on a dark plate (an ember rule on a bad call, brass on a good one), so they read over any bill */
+.cnt-call__plate { fill: rgba(8, 5, 5, .84); stroke: rgba(201, 187, 165, .35); stroke-width: .8px; }
+.cnt-call.is-miss .cnt-call__plate { stroke: var(--ember); stroke-width: 1.1px; }
+.cnt-call.is-perfect .cnt-call__plate { stroke: #d0a84e; }
+.cnt-call__word { font: 700 15px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; paint-order: stroke; stroke: #070606; stroke-width: 2px; }
+.cnt-call__sub { font: italic 700 12px var(--f-display); letter-spacing: .03em; fill: var(--bone); }
+.cnt-call.is-big .cnt-call__word { font-size: 24px; letter-spacing: .14em; }
+.cnt-call.is-big .cnt-call__sub { font-size: 13px; }
+.cnt-call.is-perfect .cnt-call__word { fill: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); }
+.cnt-call.is-good .cnt-call__word { fill: var(--bone); }
+.cnt-call.is-miss .cnt-call__word { fill: #ff5a66; }
+.cnt-strap { opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; }
+.cnt-strap.is-on { opacity: 1; animation: cntstrap .28s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes cntstrap { from { opacity: 0; scale: 1 1.6; } to { opacity: 1; scale: 1; } }
+.cnt__strap { font: 700 6.4px var(--f-ui); letter-spacing: .12em; fill: #ffd9d2; }
+
+/* ───────────────────────────── the pad: hint, flick cue, TOSS · COUNT · SQUARE, the keys ───────────────────────────── */
+.cnt-pad {
+  --btn: 60px;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; height: 100%; padding: 12px 12px 12px; pointer-events: none;
+}
+.cnt-pad__tells {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 5px 14px; max-width: 340px;
+  font: 500 10px/1.3 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: rgba(201, 187, 165, .62);
+}
+.cnt-pad__tells b { font-weight: 600; color: var(--ember); letter-spacing: .24em; }
+.cnt-pad__tells i { font-style: normal; white-space: nowrap; }
+.cnt-pad__tells b { margin-right: -2px; }
+.cnt-pad__tells i::before { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 6px 2px 0; background: var(--crimson); transform: rotate(45deg); }
+.cnt-pad__par {
+  display: flex; align-items: center; gap: 8px; font: italic 400 12px/1.3 var(--f-display); color: rgba(201, 187, 165, .62); text-align: center;
+}
+.cnt-pad__par i { flex: none; width: 3px; height: 14px; border-radius: 1px; background: linear-gradient(180deg, #fff0c2, #d0a84e 50%, #6a4e14); box-shadow: 0 0 6px rgba(208, 168, 78, .6); }
+/* the par on the stage's fuse: a brass mark the ember burns past (it dims once it has) */
+.cnt-par {
+  position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; z-index: 2; border-radius: 1px; pointer-events: none;
+  background: linear-gradient(180deg, #fff0c2, #d0a84e 50%, #6a4e14); box-shadow: 0 0 0 1px rgba(7, 6, 6, .9), 0 0 6px rgba(208, 168, 78, .7);
+  transition: left .3s var(--ease-out), opacity .3s;
+}
+.cnt-par.is-past { opacity: .4; box-shadow: 0 0 0 1px rgba(7, 6, 6, .9); }
+.cnt-pad__cue {
+  margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 12px; width: min(100%, 330px);
+  font: 500 10px/1 var(--f-ui); letter-spacing: .26em; text-transform: uppercase; color: rgba(201, 187, 165, .55);
+}
+.cnt-pad__cue b { font-weight: 500; white-space: nowrap; }
+.cnt-pad__chev { display: inline-flex; gap: 2px; }
+.cnt-pad__chev--u { flex-direction: column-reverse; gap: 0; margin-top: -4px; }
+.cnt-pad__chev i { width: 8px; height: 8px; border: solid var(--crimson); border-width: 2px 2px 0 0; opacity: .25; animation: cntchev 1.4s ease-in-out infinite; }
+.cnt-pad__chev--l i { transform: rotate(-135deg); }
+.cnt-pad__chev--u i { transform: rotate(-45deg); }
+.cnt-pad__chev--l i:nth-child(2), .cnt-pad__chev--u i:nth-child(1) { animation-delay: 0s; }
+.cnt-pad__chev--l i:nth-child(1), .cnt-pad__chev--u i:nth-child(2) { animation-delay: .16s; }
+@keyframes cntchev { 0%, 100% { opacity: .2; } 40% { opacity: 1; border-color: var(--ember); } }
+.cnt-pad__btns { display: grid; grid-template-columns: 1fr 1.25fr 1fr; align-items: end; gap: 10px; width: min(100%, 360px); }
+.cnt-pad__btn {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: var(--btn); min-height: 48px;
+  border-radius: 10px; font: 600 14px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap;
+  transition: transform .08s, box-shadow .12s, background .12s, color .12s, filter .12s;
+}
+.cnt-pad__btn em { display: block; font: 400 24px/1 var(--f-display); font-style: normal; height: 14px; margin-top: -8px; }
+.cnt-pad__btn--toss {
+  color: var(--bone); background: linear-gradient(180deg, #1c1213, #0d0909);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 59, 74, .5), inset 0 1px 0 rgba(255, 217, 210, .08), 0 8px 16px -10px #000;
+}
+.cnt-pad__btn--toss em { width: 12px; height: 12px; margin: 2px 0 0 4px; border: solid var(--ember); border-width: 3px 3px 0 0; transform: rotate(-135deg); }
+.cnt-pad__btn--count {
+  height: calc(var(--btn) + 14px); color: var(--white-hot); background: linear-gradient(180deg, #e0213a, #9c0d1d 62%, #6e0910);
+  box-shadow: inset 0 1px 0 rgba(255, 217, 210, .4), inset 0 -2px 0 rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .6), 0 10px 20px -10px rgba(212, 20, 42, .9);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .45);
+}
+.cnt-pad__btn--count em { width: 12px; height: 12px; margin: 2px 0 0; border: solid var(--white-hot); border-width: 3px 3px 0 0; transform: rotate(-45deg); }
+.cnt-pad__btn--square {
+  color: #2a1d06; background: linear-gradient(180deg, #f3dd9a, #d0a84e 48%, #8a6a20);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 230, .7), inset 0 -2px 0 rgba(60, 40, 6, .45), 0 0 0 1px rgba(0, 0, 0, .65), 0 8px 16px -10px #000;
+  text-shadow: 0 1px 0 rgba(255, 240, 194, .5);
+}
+.cnt-pad__btn--square em { width: 18px; height: 10px; margin: 0; border: 2px solid #2a1d06; border-radius: 1px; box-shadow: 0 -3px 0 -1px #f3dd9a, 0 -3px 0 1px #2a1d06; }
+.cnt-pad__btn.is-lit { transform: translateY(-2px); }
+.cnt-pad__btn--toss.is-lit { box-shadow: inset 0 0 0 2px var(--ember), 0 0 26px -4px rgba(255, 59, 74, .8); color: var(--white-hot); }
+.cnt-pad__btn--count.is-lit { box-shadow: inset 0 1px 0 rgba(255, 217, 210, .5), 0 0 0 2px var(--white-hot), 0 0 30px -2px rgba(255, 59, 74, .95); }
+.cnt-pad__btn--square.is-lit { box-shadow: inset 0 1px 0 rgba(255, 250, 230, .8), 0 0 0 2px #fff0c2, 0 0 26px -2px rgba(255, 240, 194, .8); }
+.cnt-pad__btn.is-down { transform: scale(.94); filter: brightness(1.22); }
+.cnt-pad__keys { font: 500 10px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: rgba(163, 152, 144, .6); }
+.stage.is-over .cnt-pad__chev i { animation: none; }
+@media (hover: none) { .cnt-pad__keys { display: none; } }
+
+/* an upright phone: the pad grows with the console; the art reflects into the pool under it (play.css) */
+@media (max-width: 759px) and (min-height: 521px) {
+  .stage__area > .cnt-stage { -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .26)); }
+  .stage .cnt-pad { --btn: clamp(52px, calc(var(--deck) - 170px), 88px); padding: 12px 12px 14px; }
+}
+@media (max-height: 779px) and (max-width: 759px) { .stage .cnt-pad { gap: 10px; } .cnt-pad__cue { display: none; } .cnt-pad__btns { margin-top: auto; } }
+@media (max-height: 700px) and (max-width: 759px) { .cnt-pad__par { display: none; } }
+@media (max-height: 640px) and (max-width: 759px) { .cnt-pad__tells { display: none; } .stage .cnt-pad { padding: 8px; } }
+/* a short landscape screen: the buttons stack in the thumb column */
+@media (max-height: 520px) and (min-width: 560px) {
+  .cnt-pad { --btn: 46px; padding: 8px 8px 8px; gap: 6px; }
+  .cnt-pad__cue, .cnt-pad__tells, .cnt-pad__par, .cnt-pad .stage__hint { display: none; }
+  .cnt-pad__btns { grid-template-columns: 1fr 1fr; grid-template-areas: "count count" "toss square"; align-items: stretch; height: 100%; }
+  .cnt-pad__btn--count { grid-area: count; height: auto; }
+  .cnt-pad__btn--toss { grid-area: toss; }
+  .cnt-pad__btn--square { grid-area: square; }
+}
+@media (min-width: 760px) and (min-height: 521px) { .cnt-pad { --btn: 64px; padding: 16px 16px 14px; } }
+
+/* ───────────────────────────── reduced motion: no flights, no shake; things simply arrive ───────────────────────────── */
+.cnt-stage.is-reduced .cnt-bill, .cnt-stage.is-reduced .cnt-bill.is-counted, .cnt-stage.is-reduced .cnt-bill.is-tossed { transition: opacity .2s; }
+.cnt-stage.is-reduced .cnt-call { animation: callout-still .7s linear both; }
+.cnt-stage.is-reduced .cnt-call.is-big { animation-duration: 1.4s; }
+.cnt-stage.is-reduced .cnt-bill.is-nudge, .cnt-stage.is-reduced .cnt-hand.is-lift { animation: none; }
+.cnt-stage.is-reduced .cnt-float, .cnt-stage.is-reduced .cnt-strap.is-on, .cnt-stage.is-reduced .cnt-bill.is-fake .cntb__stamp,
+.cnt-stage.is-reduced .cnt-smoke, .cnt-stage.is-reduced .cnt-ember { animation: none; }
+.cnt-stage.is-reduced .cnt__wheel { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cnt-bill, .cnt-bill.is-counted, .cnt-bill.is-tossed { transition: opacity .2s; }
+  .cnt-call { animation: callout-still .7s linear both; }
+  .cnt-call.is-big { animation-duration: 1.4s; }
+  .cnt-bill.is-nudge, .cnt-hand.is-lift { animation: none; }
+  .cnt-float, .cnt-strap.is-on, .cnt-bill.is-fake .cntb__stamp, .cnt-smoke, .cnt-ember, .cnt-pad__chev i { animation: none; }
+}
