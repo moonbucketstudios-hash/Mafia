@@ -396,7 +396,7 @@ function untouched(engine, graded) {
   if (!Array.isArray(graded.marks) || graded.marks.some((k) => k !== 'miss')) return false;
   if (Array.isArray(graded.fills)) return graded.fills.every((f) => f == null); // POUR: where each hold settled
   if (Array.isArray(graded.pos)) return graded.pos.every((p) => p == null); // NEEDLE (an old save): where each tap landed
-  if (engine === 'whack') return !(graded.wild > 0); // WHACK (an old save): five misses and no stray tap
+  if (Object.hasOwn(graded, 'wild')) return !(graded.wild > 0); // WHACK (an old save): five misses and no stray tap
   return false;
 }
 
