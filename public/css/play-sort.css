@@ -1,0 +1,171 @@
+/* SORT on the stage (public/js/play/engines/sort.js): a deck of 300×200 cards over a scene, a swipe pad and two call
+   buttons in the thumb zone. The cards are HTML layers over the art (each its own SVG) so a card can tilt and fly with
+   the finger without redrawing anything. */
+
+/* ───────────────────────────── the scene and the deck ───────────────────────────── */
+/* one box the size of the art (358×230), so the deck sits on the art however the stage lays the area out */
+.stage__area > .sort-stage { position: relative; width: 100%; aspect-ratio: 358 / 230; }
+.sort-stage > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.sort-deck { position: absolute; inset: 0; perspective: 900px; }
+.sort-card {
+  position: absolute; left: 8.1%; top: 6.52%; width: 83.8%; height: 86.96%; border-radius: 3.6% / 5.5%;
+  transform-origin: 50% 92%; will-change: transform, opacity; visibility: visible;
+  box-shadow: 0 16px 28px -12px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .55);
+  transition: transform .24s var(--ease-out), opacity .24s;
+}
+/* the shade over a card: deeper in the stack it is darker; burnt, it chars; a wrong call scorches it as it goes. Only
+   its opacity moves (no CSS filter on a card: a filter repaints the whole card every frame it changes). */
+.sort-card::after {
+  content: ''; position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: #070505; transition: opacity .24s;
+}
+.sort-card > svg, .sort-card__back > svg { display: block; width: 100%; height: 100%; }
+/* the face is drawn once and never repainted; the fuse, its ember and the stamps live on a layer of their own over it */
+.sort-card > svg.sortc--over { position: absolute; inset: 0; z-index: 1; overflow: visible; will-change: transform; }
+.sort-card__back { position: absolute; inset: 0; z-index: 2; border-radius: inherit; overflow: hidden; transition: opacity .12s ease-out; }
+/* face down under the one in play: the next card peeks out under it, the one after that under both */
+.sort-card[data-depth="1"] { transform: translateY(4.5%) scale(.955); }
+.sort-card[data-depth="2"] { transform: translateY(8.5%) scale(.91); }
+.sort-card[data-depth="1"]::after { opacity: .22; }
+.sort-card[data-depth="2"]::after { opacity: .45; }
+.sort-card[data-depth="3"] { transform: translateY(8.5%) scale(.91); opacity: 0; }
+.sort-card[data-depth="0"]:not(.is-up) { transform: translateY(1.2%) scale(.985); }
+/* the card in play: turned over, the fuse lit */
+.sort-card.is-up { transform: none; box-shadow: 0 22px 34px -12px rgba(0, 0, 0, .95), 0 0 0 1px rgba(255, 59, 74, .35), 0 0 30px -10px rgba(212, 20, 42, .7); }
+.sort-card.is-up .sort-card__back { opacity: 0; }
+.sort-card.is-up::after { opacity: 0; }
+.sort-card.is-drag { transition: none; cursor: grabbing; }
+/* gone: flung off the side it was called to, or burnt down where it stood */
+.sort-card.is-gone-r, .sort-card.is-gone-l, .sort-card.is-burnt { transition: transform .34s cubic-bezier(.4, 0, .9, .6), opacity .34s ease-in; pointer-events: none; }
+.sort-card.is-gone-r { transform: translate(128%, 6%) rotate(19deg); opacity: 0; }
+.sort-card.is-gone-l { transform: translate(-128%, 6%) rotate(-19deg); opacity: 0; }
+.sort-card.is-gone-r .sort-card__back, .sort-card.is-gone-l .sort-card__back, .sort-card.is-burnt .sort-card__back { opacity: 0; }
+.sort-card.is-burnt { transform: translateY(14%) scale(.92) rotate(-2deg); opacity: 0; transition-duration: .5s; }
+.sort-card.is-burnt::after { opacity: .85; background: radial-gradient(70% 80% at 50% 60%, #3a0408, #070505 70%); transition-duration: .3s; }
+.sort-card.is-bad::after { opacity: .5; background: radial-gradient(80% 90% at 50% 50%, rgba(255, 59, 74, .55), #3a0408 75%); transition-duration: .15s; }
+.sort-deck.is-reduced .sort-card, .sort-deck.is-reduced .sort-card.is-burnt { transition: opacity .2s; }
+.sort-deck.is-reduced .sort-card.is-gone-r, .sort-deck.is-reduced .sort-card.is-gone-l, .sort-deck.is-reduced .sort-card.is-burnt { transform: none; }
+
+/* the flash: white-hot over the card on a right call, an ember rim on a wrong one */
+.sort-deck::before, .sort-deck::after {
+  content: ''; position: absolute; left: 8.1%; top: 6.52%; width: 83.8%; height: 86.96%; border-radius: 3.6% / 5.5%; z-index: 30;
+  pointer-events: none; opacity: 0;
+}
+.sort-deck::before { background: radial-gradient(60% 70% at 50% 50%, rgba(255, 246, 242, .4), rgba(255, 59, 74, .16) 55%, transparent 80%); }
+.sort-deck::after { box-shadow: inset 0 0 0 2px var(--ember), inset 0 0 40px -6px rgba(255, 59, 74, .75), 0 0 34px -4px rgba(255, 59, 74, .7); }
+.sort-deck.is-hit::before { animation: whitehot .46s ease-out; }
+.sort-deck.is-miss::after { animation: whitehot .5s ease-out; }
+
+/* the practice demo's finger rides the card it swipes */
+.sort-card.is-demo { opacity: 0; transform: translateY(3%) scale(.97); }
+.sort-card.is-demo.is-up { opacity: 1; transform: none; }
+.sort-card.is-demo.is-touch { transition: none; }
+.sort-card.is-demo.is-gone-l { opacity: 0; }
+.sort-ghost { left: 58%; top: 52%; z-index: 3; opacity: 0; transition: opacity .25s, transform .14s; }
+.sort-card.is-demo.is-up .sort-ghost { opacity: .92; }
+.sort-card.is-demo.is-touch .sort-ghost { transform: translate(-6px, -6px) scale(.86); box-shadow: 0 0 24px 4px rgba(255, 59, 74, .55); }
+
+/* the scene's neon over the Lounge's door */
+.sort-neon { font: italic 900 38px var(--f-display); letter-spacing: .01em; }
+
+/* the fx layer: sparks and the word for each call */
+.sort-stage > svg.sort-fx { z-index: 35; pointer-events: none; overflow: visible; }
+.sort-fx__call {
+  font: 700 17px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; paint-order: stroke; stroke: #070606; stroke-width: 4px;
+  animation: callout .95s var(--ease-out) both;
+}
+.sort-fx__call.is-perfect { fill: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); font-size: 20px; }
+.sort-fx__call.is-miss { fill: var(--ember); }
+
+/* ───────────────────────────── on the card (SVG text and parts) ───────────────────────────── */
+.sortc__kicker { font: 500 9.5px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: var(--ember); }
+.sortc__head { font: 500 8.5px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: rgba(201, 187, 165, .62); }
+.sortc__line { font: italic 400 12.5px var(--f-display); fill: var(--bone); }
+.sort-deck[data-deck="door"] .sortc__line { font-size: 12px; }
+.sortc__stencil { font: 600 6.4px var(--f-ui); letter-spacing: .32em; text-transform: uppercase; fill: rgba(22, 12, 6, .72); }
+.sortc__serial { font: 400 5.6px var(--f-type); letter-spacing: .06em; fill: var(--bone); }
+.sortc__tagtext { font: 600 5.6px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; fill: #4d1a12; }
+.sortc__tagnum { font: 400 6.2px var(--f-type); fill: #1f1410; }
+.sortc__note { font: 400 7.5px var(--f-type); fill: #2a1d12; }
+.sortc__backmark { font: italic 900 30px var(--f-display); fill: var(--bone); opacity: .85; }
+.sortc__fuse { fill: none; stroke: #ff6a74; stroke-width: 2.4; stroke-linecap: round; }
+.sortc__fuseglow { fill: none; stroke: #ff3b4a; stroke-width: 7; stroke-linecap: round; opacity: .32; }
+.sortc__head-ember { opacity: 0; }
+.sort-card.is-up .sortc__head-ember { opacity: 1; }
+.sort-card.is-low .sortc__fuse { stroke: #fff1ec; animation: fuseflick .3s steps(2) infinite; }
+.sort-card.is-low .sortc__head-ember { animation: emberflick .18s steps(2) infinite; }
+.sort-card:not(.is-up) .sortc__fuse, .sort-card:not(.is-up) .sortc__fuseglow { opacity: .25; }
+.sort-card.is-demo .sortc__fuse, .sort-card.is-demo .sortc__fuseglow { opacity: .8; }
+/* the stamps: they ink in as the card is dragged their way and slam down on the call */
+.sortc__stamp { opacity: 0; }
+.sortc__stamp rect { fill: rgba(7, 6, 6, .42); stroke-width: 3px; }
+.sortc__stamp rect.sortc__stampin { fill: none; stroke-width: 1px; opacity: .7; }
+.sortc__stamp text { font: 700 23px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; }
+.sortc__stamp--in rect { stroke: var(--bone); }
+.sortc__stamp--in text { fill: var(--bone); }
+.sortc__stamp--out rect { stroke: var(--ember); }
+.sortc__stamp--out text { fill: var(--ember); }
+.sortc__stamp.is-set { opacity: 1 !important; }
+
+/* ───────────────────────────── the thumb zone: hint, swipe cue, the two buttons, the keys ───────────────────────────── */
+.sort-pad {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; height: 100%; padding: 14px 12px 12px; pointer-events: none;
+}
+.sort-pad__track {
+  display: flex; align-items: center; justify-content: center; gap: 14px; width: min(100%, 330px);
+  font: 500 10.5px/1 var(--f-ui); letter-spacing: .3em; text-transform: uppercase; color: rgba(201, 187, 165, .55);
+}
+.sort-pad__track b { font-weight: 500; white-space: nowrap; }
+.sort-pad__chev { display: inline-flex; gap: 2px; }
+.sort-pad__chev i {
+  width: 9px; height: 9px; border: solid var(--crimson); border-width: 2px 2px 0 0; opacity: .25;
+  animation: sortchev 1.4s ease-in-out infinite;
+}
+.sort-pad__chev--l i { transform: rotate(-135deg); }
+.sort-pad__chev--r i { transform: rotate(45deg); }
+.sort-pad__chev--l i:nth-child(3), .sort-pad__chev--r i:nth-child(1) { animation-delay: 0s; }
+.sort-pad__chev i:nth-child(2) { animation-delay: .14s; }
+.sort-pad__chev--l i:nth-child(1), .sort-pad__chev--r i:nth-child(3) { animation-delay: .28s; }
+@keyframes sortchev { 0%, 100% { opacity: .2; } 40% { opacity: 1; border-color: var(--ember); } }
+.sort-pad__btns { display: flex; justify-content: center; gap: 10px; width: 100%; }
+.sort-pad__btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: min(160px, calc(50% - 5px)); height: 56px;
+  border-radius: 10px; font: 600 15px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+  transition: transform .08s, box-shadow .12s, background .12s, color .12s;
+}
+.sort-pad__btn em { font: 400 26px/1 var(--f-display); font-style: normal; margin-top: -4px; }
+.sort-pad__btn--no {
+  color: var(--bone); background: linear-gradient(180deg, #1c1213, #0d0909);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 59, 74, .55), inset 0 1px 0 rgba(255, 217, 210, .08), 0 8px 16px -10px #000;
+}
+.sort-pad__btn--no em { color: var(--ember); }
+.sort-pad__btn--yes {
+  color: var(--white-hot); background: linear-gradient(180deg, #e0213a, #9c0d1d 62%, #6e0910);
+  box-shadow: inset 0 1px 0 rgba(255, 217, 210, .4), inset 0 -2px 0 rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .6), 0 10px 20px -10px rgba(212, 20, 42, .9);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .45);
+}
+.sort-pad__btn.is-lit { transform: translateY(-2px); }
+.sort-pad__btn--no.is-lit { box-shadow: inset 0 0 0 2px var(--ember), 0 0 26px -4px rgba(255, 59, 74, .8); color: var(--white-hot); }
+.sort-pad__btn--yes.is-lit { box-shadow: inset 0 1px 0 rgba(255, 217, 210, .5), 0 0 0 2px var(--white-hot), 0 0 30px -2px rgba(255, 59, 74, .95); }
+.sort-pad__btn.is-down { transform: scale(.95); filter: brightness(1.25); }
+.sort-pad__keys { font: 500 10px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: rgba(163, 152, 144, .6); }
+.stage.is-over .sort-pad__chev i { animation: none; }
+@media (hover: none) { .sort-pad__keys { visibility: hidden; } }
+/* an upright phone whose stage reflects the art under it (play.css): the deck is HTML over the art, so it reflects too */
+@media (max-width: 759px) and (min-height: 521px) {
+  .stage__area > .sort-stage { -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .28)); }
+}
+@media (max-height: 640px) and (max-width: 759px) { .sort-pad__track, .sort-pad__keys { display: none; } .sort-pad { justify-content: space-around; padding: 8px; } }
+@media (max-height: 520px) and (min-width: 560px) {
+  .sort-pad { padding: 10px 8px 8px; gap: 8px; }
+  .sort-pad__track { display: none; }
+  .sort-pad__btns { flex-direction: column; align-items: center; }
+  .sort-pad__btn { width: min(160px, 100%); height: 50px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sort-card, .sort-card.is-burnt { transition: opacity .2s; }
+  .sort-card.is-gone-r, .sort-card.is-gone-l, .sort-card.is-burnt { transform: none; }
+  .sort-fx__call { animation: callout-still .95s linear both; }
+  .sort-pad__chev i, .sort-card.is-low .sortc__fuse, .sort-card.is-low .sortc__head-ember { animation: none; }
+}
