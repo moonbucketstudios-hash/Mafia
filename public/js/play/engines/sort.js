@@ -16,7 +16,7 @@
 // params (shared/play/sort.js gen): { deck, art, windowMs, gapMs, earlyMs, limitMs, practice, reduced, cards: [{ t, c, s, k? }] }.
 // mount(el, params, api) → { slots, inputs(), frame(t), destroy() }; api is the stage's (play/stage.js).
 import { truthOf, deckOf, nextShow, callScore } from '/shared/play/sort.js';
-import { SORT_CALLS } from '/shared/play/decks.js';
+import { SORT_CALLS, cardLine } from '/shared/play/decks.js';
 import { portraitSVG } from '../../portraits.js';
 import { eventAge } from '../../gesture.js';
 import { esc } from '../../util.js';
@@ -243,7 +243,7 @@ function gunTell(t, art, rng, serial, g, words) {
   return '';
 }
 
-function crateFace(card, deck, g) {
+function crateFace(card, deck, g, practice) {
   const rng = artRng(card.s);
   const kind = card.k || 'tommy';
   const art = gunArt(kind, g);
@@ -273,7 +273,7 @@ function crateFace(card, deck, g) {
     boards += `<rect x="22" y="${y}" width="256" height="23" fill="url(#${g}-board)" opacity="${f1(0.55 + (k % 2) * 0.15)}"/><line x1="22" x2="278" y1="${y}" y2="${y}" stroke="#000" stroke-opacity=".6"/>`;
   }
   const nails = [[28, 37], [272, 37], [28, 139], [272, 139]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#2a2a2c" stroke="#9a948c" stroke-width=".4"/>`).join('');
-  const caption = wrap(deck.tells[card.t]?.lines[card.c] ?? deck.good[card.c] ?? '', 48);
+  const caption = wrap(cardLine(deck, card, { practice }), 48);
   return `
     <rect x="12" y="32" width="276" height="112" rx="3" fill="#0d0805"/>
     ${boards}
@@ -377,10 +377,10 @@ function ropeArt(g) {
     </g>`;
 }
 
-function doorFace(card, deck, g) {
+function doorFace(card, deck, g, practice) {
   const role = DOOR_ROLES[card.s % DOOR_ROLES.length];
   const portrait = portraitSVG({ seed: card.s, gender: 'm', role }, { size: PS }).replace('<svg ', `<svg x="${PX}" y="${PY}" `);
-  const caption = wrap(deck.tells[card.t]?.lines[card.c] ?? deck.good[card.c] ?? '', 19);
+  const caption = wrap(cardLine(deck, card, { practice }), 19);
   return `
     <rect x="${PX - 1}" y="${PY - 1}" width="${PS + 2}" height="${PS + 2}" rx="3" fill="#000"/>
     <g clip-path="url(#${g}-photo)">
@@ -392,10 +392,10 @@ function doorFace(card, deck, g) {
     ${ropeArt(g)}`;
 }
 
-/** One card's face: the frame, the deck's art, the fuse round the edge and the two stamps. */
-function cardSvg(card, i, n, deck, id) {
+/** One card's face: the frame, the deck's art (its line in full on a practice round), the fuse and the two stamps. */
+function cardSvg(card, i, n, deck, id, practice = false) {
   const g = `${id}-c${i}`;
-  const face = deck.id === 'door' ? doorFace(card, deck, g) : crateFace(card, deck, g);
+  const face = deck.id === 'door' ? doorFace(card, deck, g, practice) : crateFace(card, deck, g, practice);
   const right = deck.id === 'door' ? deck.words.club : `${deck.words.lot} ${20 + (card.s % 70)}-${'BCDFGK'[card.s % 6]}`;
   return `<svg class="sortc" viewBox="0 0 ${CW} ${CH}" aria-hidden="true">
     <defs>
@@ -552,8 +552,8 @@ export default function mount(el, params, api) {
   const demoCard = { t: deck.id === 'door' ? 'badge' : 'rust', c: 0, s: 424242, k: 'rifle' };
   el.innerHTML = `<div class="sort-stage">${sceneSvg(id, deck)}
     <div class="sort-deck${reduced ? ' is-reduced' : ''}" data-deck="${deck.id}">
-      ${cards.map((card, i) => `<div class="sort-card" data-i="${i}">${cardSvg(card, i, n, deck, id)}<div class="sort-card__back">${backSvg(`${id}-${i}`, deck)}</div></div>`).join('')}
-      ${api.practice ? `<div class="sort-card is-demo" data-i="demo">${cardSvg(demoCard, 0, n, deck, `${id}d`)}<div class="sort-card__back">${backSvg(`${id}-d`, deck)}</div><span class="ghost-finger sort-ghost"></span></div>` : ''}
+      ${cards.map((card, i) => `<div class="sort-card" data-i="${i}">${cardSvg(card, i, n, deck, id, !!params.practice)}<div class="sort-card__back">${backSvg(`${id}-${i}`, deck)}</div></div>`).join('')}
+      ${api.practice ? `<div class="sort-card is-demo" data-i="demo">${cardSvg(demoCard, 0, n, deck, `${id}d`, true)}<div class="sort-card__back">${backSvg(`${id}-d`, deck)}</div><span class="ghost-finger sort-ghost"></span></div>` : ''}
     </div>
     <svg class="sort-fx" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g data-fx></g></svg></div>`;
   api.thumb.innerHTML = padHtml(api.hint || deck.hint, deck);

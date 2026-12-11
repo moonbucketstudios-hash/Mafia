@@ -14,22 +14,26 @@
 .wbtn.is-coached:not(:disabled) { animation: wbtncoach 1.3s ease-in-out infinite; }
 /* another round is being dealt: every other Work it button holds still until it is */
 .wbtn.is-held, .wcard__go.is-held { opacity: .5; pointer-events: none; animation: none; }
+/* a touch screen of any width: a thumb-sized button */
+@media (pointer: coarse) { .wbtn { --h: 44px; } }
 @keyframes wbtncoach {
   0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 217, 210, .3), 0 0 0 0 rgba(255, 59, 74, .55), 0 0 18px -4px rgba(255, 59, 74, .7); }
   60% { box-shadow: inset 0 1px 0 rgba(255, 217, 210, .3), 0 0 0 7px rgba(255, 59, 74, 0), 0 0 26px -2px rgba(255, 59, 74, .9); }
 }
 
-.wpips { display: inline-flex; gap: 6px; align-items: center; height: 8px; }
+/* a pip a round, told apart by shape as well as colour: not yet, a hollow ring; ready, a pulsing ember; PERFECT, a
+   white-hot dot; GOOD, a solid red dot; MISS (or given up), a dark ring struck through */
+.wpips { display: inline-flex; gap: 6px; align-items: center; height: 10px; }
 .wpip {
-  width: 7px; height: 7px; border-radius: 50%; flex: none;
-  border: 1px solid rgba(236, 227, 211, .24); background: rgba(7, 6, 6, .85);
+  width: 9px; height: 9px; border-radius: 50%; flex: none;
+  border: 1.5px solid rgba(236, 227, 211, .3); background: rgba(7, 6, 6, .85);
   transition: background .3s, border-color .3s, box-shadow .3s;
 }
 .wpip.is-ready { border-color: var(--ember); background: radial-gradient(circle at 45% 40%, #ff9aa1, var(--ember) 60%); box-shadow: 0 0 8px rgba(255, 59, 74, .9); animation: wpipready 1.1s ease-in-out infinite alternate; }
 @keyframes wpipready { from { opacity: .55; } to { opacity: 1; } }
 .wpip.is-perfect { border-color: var(--white-hot); background: radial-gradient(circle at 45% 40%, #fff, var(--white-hot) 35%, var(--crimson) 80%); box-shadow: 0 0 7px rgba(255, 59, 74, .85); }
 .wpip.is-good, .wpip.is-spent { border-color: var(--crimson); background: linear-gradient(180deg, var(--blood-500), var(--blood-700)); }
-.wpip.is-miss { border-color: rgba(212, 20, 42, .7); background: var(--blood-900); }
+.wpip.is-miss { border-color: rgba(212, 20, 42, .8); background: linear-gradient(135deg, transparent 40%, var(--ember) 40% 60%, transparent 60%), var(--blood-900); }
 
 .wchip { gap: 5px; padding: 5px 9px; font-size: 11px; letter-spacing: .07em; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--parchment); }
 .wchip b { font-weight: 500; color: var(--bone); }
@@ -57,6 +61,8 @@
 
 /* ───────────────────────────── the coach mark: under the first row that gets the button ───────────────────────────── */
 .run:has(.wcoach) { position: relative; margin-bottom: 54px; }
+/* on the desk's grid of jobs the rows beside it keep their own height (the mark's room is only under its own row) */
+.runs:has(.wcoach) > .run { align-self: start; }
 .wcoach {
   position: absolute; z-index: 3; left: 10px; right: 10px; top: calc(100% + 9px);
   display: block; padding: 10px 34px 10px 12px; border-radius: 8px; text-align: left; cursor: pointer;

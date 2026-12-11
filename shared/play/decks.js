@@ -138,6 +138,18 @@ export const SORT_DECKS = Object.freeze({
   })
 });
 
+/** The verdict a card's line ends on ("Load.", "Kick it back.", "In.", "Out."): the practice round's teaching word. */
+const VERDICT = /\s+(?:Load|Back|Kick it back|In|Out)\.$/;
+
+/**
+ * The line on a card (a tell's line, or a good one): in full on a practice round, which teaches what each kind of
+ * card gets; after that without its closing verdict, so the art and the words are the read, not the last word.
+ */
+export function cardLine(deck, card, { practice = false } = {}) {
+  const line = deck.tells[card.t]?.lines[card.c] ?? deck.good[card.c] ?? '';
+  return practice ? line : line.replace(VERDICT, '');
+}
+
 /** The SORT deck ids, in the order the sandbox lists them. */
 export const DECK_IDS = Object.freeze(Object.keys(SORT_DECKS));
 

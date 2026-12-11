@@ -218,6 +218,11 @@
   .stage__actions { width: 100%; max-width: 340px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .stage__actions .btn { --h: 50px; min-width: 0; }
 }
+/* a tall phone: the art cannot grow past the screen's width, so the height it would leave as a deep, empty pool goes
+   to the console instead (a shallower reflection, a larger pad) */
+@media (max-width: 759px) and (min-height: 780px) {
+  .stage__play { --deck: clamp(184px, 35dvh, 312px); --pool: 20%; }
+}
 /* a short landscape screen (a phone on its side, a squat window): the whole screen, the art on the left sized by
    the height, the thumb zone on the right, the footer still under both */
 @media (max-height: 520px) and (min-width: 560px) {

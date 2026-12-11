@@ -10,7 +10,7 @@ import { engineFor, engineBuilt, ENGINES } from '../shared/play/index.js';
 import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../shared/play/core.js';
 import sort, { SORT, truthOf, deckOf, nextShow, callScore } from '../shared/play/sort.js';
 import dial, { DIAL, wrapNumber, dialDist, numberAt, angleOf, setScore, cueAt, liftSets } from '../shared/play/dial.js';
-import { SORT_DECKS, DECK_IDS, DIAL_LOOK, SORT_CALLS, SORT_LOOKS, DIAL_LOOKS } from '../shared/play/decks.js';
+import { SORT_DECKS, DECK_IDS, DIAL_LOOK, SORT_CALLS, SORT_LOOKS, DIAL_LOOKS, cardLine } from '../shared/play/decks.js';
 import { copyCheck, copyErrors } from '../server/game/copycheck.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
@@ -438,6 +438,18 @@ describe('SORT and DIAL copy', () => {
     const crates = SORT_DECKS.crates;
     assert.ok(crates.good.every((l) => /\bLoad\.$/.test(l)));
     assert.ok(Object.values(crates.tells).every((t) => t.lines.every((l) => /\bback\.$/i.test(l))));
+    // A card's line ends on its verdict only on a practice round: after that the read is the art and the words.
+    for (const D of [door, crates]) {
+      const cards = [...D.good.map((_, c) => ({ t: '', c })), ...Object.entries(D.tells).flatMap(([t, tell]) => tell.lines.map((_, c) => ({ t, c })))];
+      for (const card of cards) {
+        const full = D.tells[card.t]?.lines[card.c] ?? D.good[card.c];
+        assert.equal(cardLine(D, card, { practice: true }), full);
+        const line = cardLine(D, card);
+        assert.ok(line.length >= 12 && /[.!?]$/.test(line) && full.startsWith(line), `${D.id}: "${line}"`);
+        assert.doesNotMatch(line, /\b(Load|Back|In|Out)\.$/, `${D.id}: "${line}" still gives the call away`);
+      }
+    }
+    assert.match(src('public/js/play/engines/sort.js'), /cardLine\(deck, card, \{ practice \}\)/);
     // The renderer draws the Door's portraits as men only, and never the word vice or the trade's slurs.
     const js = src('public/js/play/engines/sort.js');
     assert.match(js, /gender: 'm'/);
