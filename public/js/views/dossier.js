@@ -11,6 +11,7 @@ import { remote, remoteError, fetchRemote } from '../remote.js';
 import { registerActions } from '../actions.js';
 import { musicControls } from '../music.js';
 import { sfxControls } from '../sfx.js';
+import { tipsQuietToggle } from '../play/tips-quiet.js';
 import { logItem, sceneMood } from './common.js';
 
 const FRONT_BY_ID = Object.fromEntries(FRONTS.map((f) => [f.id, f]));
@@ -52,15 +53,20 @@ function residence(level, name, ic, mood, slot) {
   </figure>`;
 }
 
-/** Sound and account (the Dossier's panel, and the body of the phone's Settings app). */
+/** Sound, street tips and account (the Dossier's panel, and the body of the phone's Settings app). */
 export function settingsPanel({ id = 'settings', head = true } = {}) {
-  return `<section class="panel settings" id="${id}" ${head ? `aria-labelledby="${id}-title"` : 'aria-label="Sound and account"'}>
-            ${head ? `<div class="section-head">${medal('settings-knobs', { size: 'sm' })}<div class="section-head__text"><h2 id="${id}-title">Settings</h2><p>Sound and account</p></div></div>` : ''}
+  return `<section class="panel settings" id="${id}" ${head ? `aria-labelledby="${id}-title"` : 'aria-label="Sound, street tips and account"'}>
+            ${head ? `<div class="section-head">${medal('settings-knobs', { size: 'sm' })}<div class="section-head__text"><h2 id="${id}-title">Settings</h2><p>Sound, street tips and account</p></div></div>` : ''}
             <div class="settings__group">
               <h3 class="settings__title">${icon('saxophone')}Sound</h3>
               <p class="settings__note">An original jazz track, “Smooth Criminals”, plays on a loop.<span class="kbd-hint"> Shortcut: <kbd>M</kbd>.</span></p>
               ${musicControls()}
               ${sfxControls()}
+            </div>
+            <div class="settings__group">
+              <h3 class="settings__title">${icon('robber-hand')}Street tips</h3>
+              <p class="settings__note">Quiet: a new tip neither buzzes nor shows its pill beside your phone. Its card still shows on Operations and in the Hideout.</p>
+              <div class="sound sound--tips">${tipsQuietToggle({ extra: 'btn btn--ghost music-btn--wide', text: true })}</div>
             </div>
             <div class="settings__group">
               <h3 class="settings__title">${icon('exit-door')}Account</h3>
