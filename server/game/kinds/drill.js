@@ -1,6 +1,6 @@
 // The drill (dev only: RL_DEV=1, docs/plays/README.md): a round on any built engine with no game effect, so the stage
 // sandbox and QA can play a real start → finish over HTTP. POST /api/play/start { kind: 'drill', ref: 'needle' }
-// (or 'pour'; add ':practice' for practice params, and reduced: true for the reduced-motion pace). It never counts towards an engine's practice round or countdown,
+// (or 'pour', 'sort', 'dial', 'lift', 'scan'; add ':practice' for practice params, and reduced: true for the reduced-motion pace). It never counts towards an engine's practice round or countdown,
 // and changes nothing but the open play. Outside dev mode the route's enum and the engine both refuse it.
 // An engine with decks (the SORT: crates, door) takes the deck as a part of the ref too: 'sort:door', 'sort:door:practice'.
 import { GameError } from '../errors.js';
@@ -26,7 +26,7 @@ export default {
     const [engine, ...rest] = String(ref ?? '').split(':');
     const mods = engineBuilt(engine) ? drillMods(engine, rest) : null;
     if (!mods) {
-      throw new GameError('Drill on a built engine: needle, pour, sort (add :door for the Door) or dial (add :practice for a practice round).', 'bad_ref');
+      throw new GameError('Drill on a built engine: needle, pour, sort (add :door for the Door), lift, scan or dial (add :practice for a practice round).', 'bad_ref');
     }
     const opts = mods.deck ? { deck: mods.deck } : undefined;
     return { ...prepare(s, now, rng, engine, { practice: mods.practice, reduced, opts, count: false }), skin: 'drill', meta: { drill: true } };
