@@ -92,9 +92,9 @@ The sub-pages show as a segmented bar under the status bar (`renderSubnav`). The
   button, not as part of the game).
 
 **The way back.** The shell remembers the last page that was not the phone (`phoneReturn()` in `shell.js`: its hash
-and short name, such as "Black Market", "The Wire", "Dossier" or "Ops"). The home screen's top-left link ("‹ Black
-Market", `data-sfx="close"`, labelled "Put the phone away: back to Black Market") and `Esc` on the home screen go
-there. On desktop the hint beside the handset reads "Esc · Back to Black Market". From an app, Back and `Esc` go to
+and short name, such as "Black Market", "The Wire", "Dossier" or "Ops"). The home screen's way back sits in the
+status strip where the clock is, the way a phone shows the app you came from ("◀ Black Market", `data-sfx="close"`,
+labelled "Put the phone away: back to Black Market"); it and `Esc` on the home screen go there. On desktop the hint beside the handset reads "Esc · Back to Black Market". From an app, Back and `Esc` go to
 the home screen; from a thread, to Messages.
 
 The Dossier keeps no tab. It opens from:
@@ -163,8 +163,8 @@ frame })` from `views/market.js`, so a buy, a Lay low or a Grease works the same
 | App (label) | id | Icon | Tile | Place | Body | Unlocks at |
 |---|---|---|---|---|---|---|
 | **Messages** | `msgs` | `chat-bubble` | Red, white glyph | Dock 1, Messages widget | `views/messages.js` | Street Rat (with the burner) |
-| **Recruits** | `recruits` | `fedora-crew` | Dark glass, ember glyph | Dock 2, Recruits widget | `recruitsApp` in `views/crew.js` | Street Rat |
-| **Black Market** | `market` | `swap-bag` | Black, an ember glyph with a red glow | Dock 3 | `marketApp` in `views/market.js` (2.4) | Street Rat |
+| **Recruits** | `recruits` | `fedora-crew` | Bone, blood-red glyph | Dock 2, Recruits widget | `recruitsApp` in `views/crew.js` | Street Rat |
+| **Black Market** | `market` | `swap-bag` | Black with a red rim, an ember glyph with a red glow from below | Dock 3 | `marketApp` in `views/market.js` (2.4) | Street Rat |
 | **Settings** | `settings` | `settings-knobs` | Steel, dark glyph | Dock 4 | Your profile row ("Open your dossier" → `#/dossier`), Sound (a Music switch and volume, a Sound effects switch and volume), Account (Sign out, Sign out everywhere) | Street Rat |
 | **The Wire** | `wire` | `newspaper` | Newsprint, dark glyph | Home page 1, The Wire widget | `phoneWireView` in `views/ledger.js` | Street Rat |
 | **Contacts** | `contacts` | `id-card` | Warm grey, bone glyph | Home page 1 | Your people (Ferro and Two-Tone, each opens their thread), then the payroll (`payrollSection` from `views/market.js`) | **Hustler**: lowest `PAYROLL` rank |
@@ -244,8 +244,12 @@ The burner gates the business, not the pages: every section opens before the bur
   lives in Contacts; a card on the Black Market says who is paid and opens it (`#/phone/contacts`).
   - **The Black Market app** (`#/phone/market`) is the same counter in the phone's app frame (3.7): the navigation
     bar ("‹ Home", "Black Market", the wallet), then the jail card while you are inside, the heat card (the number,
-    "/ 100 · WARM", the gauge, and two tiles side by side: **Lay low** with its countdown and "End" while it runs,
-    and **Grease the precinct** with a red price button, "All quiet" when there is no heat to grease), the
+    "/ 100 · WARM", the gauge, and two tiles side by side: **Lay low**, "10 min off the street, no new jobs. Heat
+    cools 3× faster.", with its countdown and "End" while it runs, and **Grease the precinct** with a red price
+    button, "All quiet" when there is too little heat to grease). With nothing to cool (heat under 5, not laying
+    low) the card folds to **one row**: the flame medal, "HEAT 0 COLD" (the number live), the level's line and an
+    "All quiet" chip, so a new boss sees the gear and a red Buy on the first screen instead of two greyed tools;
+    heat brings the big card back. Then the
     **Equipment** cards (icon medallion, name, level pips, what it does now and next, the level and a red **Buy**)
     and the payroll card, which opens Contacts. No burner banner (the phone is the burner) and no page head (the
     navigation bar names the app).
@@ -265,7 +269,7 @@ The burner gates the business, not the pages: every section opens before the bur
 | Messages dock icon | `unread`, a red badge. |
 | Recruits dock icon | The candidates looking for work. |
 | Operations shortcut (home page 1) | Runs ready to collect ("Operations, 2 ready to collect: opens the page"). |
-| Messages widget | "3 new" in its head. |
+| Messages widget | The unread count in a red pill in its head ("12"; "12 new" where the widget is 180px wide or more). The pill never shrinks; the word "Messages" ellipsizes first. |
 
 Screen readers hear "2 ready to collect" through `sr-only` text, and the handset's `aria-label` counts the unread
 texts ("Phone, 2 unread texts").
@@ -336,21 +340,27 @@ only, page 2 the widgets. **One strict four-column grid** carries both pages and
 | Block | Size | Notes |
 |---|---|---|
 | Safe-area top | `env(safe-area-inset-top)` | |
-| **Phone strip** | 44px, sticky | Time on the left (padding-left 26px). Carrier, signal and battery on the right (padding-right 22px, gap 7px). |
+| **Phone strip** | 44px, sticky | Left (padding-left 26px): **the way back**, where a phone shows the app you came from: an ember ◀ and the page the phone was opened over ("◀ Hideout", "◀ Black Market", 2.1), Oswald 500 14px, the strip's full height as its target. It takes the clock's place on the home screen; in an app the clock is back. Carrier, signal and battery on the right (padding-right 22px, gap 7px). |
 | Status chips | 34px, only when there is one | Jail, laying low, an event waiting, lost contact (3.3). On a short screen they take a row's worth back from the cells. |
-| **The way back** | a 36px frosted pill | Top left: an ember chevron and the page the phone was opened over ("‹ Black Market", 2.1). |
-| **Pager** (`.hpager`) | The full width, the rest of the height | A horizontal scroller, one page wide per page, `scroll-snap-type: x mandatory` with `scroll-snap-stop: always` (one page per flick), no scrollbar, `overscroll-behavior-x: contain`. |
+| **Pager** (`.hpager`) | The full width, the rest of the height (14px under the strip) | A horizontal scroller, one page wide per page, `scroll-snap-type: x mandatory` with `scroll-snap-stop: always` (one page per flick), no scrollbar, `overscroll-behavior-x: contain`. |
 | Page 1: **Apps** | 4 columns, 22px side margin, 18px column gap, rows of 78px, 24px row gap | Icons only (`HOME_GRID`): **Hideout · Operations · Fronts · The Ledger** (shortcuts to the pages), then **The Wire · Contacts**. The wallpaper's neon shows below them. |
 | Page 2: **Widgets** | The same grid, 14px row gap | Row 1–2: **Recruits** 4×2. Row 3–4: **On the clock** 2×2 and **Messages** 2×2. Row 5: **The Wire** 4×1. |
 | **Page dots** | Two 7px dots in 22px buttons | The page on screen lit white, the other bone at .34. Each dot is a button ("Page 2 of 2: Widgets", `aria-current` on the lit one) that slides to its page. |
-| **Dock** | Radius 32px, 10px from the screen edges, 12px vertical padding | 4 apps (**Messages, Recruits, Black Market, Settings**), labelled like the grid, on the grid's columns. It does not move with the pages. Sticky to the bottom when the page is taller than the screen. |
+| **Dock** | Radius 32px, 10px from the screen edges, 12px vertical padding | 4 apps (**Messages, Recruits, Black Market, Settings**), labelled like the grid, on the grid's columns. It does not move with the pages. |
 | **Home indicator** | A 120×5 bar centred in the 22px under the dock (`--ph-dock-gap`) | Decoration on the home screen (`aria-hidden`, no pointer). |
 | **Game tab bar** | `--tb-h` + safe-area bottom | The five sections. |
 
-A short screen (under 800px tall, or a handset screen under 700px) shrinks the cells (70px), the icons (52px) and the
-Recruits widget's faces (54px), so both pages still fit without scrolling. Job names and the Wire headline ellipsize.
+**The home fits its screen, like a phone's: it never scrolls up and down** (on phones `.phone--home` is `100dvh`
+tall and the pager takes what the strip, the dots and the dock leave). A short screen (under 800px tall, or a
+handset screen under 700px) shrinks the cells (70px), the icons (52px) and the Recruits widget's faces (54px). If
+the widgets still need more room (360×640, 320×568), that page scrolls inside itself (`.hpage` has its own
+`overflow-y`); the apps page never does, and nothing slides under the clock. Job names and the Wire headline
+ellipsize.
 
-**Turning the page** (`wirePager` in `views/phone.js`, wired once per pager node):
+**Turning the page** (`wirePager` in `views/phone.js`, wired once per pager node, kept in a `WeakSet`: morph drops
+attributes the markup does not carry, so a `data-wired` flag would be lost on every re-render and the pager rewired.
+A re-render (the poll, a banner's timers) therefore adds no listeners and never moves the pages under a finger; the
+mouse drag's `is-dragging` class is drawn from the drag's state, so it survives one too):
 - a finger or a trackpad scrolls the pager natively and the snap lands it;
 - a mouse drags it (pointer events, from 6px of movement; a flick over .35px/ms or a drag past a third of the width
   turns the page, otherwise it springs back; the click that ends a drag is swallowed so no icon opens);
@@ -361,11 +371,14 @@ Recruits widget's faces (54px), so both pages still fit without scrolling. Job n
 - under reduced motion the slide is instant.
 
 The open-app zoom starts from the icon that was tapped (or the first visible icon for that app: on page 1 for
-Contacts and The Wire, the dock for the rest), and closing an app shrinks back into it.
+Contacts and The Wire, the dock for the rest), and closing an app shrinks back into it. Back on the home screen the
+focus goes to that same visible icon or widget (The Wire opened from its widget hands the focus back to the widget,
+not to the icon on the page that slid away).
 
 ### 3.3 Phone status strip
 
-The markup is `aria-hidden="true"`; it is decoration. Contents:
+The clock, the carrier, the signal and the battery are `aria-hidden="true"`: decoration. On the home screen the
+strip also holds the way back ("Put the phone away: back to Hideout"), a real link and the first tab stop. Contents:
 - **Time**: Oswald 600 15px/1, letter-spacing .03em, tabular, bone.
   - The real local time, in the locale's hour cycle, **without** a day period ("9:47" or "21:47").
   - live.js ticks every `[data-clock]` once a minute.
@@ -420,9 +433,10 @@ This keeps around 1,000 SVG nodes out of the DOM. morph never diffs them, the br
 
 - **Icon**: a 60px squircle (radius 27%) with a warm top sheen, a hairline inner ring and a soft shadow. One glyph,
   half the tile. Each app has its own tile, like a real phone's, all in the game's palette: **Messages** red with a
-  white bubble, **Recruits** dark glass with an ember fedora, **Black Market** black with an ember bag and a red
-  glow from below, **The Wire** newsprint with a dark paper, **Contacts** warm grey with a bone card, **Settings**
-  steel with dark knobs. The **shortcuts** to the pages are dark red glass with the tab bar's red glyph. A per-app
+  white bubble, **Recruits** a bone calling card with the fedora in blood red, **Black Market** black with a red rim,
+  an ember bag and a red glow from below, **The Wire** newsprint with a dark paper, **Contacts** warm grey with a bone card, **Settings**
+  steel with dark knobs. The **shortcuts** to the pages are dark red glass with the tab bar's red glyph, so the dock's
+  four (red, bone, black with its red rim, steel) read apart at a glance and apart from the shortcuts above them. A per-app
   `--gs` evens out how big each piece of artwork reads.
 - **Label**: Inter 500 11.5px, white, with a soft dark shadow, under every icon, the dock's too (the owner found
   things hard to find; a phone names its apps).
@@ -451,7 +465,7 @@ stitch); `.hs__label` says PHONE.
 | | Phones (< 760px) | Desk (≥ 760px) |
 |---|---|---|
 | Where | A 60px slot at the right end of the tab bar (`.tabbar { padding-right: var(--pk-w) }`), a hairline separating it from the tabs (each of the five tabs gets about 66px at 390). The handset reaches 30px above the bar. | A stitched patch pocket (`.hs::after`, `::before` for the stitching), 120px wide, 24px from the right, 18px from the bottom of the viewport. |
-| Handset | 44 × 82px, 64px out of the pocket, the count 22px, the label 10px | 72 × 134px, 104px out, the count 34px, the label 11px |
+| Handset | 44 × 82px, 64px out of the pocket, the count 22px, the label 10px | 72 × 134px, 92px out (tucked lower, so it barely touches the row of buttons above it), the count 34px, the label 11px |
 | Under 380px wide | 56px slot, 42 × 78px handset, 61px out, 28px rise | |
 | The bubble | To the left of the slot, above the tab bar, up to 300px wide, one line of text | To the left of the handset, 320px wide, two lines |
 | On the phone route | The slot becomes **Put away** (`.hs--away`: a down chevron, an ember bar like the active tab, "Put away", or "Back" at Two-Tone's counter); it goes back to the page underneath (`phoneReturn()`) with the `close` sound. | Hidden (`.route-phone .pocket { display: none }`); the stage has its own way back. |
@@ -541,8 +555,12 @@ The apps:
 
 - **Open**: the new page scales up from the centre of the icon (or widget) it opens from, .16 → 1 with a fade, in
   .36s (`cubic-bezier(.25,.8,.3,1)`).
-- **Close**: a dark card the size of the screen shrinks into the app's icon while the home grid settles from 1.1 to
-  1 and the icon takes the landing.
+- **Close**: the app's ghost (`.ph-ghost`) shrinks into the icon it opened from while the home grid settles from 1.1
+  to 1 and the icon takes the landing. It starts as the app's screen (the frosted strip and navigation bar over the
+  dark body), the home screen shows through it from early on, and on the way it turns into the icon's own tile and
+  lands on it at the tile's size and corners (`ghostAim` measures the icon at rest and sets `--gx`/`--gy`,
+  `--gsx`/`--gsy`, `--gr` and the tile's colours; .36s). So the app goes back into its icon and becomes it, rather
+  than a black slab.
 - **Push / pop**: a nested page (a dossier, a thread) slides in from the right; going back slides the parent in from
   the left. .28s. An app opened from another app fades in.
 - A racket or a tab inside the same app has no motion; the segmented control is the feedback.
@@ -737,7 +755,8 @@ whole content area on mobile and the device screen on desktop.
 | 1.95–2.50 | The first page's icons pop in (scale .6 → 1, fade, staggered about 40ms, `--ease-out`) under the fading boot screen (the skyline never sits there alone), then the page dots fade in and the dock rises last. |
 | 3.20 | The **first text** drops in as a notification banner (section 7.2), with a 60ms vibration (where the browser allows it after a tap) and the two-note `text` ping of the sound effects (`sfx.js`, when they are on; docs/DESIGN.md "Sound"). The Messages badge counts up, and the handset's screen with it. |
 
-- **Skip**: a "Skip" text button (bottom right, 44px target). Any click, tap or key also jumps to the final frame.
+- **Skip**: a "Skip" text button (bottom right, 44px target). Any click, tap or key also jumps to the final frame,
+  and the key that skips does nothing else (an arrow would otherwise also turn the new home screen to the widgets).
 - **Reduced motion**: there is no sequence. The home screen renders immediately, with the banner shown statically.
 - **Announcement**: an `aria-live="polite"` region says "Phone unlocked. 2 new messages."
 - **Deep link**: if a deep-linked app was waiting (section 2.2), the new home screen stays up for about a second after
@@ -963,7 +982,7 @@ if (!s.flags.phoneChecked) {
   - Widgets are links with an `aria-label` that says what they show ("On the clock: 2 of 3 slots, 1 ready to
     collect. Open Operations"; "Recruits: 3 looking for work").
   - The dock is a `<nav aria-label="Dock">` of real links.
-  - The phone strip is `aria-hidden`.
+  - The phone strip's clock and status glyphs are `aria-hidden`; on the home screen its way back is a link.
 - **Headings.** Each app has exactly one `<h1>`: the app title. The view's own page-head text is removed from the
   markup in app frame mode, not just hidden.
 - **Focus.**
@@ -1165,8 +1184,8 @@ changed, and why:
    without scrolling at 390×844 and 360×740 while a job runs; a slim "Nothing on the clock — pick a job below" line
    holds its place when nothing does. A finished run's Collect is red. Running-job summaries elsewhere (the Hideout's
    panel, the phone's widget) lead to it.
-7. **A way back.** The phone remembers the page it was opened over (`phoneReturn()`): the home screen's top-left link
-   and `Esc` return there, and the desktop hint names it.
+7. **A way back.** The phone remembers the page it was opened over (`phoneReturn()`): the home screen's "◀ Hideout"
+   in the status strip (13.4) and `Esc` return there, and the desktop hint names it.
 8. **Old addresses and old texts keep working.** `aliasOf()` rewrites every retired phone hash to its page,
    `textHref()` turns a text's `app` and `cat` into a link, and `validateContent` in `server/game/events.js` checks
    both. `test/routes.test.js` pins the aliases, the nav, the phone's entry points and badge, the apps, the texts'
@@ -1213,6 +1232,14 @@ the game."
 4. **A smaller handset** (3.6): on phones a 60px slot (was 76px) with a 44 × 82px handset reaching 30px over the tab
    bar (was 58 × 108px and 48px), 56px and 42 × 78px under 380px wide; on a desk 72 × 134px (was 84 × 158px) in a
    120px patch pocket. The five tabs get their room back and the content's bottom allowance shrinks with it.
+5. **After review** (the critics' round): the "‹ Hideout" pill over the icons, which no phone has and which sat
+   right above a Hideout icon, became the status strip's "◀ Hideout", where a phone shows the app you came from. The
+   home now fits its screen (the widgets page scrolls inside itself on a short phone). The Black Market app's Lay
+   low says "no new jobs", and with nothing to cool its heat card folds to one row. Recruits got a bone tile and the
+   Black Market a red rim, so the dock's four stand apart. Closing an app lands it as its icon. The desk's handset
+   shows 92px instead of 104px. Fixes: the pager is wired once per node (a poll no longer yanks a swipe or ends a
+   drag), the focus after closing The Wire from its widget lands on the widget, the boot's skip key does nothing
+   else, and the Messages widget's pill fits ("12").
 5. `test/phone-home.test.js` renders both home pages, the dock, the dots and the Black Market app frame;
    `test/market-app.test.js` renders the app's heat card, gear and payroll link from real views;
    `test/pocket.test.js` pins the handset's sizes; `test/routes.test.js` pins `#/phone/market` and the two doors.

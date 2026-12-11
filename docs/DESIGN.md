@@ -300,9 +300,9 @@ night (scene version 1.3.0); the scenes' **raid** mood adds red and blue police 
 - Inside the phone the same rule is drawn natively (docs/PHONE.md 3.7.1): pill buttons on list rows, red for the
   action a row exists for, a grey fill when it cannot be taken, the price in ember while you are short. The phone
   keeps its own neutral glass (widgets, dock) over the rain wallpaper: it is a device in the room, not a page of the
-  ledger. Its app tiles are coloured like a real phone's, in the game's palette (Messages red, Black Market black with
-  an ember glow, The Wire newsprint, Settings steel), and the shortcuts to the pages are dark red glass with the tab
-  bar's red glyph. The Black Market and Recruits apps keep the pages' big dramatic cards, sized for the handset.
+  ledger. Its app tiles are coloured like a real phone's, in the game's palette (Messages red, Recruits a bone
+  calling card with a blood-red fedora, Black Market black with a red rim and an ember glow, The Wire newsprint,
+  Settings steel), and the shortcuts to the pages are dark red glass with the tab bar's red glyph. The Black Market and Recruits apps keep the pages' big dramatic cards, sized for the handset.
 - **Portrait frames:** wherever a face sits (status bar, rail profile card, hero, crew and recruit cards, payroll
   contacts, plan sheet, dialogue panel, title picker, teaser and Ledger rows), it sits on a dark mat (`--mat`) with
   a thin crimson hairline (`--frame`), with no red fill or glow behind it, so the bone-lit faces stand out (the
@@ -550,7 +550,8 @@ level and mood.
 6. **Business → Black Market:** bail when jailed, heat tools (lay low, grease the precinct), equipment with level
    pips, and a card for the payroll that opens the phone's Contacts. (The hideout upgrade lives on the Hideout screen
    only.) The same counter is the phone's **Black Market** app (`#/phone/market`, in the dock): the heat card with
-   Lay low and Grease side by side, the gear cards one per row with a red Buy.
+   Lay low ("10 min off the street, no new jobs") and Grease side by side, folded to one "All quiet" row while there
+   is no heat to cool, then the gear cards one per row with a red Buy.
 7. **The Ledger → Rankings:** leaderboard with portraits; your row highlighted; a row opens that boss's public
    dossier. **The Ledger → The Wire:** city news.
 8. **No phone** (the dead handset before the burner): a dead burner on Two-Tone's pawn counter (a tagged $600
@@ -562,7 +563,8 @@ level and mood.
 9. **The Phone** (with a burner; [docs/PHONE.md](PHONE.md)): it looks and behaves like a phone. A rain-on-glass noir
    wallpaper (drawn once, not per tick) under one strict four-column grid, two pages that swipe sideways (a finger, a
    trackpad, a mouse drag, the page dots, the arrow keys) over a frosted dock that stays put (Messages, Recruits,
-   Black Market, Settings). **Page 1, apps:** only icons, each named under it: shortcuts to the Hideout, Operations
+   Black Market, Settings). The home fits the screen and never scrolls up and down; the way off the phone is the
+   status strip's "◀ Hideout" (the page it was opened over), where a phone shows the app you came from. **Page 1, apps:** only icons, each named under it: shortcuts to the Hideout, Operations
    (with a badge of runs ready to collect), Fronts and The Ledger pages, then The Wire and Contacts. **Page 2,
    widgets** (frosted glass): **Recruits** (4×2: who is looking for work, their faces and roles, when new faces turn
    up, the beds left), **On the clock** (2×2: the next two runs; it opens the card on Operations), **Messages** (2×2:
@@ -571,7 +573,7 @@ level and mood.
    home indicator sits under the dock, and at the foot of every app. Contacts shows a padlock until Hustler; opening it says what it holds, "Opens at Hustler" and a respect
    bar. Apps zoom out of their icon into a native frame: a navigation bar (back chevron, title) over a quiet wallet
    line, then inset grouped lists with pill buttons (red for the action a row exists for); closing shrinks them back
-   into the icon, nested pages slide.
+   into the icon (the app turns into the icon's tile as it lands), nested pages slide.
    - **Messages:** texts from Matteo Ferro (the Consigliere) and Nico "Two-Tone" Bellandi, worked out on the client
      from your progress (`PHONE_TEXTS` in `shared/content.js`: the boot, crew, heat, jail, each rank, each Legend
      tier). They teach the game (a text can carry a button that opens a page, a racket or an app); read and unread are
