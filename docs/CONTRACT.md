@@ -107,12 +107,13 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 (any letter case) **and** `PORT` is not 80/443 **and** no `DATABASE_URL` is set; otherwise the server prints a loud
 `RL_DEV=1 IGNORED` warning. The `/dev/*` preview pages are only served in that mode too):
 `POST /api/dev/grant { cash?, clean?, respect?, heat? }` adds the amounts (heat sets the value),
-`POST /api/dev/finish` makes every active run finish now (`endsAt = now`), clears jail and brings Roxie back to the
-avenue (`roxieAt = now`),
+`POST /api/dev/finish` makes every active run finish now (`endsAt = now`, its start moved back by as much, so the run
+keeps its planned time and a job ended early still counts as the length it was planned at), clears jail and brings
+Roxie back to the avenue (`roxieAt = now`),
 `POST /api/dev/event { eventId? }` spawns a pending dialogue event (random eligible one when no id).
 `POST /api/dev/jail { seconds? }` puts the boss in jail for `seconds` (10-3600, default 120) as a bust would.
-`POST /api/dev/bust` ends every active run now with risk 1 and no botch, so the next collect is a bust (The Getaway
-QA; "No job on the clock to bust." when there is none).
+`POST /api/dev/bust` ends every active run now (moved back the same way) with risk 1 and no botch, so the next
+collect is a bust (The Getaway QA; "No job on the clock to bust." when there is none).
 `POST /api/dev/tip { kind?, fuseS? }` puts a street tip of that kind on the street now (any rank; `fuseS` shortens
 its fuse), or with no kind makes the next tip due at the next `GET /api/state` ([docs/plays/tips.md](plays/tips.md)).
 All return `{ view }`. Dev mode also adds the `drill` play kind: `POST /api/play/start { kind: 'drill', ref }` with

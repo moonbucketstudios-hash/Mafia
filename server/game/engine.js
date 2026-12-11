@@ -1170,9 +1170,21 @@ export function devGrant(state, now, rng = cryptoRandom, { cash, clean, respect,
   });
 }
 
+/**
+ * Dev only: a run ready now. The whole run moves back in time (its start with its end), so its clock still accounts for
+ * its planned time: normalizeRun cuts a planned time the run's own span cannot cover, and a 20 s job ended early would
+ * read as a short one on its collect (no squeeze).
+ */
+function devReady(r, now) {
+  const early = r.endsAt - now;
+  if (!(early > 0)) return;
+  r.startedAt -= early;
+  r.endsAt = now;
+}
+
 export function devFinish(state, now, rng = cryptoRandom) {
   return mutate(state, now, rng, (s) => {
-    for (const r of s.active) r.endsAt = Math.min(r.endsAt, now);
+    for (const r of s.active) devReady(r, now);
     s.jail = null;
     s.roxieAt = Math.min(s.roxieAt, now); // Roxie is back on the avenue
     return null;
@@ -1193,7 +1205,7 @@ export function devBust(state, now, rng = cryptoRandom) {
   return mutate(state, now, rng, (s) => {
     if (!s.active.length) throw new GameError('No job on the clock to bust.');
     for (const r of s.active) {
-      r.endsAt = Math.min(r.endsAt, now);
+      devReady(r, now);
       r.risk = 1;
       r.botch = 0;
     }

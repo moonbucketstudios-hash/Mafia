@@ -629,6 +629,33 @@ describe('dev tools', () => {
     assert.equal(f.active[0].endsAt, T0 + 1000);
     assert.equal(f.jail, null);
   });
+
+  test('finish and bust move a run back whole: its planned time stands, so a job ended early still gets its squeeze', () => {
+    const runner = () => {
+      const s = newState({ respect: 100, stash: 10_000 });
+      s.stats.opsSuccess = 3;
+      return E.startOp(s, T0, seededRandom(1), { opId: 'dime_bags' }).state;
+    };
+    const started = runner();
+    const r0 = started.active[0];
+    assert.equal(r0.planned, 20_000);
+    for (const dev of [E.devFinish, E.devBust]) {
+      const r = dev(structuredClone(started), T0 + 1000, seededRandom(1)).state.active[0];
+      assert.equal(r.endsAt, T0 + 1000, dev.name);
+      assert.equal(r.endsAt - r.startedAt, r0.endsAt - r0.startedAt, `${dev.name}: the span is kept`);
+      assert.equal(r.planned, 20_000, `${dev.name}: the planned time is kept`);
+    }
+    const f = E.devFinish(runner(), T0 + 1000, seededRandom(1)).state;
+    f.active[0].risk = 0;
+    f.active[0].botch = 0;
+    const out = E.collectOp(f, T0 + 1000, seededRandom(11), { runId: f.active[0].runId }).result.outcome;
+    assert.equal(out.type, 'success');
+    assert.ok(out.squeeze, 'a 20 s job finished by the dev tool is still squeezed');
+    // a run already over is left where it is
+    const late = E.devFinish(started, r0.endsAt + 5000, seededRandom(1)).state.active[0];
+    assert.equal(late.startedAt, r0.startedAt);
+    assert.equal(late.endsAt, r0.endsAt);
+  });
 });
 
 describe('review fixes: jail terms, busts, raids, lay low, activity, log order', () => {
