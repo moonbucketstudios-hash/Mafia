@@ -143,7 +143,9 @@ Client hooks (`public/js/play/kinds/tips.js`, through `kinds/index.js` only):
   stage.
 - `pocketPill(view, now, { route })`: a 44 px pill beside the phone (`data-act="tip-open"`) with the fuse ring and a
   small tag under it (the clean take, the stake, or "Heat −10"), off Operations, the Hideout and the phone, and never
-  while quiet. On phones the page gets room at its foot so the pill never covers the last row. Tapping it opens
+  while quiet. On phones the page gets room at its foot so the pill never covers the last row, and toasts stack above
+  the pill. A boss with no burner yet has the dead handset's $600 ticket just under the pill: there the pill steps
+  up and wears its tag on top, so the two price tags never touch. Tapping it opens
   Operations, scrolls to the card and focuses Take it.
 - `stage(meta)`: the kicker "Street tip · NAME" and the stakes bar; for a Monte, the level ("First hand", "Double",
   "Second double"), the pot ladder, and the choice labels "Walk away · bank $X" and "Double it". Amounts shown side by

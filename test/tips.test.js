@@ -1256,6 +1256,20 @@ describe('Street Tips on the page', async () => {
     assert.match(src('public/css/play-tips.css'), /:root:has\(#pocket-pill \.tippill\) \.content \{[^}]*padding-bottom/, 'the page makes room for it on phones');
   });
 
+  test('on a phone the pill\'s tag never meets the dead handset\'s $600 ticket, and a toast stacks above the pill', () => {
+    const css = src('public/css/play-tips.css');
+    // Only on a phone (the desk's pill sits clear of the handset): the rules live in a max-width: 759px block.
+    const phone = css.slice(css.indexOf('@media (max-width: 759px) {\n  .tippill {'));
+    assert.ok(phone.length < css.length, 'the pill\'s phone block');
+    // No burner yet: the pocket shows .hs__tag. The pill steps up and wears its tag on top, away from the ticket.
+    assert.match(phone, /^@media[^\n]*\n[^@]*#pocket:has\(\.hs__tag\) \+ \.pocket-pill \.tippill \{ margin-bottom: 20px; \}/);
+    assert.match(phone, /^@media[^\n]*\n[^@]*#pocket:has\(\.hs__tag\) \+ \.pocket-pill \.tippill__tag \{ bottom: auto; top: -9px; \}/);
+    assert.match(css, /:root:not\(\.has-modal\):has\(#pocket-pill \.tippill\) \.toasts \{ bottom: calc\(.*\+ 44px\); \}/);
+    // The `+` above holds only while the pill's slot comes right after the pocket.
+    assert.match(src('public/js/shell.js'), /el\.id = 'pocket-pill';[\s\S]{0,80}pocket\.after\(el\);/);
+    assert.match(src('public/js/pocket.js'), /hs__tag/, 'the ticket the rule looks for');
+  });
+
   test('the feature switch off: no card and no pill, whatever the view says', async () => {
     const { makeTipHooks } = await load('public/js/play/kinds/tips.js');
     const v = viewOf(offered(boss(), 'wallet'));

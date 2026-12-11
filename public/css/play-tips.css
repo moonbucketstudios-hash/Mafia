@@ -101,13 +101,21 @@
 .tippill:hover, .tippill:focus-visible { outline: none; color: var(--white-hot); box-shadow: 0 8px 18px -6px #000, 0 0 0 1px var(--ember), 0 0 28px -2px rgba(255, 59, 74, .95); }
 .tippill:has(.fuse.is-low) { animation: tippulse .5s ease-in-out infinite alternate; }
 .tippill:has(.fuse.is-out) { animation: tipcrumple .25s ease-in forwards; pointer-events: none; }
-@media (max-width: 759px) { .tippill { margin-bottom: 10px; } } /* clear of the dead handset's price ticket */
+@media (max-width: 759px) {
+  .tippill { margin-bottom: 10px; } /* clear of the handset's top */
+  /* a boss with no burner yet: the dead handset's $600 ticket hangs off its left, just under the pill. The pill steps
+     up and wears its tag on top, so its money and the ticket's never touch or read as one stack of price tags. */
+  #pocket:has(.hs__tag) + .pocket-pill .tippill { margin-bottom: 20px; }
+  #pocket:has(.hs__tag) + .pocket-pill .tippill__tag { bottom: auto; top: -9px; }
+}
 /* an operation report, the stage, a dialogue or a sheet on screen: the pill steps aside and its tip waits its turn
    (kinds/tips.js); when the screen is free again it pops back in */
 .has-modal .tippill, .has-modal .tippill:has(.fuse.is-low) { visibility: hidden; animation: none; pointer-events: none; }
-/* the pill sits over the foot of a page on a phone: the page gets the room to scroll its last row clear of it */
+/* the pill sits over the foot of a page on a phone: the page gets the room to scroll its last row clear of it, and a
+   toast (the tip's own "New street tip" among them) stacks above it, so it never dims the pill or eats a tap on it */
 @media (max-width: 759px) {
   :root:has(#pocket-pill .tippill) .content { padding-bottom: calc(var(--tb-h, 66px) + var(--pk-rise, 30px) + 22px + 52px); }
+  :root:not(.has-modal):has(#pocket-pill .tippill) .toasts { bottom: calc(var(--tb-h, 66px) + var(--pk-rise, 30px) + 24px + 44px); }
 }
 /* A toast sits above every modal. Over a play's stage it lets taps through to the round: it must never eat one. */
 :root:has(.modal--stage) .toasts .toast { pointer-events: none; }
