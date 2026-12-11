@@ -75,8 +75,9 @@ let watching = false;
 function chip(k, v, { free = false } = {}) {
   const n = Number(v) || 0;
   if (!n) return '';
-  // To the nearest second, as the jail clock shows it next (a 15.25 s penalty is +0:15, not +0:16).
-  const span = (ms) => clock(Math.round(Math.abs(ms) / 1000));
+  // Whole seconds rounded up, as the stage's chip, the jail clock and the log count them (a 15.25 s penalty is +0:16
+  // everywhere, never +0:15 here and 16s in the log).
+  const span = (ms) => clock(Math.abs(ms) / 1000);
   const map = {
     cash: ['money-stack', formatMoney(n, { sign: true }), n > 0],
     jail: free && n < 0 ? ['padlock-open', COPY.walked, true] : ['handcuffs', `${n < 0 ? '−' : '+'}${span(n)} in County`, n < 0],

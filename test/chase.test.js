@@ -1076,8 +1076,11 @@ describe('The Getaway on the client', () => {
     assert.match(walked, /<span>Walked free<\/span>/);
     assert.doesNotMatch(walked, /in County/);
     assert.match(KC.resultHtml({ grade: 'WINGED', effects: [{ k: 'jail', v: -19_000 }] }, { free: true }), /−0:19 in County/, 'only GOT AWAY says Walked free');
-    // The chip rounds to the nearest second, as the jail clock does (a 15.25 s penalty is +0:15).
-    assert.match(KC.resultHtml({ grade: 'BOXED_IN', effects: [{ k: 'jail', v: 15_250 }] }), /\+0:15 in County/);
+    // The chip counts whole seconds rounded up, as the stage's chip just before it and the log do (a 15.25 s penalty
+    // is +0:16 on the stage, in the report and in "16s more in County"), never a second apart.
+    assert.match(KC.resultHtml({ grade: 'BOXED_IN', effects: [{ k: 'jail', v: 15_250 }] }), /\+0:16 in County/);
+    assert.match(KC.resultHtml({ grade: 'BOXED_IN', effects: [{ k: 'jail', v: 16_000 }] }), /\+0:16 in County/);
+    assert.match(KC.resultHtml({ grade: 'WINGED', effects: [{ k: 'jail', v: -59_245 }] }), /−1:00 in County/);
     // No word: no grade, a plain line and a way to ask again.
     const noword = KC.resultHtml({ grade: 'NOWORD' });
     assert.match(noword, /stamp--noword/);

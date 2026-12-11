@@ -97,7 +97,7 @@ feature switch is `LIVE.yard` in `shared/play/features.js` (on): with it off the
 |---|---|---|---|---|
 | `CONNECTED` | Connected | `[{ k: 'jail', v: −ms }, { k: 'bail', v: −$ }]` | "Ferro. Sit tight, the lawyer is on his way." (Lawyer: "Ferro. Sit tight. Your lawyer is already in the judge's chambers.") | `ref, dialled, lawyer, cut` |
 | `WRONG_NUMBER` | Wrong number | `[]` | "Wrong number. The guard taps his watch." | `ref, dialled, wrongAt` |
-| `SLIPPED` | Slipped | `[{ k: 'jail', v: −ms }, { k: 'bail', v: −$ }]` | "{Span} off. Somebody upstairs likes you." (from the real cut, to the nearest half minute from a minute on: "A minute and a half off…") | `ref, reachedAt, cut` |
+| `SLIPPED` | Slipped | `[{ k: 'jail', v: −ms }, { k: 'bail', v: −$ }]` | "{Span} off. Somebody upstairs likes you." (from the real cut in whole seconds rounded up, as the chip under it counts them: a 59.2 s catch "adds one minute" beside +1:00; from a minute on to the nearest half minute: "A minute and a half off…") | `ref, reachedAt, cut` |
 | `CAUGHT` | Caught | first time `[{ k: 'jail', v: +ms }, { k: 'bail', v: +$ }]`, then `[]` | "Caught. The guard pockets the envelope and adds {span} to your sentence." / "Caught again. He keeps the envelope and only shakes his head." | `ref, caughtAt, cut` |
 | `MISS` | Visiting over | `[]` | "Visiting hours are over. The envelope goes back in your coat." (time ran out short of the hand) | `ref, cut` |
 | `MISS` | Line dead | `[]` | "The line went dead before anyone heard you." (a finish after deadline + 2 s) | `ref` |

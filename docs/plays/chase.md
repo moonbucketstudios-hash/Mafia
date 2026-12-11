@@ -143,7 +143,8 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   changed, who walked, the result's line in place of the bust's ("Before the chase" over the bust's numbers), Post
   bail repriced or gone, and its buttons back ("Back to work" when the run put the boss back on the street; a boss
   still in County keeps the bust's "Lick your wounds" next to Post bail). A GOT AWAY that left no time to serve
-  says **Walked free** on its jail chip; time chips round to the nearest second, as the jail clock shows them. A
+  says **Walked free** on its jail chip; time chips count whole seconds rounded up, as the stage's chip, the jail
+  clock and the log do (a 15.25 s penalty is +0:16 everywhere, "16s more in County" in the log). A
   tutorial chase run without a single swipe says "You froze at every corner. In a real chase, that is Boxed in."
 - **The page never guesses a result.** When the stage closes without the server's report (closed mid-round, or the
   finish's answer was lost on the way back) the panel says "Asking around…" and asks the server (`GET /api/state`,
