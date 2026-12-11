@@ -34,10 +34,11 @@ Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State ·
 | `server/game/day.js` | the rolling 24 h ledger `s.day` (§11) |
 | `server/game/runmods.js` | `run.planned`, `run.mods`, `run.work` and the one clamp on `endsAt` (§12) |
 | `server/game/copycheck.js` | the copy rules every kind's strings are tested against (§15) |
-| `shared/play/index.js` | engine id → engine; the ten ids, unbuilt ones as stubs |
+| `shared/play/index.js` | engine id → engine; the ten Release 1 ids and the engines since, unbuilt ones as stubs |
 | `shared/play/core.js` | grade words, band grading, the timing rules, `worstGrade`, `stubEngine` |
 | `shared/play/rand.js` | the seeded PRNG (mulberry32) and its helpers; `server/game/rng.js` re-exports it |
 | `shared/play/{needle,pour}.js` | the two built engines (§7) |
+| `shared/play/count.js` | the COUNT: counting cash by hand (§7), its art's looks and every word it shows |
 | `shared/play/features.js` | `LIVE`: which features have shipped (§14) |
 
 Everything under `shared/` is served to the browser, so engines hold no secrets. A round's params are public, and so,
@@ -306,7 +307,8 @@ whose pace is set by the game rather than the player (the NEEDLE) slows down for
 reduced round is never easier in time: what moves slower on screen gets narrower on screen, and every window lasts
 as many ms as in the normal round (`test/play-engines.test.js` checks it).
 
-`shared/play/index.js` maps the ten ids to engines (`engineFor(id)`, `engineBuilt(id)`). Unbuilt ones are
+`shared/play/index.js` maps the ten Release 1 ids, and the engines added since (`count`), to engines (`engineFor(id)`,
+`engineBuilt(id)`). Unbuilt ones are
 `stubEngine(id)`: they generate nothing, grade everything as "not open", and `prepare()` refuses them with
 "Not open yet.".
 
@@ -322,6 +324,7 @@ as many ms as in the normal round (`test/play-engines.test.js` checks it).
 | junction | The Getaway | `{ turns: [{ j, d: 'L'\|'U'\|'R', at }] }` | stub |
 | rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | stub |
 | guard | Do Your Time | `{ path: [[t, x]] }` | stub |
+| count | Work It (Street, Rackets): the grown-up replacement for the NEEDLE there; not wired to a feature yet | `{ calls: [[t, 'U'\|'L']], at? }` | built (below) |
 
 **Shared parts** (`shared/play/core.js`): `GRADES`, `bandGrade(score, bands, { practice })` (a practice round never
 grades below GOOD), `scaleBands` (fewer parts, smaller bands), `timingFault(times, count, { minGapMs, maxInputs,
@@ -349,13 +352,62 @@ released there. PERFECT ≥ 1.8, GOOD ≥ 1.0. Practice: tolerances ×1.5, fill 
 Params: `{ v, exp, gapMs, limitMs, spill, tol, practice, bags: [{ g, hit, drift }] }`. The grade adds `marks` and
 `fills` (grams on the scale).
 
+**COUNT.** Counting cash by hand. A target is shown ("THE PRICE $120", "HE OWES $740", "THE TAKE $2,300"); bills
+come off a seeded stack one at a time. Flick a bill **up** (30 px, from anywhere on the stage; or COUNT, ↑, Space) to
+count it onto the pile, or **left** (TOSS, ←) into the gutter when it is a fake. When the counter reads the target,
+**slap** the pile square (SQUARE, Enter, or a tap on the pile). The counter only counts: it never lights up on the
+target, so reading it against the target, and stopping there, is the player's job.
+- The stack: 5-9 good bills make the target, 0-2 fakes sit among them (never last: the bill that makes the target is
+  good), then 2-3 good bills of notes already in the count (count one more and you are over; a good bill tossed can be
+  made up only when the bills after the count happen to add up to it). A fake is one of the scale's two biggest notes,
+  told by a drawn shape, never colour alone (`COUNT_TELLS`): `seal` (no seal), `numeral` (the corner numeral at half
+  size), `border` (the left border smeared), `thread` (no security thread); two fakes never share a tell.
+- Notes by `scale` (`COUNT_SCALES`): 1 street `[1, 5, 10, 20]`, 2 store `[5, 10, 20, 50]`, 3 rackets `[10, 20, 50,
+  100]`, 4 take `[50, 100, 500]`, each with weights. The bills are Port Carmine Reserve Notes, drawn on the stage (an
+  engraved border, an oval with a generic profile, the seal, the thread, big numerals); never a real banknote.
+- Inputs: `calls: [[t, 'U' | 'L'], …]`, one per bill in stack order, and `at` (the slap; left out when there was
+  none). `minGapMs` 120 between any two inputs, the slap included; `maxInputs` 15 (14 bills at most, and the slap).
+- Grade: three parts, `[square, clean, pace]`. Square: the slap lands with the pile on the target and no fake in it.
+  Clean: no good bill tossed (one is a slip, half the part; two, nothing). Pace: slapped within the par (slow, half).
+  A miss on the square takes the other two with it. Bands: PERFECT 3, GOOD 2.5: so a square with one slip **or** slow
+  is GOOD, with both (or two slips) a MISS. `marks`: `[end, clean, pace]`, end one of `square`, `short` (slapped
+  short, or nothing left to count), `over` (counted past the target: the count stops there), `fake` (a fake counted:
+  it stops there too), `time` (on the target, never slapped); then `clean`/`slip`/`slips`/`none` and
+  `fast`/`slow`/`none`. The grade adds `pile`, `target`, `slips`, `at` (the slap, or null), `par` and `bills` (per
+  bill: `count`, `toss` (a fake tossed), `slip`, `fake`, `over`).
+- Timing: the par is seeded, `800 + need × beat + fakes × 250` ms with `beat` 460-540 and `need` the honest count's
+  bills; every bill counted past the honest count (making up a slip) adds a beat (`parFor`). The limit is 8 s; a call
+  or a slap after it is not made. `floorMs` = the honest count's bills × 120 ms. Practice: five or six good bills and
+  one fake, the par and the limit ×1.5 (12 s), never below GOOD, and on the stage a ghost finger counts a bill and
+  tosses a fake before GO, the tell circled in pencil on every fake. Reduced motion: the very same round (the player
+  sets the pace here), drawn without the flights and the shake.
+- Params: `{ v, art, label, scale, target, par, beat, gapMs, limitMs, practice, reduced, bills: [{ d, f, s }] }` (the
+  note, the tell id or `''`, a seed for the bill's art). `countWalk(params, calls)` walks the calls the way the stage
+  plays them; `squareAt(params)` is the honest count's length; `parFor(params, used)` the par. The stage's renderer
+  judges every flick with them.
+- Looks (`params.art`, `COUNT_ARTS`, stage LOOKS from `COUNT_LOOKS`): `roll` ("Count the Roll": a banded roll and a
+  gloved thumb over a bar table, the price pencilled on a napkin; label `price`, scale 1), `envelope` ("Count the
+  Envelope": a torn envelope on a leather blotter under a lamp, a revolver beside it, what he owes typed on a slip;
+  label `owes`, scale 3), `register` ("Empty the Drawer": the liquor store's cash drawer under the register keys, the
+  register's own flags; label `tape`, scale 2). The tally down the right is the target, a brass drum counter and an
+  adding-machine tape (pencil on the roll).
+- A feature picks a round with `gen` opts: `art` (or `deck`, the drill's word), `scale` (1-4) and `label` (one of
+  `COUNT_LABELS`: `price` "The price", `owes` "He owes", `take` "The take", `tape` "The tape says", `cut` "Your cut");
+  each falls back to the art's. Through `prepare(…, { opts: { art, scale, label } })`, and the same art in the play's
+  `skin` (`{ art, title?, hint?, icon? }`), so the stage's title and hint match; the renderer draws `api.art` when it is
+  a COUNT art, else `params.art`.
+- Sounds (`sfx.js` names only): a soft `key` per bill counted (gain 0.32), `tap` on a toss (a slip shakes the art
+  too), `deny` on a fake counted, an over or a short slap, `coins` on the square slap; `api.vibrate(12)` on the good
+  actions only (a count, a fake tossed, the square slap).
+
 An engine package adds its file, replaces its stub line in `shared/play/index.js`, and adds its tests to
 `test/play-engines.test.js` (or a test file of its own): perfect, edge, missing, late and malformed inputs.
 
 ## 8. The drill (dev only)
 
 A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
-`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`, `sort`, `sort:crates`, `sort:door`, `dial`; add `:practice` for practice params, and
+`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`, `sort`, `sort:crates`, `sort:door`, `dial`, `count`,
+`count:roll`, `count:envelope`, `count:register`; add `:practice` for practice params, and
 `reduced: true` for the reduced-motion pace), then
 `POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
 `marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
@@ -363,7 +415,8 @@ the open play.
 
 It exists only with `RL_DEV=1` (the same gate as `/api/dev/*`, see CONTRACT §2): outside dev mode the route's enum
 leaves `drill` out and the engine refuses it too (`devOnly`), both as "No such play.". Any other ref is refused with
-"Drill on a built engine: needle, pour, sort (add :door for the Door) or dial (add :practice for a practice round)."
+"Drill on a built engine: needle, pour, sort (add :door for the Door), count (add :envelope or :register) or dial (add
+:practice for a practice round)."
 
 ## 9. Presence
 
@@ -465,6 +518,10 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
 - `test/play-engines.test.js`: the engine registry and stubs, the PRNG, bands and timing rules, and NEEDLE and POUR
   (generation, perfect, edge, missing, late, malformed, practice and reduced-motion inputs; a reduced round's
   windows last as many ms as a normal one's).
+- `test/play-count.test.js`: the COUNT: the deal (the target, the fakes and their tells, scales, labels, arts),
+  practice and reduced motion, every grade (perfect, slow, a slip made up, two slips, over, short, a fake counted, no
+  slap, the limit), the timing rules and malformed inputs, the drill on each art, the copy, and the renderer's use of
+  the shared helpers.
 - `test/play-core.test.js`: the lifecycle on a throwaway drill (`registerKind`) over both engines; every finish check;
   single use; forfeit; one stage play; expiry; the hidden-state rule; choices, passes and side plays; a broken kind
   (an expire, forfeit, choice default, housekeeping or onCollect that throws; a finish the kind refuses); the engine
@@ -483,12 +540,13 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
 |---|---|
 | `public/js/play/stage.js` | the stage sheet: countdown, time base, input, finish, stamp, next step, forfeit on close |
 | `public/js/play/start.js` | `startPlay`, `startBody` and the renderer loader (`preloadEngine`, `preloadEngines`): a leaf module kinds import |
-| `public/js/play/engines/{needle,pour}.js` | the renderers, loaded by engine id on first use |
+| `public/js/play/engines/{needle,pour}.js` | the renderers, loaded by engine id on first use (and `sort`, `dial`, `count`) |
 | `public/js/play/kinds/{work,tips,squeeze,chase,yard}.js` | one module of client hooks per kind (empty stubs until their package ships) |
 | `public/js/play/kinds/index.js` | collects the hooks for the views (a hook that throws is logged and skipped) |
 | `public/js/play/rail.js` | the "Right now" rail under On the clock, and `fuseRing()` |
 | `public/js/gesture.js` | pure gesture classifiers and `capture()` (pointer events on the stage only) |
 | `public/css/play.css`, `public/css/play-<kind>.css` | the stage's look; one empty sheet per kind, already linked |
+| `public/css/play-count.css` | the COUNT's stage: the bills, the tally, the pad (TOSS, COUNT, SQUARE) |
 | `public/dev/play.html`, `play.js` | the stage sandbox (dev mode only, §8) |
 
 **Starting a play.** `startPlay(kind, ref, { btn, engine? })` in `play/start.js` (`stage.js` re-exports it) posts
@@ -540,7 +598,7 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
 **Renderers** (`public/js/play/engines/<engine>.js`): default export `mount(el, params, api)` →
 `{ slots?, inputs(t), frame?(t), press?(t), release?(t), end?(t), destroy(), holdAcrossGo? }`. `api = { area, thumb, art, params,
 engine, practice, reduced, lead, limit, kind, hint, now(), sfx(name, opts), vibrate(ms), pip(i, tone), shake(), say(text),
-done() }`. A renderer draws from the shared engine's own helpers (`needleAt`, `stopScore`, `fillAt`), never from a
+done() }`. A renderer draws from the shared engine's own helpers (`needleAt`, `stopScore`, `fillAt`, `countWalk`), never from a
 copy, and drops input the engine would refuse (a tap during the NEEDLE's restart pause, a press before the next bag).
 
 **Kind hooks** (`public/js/play/kinds/<file>.js`, default export, all optional): `kind`, `runExtras(run, v, now)`,
