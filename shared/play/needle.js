@@ -1,4 +1,4 @@
-// NEEDLE (docs/plays/README.md, PLAN §3.1): a needle sweeps a 0-1000 track back and forth; tap when it crosses the
+// NEEDLE (docs/plays/README.md §7): a needle sweeps a 0-1000 track back and forth; tap when it crosses the
 // red band. Three stops, each faster and narrower than the last. Pure and public: the server grades with it, the stage
 // draws and pre-grades with the same functions.
 //
