@@ -4,15 +4,19 @@
 // (POUR, one "bag" read as an RPM gauge), the Snitch in the Window (WHACK) and Three-Card Monte (MONTE, with a walk or
 // double choice after a win).
 //
-// State (public, the view shows it): s.tips = { offer, nextAt, lastKind, n, gap?, snitchAt?, quietAt?, kinds? }.
+// State (public, the view shows it): s.tips = { offer, nextAt, lastKind, n, gap?, snitchAt?, quietAt?, kinds?, times?,
+// cools? }.
 //   offer: { id, kind, name, title, line, move, from?, at, until, minutes, clean, perfect, cap, respect, heat,
 //            stake?, pots?, relief?, coach?, first?, fresh? } | null
 //   nextAt: when the next tip may spawn (0: 90 s after the next presence tick); lastKind: the last kind spawned (never
 //   twice in a row); n: tips spawned ever; gap: the seeded wait after the current one; snitchAt: the last Snitch
-//   spawn (one per 15 min); quietAt: when Rosa last said the street went quiet (the daily cap); kinds: kinds seen.
+//   spawn (one per 15 min); quietAt: when Rosa last said the street went quiet (the daily cap); kinds: kinds seen;
+//   times: the spawn times inside the last 24 h (at most 40: the daily cap, counted exactly); cools: [[at, heat]] the
+//   Snitch's relief inside the last hour (the hourly relief cap, counted exactly).
 // Nothing is hidden: a tip's seed is drawn when it is taken, like every play. The pot of a Monte lives in the play's
 // meta (and the open choice's).
 import { GameError } from '../errors.js';
+import { isLive } from '../../../shared/play/features.js';
 import { prepare, isPractice } from '../play.js';
 import { addLog, spend, checkRankUp } from '../engine.js';
 import { POUR } from '../../../shared/play/pour.js';
@@ -22,6 +26,7 @@ import { randInt, pick } from '../rng.js';
 import { dayAdd, dayTotal } from '../day.js';
 
 const { MIN, HOUR } = TIME;
+const DAY = 24 * HOUR;
 
 export const TIPS = Object.freeze({
   firstMs: 90_000, // the scripted first tip comes this long after the first presence tick past the tutorial
@@ -29,7 +34,7 @@ export const TIPS = Object.freeze({
   fuseMs: Object.freeze({ wallet: 50_000, engine: 60_000, snitch: 40_000, monte: 60_000 }),
   lookoutMs: 5_000, // an idle Lookout adds this to every fuse
   graceMs: 1_500, // a take this late past the fuse still counts (the request was on its way)
-  dayCap: 40, // tips spawned per rolling 24 h
+  dayCap: 40, // tips spawned per rolling 24 h (s.tips.times)
   minutes: Object.freeze([150, 250]), // a tip's worth, seeded, in hundredths of a street minute
   perfect: 1.5, // Perfect pays this × Clean
   capSm: 3.75, // no tip pays more than this many street minutes
@@ -37,7 +42,7 @@ export const TIPS = Object.freeze({
   takeHeat: Object.freeze({ wallet: 2, engine: 4, snitch: 0, monte: 3 }),
   fumbleHeat: 4,
   relief: Object.freeze({ clean: 6, perfect: 10 }), // the Snitch's heat relief
-  reliefPerHour: 20, // play-driven heat relief, per clock hour (s.day 'heatRelief')
+  reliefPerHour: 20, // play-driven heat relief, per rolling hour (s.tips.cools; s.day 'heatRelief' keeps the books)
   snitchHeat: 20, // the Snitch spawns at this heat (or while laying low)
   snitchEveryMs: 15 * MIN,
   stakeSm: 0.5, // Monte
@@ -109,6 +114,7 @@ export const FIRST_TIP = Object.freeze({
 export const QUIET_LINE = 'Rosa at The Last Call: "Street\'s gone quiet tonight."';
 /** Refusals. */
 export const TIP_ERRORS = Object.freeze({
+  closed: 'Not open yet.',
   gone: 'That tip is gone.',
   jail: 'Nothing on the street reaches a cell.',
   low: 'You are laying low. Only the snitch is worth the risk.'
@@ -155,15 +161,39 @@ function payRespect(s, n, now, ctx) {
   return checkRankUp(s, before, now, ctx);
 }
 
-/** Heat relief through the hourly cap (s.day 'heatRelief'); returns what was actually taken off. */
+/** The spawn times inside the last 24 h, oldest first (a time stamped later than now, a clock gone back, counts). */
+function spawnTimes(s, now) {
+  const list = Array.isArray(s.tips.times) ? s.tips.times : [];
+  return list.filter((t) => Number.isFinite(t) && t > now - DAY).sort((a, b) => a - b).slice(-TIPS.dayCap);
+}
+/** Tips spawned in the last 24 h, exactly (the ledger's hourly buckets only ever count fewer). */
+const spawnedToday = (s, now) => Math.max(spawnTimes(s, now).length, dayTotal(s, now, 'tips'));
+
+/** The Snitch's relief inside the last hour: [[at, heat], …]. */
+function coolsOf(s, now) {
+  const list = Array.isArray(s.tips.cools) ? s.tips.cools : [];
+  return list.filter((e) => Array.isArray(e) && Number.isFinite(e[0]) && Number.isFinite(e[1]) && e[0] > now - HOUR);
+}
+
+/** Heat relief through the cap of 20 per rolling hour; returns what was actually taken off. */
 function relieve(s, now, want) {
-  const room = Math.max(0, TIPS.reliefPerHour - dayTotal(s, now, 'heatRelief', 1));
+  const cools = coolsOf(s, now);
+  const used = Math.max(cools.reduce((sum, e) => sum + e[1], 0), dayTotal(s, now, 'heatRelief', 1));
+  const room = Math.max(0, TIPS.reliefPerHour - used);
   const r = round2(Math.min(want, room, s.heat));
   if (r > 0) {
     s.heat = round2(Math.max(0, s.heat - r));
     dayAdd(s, now, 'heatRelief', r);
+    cools.push([now, r]);
   }
+  s.tips.cools = cools;
   return Math.max(0, r);
+}
+
+/** Drops spawn times and relief the caps no longer count (every tick). */
+function prune(s, now) {
+  if (Array.isArray(s.tips.times)) s.tips.times = spawnTimes(s, now);
+  if (Array.isArray(s.tips.cools)) s.tips.cools = coolsOf(s, now);
 }
 
 // ───────────────────────────── the spawner ─────────────────────────────
@@ -249,6 +279,7 @@ export function spawnTip(s, now, rng, kind, { first = false } = {}) {
   s.tips.nextAt = offer.until + gap;
   s.tips.kinds = seen.includes(kind) ? seen : [...seen, kind];
   if (kind === 'snitch') s.tips.snitchAt = now;
+  s.tips.times = [...spawnTimes(s, now), now].slice(-TIPS.dayCap);
   dayAdd(s, now, 'tips');
   return offer;
 }
@@ -268,7 +299,7 @@ function spawnTick(s, now, rng) {
     return;
   }
   if (now < s.tips.nextAt) return;
-  if (dayTotal(s, now, 'tips') >= TIPS.dayCap) {
+  if (spawnedToday(s, now) >= TIPS.dayCap) {
     quiet(s, now);
     return;
   }
@@ -338,11 +369,14 @@ function skinFor(offer) {
   return { title: offer.title, icon: K.icon, ...(K.art ? { art: K.art } : {}), hint: K.hint };
 }
 
-/** The play's meta: what the card promised, carried to the finish (public: the stage shows it). */
-function metaFor(offer, { reduced }) {
+/**
+ * The play's meta: what the card promised, carried to the finish (public: the stage shows it). heatAdded is the heat
+ * the take really added (less than `heat` near the 100 ceiling): the report says that, never more.
+ */
+function metaFor(offer, { reduced, heatAdded }) {
   const m = {
     tip: offer.id, kind: offer.kind, name: offer.name, minutes: offer.minutes, clean: offer.clean, perfect: offer.perfect,
-    cap: offer.cap, respect: offer.respect, heat: offer.heat
+    cap: offer.cap, respect: offer.respect, heat: offer.heat, heatAdded
   };
   if (offer.kind === 'monte') Object.assign(m, { stake: offer.stake, pots: offer.pots, level: 0, reduced: !!reduced });
   if (offer.kind === 'snitch') m.relief = offer.relief;
@@ -350,6 +384,19 @@ function metaFor(offer, { reduced }) {
 }
 
 const report = (grade, stamp, effects, extra = {}) => ({ grade, stamp, effects: effects.filter((e) => e.v), ...extra });
+/** The heat the take added (an older play's meta has only the nominal figure). */
+const takeHeat = (m) => (Number.isFinite(m.heatAdded) ? m.heatAdded : Number(m.heat) || 0);
+
+/**
+ * True when the round had no input at all: no tap, no hold, no hit. A practice round floors every grade at GOOD, so
+ * the kind has to tell "tried and missed" (the practice gift) from "did nothing" (a fumble) itself.
+ */
+function untouched(graded) {
+  if (!Array.isArray(graded.marks) || graded.marks.some((k) => k !== 'miss')) return false;
+  if (Array.isArray(graded.pos)) return graded.pos.every((p) => p == null); // NEEDLE: where each tap landed
+  if (Array.isArray(graded.fills)) return graded.fills.every((f) => f == null); // POUR: where each hold settled
+  return !(graded.wild > 0); // WHACK: five misses and no stray tap
+}
 
 /** A wallet, engine or snitch that came to nothing: FUMBLED (a fumble on the street adds heat, an abandon does not). */
 function fumbled(s, play, now, { heat = 0 } = {}) {
@@ -357,7 +404,7 @@ function fumbled(s, play, now, { heat = 0 } = {}) {
   const K = TIP_KINDS[m.kind] || TIP_KINDS.wallet;
   const added = heat ? addHeat(s, heat) : 0;
   addLog(s, 'op', K.lost, now);
-  return report('FUMBLED', 'FUMBLED', [{ k: 'heat', v: (m.heat || 0) + added }]);
+  return report('FUMBLED', 'FUMBLED', [{ k: 'heat', v: round2(takeHeat(m) + added) }]);
 }
 
 /** A Monte lost (a wrong card, no card, or an abandoned shuffle): the stake and any pot stay on the crate. */
@@ -378,10 +425,11 @@ function bank(s, m, now, ctx, { stamp = 'BANKED' } = {}) {
   return report('WON', stamp, [{ k: 'cash', v: pot }, { k: 'respect', v: m.respect || 0 }], { pot, ...(rankUp ? { rankUp } : {}) });
 }
 
-/** The finish of a Fat Wallet or a Running Engine. */
+/** The finish of a Fat Wallet or a Running Engine. A practice round with no input at all pays nothing either. */
 function finishCash(s, play, graded, now, ctx) {
   const m = play.meta;
   if (graded.grade === 'MISS') return fumbled(s, play, now, { heat: TIPS.fumbleHeat });
+  if (play.params?.practice && untouched(graded)) return fumbled(s, play, now);
   const perfect = graded.grade === 'PERFECT';
   const cash = Math.max(0, Math.min(perfect ? m.perfect : m.clean, m.cap));
   payCash(s, cash);
@@ -389,13 +437,13 @@ function finishCash(s, play, graded, now, ctx) {
   const K = TIP_KINDS[m.kind];
   addLog(s, 'op', `${K.won[perfect ? 1 : 0]}. ${formatMoney(cash)} into the stash.`, now);
   return report(perfect ? 'PERFECT' : 'CLEAN', perfect ? 'PERFECT' : K.stamp,
-    [{ k: 'cash', v: cash }, { k: 'heat', v: m.heat }, { k: 'respect', v: m.respect }], rankUp ? { rankUp } : {});
+    [{ k: 'cash', v: cash }, { k: 'heat', v: takeHeat(m) }, { k: 'respect', v: m.respect }], rankUp ? { rankUp } : {});
 }
 
 /** The finish of a Snitch in the Window: heat off (through the hourly cap), and respect on a Perfect. */
 function finishSnitch(s, play, graded, now, ctx) {
   const m = play.meta;
-  if (graded.grade === 'MISS') return fumbled(s, play, now);
+  if (graded.grade === 'MISS' || (play.params?.practice && untouched(graded))) return fumbled(s, play, now);
   const perfect = graded.grade === 'PERFECT';
   const relief = relieve(s, now, perfect ? TIPS.relief.perfect : TIPS.relief.clean);
   const respect = perfect ? m.respect : 0;
@@ -422,21 +470,26 @@ function abandoned(s, play, now) {
 
 // ───────────────────────────── the kind ─────────────────────────────
 
-export default {
+/**
+ * The kind. `live` is the feature switch (LIVE.tip): off, no tip spawns, an offer on the street goes, and taking or
+ * passing one is refused with "Not open yet."; a round already dealt still finishes. Tests build it with their own.
+ */
+export const makeTipKind = ({ live = () => isLive('tip') } = {}) => ({
   kind: 'tip',
 
   /** POST /api/play/start { kind: 'tip', ref: offerId }: takes the offer (heat, the Monte stake) and deals the round. */
   start(s, now, rng, ctx, { ref, reduced } = {}) {
+    if (!live()) throw new GameError(TIP_ERRORS.closed, 'not_open');
     const o = validOffer(s.tips.offer) ? s.tips.offer : null;
     if (!o || o.id !== ref || now > o.until + TIPS.graceMs) throw new GameError(TIP_ERRORS.gone, 'play_gone');
     if (jailed(s, now)) throw new GameError(TIP_ERRORS.jail, 'jail');
     if (o.kind !== 'snitch' && layingLow(s, now)) throw new GameError(TIP_ERRORS.low, 'laylow');
     if (o.kind === 'monte') spend(s, o.stake, 'the stake');
-    addHeat(s, o.heat);
+    const heatAdded = addHeat(s, o.heat);
     s.tips.offer = null;
     s.tips.nextAt = now + gapOf(s.tips);
     const spec = deal(s, now, rng, o.kind, { reduced });
-    return { ...spec, skin: skinFor(o), meta: metaFor(o, { reduced }) };
+    return { ...spec, skin: skinFor(o), meta: metaFor(o, { reduced, heatAdded }) };
   },
 
   finish(s, play, graded, now, ctx) {
@@ -458,11 +511,15 @@ export default {
     return abandoned(s, play, now);
   },
 
-  /** POST /api/play/next after a Monte win: 'walk' banks the pot, 'again' deals the double. Unanswered: walk. */
+  /**
+   * POST /api/play/next after a Monte win: 'walk' banks the pot, 'again' deals the double. Unanswered: walk. A boss
+   * jailed or laying low since the win cannot sit down for the double (the same rules as a take): he walks with the pot.
+   */
   next(s, c, choice, now, rng, ctx) {
     const m = c.meta || {};
     const level = Number.isInteger(m.level) ? m.level : 0;
-    if (choice === 'again' && rng && level < TIPS.potSm.length - 1) {
+    const barred = jailed(s, now) || layingLow(s, now);
+    if (choice === 'again' && rng && !barred && level < TIPS.potSm.length - 1) {
       const spec = deal(s, now, rng, 'monte', { level: level + 1, reduced: m.reduced === true });
       return { start: { ...spec, skin: c.skin, meta: { ...m, level: level + 1 } } };
     }
@@ -471,6 +528,7 @@ export default {
 
   /** POST /api/play/pass { kind: 'tip', ref: offerId }: lets the offer go, at no cost. */
   pass(s, ref, now) {
+    if (!live()) throw new GameError(TIP_ERRORS.closed, 'not_open');
     const o = s.tips.offer;
     if (!isObj(o) || o.id !== ref) throw new GameError(TIP_ERRORS.gone, 'play_gone');
     s.tips.offer = null;
@@ -479,10 +537,13 @@ export default {
 
   /** Every tick: a burnt-out offer (or one the boss can no longer take) goes. Presence ticks only: the spawner. */
   housekeeping(s, now, rng, ctx) {
+    prune(s, now);
     const o = s.tips.offer;
-    if (o && (!validOffer(o) || now > o.until + TIPS.graceMs || jailed(s, now) || (o.kind !== 'snitch' && layingLow(s, now)))) {
+    if (o && (!live() || !validOffer(o) || now > o.until + TIPS.graceMs || jailed(s, now) || (o.kind !== 'snitch' && layingLow(s, now)))) {
       s.tips.offer = null;
     }
-    if (ctx?.present) spawnTick(s, now, rng);
+    if (ctx?.present && live()) spawnTick(s, now, rng);
   }
-};
+});
+
+export default makeTipKind();

@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
 import { PLAY } from '../server/game/play.js';
-import { kindFor } from '../server/game/kinds/index.js';
-import tipKind, { TIPS, TIP_KINDS, FIRST_TIP, QUIET_LINE, TIP_ERRORS, eligibleKinds, rpmParams, spawnTip } from '../server/game/kinds/tips.js';
+import { kindFor, registerKind, unregisterKind } from '../server/game/kinds/index.js';
+import tipKind, { TIPS, TIP_KINDS, FIRST_TIP, QUIET_LINE, TIP_ERRORS, eligibleKinds, rpmParams, spawnTip, makeTipKind } from '../server/game/kinds/tips.js';
 import { dayAdd, dayTotal } from '../server/game/day.js';
 import { buildView } from '../server/game/view.js';
 import { copyCheck } from '../server/game/copycheck.js';
@@ -798,6 +798,153 @@ describe('taking a tip', () => {
   });
 });
 
+// ───────────────────────────── the caps and the edges ─────────────────────────────
+
+describe('the caps, exactly, and the edges of a round', () => {
+  test('the daily cap is a true rolling 24 h: a Capo who passes every tip for 30 h never sees 41 in any 24 h', () => {
+    let s = boss({ respect: 15_000, stash: 1e9 });
+    const rng = seededRandom(5);
+    const spawns = [];
+    const end = T0 + 30 * HOUR;
+    let last = null;
+    for (let t = T0; t < end; t += 10_000) {
+      s = E.tick(s, t, rng, { present: true }).state;
+      const o = s.tips.offer;
+      if (o && o.id !== last) {
+        last = o.id;
+        spawns.push(t);
+        s = E.passPlay(s, t, rng, { kind: 'tip', ref: o.id }).state;
+      }
+    }
+    let most = 0;
+    for (const a of spawns) most = Math.max(most, spawns.filter((b) => b >= a && b < a + 24 * HOUR).length);
+    assert.equal(most, TIPS.dayCap, `at most ${TIPS.dayCap} in any 24 h (${spawns.length} in 30 h)`);
+    assert.ok(spawns.length > TIPS.dayCap, 'and the street wakes up again');
+    assert.ok(s.tips.times.length <= TIPS.dayCap, 'the spawn times the cap keeps');
+    assert.ok(s.tips.times.every((t) => t > end - 25 * HOUR), 'only the last 24 h');
+  });
+
+  test('Snitch relief: at most 20 heat in any rolling hour, across the turn of a clock hour', () => {
+    const play1 = (s, now) => {
+      const t = take(offered(s, 'snitch', now), now);
+      return finish(t.state, t.play, ideal(t.play));
+    };
+    const hot = (s, now) => E.devGrant(s, now, seededRandom(1), { heat: 90 - s.heat }).state;
+    let s = seasoned(boss({ respect: RUNNER, heat: 90 }));
+    const a = play1(s, T0 + 50 * MIN);
+    assert.equal(a.report.relief, 10);
+    const b = play1(hot(a.state, T0 + 58 * MIN), T0 + 58 * MIN);
+    assert.equal(b.report.relief, 10);
+    // 13:05 is a new clock hour, but both reliefs (12:50, 12:58) are inside the last 60 minutes.
+    const c = play1(hot(b.state, T0 + 65 * MIN), T0 + 65 * MIN);
+    assert.equal(c.report.relief, 0, 'the rolling hour is full');
+    assert.equal(eff(c.report, 'heat'), 0);
+    // 13:51: the first relief (12:50) is more than an hour old; the second still counts.
+    const d = play1(hot(c.state, T0 + 111 * MIN), T0 + 111 * MIN);
+    assert.equal(d.report.relief, 10);
+    assert.deepEqual(d.state.tips.cools.map(([, n]) => n), [10, 10], 'the books: the 12:58 relief and this one');
+    const e = play1(hot(d.state, T0 + 112 * MIN), T0 + 112 * MIN);
+    assert.equal(e.report.relief, 0, 'twenty in the last hour again');
+    s = E.tick(d.state, T0 + 4 * HOUR, seededRandom(1)).state;
+    assert.deepEqual(s.tips.cools, [], 'old relief is dropped from the books');
+  });
+
+  test('a Monte double is refused to a boss jailed or laying low since the win: he walks with the pot', () => {
+    const start = seasoned(boss({ respect: HUSTLER, stash: 10_000 }));
+    const s = offered(start, 'monte');
+    const o = s.tips.offer;
+    const t = take(s, T0 + 1000);
+    const w = finish(t.state, t.play, ideal(t.play));
+    assert.ok(w.report.next);
+    const at = honestAt(t.play, ideal(t.play)) + 500;
+    for (const [why, over] of [['jail', { jail: { since: at - 100, until: at + HOUR, bail: 1000 } }], ['laying low', { layLowUntil: at + 10 * MIN }]]) {
+      const held = structuredClone(w.state);
+      Object.assign(held, over);
+      const n = E.nextPlay(held, at, seededRandom(4), { id: t.play.id, choice: 'again' });
+      assert.equal(n.result.play, undefined, `${why}: no double`);
+      assert.equal(n.result.report.grade, 'WON', why);
+      assert.equal(n.result.report.stamp, 'BANKED', why);
+      assert.equal(eff(n.result.report, 'cash'), o.pots[0], `${why}: the pot is banked`);
+      assert.equal(n.state.stash, 10_000 - o.stake + o.pots[0], why);
+      assert.equal(n.state.plays.open, null, why);
+    }
+  });
+
+  test('the feature switch: off, no tip spawns, the offer goes, take and pass are refused; a dealt round still ends', () => {
+    const off = makeTipKind({ live: () => false });
+    let s = offered(boss({ heat: 10 }), 'wallet');
+    const ref = s.tips.offer.id;
+    const dealt = take(seasoned(structuredClone(s)), T0 + 1000);
+    registerKind(off);
+    try {
+      throwsGame(() => E.startPlay(s, T0 + 1000, seededRandom(1), { kind: 'tip', ref }), /^Not open yet\.$/, 'not_open');
+      throwsGame(() => E.passPlay(s, T0 + 1000, seededRandom(1), { kind: 'tip', ref }), /^Not open yet\.$/, 'not_open');
+      s = poll(s, T0 + 2000);
+      assert.equal(s.tips.offer, null, 'the offer goes');
+      for (let t = T0 + 2000; t < T0 + 2 * HOUR; t += 30_000) s = poll(s, t);
+      assert.equal(s.tips.offer, null, 'nothing spawns');
+      assert.equal(s.tips.n, 1);
+      const r = finish(dealt.state, dealt.play, ideal(dealt.play));
+      assert.equal(r.report.grade, 'PERFECT', 'a round dealt before the switch still pays');
+    } finally {
+      unregisterKind('tip');
+    }
+    assert.equal(kindFor('tip'), tipKind);
+    assert.ok(poll(s, T0 + 3 * HOUR).tips.offer, 'switched back on, the street wakes up');
+  });
+
+  test('the report says the heat the take really added, rounded, even at the 100 ceiling', () => {
+    const s = seasoned(offered(boss({ heat: 99.3 }), 'wallet'));
+    const { state, play } = take(s, T0 + 1000);
+    assert.equal(state.heat, 100);
+    const added = play.meta.heatAdded;
+    assert.ok(added > 0.6 && added < 0.8, `the take added what was left under 100 (${added}), not +2`);
+    assert.equal(play.meta.heat, 2, 'the card\'s figure stays in the meta');
+    const miss = (() => {
+      for (let t = 1; t < 6000; t++) if (engineFor('needle').grade(play.params, { taps: [t] }).marks[0] === 'miss') return { taps: [t] };
+      throw new Error('no miss');
+    })();
+    const r = finish(state, play, miss);
+    assert.equal(r.report.grade, 'FUMBLED');
+    const v = eff(r.report, 'heat');
+    assert.ok(v < 1, `far less than the nominal +6: ${v}`);
+    assert.equal(v, Math.round(v * 100) / 100, 'rounded to cents');
+    const won = finish(state, play, ideal(play));
+    assert.equal(eff(won.report, 'heat'), added);
+    // An engine at heat 99: about +1 of its +4.
+    const e = take(seasoned(offered(boss({ heat: 99 }), 'engine')), T0 + 1000);
+    assert.ok(e.play.meta.heatAdded > 0.9 && e.play.meta.heatAdded < 1.1, `${e.play.meta.heatAdded}`);
+  });
+
+  test('a practice round (the first of each engine) still pays a miss, but no input at all is a fumble', () => {
+    const fresh = (kind, over = {}) => take(offered(boss({ respect: RUNNER, heat: 30, ...over }), kind), T0 + 1000);
+    for (const [kind, empty] of [['wallet', { taps: [] }], ['engine', { holds: [] }], ['snitch', { hits: [] }]]) {
+      const t = fresh(kind);
+      assert.equal(t.play.params.practice, true, `${kind}: the practice round`);
+      const r = finish(t.state, t.play, empty, t.play.goAt + engineFor(t.play.engine).floorMs(t.play.params) + 100);
+      assert.equal(r.report.grade, 'FUMBLED', `${kind}: nothing done`);
+      assert.equal(eff(r.report, 'cash'), 0, kind);
+      assert.equal(eff(r.report, 'respect'), 0, kind);
+      assert.ok(r.state.heat <= t.state.heat, `${kind}: no fumble heat on a practice round`);
+      assert.equal(r.state.stash, t.state.stash, kind);
+      const none = finish(t.state, t.play, undefined, t.play.goAt + engineFor(t.play.engine).floorMs(t.play.params) + 100);
+      assert.equal(none.report.grade, 'FUMBLED', `${kind}: no inputs at all`);
+    }
+    // Tried and missed: the practice gift still pays Clean.
+    const w = fresh('wallet');
+    const miss = (() => {
+      for (let t = 1; t < 9000; t++) if (engineFor('needle').grade({ ...w.play.params, practice: false }, { taps: [t] }).marks[0] === 'miss') return { taps: [t] };
+      throw new Error('no miss');
+    })();
+    const tried = finish(w.state, w.play, miss);
+    assert.equal(tried.report.grade, 'CLEAN');
+    assert.equal(eff(tried.report, 'cash'), w.play.meta.clean);
+    const s = fresh('snitch');
+    const stray = finish(s.state, s.play, { hits: [{ w: (s.play.params.pops[0].w + 1) % 6, at: s.play.params.pops[0].at + 10 }] });
+    assert.equal(stray.report.grade, 'CLEAN', 'a stray tap is a try');
+  });
+});
+
 // ───────────────────────────── with The Squeeze ─────────────────────────────
 
 describe('Street Tips and The Squeeze together', () => {
@@ -1094,6 +1241,18 @@ describe('Street Tips on the page', async () => {
       quiet.setTipsQuiet(false);
     }
     assert.match(quiet.tipsQuietToggle(), /aria-pressed="false"/);
+  });
+
+  test('the feature switch off: no card and no pill, whatever the view says', async () => {
+    const { makeTipHooks } = await load('public/js/play/kinds/tips.js');
+    const v = viewOf(offered(boss(), 'wallet'));
+    const on = makeTipHooks({ live: () => true });
+    const off = makeTipHooks({ live: () => false });
+    assert.equal(on.railCards(v, T0).length, 1);
+    assert.match(on.pocketPill(v, T0, { route: 'fronts' }), /tippill/);
+    assert.deepEqual(off.railCards(v, T0), []);
+    assert.equal(off.pocketPill(v, T0, { route: 'fronts' }), '');
+    assert.match(src('public/js/play/kinds/tips.js'), /if \(!t \|\| !isLive\('tip'\)\) return;/, 'and no buzz');
   });
 
   test('no offer, no card and no pill: ignoring the street changes nothing on the page', () => {

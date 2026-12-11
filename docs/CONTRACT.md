@@ -191,7 +191,7 @@ and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does n
   hidden: { plays: { [playId]: { at, seed?, secret? } },    // server-only (seeds, secrets); the view strips it wholesale
             squeeze?: { [id]: { L, at } } },                // where each open squeeze snaps (docs/plays/squeeze.md); gone when empty
   day: { b: [[hourIndex, { [counter]: n }]] },              // the rolling 24 h ledger, at most 24 hourly buckets
-  tips: { offer: null | Offer, nextAt: 0, lastKind: null, n: 0, gap?, snitchAt?, quietAt?, kinds? },
+  tips: { offer: null | Offer, nextAt: 0, lastKind: null, n: 0, gap?, snitchAt?, quietAt?, kinds?, times?, cools? },
                                            // Street Tips (docs/plays/tips.md): one offer on the street at most
   seq: 1                                   // id counter for crew/runs/buffs/candidates/plays
 }

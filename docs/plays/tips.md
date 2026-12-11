@@ -8,6 +8,11 @@ costs anything unless taken, and goes away on its own.
 Kind id `tip` (`server/game/kinds/tips.js`), feature switch `LIVE.tip` (`shared/play/features.js`, no phone text).
 The foundation's rules ([README.md](README.md)) hold throughout; this page says only what Street Tips adds.
 
+**The switch.** With `LIVE.tip` false the street goes quiet at once: no tip spawns, an offer on the street goes on the
+next tick, a take or a pass is refused with "Not open yet." (code `not_open`), and the page draws no card, no pill
+and no buzz. A round already dealt still finishes and pays (`makeTipKind({ live })` builds the kind with any switch,
+for tests).
+
 ## 1. The four tips
 
 | Kind | Rank | Engine (art) | Card | Take heat | Clean | Perfect | A miss |
@@ -21,20 +26,30 @@ The foundation's rules ([README.md](README.md)) hold throughout; this page says 
   3.75 street minutes (the cap). Respect is 8 × minutes × the slot factor, on a Clean or a Perfect (the Snitch: on a
   Perfect only).
 - **Heat.** Taking a tip adds its take heat at once (the card says so: "Heat +2"). A missed Wallet or Engine adds 4
-  more. Closing the stage, a timeout or a late finish is an abandon: FUMBLED with no extra heat.
+  more. Closing the stage, a timeout or a late finish is an abandon: FUMBLED with no extra heat (PLAN §3.2). A page
+  grades its own round, so a client of its own could forfeit every miss instead of sending it and skip those 4 heat;
+  the game's stage always sends what was played, and the take heat is paid either way. The heat a report shows is
+  what really went on: near the 100 ceiling a take adds less than its card says (`meta.heatAdded`).
+- **Practice.** The first Wallet, Engine and Snitch are their engine's practice round (softer params, and a try
+  never grades below Clean). A practice round with no input at all (no tap, no hold, no hit) is FUMBLED, with no
+  fumble heat: the gift is for trying.
 - **The Snitch** spawns only at heat 20 or more, or while laying low, and at most once per 15 minutes. Its relief
-  goes through a cap of 20 heat per clock hour (`s.day.heatRelief`), shared with any other play-driven relief.
+  goes through a cap of 20 heat in any rolling hour, counted exactly from `s.tips.cools` (`[[at, heat]]`, the last
+  hour's relief; the ledger's `heatRelief` keeps the books and counts too).
 - **The Monte.** Taking it spends the stake (0.5 street minute, from the stash then clean money, like any spend).
   Find the red queen to win the first pot (1 street minute, so twice the stake). Then choose: **Walk away** banks the
   pot, **Double it** deals the next level (pot 2, then 4 street minutes; more swaps, less time). A wrong card, no card
   or an abandoned shuffle loses the stake and the pot. The second double banks itself. An unanswered choice walks
-  (the foundation's 30 s rule). The game is honest: every swap is in plain sight, and the `?` on the card says so.
+  (the foundation's 30 s rule). A boss jailed or laying low since the win cannot sit down for the double: his
+  Double it walks with the pot. The game is honest: every swap is in plain sight, and the `?` on the card says so.
 - **Crew.** An idle Lookout adds 5 s to every fuse. An idle Dealer slows the Monte shuffle by 10%. An idle Wheelman
   widens the Engine's green band by 200 r/min on each side (72-88 becomes 70-90).
 
 ## 2. The spawner
 
-`s.tips = { offer, nextAt, lastKind, n, gap?, snitchAt?, quietAt?, kinds? }` (public; the view carries it).
+`s.tips = { offer, nextAt, lastKind, n, gap?, snitchAt?, quietAt?, kinds?, times?, cools? }` (public; the view
+carries it). `times` holds the spawn times of the last 24 h (at most 40), `cools` the Snitch's relief of the last hour;
+both are pruned on every tick.
 
 - Spawns happen only in `housekeeping` with `ctx.present` (the page's `GET /api/state` poll), never on an action or
   the background sweep. Nothing spawns while the tutorial is open, in jail, while a dialogue event is pending, while
@@ -46,8 +61,9 @@ The foundation's rules ([README.md](README.md)) hold throughout; this page says 
   row. Laying low: the Snitch only (taking any other kind is refused, and an offer of another kind goes when the
   boss starts laying low).
 - Fuses: Wallet 50 s, Engine 60 s, Snitch 40 s, Monte 60 s. A take up to 1.5 s past the fuse still counts.
-- At most 40 tips per rolling 24 h. At the cap Rosa says the street went quiet (a Log line, at most once a day; the
-  client shows it once as a toast).
+- At most 40 tips in any rolling 24 h, counted exactly from `s.tips.times` (the 24 hourly buckets of `s.day` cover
+  23-24 h, so they alone would let a few more through as an hour rolls off). At the cap Rosa says the street went
+  quiet (a Log line, at most once a day; the client shows it once as a toast).
 - A first-ever tip of each kind carries `fresh: true` (the client says "New street tip: NAME").
 
 ## 3. Contract
@@ -56,10 +72,10 @@ Routes (foundation, README §2):
 
 | Route | Body | Result |
 |---|---|---|
-| `POST /api/play/start` | `{ kind: 'tip', ref: offerId, reduced? }` | `{ play }` (refused: "That tip is gone.", "Nothing on the street reaches a cell.", "You are laying low. Only the snitch is worth the risk.", or the Monte stake's spend refusal) |
+| `POST /api/play/start` | `{ kind: 'tip', ref: offerId, reduced? }` | `{ play }` (refused: "That tip is gone.", "Nothing on the street reaches a cell.", "You are laying low. Only the snitch is worth the risk.", the Monte stake's spend refusal, or "Not open yet." with the switch off) |
 | `POST /api/play/finish` | `{ id, inputs }` | `{ report }` |
 | `POST /api/play/next` | `{ id, choice: 'walk' \| 'again' }` | `{ report }` (walk) or `{ play }` (the double) |
-| `POST /api/play/pass` | `{ kind: 'tip', ref: offerId }` | `{}` |
+| `POST /api/play/pass` | `{ kind: 'tip', ref: offerId }` | `{}` (refused: "That tip is gone.", or "Not open yet." with the switch off) |
 | `POST /api/dev/tip` (dev only) | `{ kind?, fuseS? }` | `{ view }`: with a kind, that tip now (any rank); without, the next tip is due at the next presence poll |
 
 **Offer** (`view.state.tips.offer`): `{ id, kind, name, title, line, move, at, until, minutes, clean, perfect, cap,
@@ -68,7 +84,8 @@ are server ms. For a Monte, `clean` is the first pot and `perfect` the top of th
 and `relief = { clean: 6, perfect: 10 }`.
 
 **Play** (`result.play`): the engine's params plus `skin = { title, icon, art?, hint }` and `meta = { tip, kind,
-name, minutes, clean, perfect, cap, respect, heat, stake?, pots?, level?, reduced?, relief? }`. The Engine's params
+name, minutes, clean, perfect, cap, respect, heat, heatAdded, stake?, pots?, level?, reduced?, relief? }` (`heat` is
+the card's figure, `heatAdded` what the take really added). The Engine's params
 are POUR params with `art: 'rpm'`, one bag with `g: 80`, `tol` from a perfect band of ±3 and a green band of ±8
 (±10 with an idle Wheelman, role `driver`) around 80, and `spill` at 92 (`rpmParams`).
 
@@ -144,7 +161,7 @@ the card still shows on Operations and in the Hideout. Both switches stay in ste
 - Rosa's first line arrives as the card's own line plus a toast, not as a phone text (Street Tips has no phone text).
 - A Monte never deals a practice round: the stake is real from the first hand.
 - A missed Snitch adds no heat (only the Wallet and the Engine fumble loudly).
-- The relief cap is per clock hour, in the 24 h ledger.
+- The relief cap is per rolling hour (`s.tips.cools`), and the daily cap per rolling 24 h (`s.tips.times`).
 - The Monte's walk stamps BANKED, a top-level win WON.
 - The pill also hides in the Hideout, where the card is on screen.
 

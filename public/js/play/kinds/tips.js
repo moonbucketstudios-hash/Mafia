@@ -9,6 +9,7 @@
 // Only kinds/index.js may import this module (it imports play/rail.js, which imports kinds/index.js: loading this file
 // first would close that cycle the wrong way round).
 import { formatMoney } from '/shared/format.js';
+import { isLive } from '/shared/play/features.js';
 import { esc, cls, prefersReducedMotion } from '../../util.js';
 import { icon, medal, npcPortrait, toast, modalOpen, onModalClosed } from '../../ui.js';
 import { store, serverNow, subscribe, notify } from '../../store.js';
@@ -186,7 +187,7 @@ let quietSeen = null;
 function onView(v) {
   if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
   const t = v?.state?.tips;
-  if (!t) return;
+  if (!t || !isLive('tip')) return;
   const now = serverNow();
   const o = offerOf(v);
   if (o) {
@@ -232,13 +233,18 @@ function stakes(m) {
   return `<div class="tipladder">${medal(K.icon, { size: 'xs', tone: 'ember' })}<span class="tipladder__step is-now">${esc(COPY.clean)} ${esc(money(m.clean))}</span><i aria-hidden="true">·</i><span class="tipladder__step">${esc(COPY.perfect)} ${esc(money(m.perfect))}</span></div>`;
 }
 
-export default {
+/**
+ * The hooks. `live` is the feature switch (LIVE.tip): off, the page draws no card and no pill (and onView no buzz).
+ * Tests build them with their own switch.
+ */
+export const makeTipHooks = ({ live = () => isLive('tip') } = {}) => ({
   kind: 'tip',
   COPY, // for the copy check (test/tips.test.js reaches this module through kinds/index.js only)
   runExtras: () => '',
 
   /** The offer as a red card with a burning fuse, first in the rail. */
   railCards(v, now) {
+    if (!live()) return [];
     const o = liveOffer(v, now);
     return o ? [{ key: `tip-${o.id}`, html: cardHtml(o, now), ready: true, order: -1 }] : [];
   },
@@ -247,7 +253,7 @@ export default {
 
   /** Off Operations and the Hideout: a 44 px fuse pill beside the pocket (never while quiet). */
   pocketPill(v, now, { route } = {}) {
-    if (tipsQuiet() || route === 'ops' || route === 'hideout' || route === 'phone') return '';
+    if (!live() || tipsQuiet() || route === 'ops' || route === 'hideout' || route === 'phone') return '';
     const o = offerOf(v);
     if (!o || now > o.until) return '';
     const K = KINDS[o.kind];
@@ -324,4 +330,6 @@ export default {
       notify();
     }
   }
-};
+});
+
+export default makeTipHooks();

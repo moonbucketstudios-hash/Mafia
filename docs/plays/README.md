@@ -399,8 +399,9 @@ ctx.bust = {
 `dayAdd(s, now, key, n = 1)` adds to this hour's counter and returns the rolling 24 h total; `dayTotal(s, now, key,
 windowHours = 24)` sums the last N hours, this one included (buckets stamped in the future still count, so a clock
 that went back cannot dodge a cap). Keys are short identifiers (`/^[A-Za-z][A-Za-z0-9_]{0,23}$/`), and only a
-bucket's own counters count (`constructor` is a counter like any other, not something an object inherits). Release 1 uses it
-for the 40 tips a day cap and the 20 heat an hour relief cap.
+bucket's own counters count (`constructor` is a counter like any other, not something an object inherits). Release 1 keeps
+the books of tips spawned and heat relief in it. Its 24 buckets cover 23-24 h, so a cap that must hold over every
+rolling window keeps its own timestamps as well (Street Tips: `s.tips.times`, `s.tips.cools`, [tips.md](tips.md) §2).
 
 ## 12. Run modifiers
 
