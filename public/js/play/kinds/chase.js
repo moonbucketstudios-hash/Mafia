@@ -51,7 +51,7 @@ export const COPY = Object.freeze({
   busted: 'Busted',
   freed: 'Back on the street: {names}',
   wounds: 'Lick your wounds', // the report's own last button on a bust (outcome.js)…
-  drive: 'Back to work', // … and what it says once the chase got you clear
+  drive: 'Back to work', // … and what it says once the chase put you back on the street (nextLabel)
   bail: 'Post bail {cost}',
   walked: 'Walked free',
   froze: 'You froze at every corner. In a real chase, that is Boxed in.', // the tutorial, run with no swipe at all
@@ -110,6 +110,14 @@ function sirensHtml(o, c) {
 }
 
 /**
+ * The report's own last button once the chase is in: "Back to work" only when the run put the boss back on the street.
+ * A boss still in County (boxed in, or winged short of the door) keeps the bust's "Lick your wounds" next to Post bail.
+ */
+export function nextLabel(grade, free) {
+  return free && (grade === 'GOT_AWAY' || grade === 'WINGED') ? COPY.drive : COPY.wounds;
+}
+
+/**
  * The report after the chase (or after Hands up): its stamp, what it changed, who walked. `free`: the boss is out of
  * County now (a GOT AWAY that left no time to serve), so the jail chip says Walked free rather than a cut.
  */
@@ -137,7 +145,8 @@ function land(id, rep, { sound = '' } = {}) {
   if (!p.modal.open) return;
   p.box.classList.remove('is-waiting', 'is-running', 'is-checking');
   p.box.classList.add('is-done', `is-${String(rep?.grade || 'BOXED_IN').toLowerCase().replace('_', '-')}`);
-  p.box.innerHTML = resultHtml(rep, { free: !(store.view?.state?.jail?.until > serverNow()) });
+  const free = !(store.view?.state?.jail?.until > serverNow());
+  p.box.innerHTML = resultHtml(rep, { free });
   p.panel.classList.remove('has-sirens');
   if (rep?.grade && rep.grade !== 'HANDS_UP' && rep.grade !== 'NOWORD') {
     p.panel.classList.add('was-chased');
@@ -146,13 +155,12 @@ function land(id, rep, { sound = '' } = {}) {
     const line = p.panel.querySelector('.outcome__line');
     if (line && rep.line) line.textContent = rep.line;
     const next = p.panel.querySelector('[data-outcome-next]');
-    if (next && rep.grade !== 'BOXED_IN' && next.textContent.trim() === COPY.wounds) next.textContent = COPY.drive;
+    if (next && next.textContent.trim() === COPY.wounds) next.textContent = nextLabel(rep.grade, free);
   }
   // The bail button only while there is still a term to bail out of, at the price of the term the chase left.
-  const v = store.view;
   const bail = p.panel.querySelector('[data-outcome-bail]');
-  if (!(v?.state?.jail && v.state.jail.until > serverNow())) bail?.remove();
-  else if (bail) bail.innerHTML = `${icon('handcuffed')}${esc(fill(COPY.bail, { cost: formatMoney(bailCost(v.state.jail, serverNow())) }))}`;
+  if (free) bail?.remove();
+  else if (bail) bail.innerHTML = `${icon('handcuffed')}${esc(fill(COPY.bail, { cost: formatMoney(bailCost(store.view.state.jail, serverNow())) }))}`;
   if (sound) sfx(sound);
   // Still in County: what the boss can do about it, right here (it only shows when the call or the envelope can start).
   reportRow(p.panel, p.modal);

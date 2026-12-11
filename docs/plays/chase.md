@@ -135,7 +135,8 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   dashed outline with a word ("Lights on the tunnel"), also said to screen readers.
 - **The result** (`onReport`): the report shows GOT AWAY, WINGED or BOXED IN where SIRENS was, the chips of what it
   changed, who walked, the result's line in place of the bust's ("Before the chase" over the bust's numbers), Post
-  bail repriced or gone, and its buttons back ("Back to work" after a getaway). A GOT AWAY that left no time to serve
+  bail repriced or gone, and its buttons back ("Back to work" when the run put the boss back on the street; a boss
+  still in County keeps the bust's "Lick your wounds" next to Post bail). A GOT AWAY that left no time to serve
   says **Walked free** on its jail chip; time chips round to the nearest second, as the jail clock shows them. A
   tutorial chase run without a single swipe says "You froze at every corner. In a real chase, that is Boxed in."
 - **The page never guesses a result.** When the stage closes without the server's report (closed mid-round, or the

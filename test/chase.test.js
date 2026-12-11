@@ -1137,6 +1137,22 @@ describe('The Getaway on the client', () => {
     for (const a of ['chase-run', 'chase-up']) assert.equal(typeof KINDS.actions[a], 'function', a);
   });
 
+  test('the report says Back to work only when the run put the boss back on the street', () => {
+    assert.equal(KC.nextLabel('GOT_AWAY', true), 'Back to work');
+    assert.equal(KC.nextLabel('WINGED', true), 'Back to work', 'winged all the way out of the door');
+    // Still in County: the bust's own label stays next to Post bail.
+    assert.equal(KC.nextLabel('WINGED', false), 'Lick your wounds');
+    assert.equal(KC.nextLabel('GOT_AWAY', false), 'Lick your wounds', 'got away, but an older sentence still runs');
+    assert.equal(KC.nextLabel('BOXED_IN', false), 'Lick your wounds');
+    assert.equal(KC.nextLabel('BOXED_IN', true), 'Lick your wounds');
+    assert.equal(KC.COPY.wounds, 'Lick your wounds', 'the label outcome.js gives a bust');
+    assert.match(src('public/js/outcome.js'), /bad \? 'Lick your wounds' : 'Back to work'/);
+    const js = src('public/js/play/kinds/chase.js');
+    const land = js.slice(js.indexOf('function land('), js.indexOf('function underStage'));
+    assert.match(land, /next\.textContent = nextLabel\(rep\.grade, free\)/);
+    assert.match(land, /if \(free\) bail\?\.remove\(\)/, 'Post bail goes exactly when the label turns');
+  });
+
   test('SIRENS stands in for the BUSTED stamp only while a chase is on offer', () => {
     const now = Date.now();
     store.offset = 0;
