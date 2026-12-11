@@ -21,7 +21,8 @@ Code: `shared/play/hold.js` (the HOLD engine), `server/game/kinds/squeeze.js` (t
    curve from the press: it knows nothing of the snap).
 4. **The tell.** At each flare the server dealt, his face goes hot, ink slashes burst round his head, the bubble turns
    jagged with an angry line, the ring flickers, a hard knock lands and the phone buzzes (sound on). One squeeze in
-   four flares once as a bluff first; then it is the second flare that counts. A bluff looks exactly like the real one.
+   four flares once as a bluff first; then it is the second flare that counts. On screen a bluff looks exactly like the
+   real one.
 5. Let go (or reach the full 3.2 s, which lets go for you). A press shorter than 0.25 s is a slip: nothing is sent and
    the button waits for a real hold.
 6. The result, a small rubber stamp over his words:
@@ -86,8 +87,14 @@ WALKED resets it. From ×5 every squeeze also adds `max(1, round(job respect × 
 up the extra cash. A rank-up from the respect goes through `checkRankUp` and comes back as `rankUp` in the report.
 
 EVs (test/squeeze.test.js runs them on `dealSnap` and `gradeHold`): a bot that lets go 349 ms after the last flare
-makes about +13.5% (a bot's only edge is reaction time); an attentive human about +12%; the best blind hold under +7%.
-All under the +20% cap.
+makes about +13.5%; an attentive human about +12% (one who lets go 450 ms after the first flare, about +10%); the best
+blind hold under +7%. All under the +20% cap (+25% on a fold).
+
+The flare list is public and comes whole with the outcome, before the press. So a client that reads it knows the
+count: with two flares the first is the bluff, and an empty list is a cold one (a full hold folds). A bot that also
+uses that (let go 349 ms after the last flare, hold the full squeeze on an empty list) makes about +14% (9.7% folds,
+no walks). Its only real edge is reaction time and that one bit; the bound holds. Dealing the flares along the row's
+timeline instead would hide the count, if it ever matters.
 
 ## Server
 
