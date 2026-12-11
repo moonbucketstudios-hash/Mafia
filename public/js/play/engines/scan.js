@@ -680,7 +680,9 @@ export default function mount(el, params, api) {
   let demoSaid = false;
   function demoFrame(t) {
     const tau = t + api.lead; // ms since the stage opened
-    const legs = [[400, 1100], [1300, 2000], [2150, Math.max(2300, api.lead - 300)]];
+    // three looks, all inside the Watch before the 3-2-1 (scaled to the lead the round has)
+    const k = Math.min(1, (api.lead - 1300) / 2200);
+    const legs = [[300, 900], [1100, 1700], [1850, 2200]].map(([a, b]) => [a * k, b * k]);
     let from = s0;
     let ghostOn = false;
     for (let k = 0; k < legs.length; k++) {
@@ -727,8 +729,10 @@ export default function mount(el, params, api) {
       }
     }
     // focus: the glasses come into focus over minMs after GO; a fast look settles with a short pull
+    // (before GO the glasses are out of focus: nobody reads the facade on the count)
     let blur = 0;
-    if (!reduced) {
+    if (reduced) blur = t < minMs ? 2.6 : 0; // reduced motion: in focus at once, no pull
+    else {
       if (t < minMs) blur = 2.6 * (1 - smooth(t / minMs));
       if (pull && pull.t0 !== null) {
         const q = (t - pull.t0) / 240;
@@ -743,7 +747,6 @@ export default function mount(el, params, api) {
       if (fk > 0) viewEl.setAttribute('filter', `url(#${id}-focus)`);
       else viewEl.removeAttribute('filter');
     }
-    if (reduced) viewEl.setAttribute('opacity', t < minMs ? f1(0.55 + 0.45 * smooth(t / minMs)) : '1');
     // the facade under the glasses
     const tr = `translate(${f1(CX - view.x * Z)} ${f1(CY - view.y * Z)}) scale(${Z})`;
     if (tr !== shownView) {

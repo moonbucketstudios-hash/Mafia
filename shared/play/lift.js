@@ -53,7 +53,7 @@ export const LIFT_UI = Object.freeze({
   slow: 'Easy',
   rush: 'Rush',
   grip: 'Draw',
-  keys: 'Hold → or Space to draw · let go to ease off',
+  keys: 'Hold Space or the right arrow to draw · let go to ease off',
   demo: 'Ease off',
   like: 'Like that',
   perfect: 'Clean',

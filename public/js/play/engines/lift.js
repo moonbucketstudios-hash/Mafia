@@ -653,13 +653,18 @@ export default function mount(el, params, api) {
   window.addEventListener('blur', letGo);
 
   // ── the practice demo: a ghost finger draws, eases off through a stir, and draws again, before GO ──
-  const demo = api.practice && api.lead >= 2600 ? { a: 300, b: 1250, s0: 1250, s1: 1900, c: 2500 } : null;
+  // (it fits in the Watch before the 3-2-1: scaled to the lead the round has)
+  const demoK = Math.min(1, (api.lead - 1300) / 2700);
+  const demo = api.practice && api.lead >= 2600
+    ? Object.fromEntries(Object.entries({ a: 300, b: 1250, s0: 1250, s1: 1900, c: 2500 }).map(([k, v]) => [k, v * demoK]))
+    : null;
   let demoSaid = 0;
   function demoFrame(tau) {
     const D = demo;
     let k = 0;
     if (tau >= D.a) k = 0.32 * smooth((tau - D.a) / (D.b - D.a));
-    if (tau >= D.c - 600) k = 0.32 + 0.22 * smooth((tau - (D.c - 600)) / 600);
+    if (tau >= D.c - 600 * demoK) k = 0.32 + 0.22 * smooth((tau - (D.c - 600 * demoK)) / (600 * demoK));
+    if (tau >= D.c + 200) k = 0.54 * (1 - smooth((tau - D.c - 200) / 320)); // and it slides back for the real one
     const stirK = tau >= D.s0 - 250 && tau < D.s1 ? Math.min(smooth((tau - D.s0 + 250) / 250), smooth((D.s1 - tau) / 140)) : 0;
     const holding = tau >= D.a - 120 && tau < D.c + 200;
     ghost.classList.toggle('is-hold', holding);
