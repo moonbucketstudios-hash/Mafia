@@ -206,3 +206,7 @@
   animation: fxin .45s var(--ease-out) both;
 }
 .yard--report .yard__note { margin: 0; font: italic 400 13px/1.35 var(--f-display); color: var(--parchment); }
+/* The report is narrower than a banner: the two buttons stack once they would cut their own words short. */
+.yard--report .yard__btns { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+/* A report taller than the screen (fitReport in kinds/yard.js) scrolls, so its buttons stay in reach. */
+.modal--outcome .modal__panel.is-tall { overflow: auto; }

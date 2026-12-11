@@ -22,7 +22,7 @@ import { sfx } from '../../sfx.js';
 import { stampHtml } from '../../outcome.js';
 import { fuseRing } from '../rail.js';
 import { startPlay } from '../start.js';
-import { reportRow } from './yard.js';
+import { reportRow, fitReport } from './yard.js';
 
 const PULSE_MS = 1100; // the buzz while SIRENS waits (the sound itself will not repeat inside a second)
 
@@ -132,6 +132,7 @@ function land(id, rep, { sound = '' } = {}) {
   if (sound) sfx(sound);
   // Still in County: what the boss can do about it, right here (it only shows when the call or the envelope can start).
   reportRow(p.panel, p.modal);
+  fitReport(p.panel); // the chase's chips and lines can make the report taller than a small screen
   p.panel.querySelector('[data-outcome-next]')?.focus({ preventScroll: true });
 }
 

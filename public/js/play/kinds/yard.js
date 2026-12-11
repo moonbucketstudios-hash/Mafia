@@ -50,8 +50,12 @@ const SECONDS = (ms) => Math.round(ms / 1000);
 /** Pips for an option's attempts: lit while unused. */
 const pips = (o) => `<i class="yard__pips" aria-hidden="true">${Array.from({ length: o.max }, (_, k) => `<i class="${cls(k < o.max - o.used && 'is-left')}"></i>`).join('')}</i>`;
 
-/** One of the two buttons: its icon, what it does (or why not), its attempts. */
-function optionButton(o, { act, ic, label, used, gain, mins }) {
+/**
+ * One of the two buttons: its icon, what it does (or why not), its attempts. A live button also carries a silent
+ * countdown to the moment too little time is left for it (`turn`): the page refreshes then (live.js data-cd-on), so the
+ * button goes out when the server would start refusing it, not at the next poll.
+ */
+function optionButton(o, { act, ic, label, used, gain, mins, turn }) {
   let sub = gain;
   if (!o.ok) {
     if (o.code === 'used') sub = used;
@@ -62,7 +66,7 @@ function optionButton(o, { act, ic, label, used, gain, mins }) {
   return `<button class="${cls('btn', 'yard__btn', o.ok ? 'btn--ghost' : '')}" type="button" data-act="${act}"${o.ok ? '' : ' disabled'}${title} aria-label="${esc(`${label}. ${o.ok ? gain : o.why || sub}`)}">
       <i class="yard__ic" aria-hidden="true">${icon(ic)}</i>
       <i class="yard__txt"><strong>${esc(label)}</strong><small>${esc(sub)}</small></i>
-      ${pips(o)}
+      ${pips(o)}${o.ok && turn > 0 ? `<i hidden data-cd="${turn}" data-cd-on="refresh"></i>` : ''}
     </button>`;
 }
 
@@ -75,13 +79,14 @@ export function yardRow(v, now, { report = false } = {}) {
   const o = yardOptions(v?.state, now);
   if (!o) return '';
   if (report && !o.call.ok && !(o.env.show !== false && o.env.ok)) return '';
+  const until = Number(v.state.jail.until) || 0;
   const call = optionButton(o.call, {
     act: 'yard-call', ic: 'rotary-phone', label: YARD_UI.call, used: YARD_UI.callUsed,
-    gain: YARD_UI.callGain(pct(o.call.frac), o.lawyer), mins: YARD.call.minLeftMs
+    gain: YARD_UI.callGain(pct(o.call.frac), o.lawyer), mins: YARD.call.minLeftMs, turn: until - YARD.call.minLeftMs
   });
   const env = o.env.show === false ? '' : optionButton(o.env, {
     act: 'yard-envelope', ic: 'envelope', label: YARD_UI.envelope, used: YARD_UI.envelopeUsed,
-    gain: YARD_UI.envGain(pct(o.env.frac)), mins: YARD.env.minLeftMs
+    gain: YARD_UI.envGain(pct(o.env.frac)), mins: YARD.env.minLeftMs, turn: until - YARD.env.minLeftMs
   });
   const note = o.capped ? YARD_UI.cappedNote : o.cut > 0.005 ? YARD_UI.cut(pct(o.cut)) : '';
   return `<div class="${cls('yard', report && 'yard--report')}" data-yard>
@@ -89,6 +94,16 @@ export function yardRow(v, now, { report = false } = {}) {
       <div class="yard__btns">${call}${env}</div>
       ${note ? `<p class="yard__note">${esc(note)}</p>` : ''}
     </div>`;
+}
+
+/**
+ * The operation report's panel lets its stamp spill over its edges (no scrolling). A report that grew taller than the
+ * screen (the row on a chased bust at 360x740) scrolls instead, so its buttons stay in reach; one that fits keeps
+ * today's look. Checked whenever the row is drawn, and by The Getaway when a chase lands.
+ */
+export function fitReport(panel) {
+  if (!panel?.isConnected || !panel.closest?.('.modal--outcome')) return;
+  panel.classList.toggle('is-tall', panel.scrollHeight > panel.clientHeight + 1);
 }
 
 /** Busts and raids put the boss in County: their reports can carry the row. */
@@ -104,15 +119,20 @@ export function reportRow(panel, modal) {
   const draw = (v) => {
     if (!modal.open || !panel.isConnected) return;
     const html = yardRow(v, serverNow(), { report: true });
-    if (html === last) return;
-    last = html;
-    let box = panel.querySelector('.outcome__yard');
-    if (!html) { box?.remove(); return; }
-    if (!box) {
-      panel.querySelector('.outcome__actions')?.insertAdjacentHTML('beforebegin', '<div class="outcome__yard"></div>');
-      box = panel.querySelector('.outcome__yard');
+    if (html !== last) {
+      last = html;
+      let box = panel.querySelector('.outcome__yard');
+      if (!html) box?.remove();
+      else {
+        if (!box) {
+          const at = panel.querySelector('.outcome__actions');
+          at?.insertAdjacentHTML('beforebegin', '<div class="outcome__yard"></div>');
+          box = panel.querySelector('.outcome__yard');
+        }
+        if (box) box.innerHTML = html;
+      }
     }
-    if (box) box.innerHTML = html;
+    fitReport(panel);
   };
   draw(store.view);
   const off = subscribe(draw);

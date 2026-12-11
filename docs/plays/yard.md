@@ -151,13 +151,18 @@ A practice guard freezes the envelope while he looks and says "He would have see
   (`data-act="yard-call"` / `"yard-envelope"`, 52 px tall, its gain "−20% time and bail" / "−30% time and bail ·
   risky", a pip per attempt left), and a note on the cut so far or the cap. A button that cannot start is disabled,
   says why in short ("Call made", "Envelope spent", "Under 30 s left", "Half the sentence is gone") and carries the
-  server's own words as its title and label. Nothing for laying low.
+  server's own words as its title and label. A live button carries a hidden countdown (`data-cd`,
+  `data-cd-on="refresh"`, `public/js/live.js`) to the moment too little time is left for it, so the page refreshes
+  then and the button goes out when the server would start refusing it, not at the next poll. Nothing for laying low.
 - `outcomeExtra(o, v)` → the same row (`yardRow(v, now, { report: true })`, class `yard--report`) in the operation
   report of a bust or a raid that left the boss in County, before the report's buttons, when the call or the envelope
   can start right now (nothing otherwise). While SIRENS is up for that bust there is no row: the boss may still get
   away; The Getaway adds it (`reportRow(panel, modal)`) once the chase lands, so a boss who got boxed in can make the
   call at once. `reportRow` keeps the row in step with the view while the report is open (bail posted, time running
-  out). A start from the report closes the report under the stage, so the round ends on the page.
+  out). A start from the report closes the report under the stage, so the round ends on the page. In the report the
+  two buttons stack once they would cut their words short. The operation report's panel does not scroll (its stamp
+  spills over the edges); `fitReport(panel)` lets one that grew taller than the screen scroll (`.is-tall`), so its
+  buttons stay in reach (a chased bust with the row at 360x740); a report that fits keeps today's look.
 - `stage(play)` → kicker "Do your time · One call" / "Do your time · Visiting room", titles "Call Ferro" / "Slip the
   Guard".
 - `stamps`: CONNECTED (rotary phone, 'text'), WRONG_NUMBER (candlestick phone, 'deny'), SLIPPED (envelope, 'coins'),

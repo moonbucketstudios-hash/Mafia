@@ -635,6 +635,44 @@ describe('Do Your Time on the page', () => {
     assert.match(src('public/css/play-yard.css'), /\.btn\.yard__btn \{\s*--h: 52px;[^}]*min-height: 52px/);
   });
 
+  test('a live button goes out when the server would start refusing it: a silent countdown refreshes the page then', () => {
+    const v = view(jailed());
+    const until = v.state.jail.until;
+    const row = yardClient.yardRow(v, T0);
+    assert.ok(row.includes(`<i hidden data-cd="${until - YARD.call.minLeftMs}" data-cd-on="refresh"></i>`), row);
+    assert.ok(row.includes(`<i hidden data-cd="${until - YARD.env.minLeftMs}" data-cd-on="refresh"></i>`), row);
+    const spent = yardClient.yardRow(view(jailed({ yard: { ...freshYard(), call: 1, cut: 0.2 }, left: 40_000 })), T0);
+    assert.match(spent, /data-act="yard-call" disabled/);
+    assert.doesNotMatch(spent, /data-cd=/, 'a spent or short button has nothing to wait for');
+    assert.match(src('public/js/main.js'), /onExpire\('refresh', \(\) => refreshSoon\(\)\)/);
+  });
+
+  test('a report taller than the screen scrolls so its buttons stay in reach; one that fits keeps today\'s look', () => {
+    assert.match(src('public/css/play-yard.css'), /\.modal--outcome \.modal__panel\.is-tall \{ overflow: auto; \}/);
+    assert.match(src('public/css/screens.css'), /\.modal--outcome \.modal__panel \{[^}]*overflow: visible;/, 'today\'s report is untouched');
+    const panel = (scrollHeight, clientHeight, outcome = true) => {
+      const on = new Set();
+      return {
+        isConnected: true, scrollHeight, clientHeight, on,
+        closest: (sel) => (outcome && sel === '.modal--outcome' ? {} : null),
+        classList: { toggle: (c, yes) => (yes ? on.add(c) : on.delete(c)), contains: (c) => on.has(c) }
+      };
+    };
+    const tall = panel(781, 690); // the chased report with the row at 360x740
+    yardClient.fitReport(tall);
+    assert.ok(tall.on.has('is-tall'));
+    tall.scrollHeight = 640;
+    yardClient.fitReport(tall);
+    assert.ok(!tall.on.has('is-tall'), 'the row gone, the look back');
+    const fits = panel(671, 671);
+    yardClient.fitReport(fits);
+    assert.ok(!fits.on.has('is-tall'));
+    const other = panel(900, 600, false);
+    yardClient.fitReport(other);
+    assert.ok(!other.on.has('is-tall'), 'only the operation report');
+    assert.match(src('public/js/play/kinds/chase.js'), /reportRow\(p\.panel, p\.modal\);\s*fitReport\(p\.panel\);/);
+  });
+
   test('a bust or a raid that put the boss in County carries the row in its report, once any chase from it is settled', () => {
     const keep = store.offset;
     store.offset = T0 - Date.now(); // the report reads the server's clock

@@ -49,6 +49,12 @@
 /* a little smaller than the report's own stamp, with room for its tilt above the chips */
 .sirens__done .stamp { font-size: 38px; margin: 12px 0 10px; }
 .sirens__done .stamp .icon { width: 34px; height: 34px; }
+/* one line on the narrowest phones (360 wide): the stamp shrinks a little instead of breaking GOT / AWAY in two */
+.sirens__done .stamp { white-space: nowrap; }
+@media (max-width: 379px) {
+  .sirens__done .stamp { font-size: 30px; gap: 10px; padding: 10px 18px; }
+  .sirens__done .stamp .icon { width: 28px; height: 28px; }
+}
 .sirens__freed { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--parchment); }
 .sirens__freed .icon { width: 18px; height: 18px; color: var(--bone); flex: none; }
 /* while the sirens wait, the report's own buttons step aside: it is Floor it or Hands up (or the X) */

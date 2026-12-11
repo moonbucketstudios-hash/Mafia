@@ -127,7 +127,9 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
 - **Still in County** after the chase (boxed in, winged short of the door, or hands up): Do Your Time's row comes into
   the report above its buttons (`kinds/yard.js` `reportRow`) when the call or the envelope can start, so the call is
   one tap away; the jail banner on Operations and the Hideout has it too. Ferro's jail texts wait until the chase is
-  settled (`public/js/phonebook.js`), so a boss who gets away is never told about the call.
+  settled (`public/js/phonebook.js`), so a boss who gets away is never told about the call. A report the chase made
+  taller than the screen scrolls (`fitReport`, from `kinds/yard.js`), and on the narrowest phones (under 380 px) the
+  result stamp shrinks a little to stay on one line.
 - **The rail**: a chase still on offer after a reload has a ready card on "Right now" with the fuse ring, Floor it and
   Hands up (`data-act="chase-run"` / `"chase-up"`).
 - Stamps: `GOT_AWAY` (race car, `stamp--gotaway`, 'cash'), `WINGED` (bleeding wound, `stamp--winged`, 'coins'),
