@@ -492,7 +492,9 @@ phone clears it (`pocketQuiet()`).
 **Layers.** `.pocket` is `position: fixed; z-index: 72`: over the tab bar (70), under the sheets and modals (400+),
 the dialogue (600) and the toasts, so events, outcomes, the bail sheet and the planner always cover it. On phones
 toasts sit above the handset. Every page keeps its last card clear of it: the content's bottom padding is the tab
-bar plus the rise plus 22px on phones, 172px on a desk.
+bar plus the rise plus 22px on phones, 172px on a desk. The phone route on a desk has no pocket and no corner to keep
+clear: its content keeps the 70px (64px under 1024px) that the stage's negative margin cancels, so the desk is exactly
+the window and never scrolls.
 
 The sizes are custom properties on `:root` in `phone.css` (`--pk-w` the slot, `--pk-dev-w` / `--pk-dev-h` the
 handset, `--pk-show` how much sticks out, `--pk-lift` the jump, `--pk-rise` the reach over the tab bar, `--pk-tilt`,

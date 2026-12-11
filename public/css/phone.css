@@ -209,7 +209,11 @@
   .pkb__face { width: 46px; height: 46px; }
   .pkb__top b { font-size: 14.5px; }
   .pkb__text { font-size: 13.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  /* on a desk the phone is out on the stage: nothing in the pocket */
+  /* on a desk the phone is out on the stage: nothing in the pocket, so no corner to keep clear. The content's own
+     bottom padding comes back, the one the stage's negative margin cancels (.phone-stage), so the desk is exactly the
+     window: with the pocket's 172px the page scrolled 102px and a wheel over the desk slid the handset's strip (the
+     way back) under the HUD. */
+  .route-phone .content { padding-bottom: 70px; }
   .route-phone .pocket { display: none; }
 }
 
@@ -1093,6 +1097,7 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 }
 @media (min-width: 760px) and (max-width: 1023px) {
   .phone-stage { margin: -22px -20px -64px; padding: 22px 20px 26px; gap: 16px; }
+  .route-phone .content { padding-bottom: 64px; }
 }
 @media (min-width: 760px) and (pointer: coarse) { .kbdhint { display: none; } }
 

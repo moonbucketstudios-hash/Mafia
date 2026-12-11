@@ -157,4 +157,20 @@ describe('the phone in your pocket: its size', () => {
     assert.match(css, /\.pocket \{ right: 24px; bottom: 18px; width: 120px; \}/);
     assert.match(src('public/css/app.css'), /\.content \{[^}]*padding: 26px 30px 172px;/, 'the content still keeps the corner clear');
   });
+
+  test('on a desk the phone page has no pocket, so it does not keep the corner clear: the desk is exactly the window', () => {
+    // The stage cancels the content's padding with negative margins. With the pocket's 172px under it, the page
+    // scrolled 102px and a wheel over the desk slid the handset's strip (the way back) under the HUD.
+    const blocks = { desk: '@media (min-width: 760px) {', narrowDesk: '@media (min-width: 760px) and (max-width: 1023px) {' };
+    for (const [name, head] of Object.entries(blocks)) {
+      const from = css.indexOf(head);
+      assert.ok(from >= 0, `${head} is in phone.css`);
+      const rules = css.slice(from);
+      const stage = rules.match(/\.phone-stage \{[^}]*?margin: -?\d+px -?\d+px (-\d+)px;/);
+      const pad = rules.match(/\.route-phone \.content \{ padding-bottom: (\d+)px; \}/);
+      assert.ok(stage && pad, `${name}: the stage's margin and the phone route's padding are both set`);
+      assert.equal(Number(pad[1]), -Number(stage[1]), `${name}: the padding is the one the stage's bottom margin cancels`);
+    }
+    assert.match(css, /\.route-phone \.pocket \{ display: none; \}/, 'the pocket is put away on the phone route on a desk');
+  });
 });
