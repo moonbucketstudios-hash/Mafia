@@ -45,9 +45,14 @@ const LOOKS = {
     sweep: { title: 'Lift a Wallet', icon: 'robber-hand', hint: 'Tap when the hand crosses the red' },
     gauge: { title: 'Lean on Him', icon: 'brass-knuckles', hint: 'Tap when the needle is in the red' }
   },
-  pour: { scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' } }
+  pour: {
+    scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' },
+    rpm: { title: 'Running Engine', icon: 'car-key', hint: 'Hold the key. Let go in the green, before the alarm' }
+  },
+  whack: { windows: { title: 'Snitch in the Window', icon: 'hooded-figure', hint: 'Tap the window he shows in. Empty windows cost you' } },
+  monte: { crate: { title: 'Three-Card Monte', icon: 'card-ace-spades', hint: 'Watch the red queen through the shuffle, then tap her' } }
 };
-const FIRST_ART = { needle: 'sweep', pour: 'scale' };
+const FIRST_ART = { needle: 'sweep', pour: 'scale', whack: 'windows', monte: 'crate' };
 /** A result's sound when its stamp type has none. */
 const RESULT_SOUND = { PERFECT: 'cash', GOOD: 'coins', MISS: 'deny' };
 const STAMP_AT = 230; // ms: the stamp lands (outcome.js thud, sfx-rules STAMP_AT)

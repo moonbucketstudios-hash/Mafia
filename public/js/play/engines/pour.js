@@ -9,6 +9,7 @@
 // stage's.
 import { fillAt, POUR } from '/shared/play/pour.js';
 import { esc } from '../../util.js';
+import mountRpm from './pour-rpm.js';
 
 const W = 358;
 const H = 230;
@@ -145,6 +146,8 @@ const padHtml = (hint) => `<div class="pour-pad">
   </div>`;
 
 export default function mount(el, params, api) {
+  // A running engine (Street Tips): the same POUR on a tachometer (engines/pour-rpm.js).
+  if (api.art === 'rpm' || params.art === 'rpm') return mountRpm(el, params, api);
   const id = `pour${++uid}`;
   const n = params.bags?.length || 0;
   const exp = params.exp ?? POUR.exp;
