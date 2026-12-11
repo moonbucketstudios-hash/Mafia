@@ -69,6 +69,32 @@ describe('the phone home: apps first, widgets on the second page', () => {
     assert.match(dock, new RegExp(`aria-label="Recruits, ${n} new"[\\s\\S]*?<span class="badge" aria-hidden="true">${n}</span>`));
   });
 
+  test('the way off the phone is in the status strip where the clock sits, like a phone showing the app you came from', () => {
+    const { v } = view();
+    const h = render(v);
+    const strip = between(h, '<header class="pstrip"', '</header>');
+    assert.match(strip, /^<header class="pstrip" data-key="ph-strip">/, 'the strip is not hidden from a screen reader: it holds a link');
+    assert.match(strip, /<a class="pstrip__back" href="#\/hideout" data-key="ph-away" data-sfx="close" aria-label="Put the phone away: back to Hideout"><svg class="pstrip__tri"[^>]*aria-hidden="true">[\s\S]*?<\/svg><span>Hideout<\/span><\/a>/);
+    assert.doesNotMatch(strip, /data-clock/, 'it takes the clock\'s place');
+    assert.match(strip, /<span class="pstrip__right" aria-hidden="true">/);
+    assert.doesNotMatch(h, /phome__back|phome__top/, 'no pill over the icons');
+    assert.ok(h.indexOf('pstrip__back') < h.indexOf('<section class="phome"'), 'first in the tab order');
+    // in an app the clock is back, and the navigation bar's chevron goes home
+    const app = between(render(v, ['settings']), '<header class="pstrip"', '</header>');
+    assert.match(app, /<span class="pstrip__time" data-clock data-key="ph-clock" aria-hidden="true">/);
+    assert.doesNotMatch(app, /pstrip__back/);
+  });
+
+  test('the Messages widget counts the unread texts in a pill that fits (the word "new" only where there is room)', () => {
+    const { v, unread } = view();
+    const w = between(render(v), 'data-key="w-msgs"', '</a>');
+    assert.match(w, new RegExp(`<span class="wdg__head"><svg[\\s\\S]*?</svg><span class="wdg__name">Messages</span><b class="wmsg__n">${unread}<span class="wmsg__new"> new</span></b></span>`));
+    const css = src('public/css/phone.css');
+    assert.match(css, /\.wdg__head b \{ flex: none;/, 'the pill never shrinks');
+    assert.match(css, /\.wdg__name \{ min-width: 0; overflow: hidden; text-overflow: ellipsis; \}/);
+    assert.match(css, /@container \(max-width: 179px\) \{ \.wmsg__new \{ display: none; \} \}/);
+  });
+
   test('two page dots, buttons that go to their page; the first is lit', () => {
     const { v } = view();
     const h = render(v);

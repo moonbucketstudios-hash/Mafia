@@ -110,7 +110,7 @@ describe('routes: the navigation', () => {
     assert.match(shell, /if \(route !== 'phone'\) back = \{ hash: location\.hash/);
     const phone = read('public/js/views/phone.js');
     assert.match(phone, /return app \? parentOf\(app, sub\)\.href : phoneReturn\(\)\.href;/, 'Esc on the home screen');
-    assert.match(phone, /class="phome__back" href="\$\{r\.href\}"/, 'a visible way back');
+    assert.match(phone, /class="pstrip__back" href="\$\{r\.href\}"/, 'a visible way back, in the status strip');
   });
 
   test('the phone holds six apps; the rest are pages', () => {

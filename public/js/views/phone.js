@@ -162,11 +162,20 @@ const signal = (bars = 3) => `<svg class="sig" width="17" height="11" viewBox="0
 const battery = () => '<svg class="batt" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><rect x=".6" y=".6" width="21.8" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.4" y="2.4" width="13.8" height="7.2" rx="1.8" fill="currentColor"/><path d="M24 4.2v3.6c.9-.3 1.4-1 1.4-1.8s-.5-1.5-1.4-1.8z" fill="currentColor" fill-opacity=".5"/></svg>';
 const chevron = () => '<svg viewBox="0 0 12 21" aria-hidden="true"><path d="M10 1.8 1.8 10.5l8.2 8.7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-function strip() {
+/**
+ * The status strip: the clock, the carrier, the signal, the battery. On the home screen its left end is the way off
+ * the phone, drawn the way a phone shows the app you came from ("◀ Hideout", where the clock sits): it goes back to
+ * the page the phone was opened over (shell.js phoneReturn). In an app the clock is back.
+ */
+function strip({ away = false } = {}) {
   const off = isOffline();
-  return `<header class="pstrip" aria-hidden="true" data-key="ph-strip">
-    <span class="pstrip__time" data-clock>${esc(phoneTime())}</span>
-    <span class="pstrip__right"><span class="pstrip__carrier">${off ? 'No service' : 'Carmine Tel'}</span>${signal(off ? 0 : 3)}${battery()}</span>
+  const r = away ? phoneReturn() : null;
+  const left = r
+    ? `<a class="pstrip__back" href="${r.href}" data-key="ph-away" data-sfx="close" aria-label="${esc(`Put the phone away: back to ${r.label}`)}"><svg class="pstrip__tri" viewBox="0 0 8 10" aria-hidden="true"><path d="M7 .8v8.4L.9 5z" fill="currentColor"/></svg><span>${esc(r.label)}</span></a>`
+    : `<span class="pstrip__time" data-clock data-key="ph-clock" aria-hidden="true">${esc(phoneTime())}</span>`;
+  return `<header class="pstrip" data-key="ph-strip">
+    ${left}
+    <span class="pstrip__right" aria-hidden="true"><span class="pstrip__carrier">${off ? 'No service' : 'Carmine Tel'}</span>${signal(off ? 0 : 3)}${battery()}</span>
   </header>`;
 }
 
@@ -257,7 +266,7 @@ function msgsWidget(v) {
   const c = t ? contactOf(t.from) : null;
   const landing = motion.kind === 'close' && motion.from === 'msgs';
   return `<a class="${cls('wdg w-2x2 wdg--msgs', unread && 'has-unread', landing && 'is-landing')}" href="#/phone/msgs${t && unread ? `/${t.from}` : ''}" data-key="w-msgs" data-app="msgs" aria-label="${esc(`Messages${unread ? `, ${unread} unread` : ''}${c ? `. Newest from ${c.name}` : ''}`)}">
-    <span class="wdg__head">${icon('chat-bubble')}Messages${unread ? `<b class="wmsg__n">${unread} new</b>` : ''}</span>
+    <span class="wdg__head">${icon('chat-bubble')}<span class="wdg__name">Messages</span>${unread ? `<b class="wmsg__n">${unread > 99 ? '99+' : unread}<span class="wmsg__new"> new</span></b>` : ''}</span>
     ${t ? `<span class="wmsg__from">${npcPortrait(c.npc, { size: 56 })}<b>${esc(c.name)}</b></span><span class="wmsg__text">${esc(t.text)}</span>`
       : '<span class="wmsg__text">No texts yet.</span>'}
   </a>`;
@@ -273,12 +282,6 @@ function wireWidget() {
     <span class="wwire__mast" aria-hidden="true">${icon('newspaper')}</span>
     <span class="wwire__body"><span class="wwire__kick">The Wire${kick ? ` · ${kick}` : ''}</span><span class="wwire__text">${esc(text)}</span></span>
   </a>`;
-}
-
-/** The way off the phone: back to the page it was opened over (shell.js phoneReturn). */
-function putAway() {
-  const r = phoneReturn();
-  return `<a class="phome__back" href="${r.href}" data-key="ph-away" data-sfx="close" aria-label="${esc(`Put the phone away: back to ${r.label}`)}">${chevron()}<span>${esc(r.label)}</span></a>`;
 }
 
 /** The badges on the home screen: unread texts, candidates looking for work, runs ready to collect. */
@@ -309,8 +312,8 @@ function home(v, now) {
   // Two pages that slide sideways (CSS scroll-snap: a swipe, a trackpad, a mouse drag, the dots, the arrow keys),
   // the dots under them, the dock fixed at the bottom. Every page snaps to one four-column grid.
   const dots = PAGES.map((p, i) => `<button class="${cls('hdot', i === homePage && 'is-on')}" type="button" data-act="home-page" data-page="${i}" data-key="hdot-${p.id}" aria-label="${esc(`Page ${i + 1} of ${PAGES.length}: ${p.label}`)}"${i === homePage ? ' aria-current="true"' : ''}><i></i></button>`).join('');
+  // (the way off the phone is in the status strip, where a phone shows the app you came from: strip())
   return `<section class="phome" aria-label="Home screen" data-key="ph-home">
-    <div class="phome__top">${putAway()}</div>
     <div class="${cls('hpager', drag?.moved && 'is-dragging')}" role="group" data-key="ph-pager" aria-label="Home screen: swipe, or use the arrow keys, for the other page">
       ${appsPage(v, badges)}${widgetsPage(v, now)}
     </div>
@@ -797,7 +800,7 @@ export default {
           <span class="device__cam" aria-hidden="true"></span>
           <div class="phone__wall" aria-hidden="true"></div>
           <div class="${cls('phone', showApp ? 'phone--app' : 'phone--home', motion.kind && `ph-in--${motion.kind}`)}" data-key="ph-${esc(key)}"${motion.ox ? ` style="--ox:${motion.ox};--oy:${motion.oy}"` : ''}>
-            ${strip()}
+            ${strip({ away: !showApp })}
             ${chips(v, now)}
             ${inner}
             ${!showApp && motion.kind === 'close' ? '<div class="ph-ghost" aria-hidden="true" data-key="ph-ghost"></div>' : ''}
