@@ -105,7 +105,9 @@ report = {
   effects,     // [{ k, v }]: what changed, for the result line (the kind applies them)
   fault?,      // why it got the worst grade: 'early' | 'malformed' | 'time' | 'gap' | 'count' | 'future'
   late?,       // true: finished later than deadline + 2 s, graded as no input
-  next?,       // { options: ['walk', 'again'] }: a choice is open (§3)
+  next?,       // { options: ['walk', 'again'] }: a choice is open (§3). Or { runId, at? }: another round is ready
+               // (Work It), and the stage offers Next job › (a start with that ref; disabled until `at`, server ms).
+               // Only `options` opens a choice on the server
   …            // the kind's own fields (marks, run, …)
 }
 ```
