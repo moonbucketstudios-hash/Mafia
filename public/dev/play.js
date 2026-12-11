@@ -42,7 +42,9 @@ function playHere() {
   const goAt = now + lead + (practice ? PRACTICE_DEMO_MS : 0);
   const play = { id: `local-${seed}`, kind: 'drill', engine, skin: { art }, params, goAt, deadline: goAt + E.limitMs(params), now };
   out(`Playing ${engine} (${art}), seed ${seed}${practice ? ', practice' : ''}…`);
-  openStage(play, { local: true, reduced }).closed.then((report) => show(report, { seed, params }));
+  const ctl = openStage(play, { local: true, reduced });
+  window.sandbox = { play, ctl }; // for QA scripts: GO is play.goAt on this page's Date.now() clock
+  ctl.closed.then((report) => show(report, { seed, params }));
 }
 
 /** A drill on the server: the stage posts the finish itself. */
@@ -56,6 +58,7 @@ async function playServer(btn) {
     if (!play) throw new Error('The server answered without a play.');
     // The drill's skin is the server's; the art picked here only chooses between the NEEDLE's two looks.
     const ctl = openStage({ ...play, skin: { art } }, { reduced });
+    window.sandbox = { play, ctl };
     out(`Drill ${play.id} open: GO in ${Math.max(0, play.goAt - play.now)} ms, deadline ${play.deadline - play.goAt} ms after GO.`);
     ctl.closed.then((report) => show(report, { id: play.id, params: play.params }));
   } catch (e) {

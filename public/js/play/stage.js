@@ -36,14 +36,14 @@ const LOOKS = {
     sweep: { title: 'Lift a Wallet', icon: 'robber-hand', hint: 'Tap when the hand crosses the red' },
     gauge: { title: 'Lean on Him', icon: 'brass-knuckles', hint: 'Tap when the needle is in the red' }
   },
-  pour: { scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It drifts on after you let go' } }
+  pour: { scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' } }
 };
 const FIRST_ART = { needle: 'sweep', pour: 'scale' };
 /** A result's sound when its stamp type has none. */
 const RESULT_SOUND = { PERFECT: 'cash', GOOD: 'coins', MISS: 'deny' };
 const STAMP_AT = 230; // ms: the stamp lands (outcome.js thud, sfx-rules STAMP_AT)
 const CLOSE_AFTER = 900; // ms after the stamp lands
-const GO_FOR = 520; // ms the GO stays up
+const GO_FOR = 450; // ms the GO stays up (short: the first stop can come early)
 
 /** The shared engine for an id, or null when there is none or it is not built yet (a stub). */
 function engineFor(id) {
@@ -185,7 +185,7 @@ function mountStage(play, { onReport, local, reduced }) {
   };
 
   const api = {
-    area, thumb, art, params, engine, practice, reduced, lead, limit, kind: play.kind,
+    area, thumb, art, params, engine, practice, reduced, lead, limit, kind: play.kind, hint: look.hint,
     now,
     sfx: (name, opts) => sfx(name, opts),
     vibrate(ms = 12) {
@@ -203,9 +203,18 @@ function mountStage(play, { onReport, local, reduced }) {
     done() { if (state === 'playing') setTimeout(() => finish('done'), 0); }
   };
 
+  /** GO: from the first frame at or past it, or from an input that lands before that frame does. */
+  function go() {
+    state = 'playing';
+    stageEl.classList.add('is-live');
+    sfx('carriage');
+    say('Go');
+  }
+
   // ── input ──
   function press(t) {
     thumb.classList.add('is-down');
+    if (state === 'ready' && t >= 0) go();
     if (state === 'playing' && t >= 0) r?.press?.(Math.round(t));
   }
   function release(t) {
@@ -253,12 +262,7 @@ function mountStage(play, { onReport, local, reduced }) {
     if (!m.open || state === 'closed') return;
     const t = now();
     countdown(t);
-    if (state === 'ready' && t >= 0) {
-      state = 'playing';
-      stageEl.classList.add('is-live');
-      sfx('carriage');
-      say('Go');
-    }
+    if (state === 'ready' && t >= 0) go();
     if (r && (state === 'ready' || state === 'playing')) {
       try { r.frame?.(t); } catch (e) { console.warn('[stage] frame failed', e); }
     }

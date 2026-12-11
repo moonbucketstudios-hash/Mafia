@@ -7,6 +7,7 @@
 // params (shared/play/needle.js gen): { track, restartMs, limitMs, practice, stops: [{ c, w, p, ph }] }.
 // mount(el, params, api) → { slots, inputs(), frame(t), press(t), destroy() }; api is the stage's (play/stage.js).
 import { needleAt, stopScore, NEEDLE } from '/shared/play/needle.js';
+import { esc } from '../../util.js';
 
 const W = 358;
 const H = 230;
@@ -129,6 +130,7 @@ function gaugeSvg(id) {
       <radialGradient id="${id}-hub" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#f4f4f5"/><stop offset=".5" stop-color="#77777b"/><stop offset="1" stop-color="#1e1e20"/></radialGradient>
       <filter id="${id}-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
       <filter id="${id}-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>
+      <filter id="${id}-ember" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
     <rect width="${W}" height="${H}" fill="url(#${id}-bg)"/>
     <path d="M${fx0.toFixed(1)} ${GY} A${GR + 14} ${GR + 14} 0 0 1 ${fx1.toFixed(1)} ${GY} Z" fill="url(#${id}-face)"/>
@@ -146,11 +148,11 @@ function gaugeSvg(id) {
     <text class="ndl__dialname" x="${GX}" y="${GY - 58}" text-anchor="middle">Pressure</text>
     <text class="ndl__dialsub" x="${GX}" y="${GY - 44}" text-anchor="middle">×100 lbs</text>
     <text class="ndl__hud" x="16" y="24" data-hud-left></text>
-    <g class="ndl__trail" data-trail></g>
+    <g class="ndl__trail" data-trail filter="url(#${id}-ember)"></g>
     <g data-hand>
-      <path d="M-26 -5 L-26 5 L${GR - 30} 1.4 L${GR - 22} 0 L${GR - 30} -1.4 Z" fill="#000" opacity=".5" filter="url(#${id}-soft)" transform="translate(3 4)"/>
-      <path class="ndl__blade" d="M-26 -4.6 L-26 4.6 L${GR - 30} 1.5 L${GR - 22} 0 L${GR - 30} -1.5 Z" fill="url(#${id}-bone)" stroke="#5c5552" stroke-width=".5"/>
-      <circle cx="-26" cy="0" r="6" fill="url(#${id}-bone)" stroke="#5c5552" stroke-width=".6"/>
+      <path d="M-18 -5 L-18 5 L${GR - 30} 1.4 L${GR - 22} 0 L${GR - 30} -1.4 Z" fill="#000" opacity=".5" filter="url(#${id}-soft)" transform="translate(3 4)"/>
+      <path class="ndl__blade" d="M-18 -4.6 L-18 4.6 L${GR - 30} 1.5 L${GR - 22} 0 L${GR - 30} -1.5 Z" fill="url(#${id}-bone)" stroke="#5c5552" stroke-width=".5"/>
+      <circle cx="-18" cy="0" r="5.5" fill="url(#${id}-bone)" stroke="#5c5552" stroke-width=".6"/>
     </g>
     <circle cx="${GX}" cy="${GY}" r="13" fill="url(#${id}-hub)" stroke="#111" stroke-width="1"/>
     <circle cx="${GX}" cy="${GY}" r="3.5" fill="#141416"/>
@@ -159,10 +161,10 @@ function gaugeSvg(id) {
 }
 
 // ───────────────────────────── the thumb pad ─────────────────────────────
-const padHtml = () => `<div class="ndl-pad">
-    <span class="ndl-pad__ring"><span class="ndl-pad__core"><b>Tap</b></span></span>
+const padHtml = (hint) => `<div class="ndl-pad">
+    <span class="stage__hint">${esc(hint)}</span>
+    <span class="ndl-pad__ring"><span class="ndl-pad__core"><b>Tap</b></span><span class="ghost-finger" aria-hidden="true"></span></span>
     <span class="ndl-pad__keys">Anywhere on the stage · Space</span>
-    <span class="ghost-finger" aria-hidden="true"></span>
   </div>`;
 
 export default function mount(el, params, api) {
@@ -174,7 +176,7 @@ export default function mount(el, params, api) {
   const near = NEEDLE.close;
 
   el.innerHTML = gauge ? gaugeSvg(id) : railSvg(id);
-  api.thumb.innerHTML = padHtml();
+  api.thumb.innerHTML = padHtml(api.hint || 'Tap when it crosses the red');
   const svg = el.querySelector('svg');
   const hand = svg.querySelector('[data-hand]');
   const band = svg.querySelector('[data-band]');
