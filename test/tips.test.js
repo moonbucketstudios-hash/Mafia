@@ -18,6 +18,7 @@ import { gradeRound } from '../shared/play/core.js';
 import { WHACK, popAt } from '../shared/play/whack.js';
 import { MONTE, slotsAfter, queenSlot, cardsAt } from '../shared/play/monte.js';
 import { POUR, fillAt } from '../shared/play/pour.js';
+import { HOLD, bonusAt } from '../shared/play/hold.js';
 import { isLive } from '../shared/play/features.js';
 import { streetMinute, typicalSlots } from '../shared/formulas.js';
 import { seededRandom } from '../server/game/rng.js';
@@ -794,6 +795,107 @@ describe('taking a tip', () => {
     }
     assert.ok(spawned >= 40 && taken > 20 && finished > 20, `${spawned} spawned, ${taken} taken, ${finished} finished`);
     assert.ok(errors > 0);
+  });
+});
+
+// ───────────────────────────── with The Squeeze ─────────────────────────────
+
+describe('Street Tips and The Squeeze together', () => {
+  /** A Runner with three clean jobs, past every practice round, and a job of Sell Dime Bags that cannot go wrong. */
+  function runnerWithJob(over = {}, now = T0) {
+    const s = seasoned(boss({ respect: RUNNER + 40, stash: 5000, ...over }));
+    s.stats.opsSuccess = 3;
+    const st = E.startOp(s, now, seededRandom(3), { opId: 'dime_bags' }).state;
+    const run = st.active[st.active.length - 1];
+    run.risk = 0;
+    run.botch = 0;
+    return { s: st, run };
+  }
+
+  test('a tip on the street and a squeeze in the report each keep their own play, and the books add up', () => {
+    // The tip was on the street before the job came in; the collect deals a squeeze and leaves the tip alone.
+    const { s: s0, run } = runnerWithJob();
+    const s1 = offered(s0, 'wallet', run.endsAt - 5000);
+    const offer = s1.tips.offer;
+    const stash0 = s1.stash;
+    const col = E.collectOp(s1, run.endsAt, seededRandom(11), { runId: run.runId });
+    const outcome = col.result.outcome;
+    assert.equal(outcome.type, 'success');
+    assert.ok(outcome.squeeze?.id, 'the single collect dealt a squeeze');
+    assert.deepEqual(col.state.tips.offer, offer, 'the tip waits on the street, untouched');
+    const q = outcome.squeeze;
+    // Take the tip while the squeeze is open: one stage play, and the squeeze is no stage play to forfeit.
+    const t1 = run.endsAt + 400;
+    const { state: s2, play, result } = take(col.state, t1);
+    assert.equal(result.forfeited, undefined);
+    assert.equal(s2.plays.open.id, play.id);
+    assert.ok(s2.plays.squeeze.some((x) => x.id === q.id), 'the squeeze is still open');
+    assert.ok(s2.hidden.squeeze[q.id], 'and its snap still hidden on the server');
+    // The squeeze is graded while the tip's round is on the stage: a short hold (well before any snap) is SQUEEZED.
+    const hold = 400;
+    const sq = E.finishPlay(s2, t1 + 900, seededRandom(5), { id: q.id, inputs: { holdMs: hold } });
+    const sr = sq.result.report;
+    assert.equal(sr.kind, 'squeeze');
+    assert.equal(sr.grade, 'SQUEEZED');
+    assert.equal(sr.cash, Math.round(q.base * bonusAt({ full: q.full, cap: HOLD.cap, exp: HOLD.exp }, hold)));
+    assert.equal(sq.state.plays.open?.id, play.id, 'the tip round is still on the stage');
+    assert.deepEqual(sq.state.plays.squeeze.filter((x) => x.id === q.id), [], 'the squeeze is spent');
+    // Then the tip round: a perfect lift pays what the card said.
+    const { state: s3, report: tr } = finish(sq.state, play, ideal(play));
+    assert.equal(tr.kind, 'tip');
+    assert.equal(tr.grade, 'PERFECT');
+    assert.equal(eff(tr, 'cash'), offer.perfect);
+    assert.equal(s3.plays.open, null);
+    assert.equal(s3.stash, stash0 + outcome.payout + sr.cash + offer.perfect, 'job + squeeze + tip, nothing else');
+    assert.ok(Math.abs(s2.heat - (col.state.heat + offer.heat)) < 0.2, `the take heat went on (${col.state.heat} → ${s2.heat})`);
+    // Neither secret reached the view on the way.
+    for (const st of [col.state, s2, sq.state, s3]) {
+      const v = buildView(st, run.endsAt);
+      assert.equal(v.state.hidden, undefined);
+      assert.doesNotMatch(JSON.stringify(v), /"L":|"secret":|"seedUsed":|"hidden":/);
+    }
+  });
+
+  test('an open squeeze never holds a tip back, and a tip offer never stops a squeeze being dealt', () => {
+    const { s: s0, run } = runnerWithJob();
+    s0.tips.n = 3;
+    s0.tips.lastKind = 'engine';
+    s0.tips.nextAt = run.endsAt + 1000;
+    const col = E.collectOp(s0, run.endsAt, seededRandom(11), { runId: run.runId });
+    assert.ok(col.result.outcome.squeeze, 'a squeeze is open');
+    assert.equal(col.state.tips.offer, null, 'an action spawns nothing');
+    const s1 = poll(col.state, run.endsAt + 2000);
+    assert.ok(s1.tips.offer, 'the next presence poll spawns a tip with the squeeze still open');
+    assert.ok(s1.plays.squeeze.some((x) => x.id === col.result.outcome.squeeze.id));
+    // And the other way round: with a tip on the street, the next single collect still deals its squeeze.
+    const { s: s2, run: run2 } = runnerWithJob({}, run.endsAt);
+    const s3 = offered(s2, 'engine', run2.endsAt - 1000);
+    const col2 = E.collectOp(s3, run2.endsAt, seededRandom(11), { runId: run2.runId });
+    assert.ok(col2.result.outcome.squeeze);
+    assert.equal(col2.state.tips.offer.id, s3.tips.offer.id);
+  });
+
+  test('on the page: the squeeze row and the tip card never share a slot', async () => {
+    const kinds = await load('public/js/play/kinds/index.js');
+    const { store } = await load('public/js/store.js');
+    const { s: s0, run } = runnerWithJob();
+    const s1 = offered(s0, 'wallet', run.endsAt - 5000);
+    const col = E.collectOp(s1, run.endsAt, seededRandom(11), { runId: run.runId });
+    const v = buildView(col.state, run.endsAt);
+    // The operation report carries the squeeze row only; the rail the tip card only; the pill is the tip's.
+    const offset = store.offset;
+    store.offset = run.endsAt - Date.now(); // the page's clock at the collect
+    let rows;
+    try { rows = kinds.outcomeExtra(col.result.outcome, v); } finally { store.offset = offset; }
+    assert.equal(rows.length, 1);
+    assert.match(rows[0].html, /class="sqz"/);
+    assert.doesNotMatch(rows[0].html, /tipcard|tippill/);
+    const cards = kinds.railCards(v, run.endsAt);
+    assert.deepEqual(cards.map((c) => c.key), [`tip-${col.state.tips.offer.id}`]);
+    assert.doesNotMatch(kinds.pocketPill(v, run.endsAt, { route: 'fronts' }), /sqz/);
+    // While a report, the stage or a sheet is up, the pill steps aside and the tip's buzz waits its turn.
+    assert.match(src('public/css/play-tips.css'), /\.has-modal \.tippill[^{]*\{[^}]*visibility: hidden/);
+    assert.match(src('public/js/play/kinds/tips.js'), /if \(modalOpen\(\)\) \{ waiting = key; return; \}/);
   });
 });
 

@@ -81,6 +81,9 @@
 .tippill:has(.fuse.is-low) { animation: tippulse .5s ease-in-out infinite alternate; }
 .tippill:has(.fuse.is-out) { animation: tipcrumple .25s ease-in forwards; pointer-events: none; }
 @media (max-width: 759px) { .tippill { margin-bottom: 10px; } } /* clear of the dead handset's price ticket */
+/* an operation report, the stage, a dialogue or a sheet on screen: the pill steps aside and its tip waits its turn
+   (kinds/tips.js); when the screen is free again it pops back in */
+.has-modal .tippill, .has-modal .tippill:has(.fuse.is-low) { visibility: hidden; animation: none; pointer-events: none; }
 @keyframes tippillin { from { opacity: 0; transform: translateY(12px) scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes tippulse { to { transform: scale(1.08); } }
 

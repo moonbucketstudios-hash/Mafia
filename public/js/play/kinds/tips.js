@@ -10,7 +10,7 @@
 // first would close that cycle the wrong way round).
 import { formatMoney } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion } from '../../util.js';
-import { icon, medal, npcPortrait, toast } from '../../ui.js';
+import { icon, medal, npcPortrait, toast, modalOpen, onModalClosed } from '../../ui.js';
 import { store, serverNow, subscribe, notify } from '../../store.js';
 import { sfx, sfxPrefs } from '../../sfx.js';
 import { act } from '../../actions.js';
@@ -29,6 +29,7 @@ const BURN_MS = 400; // after the fuse is out, the card crumples (250 ms) and th
 const CRUMPLE_MS = 250;
 const SEEN_KEY = 'rl.tips.seen'; // the tips this device has buzzed for (never twice)
 const SEEN_MAX = 24;
+const TURN_MS = 250; // after the last modal closes, the director's next one (a queued report, an event) opens first
 
 const money = (n) => formatMoney(Math.max(0, Math.round(Number(n) || 0)));
 
@@ -162,6 +163,25 @@ function scheduleBurn(o, key) {
   if (ms > 0 && ms < 10 * 60_000) burnTimer = setTimeout(() => { if (burnFor === key) notify(); }, ms);
 }
 
+// A tip that lands while something holds the screen (an operation report with a squeeze being held, the stage, a
+// dialogue, a sheet) waits its turn: no buzz, shake or toast over it. They come once the last modal has closed and the
+// director has had its chance to open what it had queued; a tip whose fuse burnt out meanwhile never buzzes.
+let waiting = '';
+function arriveOrWait(o, key, now) {
+  if (modalOpen()) { waiting = key; return; }
+  waiting = '';
+  remember(key);
+  if (now <= o.until) arrive(o);
+}
+function yourTurn() {
+  if (!waiting || modalOpen()) return;
+  const o = offerOf(store.view);
+  const key = o ? `${o.id}@${o.at}` : '';
+  if (key !== waiting || isSeen(key)) { waiting = ''; return; }
+  arriveOrWait(o, key, serverNow());
+}
+onModalClosed(() => { if (waiting) setTimeout(yourTurn, TURN_MS); });
+
 let quietSeen = null;
 function onView(v) {
   if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
@@ -172,10 +192,7 @@ function onView(v) {
   if (o) {
     const key = `${o.id}@${o.at}`;
     scheduleBurn(o, key);
-    if (!isSeen(key)) {
-      remember(key);
-      if (now <= o.until) arrive(o);
-    }
+    if (!isSeen(key)) arriveOrWait(o, key, now);
   }
   // Rosa's line at the daily cap: once per quiet night, and only when it is news.
   if (Number.isFinite(t.quietAt) && t.quietAt !== quietSeen) {

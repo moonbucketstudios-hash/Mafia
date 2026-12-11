@@ -132,6 +132,11 @@ Sounds (only the existing set): the heartbeat is 'knock' at gain 0.3, cut to its
 Vibration only while sound is on. Under reduced motion every animation stops; the stamp and the cracks are shown
 still.
 
+With Street Tips: a squeeze is a side play in the report, never a stage play, so a tip taken later never forfeits
+it and a squeeze graded while a tip's round is on the stage leaves that round alone. A tip that arrives while the
+report is open waits its turn: no buzz or toast over the hold, and its pocket pill steps aside until the report
+closes ([tips.md](tips.md) §5).
+
 The stage renderer (`engines/hold.js`) plays the HOLD for the dev drill and the sandbox (`hold:face`): the same face,
 tells and ring; a drill deals demo flares from its seed and grades how far you held (no snap).
 

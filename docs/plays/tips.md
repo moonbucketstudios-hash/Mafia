@@ -127,6 +127,12 @@ Client hooks (`public/js/play/kinds/tips.js`, through `kinds/index.js` only):
 - On a new offer: one buzz (sfx `buzz`, the pocket shakes, a short vibration only after the page has had a tap), and
   never twice for the same tip, a reload included (`localStorage['rl.tips.seen']`, the last 24 offers).
 
+**Waiting its turn.** A tip that lands while a modal holds the screen (an operation report, a squeeze being held in
+it, the stage, a dialogue or a sheet) makes no buzz, shake or toast over it, and its pill steps aside (`.has-modal`).
+They come 250 ms after the last modal closes, once the director has opened whatever it had queued next; a tip whose
+fuse burnt out meanwhile never buzzes. The server spawns as usual: an open squeeze is no stage play, so it never holds
+a tip back, and taking a tip never forfeits a squeeze (`test/tips.test.js`, "Street Tips and The Squeeze together").
+
 **The quiet switch** (`public/js/play/tips-quiet.js`, `localStorage['rl.tips'] = { quiet }`): in the Dossier's
 settings ("Street tips") and in the phone's Settings app ("Street tips: quiet"). Quiet means no buzz and no pill;
 the card still shows on Operations and in the Hideout. Both switches stay in step.

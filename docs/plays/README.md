@@ -38,6 +38,7 @@ Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State ·
 | `shared/play/rand.js` | the seeded PRNG (mulberry32) and its helpers; `server/game/rng.js` re-exports it |
 | `shared/play/{needle,pour}.js` | the two built engines (§7) |
 | `shared/play/{whack,monte}.js` | the Street Tips engines ([tips.md](tips.md) §4) |
+| `shared/play/hold.js` | The Squeeze's engine ([squeeze.md](squeeze.md)) |
 | `shared/play/features.js` | `LIVE`: which features have shipped (§14) |
 
 Everything under `shared/` is served to the browser, so engines hold no secrets. A round's params are public, and so,
@@ -317,7 +318,7 @@ as many ms as in the normal round (`test/play-engines.test.js` checks it).
 | dial | Work It (Heists) | `{ stops: [{ n: 0..39, at }] }` | stub |
 | whack | Street Tips | `{ hits: [{ w: 0..5, at }] }` | built ([tips.md](tips.md) §4) |
 | monte | Street Tips | `{ pick: 0..2, at }` | built ([tips.md](tips.md) §4) |
-| hold | The Squeeze | `{ holdMs }` | stub |
+| hold | The Squeeze | `{ holdMs }` | built ([squeeze.md](squeeze.md)) |
 | junction | The Getaway | `{ turns: [{ j, d: 'L'\|'U'\|'R', at }] }` | stub |
 | rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | stub |
 | guard | Do Your Time | `{ path: [[t, x]] }` | stub |
@@ -354,7 +355,7 @@ An engine package adds its file, replaces its stub line in `shared/play/index.js
 ## 8. The drill (dev only)
 
 A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
-`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`; add `:practice` for practice params, and
+`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or any other built engine; add `:practice` for practice params, and
 `reduced: true` for the reduced-motion pace), then
 `POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
 `marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
@@ -362,7 +363,8 @@ the open play.
 
 It exists only with `RL_DEV=1` (the same gate as `/api/dev/*`, see CONTRACT §2): outside dev mode the route's enum
 leaves `drill` out and the engine refuses it too (`devOnly`), both as "No such play.". Any other ref is refused with
-"Drill on a built engine: needle or pour (add :practice for a practice round)."
+"Drill on a built engine: needle, pour, whack, monte or hold (add :practice for a practice round)." (the built
+engines, in registry order).
 
 ## 9. Presence
 
