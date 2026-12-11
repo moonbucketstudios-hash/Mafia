@@ -34,15 +34,17 @@ export function planRun(run, plannedMs) {
 
 /**
  * Defaults for a saved run (normalizeState). A run started before plays existed gets its planned time from its own
- * clock and n = 0 Work It rounds. Mutates run.
+ * clock and n = 0 Work It rounds. A planned time longer than the run's own clock can account for (its span ÷ its mods'
+ * factor: a bad save) is cut back to it, so applyRunMods never reads it as a reason to push the job's end later.
+ * Mutates run.
  */
 export function normalizeRun(run) {
-  if (!Number.isFinite(run.planned) || run.planned < 0) {
-    run.planned = Math.max(0, (Number(run.endsAt) || 0) - (Number(run.startedAt) || 0));
-  }
+  const span = Math.max(0, (Number(run.endsAt) || 0) - (Number(run.startedAt) || 0));
+  if (!Number.isFinite(run.planned) || run.planned < 0) run.planned = span;
   const m = run.mods && typeof run.mods === 'object' ? run.mods : {};
   run.mods = { ...m };
   for (const [k, cap] of Object.entries(RUN_MOD_CAPS)) run.mods[k] = Number.isFinite(m[k]) ? clamp(m[k], 0, cap) : 0;
+  run.planned = Math.min(run.planned, Math.ceil(span / timeFactor(run)));
   const w = run.work && typeof run.work === 'object' ? run.work : {};
   run.work = {
     ...w,

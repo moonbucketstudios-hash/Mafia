@@ -1,6 +1,7 @@
 // Work It (docs/plays/work.md, PLAN §3.1): hands-on rounds that shove a running job's clock. The kind on the server
-// (rounds by planned time, marks, gaps, the shave through the one clamp, heat and loyalty caps, jail, collect,
-// expiry, late finishes, practice rounds, the report), the shared table of skins, the copy, and the client's hooks
+// (rounds by planned time, marks, gaps, the time a cut needs, the shave through the one clamp, the loyalty cap, jail,
+// collect, expiry, late finishes, practice rounds, the report and its next job, the switch), the shared table of
+// skins, the copy, and the client's hooks
 // (the row's button, pips and chips, the rail card, the stage's look, the phone's chip).
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,11 +10,12 @@ import { OPS } from '../shared/data.js';
 import { OPS_BY_ID } from '../shared/formulas.js';
 import { engineFor, engineBuilt } from '../shared/play/index.js';
 import { isLive } from '../shared/play/features.js';
-import { WORK, WORK_SKINS, workSkin, workRound, lastWorkAt, roundShare, spanClock } from '../shared/play/skins.js';
+import { WORK, WORK_SKINS, workSkin, workRound, lastWorkAt, roundShare, spanClock, minLeftMs, perfectCut, nextRound, runEngine } from '../shared/play/skins.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
 import { PLAY } from '../server/game/play.js';
-import { kindFor } from '../server/game/kinds/index.js';
+import { kindFor, registerKind, unregisterKind } from '../server/game/kinds/index.js';
+import { makeWorkKind } from '../server/game/kinds/work.js';
 import { planRun, normalizeRun, workRounds } from '../server/game/runmods.js';
 import { copyCheck } from '../server/game/copycheck.js';
 import { buildView } from '../server/game/view.js';
@@ -42,8 +44,8 @@ function withRun(planned, { opId = 'dime_bags', crew = [], startedAt = T0, extra
   s.active.push(run);
   return s;
 }
-/** Past the practice rounds of every engine Work It deals (so a round can grade MISS). */
-const seasoned = (s) => Object.assign(s.plays.seen, { needle: 5, pour: 5, sort: 5, dial: 5 }) && s;
+/** Past the practice rounds of every engine and deck Work It deals (so a round can grade MISS). */
+const seasoned = (s) => Object.assign(s.plays.seen, { needle: 5, pour: 5, sort: 5, dial: 5, 'sort:crates': 5, 'sort:door': 5 }) && s;
 /** Roxie has given her word: the Nightlife racket (and its door) is open. */
 const ROXIE = { storyFlags: ['vice_open'] };
 
@@ -156,11 +158,20 @@ describe('Work It: marks, gaps and the clock', () => {
     assert.equal(start(b.state, T0 + 10_000).play.meta.round, 2, 'its own gap runs from its own last round');
   });
 
-  test('a round needs 3 s left on the job; a finished job and County refuse it, laying low does not', () => {
+  test('a round needs time for its cut to land; a finished job and County refuse it, laying low does not', () => {
+    // The round's own time on its engine, the clamp's last second, and 4 s for the cut itself.
+    assert.deepEqual(['needle', 'pour', 'sort', 'dial'].map(minLeftMs), [10_000, 11_000, 13_000, 14_000]);
+    assert.equal(minLeftMs('nope'), 14_000, 'an engine with no figure gets the longest');
     const s = withRun(20_000);
-    throwsGame(() => start(s, T0 + 17_001), /Too late to work this one/, 'no_round');
+    throwsGame(() => start(s, T0 + 10_001), /Too late to work this one/, 'no_round');
     throwsGame(() => start(s, T0 + 20_000), /That job is done\. Collect it\./);
-    assert.ok(start(s, T0 + 17_000).play, 'exactly 3 s left is enough');
+    assert.ok(start(s, T0 + 10_000).play, 'exactly 10 s left on a NEEDLE job is enough');
+    for (const [opId, engine] of [['package', 'pour'], ['fence_pistols', 'sort'], ['jewelry', 'dial']]) {
+      const planned = OPS_BY_ID[opId].time * 1000;
+      const late = withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine) - 1 });
+      throwsGame(() => start(late, T0), /Too late to work this one/, 'no_round');
+      assert.ok(start(withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine) }), T0).play, opId);
+    }
     const jailed = withRun(20_000, { extra: { jail: { since: T0, until: T0 + 600_000, bail: 500, reason: 'x' } } });
     throwsGame(() => start(jailed, T0 + 1000), /^You can't work a job from County\.$/, 'jailed');
     const low = withRun(20_000, { extra: { layLowUntil: T0 + 600_000, layLowLockedUntil: T0 + 300_000 } });
@@ -197,7 +208,7 @@ describe('Work It: marks, gaps and the clock', () => {
         const r = round(seasoned(withRun(planned, { opId, extra })), T0 + 1000, grade);
         const cut = Math.round(planned * roundShare(n, grade));
         assert.equal(runOf(r.state).endsAt, T0 + planned - cut, `${opId} ${grade}`);
-        assert.equal(r.report.stamp, cut ? `${grade} −${spanClock(cut)}` : grade, `${opId} ${grade}`);
+        assert.equal(r.report.stamp, cut ? `${grade} −${spanClock(cut, { nearest: true })}` : grade, `${opId} ${grade}`);
       }
     }
   });
@@ -248,16 +259,22 @@ describe('Work It: the shave, the heat and the loyalty', () => {
     assert.deepEqual(fin.report.effects, [{ k: 'time', v: now + 1000 - (T0 + 50_000) }]);
   });
 
-  test('a MISS adds 1 heat, at most 3 per job; an expiry or a late finish adds none', () => {
-    let s = seasoned(withRun(300_000, { opId: 'cook_batch', extra: { heat: 10 } }));
-    s.active[0].mods.heat = 2; // two misses already on this job
+  test('a MISS costs no heat: walking away and closing the tab cost nothing either, so neither does an honest MISS', () => {
+    const s = seasoned(withRun(300_000, { opId: 'cook_batch', extra: { heat: 10 } }));
     const a = round(s, T0, 'MISS');
-    assert.equal(a.state.heat, heatAt(s, honestAt(a.play, undefined)) + 1);
-    assert.deepEqual(a.report.effects, [{ k: 'heat', v: 1 }]);
-    const b = round(a.state, T0 + 90_000, 'MISS');
-    assert.equal(b.state.heat, heatAt(a.state, honestAt(b.play, undefined)), 'the cap: no more heat from this job');
-    assert.deepEqual(b.report.effects, []);
-    assert.equal(runOf(b.state).mods.heat, 3);
+    assert.equal(a.state.heat, heatAt(s, honestAt(a.play, undefined)));
+    assert.deepEqual(a.report.effects, []);
+    assert.equal(runOf(a.state).mods.heat, 0);
+    assert.equal(runOf(a.state).endsAt, T0 + 300_000);
+  });
+
+  test('a GOOD on a 20 s job stamps the cut to the nearest second, never more than was taken off', () => {
+    const r = round(withRun(20_000), T0 + 1000, 'GOOD');
+    assert.deepEqual(r.report.effects, [{ k: 'time', v: -2400 }]);
+    assert.equal(r.report.stamp, 'GOOD −0:02');
+    assert.equal(spanClock(2400, { nearest: true }), '0:02');
+    assert.equal(spanClock(2600, { nearest: true }), '0:03');
+    assert.equal(spanClock(2400), '0:03', 'a wait still rounds up');
   });
 
   test('a PERFECT with crew gives the crew +1 loyalty, at most 3 per job; without crew, none', () => {
@@ -273,6 +290,10 @@ describe('Work It: the shave, the heat and the loyalty', () => {
     assert.ok(!b.report.effects.some((e) => e.k === 'loyalty'));
     const solo = round(withRun(20_000), T0 + 1000, 'PERFECT');
     assert.ok(!solo.report.effects.some((e) => e.k === 'loyalty'));
+    // A crew already at 100 gains nothing: no chip, and the job keeps its three loyalty points.
+    const maxed = round(withRun(20_000, { crew: [member('muscle', { loyalty: 100 })] }), T0 + 1000, 'PERFECT');
+    assert.deepEqual(maxed.report.effects, [{ k: 'time', v: -4000 }]);
+    assert.equal(runOf(maxed.state).mods.loyalty, 0);
   });
 
   test('an unworked job pays exactly what it pays today; a worked one pays the same, only sooner', () => {
@@ -314,7 +335,7 @@ describe('Work It: the lifecycle', () => {
 
   test('collecting the job forfeits its open round; Collect all too', () => {
     const s = withRun(20_000);
-    const a = start(s, T0 + 15_000);
+    const a = start(s, T0 + 10_000);
     const done = E.collectOp(a.state, T0 + 20_000, seededRandom(2), { runId: 'r50' }).state;
     assert.equal(done.plays.open, null);
     assert.equal(done.active.length, 0);
@@ -444,6 +465,164 @@ describe('Work It: the lifecycle', () => {
   });
 });
 
+describe('Work It: every round can cut, Next job ›, County and the switch', () => {
+  test('a round is only dealt while a PERFECT at a normal pace still takes at least 4 s off', () => {
+    for (const op of OPS.filter((o) => o.time >= 20)) {
+      const planned = op.time * 1000;
+      const s = withRun(planned, { opId: op.id, extra: ROXIE });
+      const engine = runEngine(runOf(s));
+      // The last moment round 1 opens, then a typical round on its engine: the cut still lands, whole or at least 4 s.
+      const at = T0 + planned - minLeftMs(engine);
+      assert.equal(workRound(runOf(s), at).state, 'ready', op.id);
+      assert.equal(workRound(runOf(s), at + 1).state, 'lapsed', op.id);
+      const cut = perfectCut(runOf(s), at);
+      assert.ok(cut >= WORK.minCutMs, `${op.id}: ${cut}`);
+      assert.equal(cut, Math.min(Math.round(planned * roundShare(runOf(s).work.n, 'PERFECT')), minLeftMs(engine) - WORK.roundMs[engine] - WORK.floorMs));
+    }
+  });
+
+  test('the late round from the review: no longer dealt, and Next job › goes where the cut lands', () => {
+    // C just started, A (Dime Bags) has 9 s left, B (Carry a Package) 38 s.
+    const s = seasoned(withRun(20_000, { runId: 'rC', startedAt: T0 - 1000 }));
+    withRun(20_000, { runId: 'rA', startedAt: T0 - 11_000, state: s });
+    withRun(40_000, { opId: 'package', runId: 'rB', startedAt: T0 - 2000, state: s });
+    throwsGame(() => start(s, T0, 'rA'), /Too late to work this one/, 'no_round');
+    const c = round(s, T0, 'PERFECT', 'rC');
+    // B opens 4 s after C's round started (the gap between any two rounds): the button burns down until then.
+    assert.deepEqual(c.report.next, { runId: 'rB', at: T0 + WORK.gapAnyMs });
+    const b = start(c.state, T0 + WORK.gapAnyMs, 'rB');
+    const fin = finish(b.state, b.play, 'PERFECT');
+    assert.deepEqual(fin.report.effects, [{ k: 'time', v: -8000 }], 'its whole share');
+    assert.equal(fin.report.stamp, 'PERFECT −0:08');
+  });
+
+  test('Next job ›: the job about to lapse first when the other can wait, the bigger cut when only one can be had', () => {
+    // A: a Dime Bags round that closes in 1 s (4 s to cut). B: a long job with a 20 s cut and a wide window.
+    const s = seasoned(withRun(20_000, { runId: 'rA', startedAt: T0 - 9000 }));
+    withRun(300_000, { opId: 'cook_batch', runId: 'rB', startedAt: T0 - 1000, state: s });
+    assert.equal(nextRound(s.active, T0).run.runId, 'rA', 'A first: B still has its whole cut after it');
+    // Now B's window closes in 1 s too: only one of them can be had, and B takes more off.
+    runOf(s, 'rB').endsAt = T0 + minLeftMs('pour') + 1000;
+    assert.equal(nextRound(s.active, T0).run.runId, 'rB');
+    // Equal stakes: not the job just worked, then the soonest to open.
+    const t = seasoned(withRun(100_000, { opId: 'club_pills', runId: 'r1' }));
+    withRun(100_000, { opId: 'club_pills', runId: 'r2', state: t });
+    assert.equal(nextRound(t.active, T0, 0, { selfId: 'r1' }).run.runId, 'r2');
+    assert.equal(nextRound(t.active, T0, 0, { selfId: 'r2' }).run.runId, 'r1');
+    assert.equal(nextRound([], T0), null);
+  });
+
+  test('every Next job › the server offers opens in time to take at least 4 s off', () => {
+    const rng = seededRandom(77);
+    const pool = OPS.filter((o) => o.time >= 20 && o.time <= 600);
+    for (let k = 0; k < 120; k++) {
+      let s = seasoned(newState({ stash: 10_000, ...ROXIE }));
+      const jobs = 2 + Math.floor(rng() * 3);
+      for (let j = 0; j < jobs; j++) {
+        const op = pool[Math.floor(rng() * pool.length)];
+        withRun(op.time * 1000, { opId: op.id, runId: `r${j}`, startedAt: T0 - Math.floor(rng() * op.time * 1000), state: s });
+      }
+      const first = nextRound(s.active, T0, 0);
+      if (!first) continue;
+      const a = start(s, first.at, first.run.runId);
+      const fin = finish(a.state, a.play, 'PERFECT');
+      s = fin.state;
+      const at = honestAt(a.play, inputsFor(a.play, 'PERFECT'));
+      const next = fin.report.next;
+      if (!next) continue;
+      const run = runOf(s, next.runId);
+      const t = next.at ?? at;
+      assert.ok(perfectCut(run, t, lastWorkAt(s.active)) >= WORK.minCutMs, `case ${k}`);
+      assert.ok(start(s, t, next.runId).play, `case ${k}: the round it points at is dealt`);
+    }
+  });
+
+  test('a round finished from County does not count; an expiry there offers no next job', () => {
+    const s = seasoned(withRun(60_000, { runId: 'rA' }));
+    withRun(60_000, { runId: 'rB', state: s });
+    const a = start(s, T0 + 1000, 'rA');
+    // Busted on another job meanwhile (another tab): the boss is in County when the round comes back.
+    const jailed = structuredClone(a.state);
+    jailed.jail = { since: T0 + 2000, until: T0 + 600_000, bail: 500, reason: 'x' };
+    const out = E.finishPlay(jailed, honestAt(a.play, inputsFor(a.play, 'PERFECT')), seededRandom(1), { id: a.play.id, inputs: inputsFor(a.play, 'PERFECT') });
+    assert.equal(out.result.report.grade, null);
+    assert.equal(out.result.report.refused, 'You are in County now. The round did not count.');
+    assert.equal(runOf(out.state, 'rA').endsAt, T0 + 60_000, 'no time off');
+    assert.deepEqual(runOf(out.state, 'rA').work.done, ['F']);
+    assert.equal(out.state.stats.rounds, 0);
+    const expired = E.tick(jailed, a.play.deadline + PLAY.expireAfterMs + 1, seededRandom(1));
+    assert.equal(expired.state.plays.open, null);
+    const late = E.finishPlay(structuredClone(a.state), a.play.deadline + PLAY.finishGraceMs + 1, seededRandom(1), { id: a.play.id });
+    assert.deepEqual(late.result.report.next, { runId: 'rB' }, 'out of County, a lapse still points on');
+  });
+
+  test('walking away after GO breaks the PERFECT streak; before GO it does not', () => {
+    let s = seasoned(withRun(300_000, { opId: 'cook_batch' }));
+    withRun(300_000, { opId: 'cook_batch', runId: 'r51', state: s });
+    s = round(s, T0, 'PERFECT').state;
+    assert.equal(s.stats.perfectStreak, 1);
+    const a = start(s, T0 + 10_000, 'r51');
+    const early = E.forfeitPlay(a.state, a.play.goAt - 1, seededRandom(1), { id: a.play.id }).state;
+    assert.equal(early.stats.perfectStreak, 1, 'backing out in the countdown is neutral');
+    const b = start(s, T0 + 10_000, 'r51');
+    const bail = E.forfeitPlay(b.state, b.play.goAt + 500, seededRandom(1), { id: b.play.id });
+    assert.equal(bail.state.stats.perfectStreak, 0);
+    assert.equal(bail.state.stats.bestPerfectStreak, 1);
+    assert.equal(bail.state.stats.rounds, 1, 'not a round played');
+    assert.deepEqual(bail.result.report.effects, []);
+  });
+
+  test('each SORT deck has its own practice round', () => {
+    let s = withRun(90_000, { opId: 'fence_pistols', extra: ROXIE });
+    withRun(75_000, { opId: 'avenue', runId: 'r51', state: s });
+    Object.assign(s.plays.seen, { needle: 5, pour: 5, dial: 5 });
+    const crates = start(s, T0 + 1000);
+    assert.equal(crates.play.params.practice, true);
+    s = finish(crates.state, crates.play, 'PERFECT').state;
+    assert.deepEqual([s.plays.seen.sort, s.plays.seen['sort:crates']], [1, 1]);
+    const door = start(s, T0 + 20_000, 'r51');
+    assert.equal(door.play.params.deck, 'door');
+    assert.equal(door.play.params.practice, true, 'the door\'s tells are new: a practice round with the demo');
+    assert.equal(door.play.goAt, T0 + 20_000 + PLAY.countdownMs + PLAY.demoMs);
+    s = finish(door.state, door.play, 'PERFECT').state;
+    assert.equal(s.plays.seen['sort:door'], 1);
+    const view = buildView(s, T0 + 30_000);
+    assert.equal(view.state.plays.seen['sort:door'], 1, 'a counter like any other');
+  });
+
+  test('the switch: with LIVE.work off no round is dealt and no report offers a next job', () => {
+    registerKind(makeWorkKind({ live: () => false }));
+    try {
+      throwsGame(() => start(withRun(20_000), T0 + 1000), /^Not open yet\.$/, 'not_open');
+      throwsGame(() => start(newState(), T0, 'r404'), /^Not open yet\.$/, 'not_open');
+    } finally {
+      unregisterKind('work');
+    }
+    // A round dealt while it was on still finishes, with no next job once it is off.
+    const s = withRun(60_000, { runId: 'rA' });
+    withRun(60_000, { runId: 'rB', state: s });
+    const a = start(s, T0 + 1000, 'rA');
+    registerKind(makeWorkKind({ live: () => false }));
+    try {
+      const fin = finish(a.state, a.play, 'PERFECT');
+      assert.equal(fin.report.grade, 'PERFECT');
+      assert.equal(fin.report.next, null);
+    } finally {
+      unregisterKind('work');
+    }
+  });
+
+  test('a saved run whose planned time its clock cannot account for is cut back to it', () => {
+    const r = normalizeRun({ runId: 'r1', opId: 'dime_bags', startedAt: T0, endsAt: T0 + 20_000, planned: 60_000, work: { n: 1, done: [] } });
+    assert.equal(r.planned, 20_000);
+    const shaved = normalizeRun({ runId: 'r2', startedAt: T0, endsAt: T0 + 16_000, planned: 20_000, mods: { shave: 0.2 } });
+    assert.equal(shaved.planned, 20_000, 'a shaved run keeps its planned time');
+    const held = normalizeRun({ runId: 'r3', startedAt: T0, endsAt: T0 + 18_000, planned: 20_000, mods: { shave: 0.2 } });
+    assert.equal(held.planned, 20_000, 'a shave the clamp held back keeps it too');
+    assert.deepEqual(normalizeRun(structuredClone(r)), r, 'idempotent');
+  });
+});
+
 describe('Work It: the shared table and the copy', () => {
   test('every racket has a round, each on a built engine; the door behind Roxie\'s word', () => {
     const cats = new Set(OPS.map((o) => o.cat));
@@ -473,16 +652,19 @@ describe('Work It: the shared table and the copy', () => {
   });
 
   test('workRound reads a run the way the server deals it', () => {
-    const run = planRun({ startedAt: T0, endsAt: T0 + 100_000 }, 100_000);
-    assert.deepEqual(workRound(run, T0), { n: 2, done: 0, round: 1, state: 'ready', at: T0 });
+    const run = planRun({ opId: 'club_pills', startedAt: T0, endsAt: T0 + 100_000 }, 100_000);
+    assert.equal(runEngine(run), 'pour');
+    assert.equal(runEngine({ opId: 'gone' }), 'needle', 'an unknown job counts as Street');
+    assert.deepEqual(workRound(run, T0), { n: 2, done: 0, round: 1, state: 'ready', at: T0, until: T0 + 89_000 });
     run.work.done.push('P');
     run.work.lastAt = T0;
-    assert.deepEqual(workRound(run, T0 + 1000), { n: 2, done: 1, round: 2, state: 'wait', at: T0 + 40_000 });
+    assert.deepEqual(workRound(run, T0 + 1000), { n: 2, done: 1, round: 2, state: 'wait', at: T0 + 40_000, until: T0 + 89_000 });
     assert.equal(workRound(run, T0 + 40_000, T0 + 38_000).at, T0 + 42_000, 'the 4 s gap after any round');
-    assert.equal(workRound(run, T0 + 97_001).state, 'lapsed');
+    assert.equal(workRound(run, T0 + 89_000).state, 'ready');
+    assert.equal(workRound(run, T0 + 89_001).state, 'lapsed');
     run.work.done.push('G');
     assert.equal(workRound(run, T0 + 50_000).state, 'done');
-    assert.equal(workRound({ work: { n: 0, done: [] } }, T0).state, 'none');
+    assert.deepEqual(workRound({ work: { n: 0, done: [] } }, T0), { n: 0, done: 0, round: null, state: 'none', at: 0, until: 0 });
     assert.equal(lastWorkAt([{ work: { lastAt: 5 } }, { work: { lastAt: 9 } }, {}]), 9);
     assert.equal(spanClock(-4000), '0:04');
     assert.equal(spanClock(65_001), '1:06');

@@ -9,19 +9,27 @@
 // yet."). Nightlife's door also waits for Roxie's word (the story flag vice_open): until she gives it, its jobs run
 // themselves, the way every racket's jobs did before Work It.
 import { CATEGORIES } from '../data.js';
-import { viceOpen } from '../formulas.js';
+import { viceOpen, OPS_BY_ID } from '../formulas.js';
 import { engineBuilt } from './index.js';
 import { SORT_DECKS, DIAL_LOOK } from './decks.js';
 
 /**
  * The rules of the rounds. A job of `planned` ms gets 0-3 rounds (runmods.js workRounds: 0 under 20 s, 1 under 60 s,
- * 2 under 180 s, else 3). Round k opens at marks[n][k] × planned after the start, needs `minLeftMs` left on the job,
- * `gapSameMs` after the job's previous round started and `gapAnyMs` after any round started. All PERFECT takes
- * `shave` off the planned time, split evenly over the rounds; a GOOD takes `good` of a PERFECT's share; a MISS none.
+ * 2 under 180 s, else 3). Round k opens at marks[n][k] × planned after the start, `gapSameMs` after the job's previous
+ * round started and `gapAnyMs` after any round started. All PERFECT takes `shave` off the planned time, split evenly
+ * over the rounds; a GOOD takes `good` of a PERFECT's share; a MISS none.
+ *
+ * A round only opens while a PERFECT can still take time off the job (minLeftMs): the job needs the round's own time
+ * (`roundMs`: the countdown and a typical honest round on its engine), the clamp's last second (`floorMs`, runmods.js
+ * applyRunMods never ends a job sooner than a second after the finish) and `minCutMs` for the cut itself, so a PERFECT
+ * played at a normal pace takes at least 4 s off (the smallest share of any job: 20% of a 20 s job). Later than that
+ * the job's rounds lapse: no button, and no round that could only stamp a PERFECT with nothing taken off.
  */
 export const WORK = Object.freeze({
   marks: Object.freeze({ 1: Object.freeze([0]), 2: Object.freeze([0, 0.4]), 3: Object.freeze([0, 0.3, 0.6]) }),
-  minLeftMs: 3000,
+  roundMs: Object.freeze({ needle: 5000, pour: 6000, sort: 8000, dial: 9000 }),
+  floorMs: 1000,
+  minCutMs: 4000,
   gapSameMs: 10_000,
   gapAnyMs: 4000,
   shave: 0.2,
@@ -77,21 +85,36 @@ export function lastWorkAt(active) {
   return at;
 }
 
+/** The engine a job's rounds are played on (a job of an unknown racket counts as Street). */
+export function runEngine(run) {
+  return workSkin(Object.hasOwn(OPS_BY_ID, run?.opId) ? OPS_BY_ID[run.opId] : null).engine;
+}
+
+/** A typical round on this engine, from its start to its finish (WORK.roundMs; the longest for an unknown one). */
+const roundMsOf = (engine) => WORK.roundMs[engine] ?? Math.max(...Object.values(WORK.roundMs));
+
+/**
+ * What a job must have left on its clock for a round on this engine to open: the round itself, the clamp's last
+ * second and the smallest cut worth a round (needle 10 s, pour 11 s, sort 13 s, dial 14 s).
+ */
+export const minLeftMs = (engine) => roundMsOf(engine) + WORK.floorMs + WORK.minCutMs;
+
 /**
  * Where a running job stands with its rounds at `now` (server ms). `lastAny`: lastWorkAt(s.active).
- * → { n, done, round, state, at }
+ * → { n, done, round, state, at, until }
  *   n      rounds the job has (0: it runs itself)
  *   done   rounds spent (played, missed or given up)
  *   round  the next round (1-based), or null when there is none to come
  *   state  'none' (no rounds) | 'done' (every round spent) | 'lapsed' (too little time left for the rest) |
  *          'wait' (the next round opens at `at`: its mark or a gap) | 'ready' (start it now)
  *   at     when the next round opens (server ms; ≤ now when ready), or 0
+ *   until  the last moment it can open (its end less minLeftMs), or 0
  */
 export function workRound(run, now, lastAny = 0) {
   const w = run?.work || {};
   const n = Number.isInteger(w.n) ? Math.max(0, Math.min(3, w.n)) : 0;
   const done = Array.isArray(w.done) ? Math.min(w.done.length, n) : 0;
-  const out = { n, done, round: null, state: 'none', at: 0 };
+  const out = { n, done, round: null, state: 'none', at: 0, until: 0 };
   if (!n) return out;
   if (done >= n) return { ...out, state: 'done' };
   const planned = Number(run.planned) || 0;
@@ -99,17 +122,66 @@ export function workRound(run, now, lastAny = 0) {
   const gapSame = done > 0 && w.lastAt ? w.lastAt + WORK.gapSameMs : 0;
   const gapAny = lastAny ? lastAny + WORK.gapAnyMs : 0;
   const at = Math.max(mark, gapSame, gapAny);
-  // A round needs minLeftMs on the clock when it starts: once that can no longer be, the rest of the rounds lapse.
-  if (run.endsAt - Math.max(now, at) < WORK.minLeftMs) return { ...out, state: 'lapsed' };
-  return { ...out, round: done + 1, state: at > now ? 'wait' : 'ready', at };
+  // Too late for a cut to land once the round would open: the rest of the rounds lapse.
+  const until = run.endsAt - minLeftMs(runEngine(run));
+  if (Math.max(now, at) > until) return { ...out, state: 'lapsed' };
+  return { ...out, round: done + 1, state: at > now ? 'wait' : 'ready', at, until };
+}
+
+/**
+ * What a PERFECT takes off this job (ms) when its next round starts at `t`, or at the first moment after `t` it opens:
+ * its share of the planned time, less whatever a typical round would run into the clamp's last second. 0 when no
+ * round opens.
+ */
+export function perfectCut(run, t, lastAny = 0) {
+  let w = workRound(run, t, lastAny);
+  if (w.state === 'wait') {
+    t = w.at;
+    w = workRound(run, t, lastAny);
+  }
+  if (w.state !== 'ready') return 0;
+  const share = Math.round(roundShare(w.n, 'PERFECT') * (Number(run.planned) || 0));
+  return Math.max(0, Math.min(share, run.endsAt - t - roundMsOf(runEngine(run)) - WORK.floorMs));
+}
+
+/**
+ * The round to work next among `runs` (jobs whose rounds this boss may play), as of `now`: Next job › on the stage
+ * and the rail card's Work it ›. Rounds ready now count, and with `waitMs` those that open within it (from when they
+ * open). The pick takes the most time off over two rounds, this one and the best one after it, so a job about to lapse
+ * goes first when the other can wait, and a big cut goes first when only one of them can be had. Ties: not `selfId`
+ * (the job just worked), then the soonest to open, then the soonest to lapse. → { run, at, cut } | null
+ */
+export function nextRound(runs, now, lastAny = 0, { selfId = null, waitMs = 0 } = {}) {
+  const cands = [];
+  for (const run of runs || []) {
+    const w = workRound(run, now, lastAny);
+    if (w.state !== 'ready' && !(w.state === 'wait' && w.at - now <= waitMs)) continue;
+    const at = Math.max(now, w.at);
+    const cut = perfectCut(run, at, lastAny);
+    if (cut > 0) cands.push({ run, at, cut, until: w.until });
+  }
+  let best = null;
+  for (const c of cands) {
+    const after = c.at + roundMsOf(runEngine(c.run));
+    let then = 0;
+    for (const o of cands) if (o !== c) then = Math.max(then, perfectCut(o.run, after, c.at));
+    const rank = [-(c.cut + then), c.run.runId === selfId ? 1 : 0, c.at, c.until];
+    if (!best || rank.reduce((d, x, i) => d || x - best.rank[i], 0) < 0) best = { c, rank };
+  }
+  return best ? { run: best.c.run, at: best.c.at, cut: best.c.cut } : null;
 }
 
 /** What a PERFECT round takes off a job of n rounds, as a share of its planned time (GOOD: WORK.good of it). */
 export const roundShare = (n, grade) => (n > 0 ? (WORK.shave / n) * (grade === 'PERFECT' ? 1 : grade === 'GOOD' ? WORK.good : 0) : 0);
 
-/** A span of ms as the stamp writes it: "0:12", "1:05", "1:02:03" (whole seconds, rounded up). */
-export function spanClock(ms) {
-  const sec = Math.max(0, Math.ceil(Math.abs(Number(ms) || 0) / 1000));
+/**
+ * A span of ms the way the game writes it: "0:12", "1:05", "1:02:03". Whole seconds, rounded up for a wait ("opens in
+ * 0:01" until it has opened); `nearest` rounds to the nearest second instead, for time taken off (a 2.4 s cut is
+ * "−0:02", never more than was taken).
+ */
+export function spanClock(ms, { nearest = false } = {}) {
+  const v = Math.abs(Number(ms) || 0) / 1000;
+  const sec = Math.max(0, nearest ? Math.round(v) : Math.ceil(v));
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;

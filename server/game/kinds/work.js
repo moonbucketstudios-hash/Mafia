@@ -3,19 +3,22 @@
 // what the player does with it takes time off the job through the one clamp (runmods.js):
 //   PERFECT  20% ÷ rounds of the planned time (all PERFECT = exactly 20% off), +1 loyalty for the crew (≤ +3 a job)
 //   GOOD     60% of that
-//   MISS     nothing, and +1 heat (≤ +3 a job)
+//   MISS     nothing (the round is spent)
 // No cash changes hands: the job still pays through the normal collect.
 //
-// The rules: round k opens at its mark (40% for the second of two, 30% and 60% for three) with at least 3 s left on
-// the job, 10 s after the job's last round started and 4 s after any round started; never from County; laying low is
-// fine (the job is already out). Nightlife's door opens only once Roxie has given her word (skins.js). Starting a round spends it (run.work.done gets an 'O' and lastAt), so a forfeit, a
-// second start or a collect never hands the same round back for a re-roll. A finish writes the grade ('P', 'G' or
-// 'M'), a forfeit 'F', an expiry 'M' with no heat; a late finish counts as an expiry.
+// The rules: round k opens at its mark (40% for the second of two, 30% and 60% for three), 10 s after the job's last
+// round started and 4 s after any round started, and only while a PERFECT can still take time off the job (skins.js
+// minLeftMs: 10-14 s by engine); never from County; laying low is fine (the job is already out). Nightlife's door
+// opens only once Roxie has given her word (skins.js). Starting a round spends it (run.work.done gets an 'O' and
+// lastAt), so a forfeit, a second start or a collect never hands the same round back for a re-roll. A finish writes
+// the grade ('P', 'G' or 'M'), a forfeit 'F', an expiry 'M'; a late finish counts as an expiry. LIVE.work is the
+// feature's switch: off, no round is dealt and no Next job › is offered.
 import { GameError } from '../errors.js';
 import { prepare, isPractice } from '../play.js';
 import { addRunMod, applyRunMods } from '../runmods.js';
 import { OPS_BY_ID } from '../../../shared/formulas.js';
-import { workSkin, workRound, lastWorkAt, roundShare, spanClock, WORK } from '../../../shared/play/skins.js';
+import { isLive } from '../../../shared/play/features.js';
+import { workSkin, workRound, lastWorkAt, nextRound, roundShare, spanClock, WORK } from '../../../shared/play/skins.js';
 
 /** How long ahead a next round may still be offered as Next job › (its button burns down until then). */
 const NEXT_WAIT_MS = 10_000;
@@ -23,6 +26,7 @@ const LETTER = { PERFECT: 'P', GOOD: 'G', MISS: 'M' };
 
 const runFor = (s, ref) => (typeof ref === 'string' ? s.active.find((r) => r.runId === ref) || null : null);
 const opOf = (run) => (Object.hasOwn(OPS_BY_ID, run.opId) ? OPS_BY_ID[run.opId] : { id: run.opId, cat: 'street', name: 'Old business' });
+const jailed = (s, now) => !!(s.jail && s.jail.until > now);
 /** The round this play was dealt for (0-based), from its meta. */
 const roundIndex = (play) => (Number.isInteger(play?.meta?.round) ? play.meta.round - 1 : -1);
 /** The run of a play and whether its round is still the open one (start wrote 'O'). */
@@ -49,21 +53,14 @@ function refusal(run, w, now) {
 }
 
 /**
- * The job to offer as Next job › after a round: the one whose round opens soonest (now, or within NEXT_WAIT_MS, its
- * button burning down until `at`), another job before this one. → { runId, at? } | null
+ * The job to offer as Next job › after a round (skins.js nextRound): of the rounds ready now or within NEXT_WAIT_MS
+ * (its button burning down until `at`), the one that takes the most time off, with the best round after it; another
+ * job before this one. Nothing from County, nothing with the switch off. → { runId, at? } | null
  */
-function nextJob(s, now, selfId) {
-  const lastAny = lastWorkAt(s.active);
-  let best = null;
-  for (const run of s.active) {
-    if (!workSkin(opOf(run), s).on) continue;
-    const w = workRound(run, now, lastAny);
-    if (w.state !== 'ready' && !(w.state === 'wait' && w.at - now <= NEXT_WAIT_MS)) continue;
-    const at = Math.max(now, w.at);
-    // Another job before this one, then the soonest to open, then the soonest to finish.
-    const rank = [run.runId === selfId ? 1 : 0, at, run.endsAt];
-    if (!best || (rank[0] - best.rank[0] || rank[1] - best.rank[1] || rank[2] - best.rank[2]) < 0) best = { run, at, rank };
-  }
+function nextJob(s, now, selfId, live) {
+  if (!live() || jailed(s, now)) return null;
+  const runs = s.active.filter((run) => workSkin(opOf(run), s).on);
+  const best = nextRound(runs, now, lastWorkAt(s.active), { selfId, waitMs: NEXT_WAIT_MS });
   if (!best) return null;
   return { runId: best.run.runId, ...(best.at > now ? { at: best.at } : {}) };
 }
@@ -81,33 +78,59 @@ function countRound(s, grade) {
   }
 }
 
-/** An expiry, and a finish that came too late (the same thing, README §6): a MISS with no heat and no time. */
-function lapse(s, play, now, { expired }) {
+/** An expiry, and a finish that came too late (the same thing, README §6): a MISS with no time. */
+function lapse(s, play, now, live, { expired }) {
   const { run, k, open } = openRound(s, play);
   if (open) run.work.done[k] = 'M';
   countRound(s, 'MISS');
   return {
     grade: 'MISS', stamp: 'MISS', effects: [], ...(expired ? { expired: true } : {}),
     run: run ? { runId: run.runId, endsAt: run.endsAt } : null,
-    next: run ? nextJob(s, now, run.runId) : null
+    next: run ? nextJob(s, now, run.runId, live) : null
   };
 }
 
-export default {
+/**
+ * +1 loyalty for the crew on the job of a PERFECT, within the job's cap of 3. The cap is only spent when someone on
+ * the crew can still gain (loyalty tops out at 100). → what the most loyal gain was (0 or 1)
+ */
+function crewLoyalty(s, run) {
+  const crew = run.crew.map((id) => s.crew.find((m) => m.id === id)).filter(Boolean);
+  if (!crew.some((m) => m.loyalty < 100)) return 0;
+  const add = addRunMod(run, 'loyalty', 1);
+  let gain = 0;
+  for (const m of crew) {
+    const before = m.loyalty;
+    m.loyalty = Math.min(100, m.loyalty + add);
+    gain = Math.max(gain, m.loyalty - before);
+  }
+  return gain;
+}
+
+/**
+ * The kind. `live` is the feature's switch (LIVE.work): off, no round is dealt ("Not open yet.") and no report offers
+ * Next job ›; a round already open still finishes.
+ */
+export const makeWorkKind = ({ live = () => isLive('work') } = {}) => ({
   kind: 'work',
 
   /** POST /api/play/start { kind: 'work', ref: runId }: deals the job's next round, after every check. */
   start(s, now, rng, ctx, { ref, reduced } = {}) {
+    if (!live()) throw new GameError('Not open yet.', 'not_open');
     const run = runFor(s, ref);
     if (!run) throw new GameError('That job is not on your books.', 'bad_ref');
-    if (s.jail && s.jail.until > now) throw new GameError('You can\'t work a job from County.', 'jailed');
+    if (jailed(s, now)) throw new GameError('You can\'t work a job from County.', 'jailed');
     const skin = workSkin(opOf(run), s);
     if (!skin.on) throw new GameError('Not open yet.', 'not_open');
     const w = workRound(run, now, lastWorkAt(s.active));
     if (w.state !== 'ready') throw new GameError(refusal(run, w, now), w.state === 'wait' ? 'wait' : 'no_round');
-    // A SORT round is dealt from its racket's deck (Arms: the crates, Nightlife: the door).
+    // A SORT round is dealt from its racket's deck (Arms: the crates, Nightlife: the door). Each deck has its own
+    // tells, so each gets its own practice round (counted in s.plays.seen under 'sort:<deck>').
     const opts = skin.deck ? { deck: skin.deck } : undefined;
-    const spec = prepare(s, now, rng, skin.engine, { practice: isPractice(s, skin.engine), reduced, opts });
+    const deckKey = skin.deck ? `${skin.engine}:${skin.deck}` : null;
+    const practice = isPractice(s, skin.engine) || (!!deckKey && !(s.plays.seen[deckKey] > 0));
+    const spec = prepare(s, now, rng, skin.engine, { practice, reduced, opts });
+    if (deckKey) s.plays.seen[deckKey] = (s.plays.seen[deckKey] || 0) + 1;
     // Starting spends the round: the params (and in effect the seed) are public from here on.
     run.work.done.push('O');
     run.work.lastAt = now;
@@ -119,15 +142,19 @@ export default {
   },
 
   /**
-   * The round's grade, applied: the time (only through applyRunMods), the heat of a MISS and the loyalty of a
-   * PERFECT, each within its per-job cap. Refuses (a GameError: the round is spent, nothing changes) when the job is
-   * gone. A late finish is an expiry.
+   * The round's grade, applied: the time (only through applyRunMods) and the loyalty of a PERFECT, within its per-job
+   * cap. Refuses (a GameError: the round is spent, nothing changes) when the job is gone or the boss has gone to County
+   * since the round was dealt. A late finish is an expiry.
    */
   finish(s, play, graded, now) {
     const { run, k, open } = openRound(s, play);
     if (!run) throw new GameError('That job is off the books. The round did not count.', 'run_gone');
     if (!open) throw new GameError('That round is over.', 'play_gone');
-    if (graded.late) return lapse(s, play, now, { expired: false });
+    if (jailed(s, now)) {
+      run.work.done[k] = 'F';
+      throw new GameError('You are in County now. The round did not count.', 'jailed');
+    }
+    if (graded.late) return lapse(s, play, now, live, { expired: false });
     const grade = LETTER[graded.grade] ? graded.grade : 'MISS';
     run.work.done[k] = LETTER[grade];
     const effects = [];
@@ -136,40 +163,37 @@ export default {
     if (share > 0 && addRunMod(run, 'shave', share) > 0) applyRunMods(run, now);
     const cut = run.endsAt - before;
     if (cut < 0) effects.push({ k: 'time', v: cut });
-    if (grade === 'MISS') {
-      const heat = addRunMod(run, 'heat', 1);
-      if (heat > 0) {
-        s.heat = Math.min(100, s.heat + heat);
-        effects.push({ k: 'heat', v: heat });
-      }
-    }
     if (grade === 'PERFECT') {
-      const crew = run.crew.map((id) => s.crew.find((m) => m.id === id)).filter(Boolean);
-      const loyalty = crew.length ? addRunMod(run, 'loyalty', 1) : 0;
-      if (loyalty > 0) {
-        for (const m of crew) m.loyalty = Math.min(100, m.loyalty + loyalty);
-        effects.push({ k: 'loyalty', v: loyalty });
-      }
+      const loyalty = crewLoyalty(s, run);
+      if (loyalty > 0) effects.push({ k: 'loyalty', v: loyalty });
     }
     countRound(s, grade);
+    // The stamp rounds the cut to the nearest second: it never claims more than was taken off.
+    const said = spanClock(cut, { nearest: true });
     return {
       grade,
-      stamp: cut < 0 ? `${grade} −${spanClock(cut)}` : grade,
+      stamp: cut < 0 && said !== '0:00' ? `${grade} −${said}` : grade,
       effects,
       run: { runId: run.runId, endsAt: run.endsAt },
-      next: nextJob(s, now, run.runId)
+      next: nextJob(s, now, run.runId, live)
     };
   },
 
-  /** Esc, the X, another start, a collect: no heat, no time, and the round stays spent. */
-  forfeit(s, play) {
+  /**
+   * Esc, the X, another start, a collect: no time, and the round stays spent. A forfeit after GO breaks the PERFECT
+   * streak (a bad round cannot be walked away from to keep it), though it is not a round played.
+   */
+  forfeit(s, play, now) {
     const { run, k, open } = openRound(s, play);
     if (open) run.work.done[k] = 'F';
+    if (now >= play.goAt) s.stats.perfectStreak = 0;
     return { grade: 'FORFEIT', stamp: null, effects: [] };
   },
 
-  /** Left open 5 s past its deadline: a MISS with no heat. */
+  /** Left open 5 s past its deadline: a MISS. */
   expire(s, play, now) {
-    return lapse(s, play, now, { expired: true });
+    return lapse(s, play, now, live, { expired: true });
   }
-};
+});
+
+export default makeWorkKind();

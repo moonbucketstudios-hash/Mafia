@@ -13,8 +13,9 @@ player did and when. Release 1 has five features built on plays, each in a file 
 | `yard` | Do Your Time: jail is no longer dead air | [yard.md](yard.md) | the player, while in jail |
 
 This document is the foundation those features share: the framework, the routes, the state, the engines, the rules
-every play keeps, and the hooks a feature plugs into. **The five kinds ship as stubs** that refuse with "Not open
-yet."; each feature package replaces its own kind file (and engine files) and touches nothing else here.
+every play keeps, and the hooks a feature plugs into. **The five kinds ship as stubs until their package replaces them**:
+a stub refuses with "Not open yet."; each feature package replaces its own kind file (and engine files) and touches
+nothing else here.
 
 Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State · 5 The hidden-state rule · 6 Kinds ·
 7 Engines · 8 The drill (dev only) · 9 Presence · 10 The collect hook and the bust record · 11 The 24 h ledger ·
@@ -185,7 +186,8 @@ open play whose kind no longer exists at once.
 ```js
 s.plays = {                        // public (the view shows it)
   open: null | Play,               // the stage play, without `now`
-  seen: { [engine]: n },           // counted plays per engine: practice round and countdown
+  seen: { [engine]: n },           // counted plays per engine: practice round and countdown (Work It also counts
+                                   // its SORT decks, 'sort:crates' and 'sort:door', for their own practice rounds)
   squeeze: [],                     // open squeezes (The Squeeze keeps them here)
   chase: null,                     // the open chase (The Getaway)
   choice: null | { id, kind, ref, engine, skin, meta, options, until }
@@ -353,7 +355,7 @@ An engine package adds its file, replaces its stub line in `shared/play/index.js
 ## 8. The drill (dev only)
 
 A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
-`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`, `sort`, `sort:door`, `dial`; add `:practice` for practice params, and
+`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`, `sort`, `sort:crates`, `sort:door`, `dial`; add `:practice` for practice params, and
 `reduced: true` for the reduced-motion pace), then
 `POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
 `marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
@@ -409,8 +411,10 @@ for the 40 tips a day cap and the 20 heat an hour relief cap.
 - `applyRunMods(run, now)` is the only function that rewrites `endsAt`:
   `endsAt = max(now + 1000, startedAt + planned × (1 − shave))`, the factor kept within 0.75-1.30. Shave is always
   recomputed from the planned time, never subtracted twice, a run that has already finished is left alone, and a
-  clock the mods shorten never ends later than it did (a shave with under a second left leaves it where it was). The
-  client needs no formula: it re-reads `endsAt` from the view.
+  clock the mods shorten never ends later than it did (a shave with under a second left leaves it where it was).
+  `normalizeRun` cuts a planned time the run's own clock cannot account for (longer than its span ÷ its factor: a bad
+  save) back to it, so a shave never reads it as a reason to push a job's end later. The client needs no formula: it
+  re-reads `endsAt` from the view.
 
 ## 13. Money units
 
@@ -427,7 +431,7 @@ Rewards plays pay in cash are counted in units that depend on rank alone, so a b
 `shared/play/features.js` has one line per feature:
 
 ```js
-export const LIVE = Object.freeze({ work: false, tip: false, squeeze: false, chase: false, yard: false });
+export const LIVE = Object.freeze({ work: true, tip: false, squeeze: false, chase: false, yard: false }); // true once shipped
 ```
 
 The Release 1 phone texts are written once, in `shared/content.js` `PLAY_TEXTS`, each with the `feature` it waits

@@ -111,7 +111,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 avenue (`roxieAt = now`),
 `POST /api/dev/event { eventId? }` spawns a pending dialogue event (random eligible one when no id).
 All return `{ view }`. Dev mode also adds the `drill` play kind: `POST /api/play/start { kind: 'drill', ref }` with
-`ref` = `needle` or `pour` (add `:practice` for a practice round) deals a real round with no game effect, for the stage
+`ref` = a built engine (`needle`, `pour`, `sort` (or `sort:crates`, `sort:door` for a deck) or `dial`; add `:practice` for a practice round) deals a real round with no game effect, for the stage
 and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does not exist.
 
 - `me = { playerId, name }`.
@@ -184,7 +184,7 @@ and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does n
            viceChecked: true, viceGrandfathered?: true, metRoxie?: true },  // Roxie's word migration (below); she has made her offer
   phone: { booted: 0, got: { [textId]: ms }, read: { [textId]: 1 } },  // the burner's memory, shared by every device (POST /api/phone/sync)
   // Plays (docs/plays/README.md §4):
-  plays: { open: null | Play, seen: { [engine]: n }, squeeze: [], chase: null,  // public; one stage play at most
+  plays: { open: null | Play, seen: { [engine | 'sort:<deck>']: n }, squeeze: [], chase: null,  // public; one stage play at most
            choice: null | { id, kind, ref, engine, skin, meta, options, until } },
   hidden: { plays: { [playId]: { at, seed?, secret? } } },  // server-only (seeds, secrets); the view strips it wholesale
   day: { b: [[hourIndex, { [counter]: n }]] },              // the rolling 24 h ledger, at most 24 hourly buckets
