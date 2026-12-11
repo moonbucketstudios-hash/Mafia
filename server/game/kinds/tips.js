@@ -52,7 +52,7 @@ export const TIP_KINDS = Object.freeze({
   wallet: {
     rank: 0, engine: 'needle', art: 'sweep', icon: 'robber-hand', name: 'Fat Wallet', move: 'Lift it', stamp: 'LIFTED',
     hint: 'Tap when the hand is over the pocket',
-    titles: ['A sailor on shore leave, a fat roll', 'A drunk alderman, a loose billfold', 'A ticket tout counting his take'],
+    titles: ['A sailor with a fat roll', "A drunk alderman's wallet", 'A tout counting his take'],
     lines: [
       'A sailor on shore leave is flashing a roll at the bar on Pier 9.',
       'The alderman sent his driver home. His billfold rides in the back pocket.',
@@ -76,7 +76,7 @@ export const TIP_KINDS = Object.freeze({
   snitch: {
     rank: 1, engine: 'whack', icon: 'hooded-figure', name: 'Snitch in the Window', move: 'Spook him', stamp: 'SPOOKED',
     hint: 'Tap the window he shows in. Empty windows cost you',
-    titles: ['A rat in the tenement windows', 'Somebody is talking to the precinct'],
+    titles: ['A rat at the windows', 'Somebody is singing'],
     lines: [
       'A face keeps showing at the windows on Delancey. He has been talking to the precinct.',
       'A snitch watches the block from the tenement across the street. Spook him and the badges lose their eyes.'
@@ -87,7 +87,7 @@ export const TIP_KINDS = Object.freeze({
   monte: {
     rank: 2, engine: 'monte', icon: 'card-ace-spades', name: 'Three-Card Monte', move: 'Find the queen', stamp: 'WON',
     hint: 'Watch the red queen through the shuffle, then tap her',
-    titles: ['A crate, three cards, a crowd', 'A monte game on Canal Street'],
+    titles: ['Three cards on a crate', 'Monte on Canal Street'],
     lines: [
       'A dealer on Water Street is running three cards on a crate. Follow the red queen.',
       'The crowd around the crate on Canal is betting big. Honest dealer, fast hands.'

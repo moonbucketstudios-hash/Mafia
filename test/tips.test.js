@@ -23,6 +23,7 @@ import { streetMinute, typicalSlots } from '../shared/formulas.js';
 import { seededRandom } from '../server/game/rng.js';
 import { newState, member, T0, MIN, HOUR } from './helpers.js';
 import { boot, client } from './http-helpers.js';
+import { load, src, storage } from './client-env.js';
 
 const whack = engineFor('whack');
 const monte = engineFor('monte');
@@ -881,7 +882,10 @@ describe('Street Tips copy', () => {
     for (const [id, K] of Object.entries(TIP_KINDS)) {
       copyCheck(`tips.${id}`, { name: K.name, move: K.move, hint: K.hint, titles: K.titles, lines: K.lines, won: K.won, lost: K.lost });
       assert.equal(K.titles.length, K.lines.length, `${id}: titles and lines pair up`);
+      // the stage's one-line head holds about 26 characters at 390 px before it cuts the title short
+      for (const t of K.titles) assert.ok(t.length <= 26, `${id}: "${t}" fits the stage head`);
     }
+    assert.ok(FIRST_TIP.title.length <= 26, 'the scripted title fits the stage head');
     copyCheck('tips.first', FIRST_TIP);
     copyCheck('tips.quiet', QUIET_LINE);
     copyCheck('tips.errors', TIP_ERRORS);
@@ -889,4 +893,137 @@ describe('Street Tips copy', () => {
     assert.doesNotMatch(JSON.stringify([TIP_KINDS, FIRST_TIP, QUIET_LINE]), /pimp|\bvice\b/i);
   });
 
+  test('every string the client shows keeps the copy rules', async () => {
+    // The kind's client module is reached through the registry only (it closes an import cycle through the rail).
+    const tips = (await load('public/js/play/kinds/index.js')).kindOf('tip');
+    assert.ok(tips.COPY, 'the client keeps its copy in one place');
+    const offer = { stake: 798, pots: [1595, 3190, 6380] };
+    const sample = (v) => (typeof v === 'function' ? [v(4), v('Fat Wallet'), v(offer), v(0), v(2), v(3190)].filter((x) => typeof x === 'string') : v);
+    copyCheck('tips.client', Object.fromEntries(Object.entries(tips.COPY).map(([k, v]) => [k, sample(v)])));
+    copyCheck('tips.client.stamps', Object.values(tips.stamps).map((x) => x.label));
+    // Every word the stage draws (the renderers' HUDs and callouts) and the settings rows, scraped from the source.
+    for (const file of ['public/js/play/engines/whack.js', 'public/js/play/engines/monte.js', 'public/js/play/engines/pour-rpm.js',
+      'public/js/play/kinds/tips.js', 'public/js/play/tips-quiet.js']) {
+      copyCheck(file, shownStrings(file));
+    }
+  });
+});
+
+/** The words a client file can show: its quoted strings and the text between tags (template holes blanked). */
+function shownStrings(file) {
+  const code = src(file);
+  const out = new Set();
+  for (const m of code.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) out.add(m[1]);
+  for (const m of code.matchAll(/>([^<>`]+)</g)) out.add(m[1]);
+  return [...out].map((x) => x.replace(/\$\{[^}]*\}/g, ' ').trim()).filter((x) => /[A-Za-z]{3}/.test(x) && x.length <= 160);
+}
+
+// ───────────────────────────── on the page ─────────────────────────────
+
+describe('Street Tips on the page', async () => {
+  const kinds = await load('public/js/play/kinds/index.js');
+  const quiet = await load('public/js/play/tips-quiet.js');
+  const tips = kinds.kindOf('tip');
+  const viewOf = (s, now = T0) => buildView(s, now);
+  const first = () => { const s = boss(); spawnTip(s, T0, seededRandom(5), 'wallet', { first: true }); return s; };
+
+  test('the offer is a red card first in the rail, with its fuse, its money and its two buttons', () => {
+    const s = offered(boss({ respect: RUNNER }), 'engine');
+    const o = s.tips.offer;
+    const cards = kinds.railCards(viewOf(s), T0 + 1000);
+    assert.equal(cards.length, 1);
+    const [c] = cards;
+    assert.equal(c.key, `tip-${o.id}`);
+    assert.equal(c.ready, true);
+    assert.match(c.html, new RegExp(`data-fuse="${o.at}:${o.until}"`));
+    assert.match(c.html, /--fuse-s:56px/);
+    assert.match(c.html, /data-act="tip-take"[^>]*data-engine="pour"/);
+    assert.match(c.html, /data-act="tip-pass"/);
+    assert.match(c.html, /Boost it · Heat \+4/);
+    for (const n of [o.clean, o.perfect]) assert.ok(c.html.includes(n.toLocaleString('en-US')), `shows $${n}`);
+    assert.ok(c.html.includes(o.title.replace(/'/g, '&#39;')));
+  });
+
+  test('the scripted first tip is Rosa\'s, with her line and the one-time coach line', () => {
+    const [c] = kinds.railCards(viewOf(first()), T0);
+    assert.match(c.html, /tipcard--first/);
+    assert.ok(c.html.includes(FIRST_TIP.coach));
+    assert.match(c.html, /Rosa, The Last Call/);
+  });
+
+  test('a Snitch shows the heat it takes off; a Monte its stake, its win and its odds', () => {
+    const snitch = kinds.railCards(viewOf(offered(boss({ respect: RUNNER, heat: 40 }), 'snitch')), T0)[0].html;
+    assert.match(snitch, /Heat −6/);
+    assert.match(snitch, /Heat −10/);
+    assert.match(snitch, /No heat/);
+    const s = offered(boss({ respect: HUSTLER }), 'monte');
+    const monteCard = kinds.railCards(viewOf(s), T0)[0].html;
+    assert.ok(monteCard.includes(s.tips.offer.stake.toLocaleString('en-US')));
+    assert.ok(monteCard.includes(s.tips.offer.pots[0].toLocaleString('en-US')));
+    assert.match(monteCard, /data-act="tip-odds"/);
+  });
+
+  test('a burnt-out fuse takes the card away (after its crumple) and the pill with it', () => {
+    const s = offered(boss(), 'wallet');
+    const { until } = s.tips.offer;
+    const v = viewOf(s);
+    assert.equal(kinds.railCards(v, until + 200).length, 1, 'still crumpling');
+    assert.deepEqual(kinds.railCards(v, until + 1000), []);
+    assert.equal(kinds.pocketPill(v, until + 1, { route: 'fronts' }), '');
+  });
+
+  test('the pocket pill: a 44 px fuse off Operations and the Hideout, never on the phone, never while quiet', () => {
+    const s = offered(boss(), 'wallet');
+    const v = viewOf(s);
+    const pill = kinds.pocketPill(v, T0, { route: 'fronts' });
+    assert.match(pill, /class="tippill/);
+    assert.match(pill, /data-act="tip-open"/);
+    assert.match(pill, /--fuse-s:44px/);
+    for (const route of ['ops', 'hideout', 'phone']) assert.equal(kinds.pocketPill(v, T0, { route }), '', route);
+    try {
+      quiet.setTipsQuiet(true);
+      assert.equal(JSON.parse(storage.get('rl.tips')).quiet, true, 'kept on this device');
+      assert.equal(kinds.pocketPill(v, T0, { route: 'fronts' }), '');
+      assert.equal(kinds.railCards(v, T0).length, 1, 'the card still shows on Operations');
+      assert.match(quiet.tipsQuietToggle({ text: true }), /aria-pressed="true"[^>]*>.*Tips quiet/);
+    } finally {
+      quiet.setTipsQuiet(false);
+    }
+    assert.match(quiet.tipsQuietToggle(), /aria-pressed="false"/);
+  });
+
+  test('no offer, no card and no pill: ignoring the street changes nothing on the page', () => {
+    const v = viewOf(boss());
+    assert.deepEqual(kinds.railCards(v, T0), []);
+    for (const route of ['ops', 'fronts', 'dossier']) assert.equal(kinds.pocketPill(v, T0, { route }), '');
+  });
+
+  test('the stage: the tip in the kicker, its money over the play, and the Monte\'s walk-or-double buttons', () => {
+    const wallet = tips.stage({ kind: 'tip', meta: { kind: 'wallet', name: 'Fat Wallet', clean: 1050, perfect: 1575 } });
+    assert.equal(wallet.kicker, 'Street tip · Fat Wallet');
+    assert.match(wallet.bar, /\$1,050/);
+    const m = { kind: 'monte', name: 'Three-Card Monte', stake: 798, pots: [1595, 3190, 6380] };
+    const second = tips.stage({ kind: 'tip', meta: { ...m, level: 1 } });
+    assert.equal(second.nextLabels.walk, 'Walk away · bank $3,190');
+    assert.equal(second.nextLabels.again, 'Double it');
+    assert.match(second.bar, /is-won[^>]*>\$1,595/);
+    assert.equal(tips.stage({ kind: 'drill', meta: { drill: true } }), null);
+  });
+
+  test('stamps and sounds: only the game\'s own sounds, one per stamp', () => {
+    const SOUNDS = new Set(['tap', 'press', 'deny', 'open', 'close', 'key', 'carriage', 'text', 'buzz', 'knock', 'coins', 'cash', 'sting', 'rankup', 'shot', 'busted']);
+    for (const [type, st] of Object.entries(tips.stamps)) assert.ok(SOUNDS.has(st.sound), `${type}: ${st.sound}`);
+    for (const file of ['public/js/play/engines/whack.js', 'public/js/play/engines/monte.js', 'public/js/play/engines/pour-rpm.js', 'public/js/play/kinds/tips.js']) {
+      for (const [, name] of src(file).matchAll(/sfx\('([a-z]+)'/g)) assert.ok(SOUNDS.has(name), `${file}: ${name}`);
+      for (const [, name] of src(file).matchAll(/data-sfx="([a-z]+)"/g)) assert.ok(SOUNDS.has(name) || ['off', 'self'].includes(name), `${file}: ${name}`);
+    }
+  });
+
+  test('the settings: the Dossier and the phone both draw the same quiet switch', async () => {
+    const { settingsPanel } = await load('public/js/views/dossier.js');
+    assert.match(settingsPanel(), /data-act="tips-quiet"/);
+    assert.match(src('public/js/views/phone.js'), /tipsQuietToggle\(\{ extra: 'pswitch'/);
+    assert.equal(typeof tips.actions['tips-quiet'], 'function');
+    for (const a of ['tip-take', 'tip-pass', 'tip-open', 'tip-odds']) assert.equal(typeof tips.actions[a], 'function', a);
+  });
 });
