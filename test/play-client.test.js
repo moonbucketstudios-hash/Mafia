@@ -21,6 +21,7 @@ const ops = (await load('public/js/views/ops.js')).default;
 const hideout = (await load('public/js/views/hideout.js')).default;
 const stage = await load('public/js/play/stage.js');
 const SHARED = await load('shared/play/index.js');
+const { isLive } = await load('shared/play/features.js');
 
 const KIND_FILES = { work: 'work', tip: 'tips', squeeze: 'squeeze', chase: 'chase', yard: 'yard' };
 
@@ -41,6 +42,7 @@ describe('play kinds: the hook slots', () => {
       assert.ok(k, kind);
       assert.match(src(`public/js/play/kinds/${file}.js`), new RegExp(`kind: '${kind}'`));
       for (const hook of ['runExtras', 'railCards', 'blockerExtras', 'pocketPill', 'outcomeExtra', 'stage']) assert.equal(typeof k[hook], 'function', `${kind}.${hook}`);
+      if (isLive(kind)) continue; // a kind that has shipped has its own stamps and actions, tested in its own file
       assert.deepEqual(k.stamps, {});
       assert.deepEqual(k.actions, {});
     }

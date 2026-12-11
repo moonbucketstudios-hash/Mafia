@@ -1,5 +1,7 @@
 // The Getaway (docs/plays/chase.md, PLAN §3.4): the JUNCTION engine, the chase kind on the server (apply, then refund),
 // and the copy and sounds of its client files.
+// client-env first: it stubs the few browser globals the client modules touch and maps /shared/ for load().
+import { load, src } from './client-env.js';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -718,7 +720,10 @@ describe('The Getaway: what shows, and how long it lasts', () => {
     copyCheck('chase outcome lines', { escaped: OUTCOME_LINES.escaped, winged: OUTCOME_LINES.winged, boxed: OUTCOME_LINES.boxed });
     for (const type of ['escaped', 'winged', 'boxed']) {
       assert.ok(OUTCOME_LINES[type].all.length >= 4, type);
-      for (const l of OUTCOME_LINES[type].all) assert.ok(l.length <= 110, l);
+      for (const l of OUTCOME_LINES[type].all) {
+        assert.ok(l.length <= 110, l);
+        assert.doesNotMatch(l, /\b(he|she|him|her|his|man|woman)\b/i, `the boss can be anyone: ${l}`);
+      }
     }
     copyCheck('chase wire', GETAWAY_WIRE.map((l) => l.replace('{name}', 'Test Boss')));
     copyCheck('chase grades', CHASE_GRADES);
@@ -788,5 +793,112 @@ describe('The Getaway over HTTP', () => {
       await dev.close();
       await prod.close();
     }
+  });
+});
+
+// The client files: the stage renderer (engines/junction.js) and the kind's hooks (kinds/chase.js).
+// Through kinds/index.js first, as the app loads it (kinds/chase.js alone would meet the outcome module's import cycle).
+const KINDS = await load('public/js/play/kinds/index.js');
+const KC = await load('public/js/play/kinds/chase.js');
+const JX = await load('public/js/play/engines/junction.js');
+const OUTCOME = await load('public/js/outcome.js');
+const { store } = await load('public/js/store.js');
+const SOUND_NAMES = ['tap', 'press', 'deny', 'open', 'close', 'key', 'carriage', 'text', 'buzz', 'knock', 'coins', 'cash', 'sting', 'rankup', 'shot', 'busted'];
+const fillAll = (text) => text.replace(/\{(\w+)\}/g, (m, k) => ({ a: 'Ferris', b: 'Ninth', exit: 'Bridge', n: '1', of: '3', op: 'Pickpocketing', names: 'Vinnie Rizzo' }[k] ?? 'X'));
+const strings = (o) => (typeof o === 'string' ? [fillAll(o)] : Object.values(o).flatMap(strings));
+
+describe('The Getaway on the client', () => {
+  test('every word the renderer and the kind show is clean copy', () => {
+    copyCheck('junction renderer', strings(JX.COPY));
+    copyCheck('chase kind', strings(KC.COPY));
+    copyCheck('chase stamps', Object.values(KC.default.stamps).map((s) => s.label));
+    // The radio never says who the boss is: no he, no she.
+    for (const line of strings(JX.COPY)) assert.doesNotMatch(line, /\b(him|her|his|he|she)\b/i, line);
+    // The result chips, as they read.
+    const html = KC.resultHtml({ grade: 'GOT_AWAY', effects: [{ k: 'cash', v: 383 }, { k: 'jail', v: -620_000 }, { k: 'heat', v: -8 }, { k: 'respect', v: 12 }], freed: [{ id: 'm1', name: 'Vinnie Rizzo' }] });
+    const words = html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, '\n').split('\n').map((t) => t.trim()).filter(Boolean);
+    assert.ok(words.includes('Got away') && words.some((w) => /in County$/.test(w)) && words.some((w) => /heat$/.test(w)), words.join(' | '));
+    copyCheck('chase chips', words);
+  });
+
+  test('only the existing sounds, no audio files, and every icon is in the sprite', () => {
+    const sprite = src('public/assets/icons.svg');
+    for (const file of ['public/js/play/engines/junction.js', 'public/js/play/kinds/chase.js']) {
+      const js = src(file);
+      const used = [...js.matchAll(/sfx\(\s*'([a-z]+)'/g)].map((m) => m[1]);
+      assert.ok(used.length > 0, file);
+      for (const name of used) assert.ok(SOUND_NAMES.includes(name), `${file}: ${name}`);
+      assert.doesNotMatch(js, /\.(mp3|ogg|wav|m4a)\b|new Audio\(/, file);
+      for (const [, name] of js.matchAll(/icon\('([a-z-]+)'/g)) assert.match(sprite, new RegExp(`id="gi-${name}"`), `${file}: ${name}`);
+    }
+    for (const s of Object.values(KC.default.stamps)) {
+      assert.ok(SOUND_NAMES.includes(s.sound), s.label);
+      assert.match(sprite, new RegExp(`id="gi-${s.icon}"`), s.icon);
+    }
+    for (const e of Object.values(EXITS)) assert.match(sprite, new RegExp(`id="gi-${e.icon}"`), e.icon);
+    const css = src('public/css/play-chase.css');
+    for (const c of ['stamp--gotaway', 'stamp--winged', 'sirens', 'jx-card', 'chasecard']) assert.match(css, new RegExp(`\\.${c}\\b`), c);
+    assert.match(src('public/index.html'), /href="\/css\/play-chase\.css"/);
+  });
+
+  test('the stamps: GOT AWAY, WINGED and BOXED IN, through the outcome stamp lookup', () => {
+    assert.deepEqual(Object.keys(KC.default.stamps).sort(), ['BOXED_IN', 'GOT_AWAY', 'WINGED']);
+    assert.match(OUTCOME.stampHtml('GOT_AWAY'), /class="stamp stamp--gotaway".*#gi-race-car.*<span>Got away<\/span>/);
+    assert.match(OUTCOME.stampHtml('WINGED'), /stamp--winged.*<span>Winged<\/span>/);
+    assert.match(OUTCOME.stampHtml('BOXED_IN'), /stamp--busted.*<span>Boxed in<\/span>/);
+    assert.match(KC.resultHtml({ grade: 'HANDS_UP' }), /stamp--busted.*<span>Busted<\/span>/, 'Hands up is the BUSTED stamp');
+    for (const a of ['chase-run', 'chase-up']) assert.equal(typeof KINDS.actions[a], 'function', a);
+  });
+
+  test('SIRENS stands in for the BUSTED stamp only while a chase is on offer', () => {
+    const now = Date.now();
+    store.offset = 0;
+    const c = { id: 'c-r9', runId: 'r9', opId: 'pickpocket', at: now - 2000, until: now + 28_000, tutorial: false, started: false };
+    const view = (chase) => ({ state: { plays: { open: null, chase } } });
+    const o = { type: 'busted', opId: 'pickpocket', chase: { id: c.id, until: c.until, tutorial: false } };
+    const [x, ...more] = KINDS.outcomeExtra(o, view(c));
+    assert.equal(more.length, 0);
+    assert.equal(x.replacesStamp, true);
+    assert.equal(typeof x.wire, 'function');
+    assert.match(x.html, /data-sirens="c-r9"/);
+    assert.match(x.html, new RegExp(`data-fuse="${c.at}:${c.until}"`));
+    assert.match(x.html, /data-chase-run>.*Floor it<\/button>/s);
+    assert.match(x.html, /data-chase-up>.*Hands up<\/button>/s);
+    assert.match(x.html, /on your tail after Lift Some Wallets\./, 'the job by its name');
+    assert.match(KINDS.outcomeExtra(o, view({ ...c, tutorial: true }))[0].html, /First time: the corners come slower\./);
+    // No offer, no SIRENS: today's report exactly.
+    assert.deepEqual(KINDS.outcomeExtra({ type: 'busted', opId: 'pickpocket' }, view(c)), []);
+    assert.deepEqual(KINDS.outcomeExtra(o, view(null)), [], 'the view has no chase');
+    assert.deepEqual(KINDS.outcomeExtra(o, view({ ...c, started: true })), [], 'already running');
+    assert.deepEqual(KINDS.outcomeExtra(o, view({ ...c, until: now - 1 })), [], 'the fuse is out');
+    assert.deepEqual(KINDS.outcomeExtra(o, view({ ...c, id: 'c-other' })), [], 'another chase');
+    for (const type of ['success', 'botched', 'raid']) assert.deepEqual(KINDS.outcomeExtra({ ...o, type }, view(c)), [], type);
+  });
+
+  test('a chase still on offer after a reload has a ready card on the rail; nothing otherwise', () => {
+    const now = Date.now();
+    const c = { id: 'c-r9', runId: 'r9', opId: 'pickpocket', at: now - 2000, until: now + 28_000, tutorial: false, started: false };
+    const v = (chase) => ({ state: { plays: { open: null, chase } } });
+    const [card, ...rest] = KINDS.railCards(v(c), now);
+    assert.equal(rest.length, 0);
+    assert.equal(card.key, 'chase');
+    assert.equal(card.ready, true);
+    assert.match(card.html, /data-act="chase-run" data-id="c-r9">Floor it</);
+    assert.match(card.html, /data-act="chase-up" data-id="c-r9">Hands up</);
+    assert.deepEqual(KINDS.railCards(v(null), now), []);
+    assert.deepEqual(KINDS.railCards(v({ ...c, started: true }), now), []);
+    assert.deepEqual(KINDS.railCards(v({ ...c, until: now - 1 }), now), []);
+  });
+
+  test('the stage reads the chase: corner one\'s sign, the police car, and the hint', () => {
+    const params = J.gen(7, {});
+    const look = KINDS.stageLook({ kind: 'chase', engine: 'junction', params }, null, Date.now());
+    assert.equal(look.kicker, 'Getaway · Corner 1 of 3');
+    assert.equal(look.title, params.junctions[0].sign);
+    assert.equal(look.icon, 'police-car');
+    assert.equal(look.hint, KC.COPY.stageHint);
+    assert.equal(KINDS.stageLook({ kind: 'work', engine: 'needle' }, null, Date.now()), null);
+    assert.equal(typeof KINDS.reportHook('chase'), 'function');
+    assert.equal(typeof JX.default, 'function');
   });
 });
