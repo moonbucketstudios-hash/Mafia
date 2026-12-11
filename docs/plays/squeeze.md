@@ -48,6 +48,8 @@ Code: `shared/play/hold.js` (the HOLD engine), `server/game/kinds/squeeze.js` (t
   third clean job is the first one squeezed).
 - Jobs planned at **20 s or more** (`run.planned`).
 - One squeeze per job (runId); **three open at most**: a fourth lets the oldest go, with no effect.
+- Never from County (`jail.until > now`): nobody haggles through the glass. A squeeze dealt before a bust that is
+  finished from a cell is let go (FORFEIT, no effect).
 
 ## Who is squeezed
 
@@ -116,7 +118,7 @@ timeline instead would hide the count, if it ever matters.
   - a finish later than `until + 2 s` (the framework's grace) is **EXPIRED**, no effect (`late: true`);
   - a malformed hold, or one longer than the time since the collect plus 300 ms, is **refused**
     (`report.refused = 'That squeeze did not count.'`, grade null, no effect, the squeeze spent);
-  - no `holdMs` at all is **FORFEIT**, no effect;
+  - no `holdMs` at all, or a finish while the boss is in County, is **FORFEIT**, no effect;
   - otherwise `{ grade: 'SQUEEZED'|'FOLDED'|'WALKED', stamp: 'Squeezed +14%'|'He folded'|'He walked', pct, holdMs, cash,
     respect, effects: [{ k: 'cash', v }, { k: 'respect', v }] (non-zero only), line (his closing line), streak, best,
     steady, runId, rankUp }`, plus the framework's `id, kind, parts, score`. The Log gets one line (Leaned on Two-Tone

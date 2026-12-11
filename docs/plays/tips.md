@@ -32,6 +32,9 @@ No tip is a tap-on-cue game (the owner's decision): the NEEDLE and the WHACK sta
   grades its own round, so a client of its own could forfeit every miss instead of sending it and skip those 4 heat;
   the game's stage always sends what was played, and the take heat is paid either way. The heat a report shows is
   what really went on: near the 100 ceiling a take adds less than its card says (`meta.heatAdded`).
+- **County.** Nothing on the street reaches a cell: no tip spawns or can be taken there, and a round taken before a
+  bust that is finished from County is an abandon (FUMBLED with no extra heat; a Monte is LOST), the same as a Work It
+  round, which stops counting at the cell door.
 - **Practice.** The first Wallet, Engine and Snitch are their engine's practice round (softer params, and a try
   never grades below Clean). The Running Engine's one key is a look of the POUR with a practice round of its own
   (`s.plays.seen['pour:rpm']`), so it neither spends nor needs the scale's: Work It's Bag It still opens with its own

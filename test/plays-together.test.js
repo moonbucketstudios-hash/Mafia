@@ -484,6 +484,37 @@ describe('the five features at once', () => {
     assert.equal(out.report.next, undefined, 'no Next job › from a cell');
   });
 
+  test('a tip round or a squeeze already in hand when the boss goes to County comes to nothing', () => {
+    // A squeeze dealt on a clean collect, then a bust: he lets it go, and nothing changes.
+    const s = boss({ respect: 100 });
+    s.stats.opsSuccess = 3;
+    const done = withRun(s, 'dime_bags', { startedAt: T0 - 20_000 });
+    const col = E.collectOp(s, T0 + 100, rng(11), { runId: done.runId });
+    const q = col.result.outcome.squeeze;
+    assert.ok(q?.id, 'the collect dealt a squeeze');
+    imposeJail(col.state, T0 + 200, 600, 500, 'test');
+    const stash = col.state.stash;
+    const sq = E.finishPlay(col.state, T0 + 900, rng(5), { id: q.id, inputs: { holdMs: 400 } });
+    assert.deepEqual([sq.result.report.grade, sq.result.report.effects], ['FORFEIT', []]);
+    assert.equal(sq.state.stash, stash, 'nobody haggles through the glass');
+    assert.deepEqual(sq.state.plays.squeeze, []);
+    // A Fat Wallet taken, then a bust: an abandon (no pay, no fumble heat on top of the take's).
+    const t = takeTip(offered(boss(), 'wallet'), T0 + 500);
+    imposeJail(t.state, T0 + 1000, 600, 500, 'test');
+    const before = { stash: t.state.stash, heat: t.state.heat };
+    const w = play(t.state, t.play, 'PERFECT');
+    assert.equal(w.report.grade, 'FUMBLED');
+    assert.deepEqual(w.report.effects, [{ k: 'heat', v: t.play.meta.heatAdded }], 'the take heat, nothing more');
+    assert.equal(w.state.stash, before.stash);
+    assert.ok(w.state.heat <= before.heat);
+    // A Monte hand: LOST, the stake stays on the crate.
+    const m = takeTip(offered(boss({ respect: 900 }), 'monte'), T0 + 500);
+    imposeJail(m.state, T0 + 1000, 600, 500, 'test');
+    const lost = play(m.state, m.play, 'PERFECT');
+    assert.equal(lost.report.grade, 'LOST');
+    assert.equal(lost.state.stash, m.state.stash);
+  });
+
   test('County: no Work It, no tip, no squeeze; the call and the sirens still go through', () => {
     const s = offered(boss({ respect: 100 }), 'wallet', T0);
     s.stats.opsSuccess = 3;

@@ -490,9 +490,14 @@ export const makeTipKind = ({ live = () => isLive('tip') } = {}) => ({
     return { ...spec, skin: skinFor(o), meta: metaFor(o, { reduced, heatAdded }) };
   },
 
+  /**
+   * The round, graded and paid. A round taken before the boss went to County comes to nothing once he is there: an
+   * abandon (FUMBLED with no extra heat; a Monte is LOST), the same as Work It, whose rounds stop counting at the cell
+   * door.
+   */
   finish(s, play, graded, now, ctx) {
     const kind = play.meta?.kind;
-    if (graded.late) return abandoned(s, play, now);
+    if (graded.late || jailed(s, now)) return abandoned(s, play, now);
     const out = kind === 'monte' ? finishMonte(s, play, graded, now, ctx)
       : kind === 'snitch' ? finishSnitch(s, play, graded, now, ctx)
         : finishCash(s, play, graded, now, ctx);

@@ -162,13 +162,16 @@ function publicSqueeze(q, s) {
   };
 }
 
+/** True while the boss sits a term in County. */
+const jailed = (s, now) => !!(s.jail && s.jail.until > now);
+
 /**
  * Whether this collect can be squeezed (checked before anything is drawn). Not from County: the crew may bring a
  * finished job in while the boss sits a term, but nobody haggles through the glass.
  */
 function qualifies(s, run, outcome, now) {
   if (!isLive('squeeze')) return false;
-  if (s.jail && s.jail.until > now) return false;
+  if (jailed(s, now)) return false;
   if (outcome?.type !== 'success' && outcome?.type !== 'botched') return false;
   if (!(outcome.payout > 0)) return false;
   if (rankForRespect(s.respect).index < SQUEEZE.minRank) return false;
@@ -226,12 +229,14 @@ export default {
    * The hold, graded: SQUEEZED (the bonus curve, up to +20%), FOLDED (the full hold on a cold one: +25% and half the
    * job's respect) or WALKED (held up to or past the snap: −10% of the take from the stash). A finish later than the
    * window's end + 2 s counts as no hold (the same as letting it expire); a malformed hold, or one longer than the time
-   * since the collect allows, is refused (a report with `refused`) and the squeeze is spent.
+   * since the collect allows, is refused (a report with `refused`) and the squeeze is spent. A squeeze dealt before the
+   * boss went to County is let go (FORFEIT, nothing changes): nobody haggles through the glass.
    */
   finish(s, play, graded, now, ctx) {
     const q = play.sq;
     const secret = takeSecret(s, play.id);
     if (!q || !secret) throw new GameError(SQUEEZE_COPY.refused.gone, 'play_gone');
+    if (jailed(s, now)) return neutral('FORFEIT', q);
     if (graded.late) return neutral('EXPIRED', q, { late: true });
     if (!graded.ok) throw new GameError(SQUEEZE_COPY.refused.bad, 'bad_hold');
     const h = graded.holdMs;
