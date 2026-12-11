@@ -110,6 +110,8 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 `POST /api/dev/finish` makes every active run finish now (`endsAt = now`), clears jail and brings Roxie back to the
 avenue (`roxieAt = now`),
 `POST /api/dev/event { eventId? }` spawns a pending dialogue event (random eligible one when no id).
+`POST /api/dev/tip { kind?, fuseS? }` puts a street tip of that kind on the street now (any rank; `fuseS` shortens
+its fuse), or with no kind makes the next tip due at the next `GET /api/state` ([docs/plays/tips.md](plays/tips.md)).
 All return `{ view }`. Dev mode also adds the `drill` play kind: `POST /api/play/start { kind: 'drill', ref }` with
 `ref` = `needle` or `pour` (add `:practice` for a practice round) deals a real round with no game effect, for the stage
 and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does not exist.

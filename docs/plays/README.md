@@ -37,6 +37,7 @@ Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State ·
 | `shared/play/core.js` | grade words, band grading, the timing rules, `worstGrade`, `stubEngine` |
 | `shared/play/rand.js` | the seeded PRNG (mulberry32) and its helpers; `server/game/rng.js` re-exports it |
 | `shared/play/{needle,pour}.js` | the two built engines (§7) |
+| `shared/play/{whack,monte}.js` | the Street Tips engines ([tips.md](tips.md) §4) |
 | `shared/play/features.js` | `LIVE`: which features have shipped (§14) |
 
 Everything under `shared/` is served to the browser, so engines hold no secrets. A round's params are public, and so,
@@ -314,8 +315,8 @@ as many ms as in the normal round (`test/play-engines.test.js` checks it).
 | pour | foundation | `{ holds: [[downMs, upMs]] }` | built |
 | sort | Work It (Arms, Nightlife) | `{ calls: [{ i, d: 'in'\|'out', at }] }` | stub |
 | dial | Work It (Heists) | `{ stops: [{ n: 0..39, at }] }` | stub |
-| whack | Street Tips | `{ hits: [{ w: 0..5, at }] }` | stub |
-| monte | Street Tips | `{ pick: 0..2, at }` | stub |
+| whack | Street Tips | `{ hits: [{ w: 0..5, at }] }` | built ([tips.md](tips.md) §4) |
+| monte | Street Tips | `{ pick: 0..2, at }` | built ([tips.md](tips.md) §4) |
 | hold | The Squeeze | `{ holdMs }` | stub |
 | junction | The Getaway | `{ turns: [{ j, d: 'L'\|'U'\|'R', at }] }` | stub |
 | rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | stub |
