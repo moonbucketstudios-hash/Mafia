@@ -14,9 +14,15 @@
 //
 // Engines draw themselves: public/js/play/engines/<engine>.js default-exports mount(el, params, api) and returns
 // { inputs(t), destroy(), slots?, frame?(t), press?(t), release?(t), end?(t) }. The shared engine (shared/play) grades
-// the same inputs here for instant feedback; the renderers import the engine's own curves (needleAt and stopScore,
-// fillAt), so what the stage shows is what the server grades.
+// the same inputs here for instant feedback, through the same finish checks the server runs (gradeRound); the
+// renderers import the engine's own curves (needleAt and stopScore, fillAt), so what the stage shows is what the
+// server grades.
+//
+// A play's kind extras come in play.meta: { round, of } puts "Round 1 of 2" in the kicker, and { countdown } forces
+// (true) or skips (false) the full 3-2-1. The practice flag is params.practice; params.reduced (the reduced-motion
+// pace the server dealt) also gives the reduced look.
 import { engineFor as sharedEngine } from '/shared/play/index.js';
+import { gradeRound } from '/shared/play/core.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion, clock, sleep } from '../util.js';
 import { icon, medal, openModal } from '../ui.js';
@@ -91,11 +97,26 @@ let current = null; // the stage on screen
 export const stageOpen = () => !!current;
 
 /**
- * Opens the stage for `play` ({ id, kind, engine, skin, params, goAt, deadline, now, round?, of?, countdown? }, as
- * /api/play/start returns it). Opening another stage closes this one (the server forfeits the old play on its own).
- * opts: onReport(report, ctl, play) (true keeps the sheet open; defaults to the kind's hook), local (the dev sandbox:
- * grade here and post nothing), reduced (force the reduced-motion look). Returns { play, close(), closed } where
- * closed resolves to the report (null when forfeited or failed).
+ * The body of POST /api/play/start: { kind, ref }, plus reduced: true when this device asks for reduced motion (the
+ * server then deals the slower pace: the NEEDLE sweeps 1.4× slower).
+ */
+export function startBody(kind, ref) {
+  return { kind, ...(ref == null ? {} : { ref: String(ref) }), ...(prefersReducedMotion() ? { reduced: true } : {}) };
+}
+
+/**
+ * Starts a play from a button (a kind's data-act action, the stage's Next job ›): POST /api/play/start through act(),
+ * so the view lands and the director opens the stage from the result. opts go to act ({ btn }).
+ */
+export const startPlay = (kind, ref, opts = {}) => act('/play/start', startBody(kind, ref), opts);
+
+/**
+ * Opens the stage for `play` ({ id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now }, as
+ * /api/play/start returns it; meta may carry round, of and countdown). Opening another stage closes this one (the
+ * server forfeits the old play on its own). opts: onReport(report, ctl, play) (true keeps the sheet open; defaults to
+ * the kind's hook), local (the dev sandbox: grade here and post nothing), reduced (force the reduced-motion look).
+ * Returns { play, close(), closed, report, graded, inputs } where closed resolves to the report (null when forfeited
+ * or failed), graded is this page's grade of the inputs it sent and inputs are those inputs.
  */
 export function openStage(play, { onReport = null, local = false, reduced = prefersReducedMotion() } = {}) {
   const prev = current;
@@ -106,18 +127,20 @@ export function openStage(play, { onReport = null, local = false, reduced = pref
   return ctl;
 }
 
-function mountStage(play, { onReport, local, reduced }) {
+function mountStage(play, { onReport, local, reduced: wantReduced }) {
   const engine = engineFor(play.engine);
   const params = play.params || {};
+  const meta = play.meta && typeof play.meta === 'object' ? play.meta : {};
+  const reduced = !!(wantReduced || params.reduced);
   const v = store.view;
   const hook = stageLook(play, v, serverNow()) || {};
   const looks = LOOKS[play.engine] || {};
   const skinArt = typeof play.skin === 'object' ? play.skin?.art : play.skin;
   const art = [hook.art, skinArt, params.art].find((a) => a && looks[a]) || FIRST_ART[play.engine] || 'default';
   const look = { ...(looks[art] || { title: 'On the job', icon: 'stopwatch', hint: 'Tap' }), ...(typeof play.skin === 'object' ? play.skin : {}), ...hook };
-  const round = play.round && play.of > 1 ? ` · Round ${play.round} of ${play.of}` : '';
+  const round = meta.round && meta.of > 1 ? ` · Round ${meta.round} of ${meta.of}` : '';
   const kicker = hook.kicker || `${KICKER[play.kind] || 'On the job'}${round}`;
-  const practice = !!(params.practice || play.practice);
+  const practice = !!params.practice;
 
   // The time base: GO is goAt on the server's clock; locally it is now + (goAt − the server's now).
   const lead = Math.max(0, (Number(play.goAt) || 0) - (Number.isFinite(play.now) ? play.now : serverNow()));
@@ -125,7 +148,7 @@ function mountStage(play, { onReport, local, reduced }) {
   const now = () => performance.now() - t0;
   const limit = Number.isFinite(play.deadline) && Number.isFinite(play.goAt) ? play.deadline - play.goAt : (engine?.limitMs?.(params) || 6000);
   // The full 3-2-1 for the long lead (an engine's first plays: 1,200 ms, plus the 2 s demo on a practice round).
-  const full = play.countdown ?? lead - (practice ? 2000 : 0) >= 1100;
+  const full = typeof meta.countdown === 'boolean' ? meta.countdown : lead - (practice ? 2000 : 0) >= 1100;
 
   let state = 'loading'; // loading → ready → playing → finishing → result → closed
   let r = null; // the mounted renderer
@@ -134,6 +157,8 @@ function mountStage(play, { onReport, local, reduced }) {
   let keyDown = false;
   let shown = '';
   let report = null;
+  let graded = null; // the grade on this page, for the inputs sent (the instant feedback; the sandbox compares it)
+  let sent = null; // the inputs sent
   let closeTimer = 0;
   let resolve;
   const closed = new Promise((res) => { resolve = res; });
@@ -301,21 +326,27 @@ function mountStage(play, { onReport, local, reduced }) {
   async function finish(why) {
     if (state !== 'playing') return;
     state = 'finishing';
-    const t = Math.round(Math.max(0, Math.min(now(), limit)));
+    const elapsed = Math.round(Math.max(0, now()));
+    const t = Math.min(elapsed, limit);
     gest?.destroy();
     gest = null;
     keyDown = false;
     thumb.classList.remove('is-down');
     let inputs = {};
     try { inputs = r.inputs(t) || {}; r.end?.(t); } catch (e) { console.warn('[stage] inputs failed', e); }
-    const graded = engine.grade(params, inputs);
+    sent = inputs;
+    // The same checks and grade the server runs on these inputs: its elapsed time is this one plus the latency.
+    graded = gradeRound(engine, params, inputs, elapsed);
     stageEl.classList.add('is-over');
     if (why === 'time') say('Time');
     // The last hit's sparks get their beat while the result is on its way.
     const beat = sleep(why === 'time' ? 200 : 420);
     let error = '';
     if (local) {
-      report = { id: play.id, kind: play.kind, grade: graded.grade, stamp: graded.grade, parts: graded.parts, score: graded.score, marks: graded.marks || [], effects: [], inputs };
+      report = {
+        id: play.id, kind: play.kind, grade: graded.grade, stamp: graded.grade, parts: graded.parts, score: graded.score,
+        marks: graded.marks || [], effects: [], ...(graded.fault ? { fault: graded.fault } : {}), inputs
+      };
     } else {
       try {
         const data = await post('/play/finish', { id: play.id, inputs }, { quiet: true });
@@ -364,7 +395,7 @@ function mountStage(play, { onReport, local, reduced }) {
     resultEl.querySelector('[data-stage-done]')?.addEventListener('click', () => m.close('done'));
     resultEl.querySelector('[data-stage-next]')?.addEventListener('click', (e) => {
       // The director opens the next stage from the result; this one closes when it does.
-      act('/play/start', { kind: rep.kind || play.kind, ref: next.runId }, { btn: e.currentTarget });
+      startPlay(rep.kind || play.kind, next.runId, { btn: e.currentTarget });
     });
     for (const b of resultEl.querySelectorAll('[data-stage-choice]')) {
       b.addEventListener('click', async () => {
@@ -403,6 +434,10 @@ function mountStage(play, { onReport, local, reduced }) {
     play,
     closed,
     get report() { return report; },
+    /** The grade this page gave the inputs it sent (null until the round is over). */
+    get graded() { return graded; },
+    /** The inputs the stage sent (null until the round is over). */
+    get inputs() { return sent; },
     close: (why = 'done') => m.close(why)
   };
   return ctl;

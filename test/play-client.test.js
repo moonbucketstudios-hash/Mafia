@@ -151,11 +151,42 @@ describe('play stamps and the stage', () => {
     assert.match(js, /e && !e\.stub && typeof e\.grade === 'function'/);
     assert.match(js, /post\('\/play\/finish', \{ id: play\.id, inputs \}/);
     assert.match(js, /post\('\/play\/forfeit', \{ id: play\.id \}/);
-    assert.match(js, /act\('\/play\/start', \{ kind: rep\.kind \|\| play\.kind, ref: next\.runId \}/);
+    assert.match(js, /startPlay\(rep\.kind \|\| play\.kind, next\.runId, \{ btn: e\.currentTarget \}\)/, 'Next job › starts the next round');
+    assert.match(js, /export const startPlay = \(kind, ref, opts = \{\}\) => act\('\/play\/start', startBody\(kind, ref\), opts\);/);
     assert.match(js, /act\('\/play\/next', \{ id: rep\.id \|\| play\.id, choice:/);
     assert.match(js, /performance\.now\(\) \+ lead/, 'the time base runs from the server\'s goAt');
     assert.match(src('public/js/ui.js'), /dismissible && kind !== 'stage' \? ' data-modal-close'/, 'a stray click beside the stage never closes it');
     assert.ok(SHARED.engineFor('needle') && SHARED.engineFor('pour'));
+  });
+
+  test('a start asks for the reduced-motion pace only when the device wants reduced motion', () => {
+    assert.deepEqual(stage.startBody('work', 'r12'), { kind: 'work', ref: 'r12' });
+    assert.deepEqual(stage.startBody('tip'), { kind: 'tip' });
+    assert.deepEqual(stage.startBody('work', 7), { kind: 'work', ref: '7' });
+    const keep = window.matchMedia;
+    window.matchMedia = (q) => ({ matches: q === '(prefers-reduced-motion: reduce)', addEventListener() {} });
+    try {
+      assert.deepEqual(stage.startBody('work', 'r12'), { kind: 'work', ref: 'r12', reduced: true });
+    } finally {
+      window.matchMedia = keep;
+    }
+  });
+
+  test('the stage reads the server\'s play: kind extras from meta, practice and the reduced pace from params', () => {
+    const js = src('public/js/play/stage.js');
+    assert.match(js, /meta\.round && meta\.of > 1 \? ` · Round \$\{meta\.round\} of \$\{meta\.of\}`/);
+    assert.match(js, /typeof meta\.countdown === 'boolean' \? meta\.countdown : lead - \(practice \? 2000 : 0\) >= 1100/);
+    assert.match(js, /const practice = !!params\.practice;/);
+    assert.match(js, /const reduced = !!\(wantReduced \|\| params\.reduced\);/);
+    assert.doesNotMatch(js, /play\.(round|of|countdown|practice)\b/, 'nothing the server does not send');
+  });
+
+  test('the stage\'s instant feedback runs the server\'s finish checks on the same inputs', () => {
+    const js = src('public/js/play/stage.js');
+    assert.match(js, /import \{ gradeRound \} from '\/shared\/play\/core\.js';/);
+    assert.match(js, /graded = gradeRound\(engine, params, inputs, elapsed\);/);
+    assert.match(src('server/game/play.js'), /return gradeRound\(E, play\.params, inputs, now - play\.goAt, \{ slackMs: PLAY\.futureSlackMs \}\);/);
+    assert.doesNotMatch(js, /engine\.grade\(/, 'never the bare grade, which skips the timing rules');
   });
 
   test('the renderers draw with the engines\' own curves', () => {

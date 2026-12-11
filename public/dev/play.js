@@ -1,7 +1,8 @@
 // Stage sandbox (dev preview page, public/dev/play.html). Loaded as an external module so it runs under the app's
 // Content-Security-Policy. Plays the NEEDLE (sweep or gauge) and the POUR on the real stage (play/stage.js), either
 // graded here with the shared engine, or against the server as a drill: POST /api/play/start { kind: 'drill',
-// ref: 'needle' | 'pour' (+ ':practice') } and the stage's own /api/play/finish.
+// ref: 'needle' | 'pour' (+ ':practice'), reduced? } and the stage's own /api/play/finish. Against the server, the
+// last round shows the server's grade next to the one this page gave the same inputs, and whether they agree.
 import { engineFor } from '/shared/play/index.js';
 import { openStage } from '/js/play/stage.js';
 import { post } from '/js/api.js';
@@ -32,12 +33,15 @@ function show(report, extra = {}) {
   out(lines.join('\n'));
 }
 
+/** Whether this page's grade of the inputs is the server's: the same grade word, parts and score. */
+const agrees = (a, b) => !!a && !!b && a.grade === b.grade && a.score === b.score && JSON.stringify(a.parts) === JSON.stringify(b.parts);
+
 /** A round graded on this page: the play the server would send, built here from the seed. */
 function playHere() {
   const { engine, art, practice, reduced, lead } = choice();
   const E = engineFor(engine);
   const seed = Number($('seed').value) >>> 0;
-  const params = E.gen(seed, { practice });
+  const params = E.gen(seed, { practice, reduced });
   const now = Date.now();
   const goAt = now + lead + (practice ? PRACTICE_DEMO_MS : 0);
   const play = { id: `local-${seed}`, kind: 'drill', engine, skin: { art }, params, goAt, deadline: goAt + E.limitMs(params), now };
@@ -53,14 +57,23 @@ async function playServer(btn) {
   btn.disabled = true;
   out(`Starting a ${engine} drill on the server…`);
   try {
-    const data = await post('/play/start', { kind: 'drill', ref: practice ? `${engine}:practice` : engine }, { quiet: true });
+    const data = await post('/play/start', { kind: 'drill', ref: practice ? `${engine}:practice` : engine, ...(reduced ? { reduced: true } : {}) }, { quiet: true });
     const play = data.result?.play;
     if (!play) throw new Error('The server answered without a play.');
     // The drill's skin is the server's; the art picked here only chooses between the NEEDLE's two looks.
     const ctl = openStage({ ...play, skin: { art } }, { reduced });
     window.sandbox = { play, ctl };
     out(`Drill ${play.id} open: GO in ${Math.max(0, play.goAt - play.now)} ms, deadline ${play.deadline - play.goAt} ms after GO.`);
-    ctl.closed.then((report) => show(report, { id: play.id, params: play.params }));
+    ctl.closed.then((report) => {
+      const local = ctl.graded;
+      show(report, {
+        id: play.id,
+        inputs: ctl.inputs,
+        local: local ? `${local.grade} ${local.score} ${JSON.stringify(local.parts)}${local.fault ? ` (fault: ${local.fault})` : ''}` : 'none',
+        match: report && local ? (agrees(report, local) ? 'yes' : 'NO') : 'n/a',
+        params: play.params
+      });
+    });
   } catch (e) {
     out(`Play against server failed: ${e.message || e}${e.status ? ` (HTTP ${e.status}${e.code ? `, ${e.code}` : ''})` : ''}`, true);
   } finally {
