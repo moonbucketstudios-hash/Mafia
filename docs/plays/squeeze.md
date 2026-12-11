@@ -12,8 +12,8 @@ Code: `shared/play/hold.js` (the HOLD engine), `server/game/kinds/squeeze.js` (t
 ## The player's side
 
 1. Collect a single job by hand. The stamp lands as today: CLEAN JOB or SIDEWAYS.
-2. If the job qualifies, a squeeze row sits between the report's figures and its buttons (about 358×120 on a 390 px
-   phone): the counterpart's face with his tells drawn over it, what he says in a speech bubble, and a 96 px round
+2. If the job qualifies, a squeeze row sits between the report's figures and its buttons (about 330×160 on a 390 px
+   phone, 300×175 at 360): the counterpart's face with his tells drawn over it, what he says in a speech bubble, and a 96 px round
    **Hold to squeeze** button. The first squeeze adds a coach line: "Hold to squeeze. Let go before he snaps."
 3. The button wakes once the Take figure has counted up (1.1 s). Press and hold (a finger, the mouse, or Space or
    Enter on the focused button): a blood ring fills over 3.2 s, the Take figure and a green "+$" roll up live, a bead
