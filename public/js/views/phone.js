@@ -3,16 +3,18 @@
 // #/phone[/<app>[/…]]:
 //   - before the burner: the "No phone" screen at Two-Tone's pawn counter, one button to buy it;
 //   - the first time after: a short boot sequence (black glass, SIM found, the apps pop in, the first text);
-//   - then the home screen (widgets: Recruits, On the clock, Messages, The Wire; the dock) and five apps: Messages,
-//     Recruits (crew.js recruitsApp), The Wire (ledger.js phoneWireView), Contacts (your people and the payroll) and
-//     Settings. The work, the crew, the fronts and the Black Market are pages outside the phone.
+//   - then the home screen, two pages that swipe sideways over a fixed dock: the apps (a grid of icons, with shortcuts
+//     to the pages outside the phone) and the widgets (Recruits, On the clock, Messages, The Wire); and six apps:
+//     Messages, Recruits (crew.js recruitsApp), the Black Market (market.js marketApp, the same counter as the Business
+//     page), The Wire (ledger.js phoneWireView), Contacts (your people and the payroll) and Settings. The work, the
+//     crew, the fronts and the Ledger are pages outside the phone.
 // The same markup serves both layouts: on phones the stage, the device and its screen dissolve (display: contents)
 // and the phone fills the page above the tab bar; on desktop it is a handset on a dark desk (phone.css).
 import { hasPhone, phoneAppRank, rankTitle, rankThreshold, upgradeCost, bedsUsed, OPS_BY_ID } from '/shared/formulas.js';
 import { ROLES } from '/shared/data.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, clock, prefersReducedMotion } from '../util.js';
-import { icon, portrait, npcPortrait, bar } from '../ui.js';
+import { icon, portrait, npcPortrait, bar, modalOpen } from '../ui.js';
 import { store, economyAt, liveState } from '../store.js';
 import { remote, fetchRemote } from '../remote.js';
 import { act, registerActions } from '../actions.js';
@@ -24,23 +26,39 @@ import { burnerSVG } from './phone-art.js';
 import { textTone, musicToggle, musicVolume } from '../music.js';
 import { sfxToggle, sfxVolume } from '../sfx.js';
 import { recruitsApp } from './crew.js';
-import { payrollSection } from './market.js';
+import { payrollSection, marketApp } from './market.js';
 import { phoneWireView } from './ledger.js';
 import { messagesApp, contactOf, threadIds, onMessagesChange } from './messages.js';
 import { WIRE_KIND_LABEL, wireHot } from './common.js';
 import { row, group, glyph, face, pill } from './phone-kit.js';
 
 // ───────────────────────────── the apps ─────────────────────────────
-/** Every app: label (the dock uses `short`), glyph, and for apps that open later a line for the locked preview. */
+/** Every app: label (`short` where the full name is too long under an icon), glyph, and for apps that open later a line for the locked preview. */
 export const APPS = {
   msgs: { label: 'Messages', ic: 'chat-bubble' },
   recruits: { label: 'Recruits', ic: 'fedora-crew' },
+  market: { label: 'Black Market', ic: 'swap-bag' },
   wire: { label: 'The Wire', ic: 'newspaper' },
   contacts: { label: 'Contacts', ic: 'id-card', desc: 'Cops, clerks and judges who take an envelope and look the other way.' },
   settings: { label: 'Settings', ic: 'settings-knobs' }
 };
-/** The dock: every app but The Wire, whose widget is how it opens from the home screen. */
-const DOCK = ['msgs', 'recruits', 'contacts', 'settings'];
+/** The dock: the four apps used most. It stays put while the home pages slide. */
+const DOCK = ['msgs', 'recruits', 'market', 'settings'];
+/**
+ * Shortcuts on the home screen to the pages outside the phone, in the tab bar's order: tapping one puts the phone
+ * away and opens the page. (Crew has no shortcut: Recruits is the crew's door in the phone, and the Crew page is one
+ * tap away on the tab bar.)
+ */
+export const SHORTCUTS = {
+  hideout: { label: 'Hideout', ic: 'family-house', href: '#/hideout' },
+  ops: { label: 'Operations', ic: 'pistol-gun', href: '#/ops' },
+  fronts: { label: 'Fronts', ic: 'shop', href: '#/fronts' },
+  ledger: { label: 'The Ledger', ic: 'black-book', href: '#/ledger' }
+};
+/** The first home page, top left to bottom right: the shortcuts, then the apps that are not in the dock. */
+export const HOME_GRID = ['hideout', 'ops', 'fronts', 'ledger', 'wire', 'contacts'];
+/** The home screen's pages, in order (the dots name them). */
+const PAGES = [{ id: 'apps', label: 'Apps' }, { id: 'widgets', label: 'Widgets' }];
 const isApp = (id) => Object.hasOwn(APPS, id);
 
 /** The rank an app opens at: the lowest rank of anything inside it (shared/formulas.js phoneAppRank). */
@@ -95,6 +113,7 @@ function bodyFor(app, sub) {
   switch (app) {
     case 'msgs': return { view: messagesApp, params: sub };
     case 'recruits': return { view: recruitsApp, params: [] };
+    case 'market': return { view: marketApp, params: [] };
     case 'wire': return { view: phoneWireView, params: [] };
     case 'contacts': return { view: contactsView, params: [] };
     case 'settings': return { view: settingsView, params: [] };
@@ -132,30 +151,52 @@ const glowUntil = {}; // appId → ms: an app that just unlocked glows once
 // How the page on screen arrived (docs/PHONE.md, motion): 'open' zooms the app out of its icon, 'close' shrinks it back
 // into the icon while the home screen settles, 'push'/'pop' slide a nested page in from the right/left, 'fade' for an
 // app opened from another app. ox/oy: the icon's centre (the zoom's origin). Cleared once the motion has played.
-let motion = { kind: '', from: '', ox: '', oy: '' };
+let motion = { kind: '', from: '', ox: '', oy: '', ghost: '' };
 let motionTimer = 0;
+// The home page on screen (0: apps, 1: widgets). Remembered while the phone stays out; putting it away resets it.
+let homePage = 0;
+let lastTap = null; // { app, el }: the icon or widget just tapped, where its app zooms out of
 
 // ───────────────────────────── small pieces ─────────────────────────────
 const signal = (bars = 3) => `<svg class="sig" width="17" height="11" viewBox="0 0 17 11" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<rect class="sig__bar" x="${(i * 4.4).toFixed(1)}" y="${(8 - i * 2.6).toFixed(1)}" width="3" height="${(3 + i * 2.6).toFixed(1)}" rx=".8" fill="currentColor" fill-opacity="${i < bars ? 1 : 0.28}"/>`).join('')}</svg>`;
 const battery = () => '<svg class="batt" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><rect x=".6" y=".6" width="21.8" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.4" y="2.4" width="13.8" height="7.2" rx="1.8" fill="currentColor"/><path d="M24 4.2v3.6c.9-.3 1.4-1 1.4-1.8s-.5-1.5-1.4-1.8z" fill="currentColor" fill-opacity=".5"/></svg>';
 const chevron = () => '<svg viewBox="0 0 12 21" aria-hidden="true"><path d="M10 1.8 1.8 10.5l8.2 8.7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-function strip() {
+/**
+ * The status strip: the clock, the carrier, the signal, the battery. On the home screen its left end is the way off
+ * the phone, drawn the way a phone shows the app you came from ("◀ Hideout", where the clock sits): it goes back to
+ * the page the phone was opened over (shell.js phoneReturn). In an app the clock is back.
+ */
+function strip({ away = false } = {}) {
   const off = isOffline();
-  return `<header class="pstrip" aria-hidden="true" data-key="ph-strip">
-    <span class="pstrip__time" data-clock>${esc(phoneTime())}</span>
-    <span class="pstrip__right"><span class="pstrip__carrier">${off ? 'No service' : 'Carmine Tel'}</span>${signal(off ? 0 : 3)}${battery()}</span>
+  const r = away ? phoneReturn() : null;
+  const left = r
+    ? `<a class="pstrip__back" href="${r.href}" data-key="ph-away" data-sfx="close" aria-label="${esc(`Put the phone away: back to ${r.label}`)}"><svg class="pstrip__tri" viewBox="0 0 8 10" aria-hidden="true"><path d="M7 .8v8.4L.9 5z" fill="currentColor"/></svg><span>${esc(r.label)}</span></a>`
+    : `<span class="pstrip__time" data-clock data-key="ph-clock" aria-hidden="true">${esc(phoneTime())}</span>`;
+  return `<header class="pstrip" data-key="ph-strip">
+    ${left}
+    <span class="pstrip__right" aria-hidden="true"><span class="pstrip__carrier">${off ? 'No service' : 'Carmine Tel'}</span>${signal(off ? 0 : 3)}${battery()}</span>
   </header>`;
 }
 
 /** What the hidden HUD used to say (jail, laying low, a postponed event, no line to the city), under the strip. */
 function chips(v, now) {
-  const list = statusChips(v, now, { prefix: 'pc' });
+  const list = statusChips(v, now, { prefix: 'pc', lowHref: '#/phone/market' });
   if (isOffline()) list.unshift(`<button class="schip schip--net" type="button" data-act="net-retry" data-key="pc-net">${icon('radio-tower')}<span><b>Lost contact</b> · retrying</span></button>`);
   return list.length ? `<div class="pchips" data-key="ph-chips">${list.join('')}</div>` : '';
 }
 
-function appIcon(id, v, { dock = false, badge = 0 } = {}) {
+/** A shortcut to a page outside the phone: an icon like the apps', the tab bar's red glyph on dark glass. */
+function shortcutIcon(id, { badge = 0, badgeLabel = '' } = {}) {
+  const sc = SHORTCUTS[id];
+  const aria = `${sc.label}${badge ? `, ${badgeLabel}` : ''}: opens the page`;
+  return `<a class="app-ic app-ic--page app--${id}" href="${sc.href}" data-key="app-${id}" data-sfx="close" aria-label="${esc(aria)}">
+    <span class="app-ic__tile">${icon(sc.ic)}</span><span class="app-ic__label" aria-hidden="true">${esc(sc.short || sc.label)}</span>
+    ${badge ? `<span class="badge" aria-hidden="true">${badge > 99 ? '99+' : badge}</span>` : ''}
+  </a>`;
+}
+
+function appIcon(id, v, { badge = 0 } = {}) {
   const a = APPS[id];
   const open = isOpen(id, v);
   const unlockAt = rankTitle(appUnlockRank(id));
@@ -163,10 +204,10 @@ function appIcon(id, v, { dock = false, badge = 0 } = {}) {
   if (open && appUnlockRank(id) > 0 && !appSeen(id) && markAppSeen(id)) glowUntil[id] = Date.now() + 1400;
   const glowing = (glowUntil[id] || 0) > Date.now() && !prefersReducedMotion();
   const aria = `${a.label}${badge && open ? `, ${badge} new` : ''}${open ? '' : `, locked until ${unlockAt}`}`;
-  // The dock is a phone's dock: icons only (the name is still read out).
+  // Every icon is named, in the dock too: the point of the home screen is that everything is easy to find.
   const landing = motion.kind === 'close' && motion.from === id;
   return `<a class="${cls('app-ic', `app--${id}`, !open && 'is-locked', glowing && 'is-unlocking', landing && 'is-landing')}" href="#/phone/${id}" data-key="app-${id}" data-app="${id}" aria-label="${esc(aria)}">
-    <span class="app-ic__tile">${icon(a.ic)}</span>${dock ? '' : `<span class="app-ic__label" aria-hidden="true">${esc(a.short || a.label)}</span>`}
+    <span class="app-ic__tile">${icon(a.ic)}</span><span class="app-ic__label" aria-hidden="true">${esc(a.short || a.label)}</span>
     ${badge && open ? `<span class="badge" aria-hidden="true">${badge > 99 ? '99+' : badge}</span>` : ''}${!open || glowing ? `<span class="app-ic__lock" aria-hidden="true">${icon('padlock')}</span>` : ''}
   </a>`;
 }
@@ -225,7 +266,7 @@ function msgsWidget(v) {
   const c = t ? contactOf(t.from) : null;
   const landing = motion.kind === 'close' && motion.from === 'msgs';
   return `<a class="${cls('wdg w-2x2 wdg--msgs', unread && 'has-unread', landing && 'is-landing')}" href="#/phone/msgs${t && unread ? `/${t.from}` : ''}" data-key="w-msgs" data-app="msgs" aria-label="${esc(`Messages${unread ? `, ${unread} unread` : ''}${c ? `. Newest from ${c.name}` : ''}`)}">
-    <span class="wdg__head">${icon('chat-bubble')}Messages${unread ? `<b class="wmsg__n">${unread} new</b>` : ''}</span>
+    <span class="wdg__head">${icon('chat-bubble')}<span class="wdg__name">Messages</span>${unread ? `<b class="wmsg__n">${unread > 99 ? '99+' : unread}<span class="wmsg__new"> new</span></b>` : ''}</span>
     ${t ? `<span class="wmsg__from">${npcPortrait(c.npc, { size: 56 })}<b>${esc(c.name)}</b></span><span class="wmsg__text">${esc(t.text)}</span>`
       : '<span class="wmsg__text">No texts yet.</span>'}
   </a>`;
@@ -243,27 +284,169 @@ function wireWidget() {
   </a>`;
 }
 
-/** The way off the phone: back to the page it was opened over (shell.js phoneReturn). */
-function putAway() {
-  const r = phoneReturn();
-  return `<a class="phome__back" href="${r.href}" data-key="ph-away" data-sfx="close" aria-label="${esc(`Put the phone away: back to ${r.label}`)}">${chevron()}<span>${esc(r.label)}</span></a>`;
+/** The badges on the home screen: unread texts, candidates looking for work, runs ready to collect. */
+function homeBadges(v, now) {
+  const ready = liveState(now).active.filter((r) => r.endsAt <= now + 1000).length;
+  return { msgs: unreadCount(v), recruits: v.state.recruits.list.length, ops: ready };
+}
+
+/** The first page: app icons only, on the grid (shortcuts to the pages first, then the phone's own apps). */
+function appsPage(v, badges) {
+  const icons = HOME_GRID.map((id) => (SHORTCUTS[id]
+    ? shortcutIcon(id, { badge: badges[id] || 0, badgeLabel: id === 'ops' ? `${badges.ops} ready to collect` : '' })
+    : appIcon(id, v, { badge: badges[id] || 0 }))).join('');
+  return `<section class="hpage hpage--apps" data-key="hp-apps" aria-label="Apps, page 1 of ${PAGES.length}">
+      <div class="hgrid hgrid--apps">${icons}</div>
+    </section>`;
+}
+
+/** The second page: the widgets, snapped to the same grid. */
+function widgetsPage(v, now) {
+  return `<section class="hpage hpage--widgets" data-key="hp-widgets" aria-label="Widgets, page 2 of ${PAGES.length}">
+      <div class="hgrid hgrid--widgets">${recruitsWidget(v, now)}${clockWidget(v, now)}${msgsWidget(v)}${wireWidget()}</div>
+    </section>`;
 }
 
 function home(v, now) {
-  const unread = unreadCount(v);
-  // One page, a strict four-column grid: widgets snap to it (Recruits 4×2, On the clock and Messages 2×2, The Wire
-  // 4×1), the wallpaper shows between them, the dock sits on the bottom.
+  const badges = homeBadges(v, now);
+  // Two pages that slide sideways (CSS scroll-snap: a swipe, a trackpad, a mouse drag, the dots, the arrow keys),
+  // the dots under them, the dock fixed at the bottom. Every page snaps to one four-column grid.
+  const dots = PAGES.map((p, i) => `<button class="${cls('hdot', i === homePage && 'is-on')}" type="button" data-act="home-page" data-page="${i}" data-key="hdot-${p.id}" aria-label="${esc(`Page ${i + 1} of ${PAGES.length}: ${p.label}`)}"${i === homePage ? ' aria-current="true"' : ''}><i></i></button>`).join('');
+  // (the way off the phone is in the status strip, where a phone shows the app you came from: strip())
   return `<section class="phome" aria-label="Home screen" data-key="ph-home">
-    <div class="phome__top">${putAway()}</div>
-    <div class="hgrid">
-      ${recruitsWidget(v, now)}${clockWidget(v, now)}${msgsWidget(v)}
-      ${wireWidget()}
+    <div class="${cls('hpager', drag?.moved && 'is-dragging')}" role="group" data-key="ph-pager" aria-label="Home screen: swipe, or use the arrow keys, for the other page">
+      ${appsPage(v, badges)}${widgetsPage(v, now)}
     </div>
-    <div class="hdots" aria-hidden="true"><i class="on"></i></div>
+    <div class="hdots" role="group" aria-label="Home screen pages" data-key="ph-dots">${dots}</div>
     <nav class="dock" aria-label="Dock">
-      ${DOCK.map((id) => appIcon(id, v, { dock: true, badge: id === 'msgs' ? unread : 0 })).join('')}
+      ${DOCK.map((id) => appIcon(id, v, { badge: badges[id] || 0 })).join('')}
     </nav>
   </section>`;
+}
+
+// ───────────────────────────── the home pages: swipe, drag, dots, keys ─────────────────────────────
+const pagerOf = (root = document) => root.querySelector('.phome .hpager');
+
+/** The dots follow the page on screen (set directly: the scroll does not wait for a render). */
+function setHomePage(i, root = document) {
+  homePage = Math.max(0, Math.min(PAGES.length - 1, i));
+  for (const d of root.querySelectorAll('.phome .hdot')) {
+    const on = Number(d.dataset.page) === homePage;
+    d.classList.toggle('is-on', on);
+    if (on) d.setAttribute('aria-current', 'true');
+    else d.removeAttribute('aria-current');
+  }
+}
+
+/** Slide to page `i` (smoothly, unless motion is reduced). */
+export function goHomePage(i, { instant = false } = {}) {
+  const pager = pagerOf();
+  const n = Math.max(0, Math.min(PAGES.length - 1, i));
+  if (!pager) { homePage = n; return; }
+  pager.scrollTo({ left: n * pager.clientWidth, behavior: instant || prefersReducedMotion() ? 'auto' : 'smooth' });
+  setHomePage(n);
+}
+
+let drag = null; // a mouse drag in progress: { pager, x, left, scale, moved, samples }
+let swallowClick = false;
+
+function onPagerScroll(e) {
+  const pager = e.currentTarget;
+  if (!pager.clientWidth) return;
+  const i = Math.round(pager.scrollLeft / pager.clientWidth);
+  if (i !== homePage) setHomePage(i);
+}
+
+/** A mouse drags the pages like a finger (touch and trackpads scroll natively). */
+function onPagerDown(e) {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  const pager = e.currentTarget;
+  const scale = pager.getBoundingClientRect().width / (pager.clientWidth || 1) || 1; // the handset may be zoomed out
+  drag = { pager, x: e.clientX, left: pager.scrollLeft, scale, moved: false, samples: [{ x: e.clientX, t: e.timeStamp }] };
+  window.addEventListener('pointermove', onPagerMove);
+  window.addEventListener('pointerup', onPagerUp);
+  window.addEventListener('pointercancel', onPagerUp);
+}
+
+function onPagerMove(e) {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  if (!drag.moved) {
+    if (Math.abs(dx) < 6) return;
+    drag.moved = true;
+    drag.pager.classList.add('is-dragging');
+  }
+  drag.pager.scrollLeft = drag.left - dx / drag.scale;
+  drag.samples.push({ x: e.clientX, t: e.timeStamp });
+  if (drag.samples.length > 5) drag.samples.shift();
+}
+
+function onPagerUp(e) {
+  window.removeEventListener('pointermove', onPagerMove);
+  window.removeEventListener('pointerup', onPagerUp);
+  window.removeEventListener('pointercancel', onPagerUp);
+  const d = drag;
+  drag = null;
+  if (!d || !d.moved) return;
+  swallowClick = true; // the drag ends on an icon: no click
+  setTimeout(() => { swallowClick = false; }, 0);
+  const w = d.pager.clientWidth || 1;
+  const first = d.samples[0];
+  const last = d.samples[d.samples.length - 1];
+  const v = (last.x - first.x) / Math.max(1, last.t - first.t); // px/ms, + to the right
+  const dx = (e.clientX - d.x) / d.scale;
+  let target = Math.round(d.pager.scrollLeft / w);
+  // a flick or a third of the way: the next page in the direction of the drag
+  if (Math.abs(v) > 0.35 || Math.abs(dx) > w / 3) target = Math.round(d.left / w) + (dx < 0 ? 1 : -1);
+  target = Math.max(0, Math.min(PAGES.length - 1, target));
+  const pager = d.pager;
+  const settle = () => pager.classList.remove('is-dragging');
+  pager.scrollTo({ left: target * w, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  setHomePage(target);
+  pager.addEventListener('scrollend', settle, { once: true });
+  setTimeout(settle, 700);
+}
+
+/** Left and right arrows page the home screen (from the pages, the dots, or nowhere in particular). */
+function onHomeKey(e) {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (!onPhoneRoute || here.app || boot || modalOpen()) return;
+  const t = e.target;
+  if (t !== document.body && !t.closest?.('.phome')) return;
+  const next = homePage + (e.key === 'ArrowRight' ? 1 : -1);
+  if (next < 0 || next >= PAGES.length) return;
+  e.preventDefault();
+  goHomePage(next);
+  // keep the focus on the page that is now on screen, if it was on the one that left
+  const pager = pagerOf();
+  if (pager && t.closest?.('.hpager')) pager.querySelectorAll('.hpage')[next]?.querySelector('a, button')?.focus({ preventScroll: true });
+}
+document.addEventListener('keydown', onHomeKey);
+
+/**
+ * Wires a freshly drawn pager once, and puts it back on the page that was on screen. A re-render (the 10-second poll,
+ * a banner's timers) keeps the same node, so it is left alone: no second set of listeners, and no jump back while a
+ * finger or the mouse is moving the pages. Kept in JS, not in an attribute (morph.js drops attributes the markup does
+ * not carry); the drag's class is drawn from `drag` by home().
+ */
+const wiredPagers = new WeakSet();
+function wirePager(root) {
+  const pager = pagerOf(root);
+  if (!pager || wiredPagers.has(pager)) return;
+  wiredPagers.add(pager);
+  pager.addEventListener('scroll', onPagerScroll, { passive: true });
+  pager.addEventListener('pointerdown', onPagerDown);
+  pager.addEventListener('dragstart', (e) => e.preventDefault()); // a dragged link would steal the drag
+  pager.addEventListener('click', (e) => { if (swallowClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+  const ph = pager.closest('.phome');
+  // where an app zooms out of: the icon (or widget) just tapped
+  ph.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[data-app]');
+    if (a && !swallowClick) lastTap = { app: a.dataset.app, el: a.querySelector('.app-ic__tile') || a };
+  }, true);
+  if (homePage) pager.scrollLeft = homePage * pager.clientWidth;
+  setHomePage(homePage, root);
 }
 
 // ───────────────────────────── an open app ─────────────────────────────
@@ -360,7 +543,13 @@ function startBoot() {
     setTimeout(() => { bootSoon = false; finishBoot(true); }, 0);
     return;
   }
-  const onKey = (e) => { if (!e.repeat) finishBoot(); };
+  // Any key skips it, and that keystroke does nothing else (an arrow would also turn the new home screen's page).
+  const onKey = (e) => {
+    if (e.repeat) return;
+    e.preventDefault();
+    e.stopPropagation();
+    finishBoot();
+  };
   boot = { timer: setTimeout(() => finishBoot(false, { played: true }), 3200), onKey };
   document.addEventListener('keydown', onKey, true);
 }
@@ -475,9 +664,21 @@ function fitDevice(root = document) {
 window.addEventListener('resize', () => { if (onPhoneRoute) fitDevice(); });
 
 // ───────────────────────────── motion ─────────────────────────────
-/** The icon (or widget) an app opens from on the home screen, if it is on screen. */
-const launcher = (root, id) => root.querySelector(`.phome .app-ic[data-app="${id}"] .app-ic__tile, .phome .wdg[data-app="${id}"]`)
-  || root.querySelector(`.phome .app-ic[data-app="${id}"]`);
+/**
+ * The icon (or widget) an app opens from on the home screen: the one just tapped, else the first one on screen (the
+ * home page that slid away does not count; the dock always does).
+ */
+function launcher(root, id) {
+  if (lastTap && lastTap.app === id && lastTap.el.isConnected) return lastTap.el;
+  const pager = pagerOf(root);
+  const box = pager?.getBoundingClientRect();
+  const seen = (el) => {
+    if (!box || !el.closest('.hpager')) return true;
+    const r = el.getBoundingClientRect();
+    return r.right > box.left + 1 && r.left < box.right - 1;
+  };
+  return [...root.querySelectorAll(`.phome .app-ic[data-app="${id}"] .app-ic__tile, .phome .wdg[data-app="${id}"]`)].find(seen) || null;
+}
 
 /**
  * An element's centre as a transform-origin for the phone: a share of the handset's screen on a desk (immune to the
@@ -496,10 +697,29 @@ function originOf(el) {
   return { ox: `${cx.toFixed(1)}px`, oy: `${cy.toFixed(1)}px` };
 }
 
+/**
+ * Where the closing app's ghost lands: on the icon (or widget) it came from, at its size, with its corners and its
+ * colours, so the app shrinks back into the icon and becomes it (phone.css .ph-ghost). Custom properties, kept in
+ * `motion` so a re-render in the meantime draws the same.
+ */
+function ghostAim(ghost, tile) {
+  const g = ghost.getBoundingClientRect();
+  const t = tile.getBoundingClientRect();
+  if (!g.width || !g.height || !t.width || !t.height) return '';
+  const z = g.width / (ghost.offsetWidth || g.width) || 1; // the handset may be zoomed out to fit a short desk
+  const cs = getComputedStyle(tile);
+  const bg = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage.replace(/"/g, "'") : 'none';
+  return [
+    `--gx:${((t.left - g.left) / z).toFixed(1)}px`, `--gy:${((t.top - g.top) / z).toFixed(1)}px`,
+    `--gsx:${(t.width / g.width).toFixed(4)}`, `--gsy:${(t.height / g.height).toFixed(4)}`,
+    `--gr:${cs.borderTopLeftRadius || '16px'}`, `--gbc:${cs.backgroundColor}`, `--gbg:${bg}`
+  ].join(';');
+}
+
 function setMotion(kind, extra = {}) {
   clearTimeout(motionTimer);
-  motion = { kind, from: '', ox: '', oy: '', ...extra };
-  if (kind) motionTimer = setTimeout(() => { motion = { kind: '', from: '', ox: '', oy: '' }; }, 700);
+  motion = { kind, from: '', ox: '', oy: '', ghost: '', ...extra };
+  if (kind) motionTimer = setTimeout(() => { motion = { kind: '', from: '', ox: '', oy: '', ghost: '' }; }, 700);
 }
 
 /** What the move from one phone page to the next looks like. */
@@ -549,6 +769,7 @@ export default {
       else if (kind === 'close') setMotion('close', { from: here.app });
       else setMotion(kind);
     } else setMotion('');
+    lastTap = null;
     if (app !== here.app || (sub[0] || '') !== (here.sub[0] || '')) {
       focusTitle = !!app;
       focusIcon = !app && here.app ? here.app : '';
@@ -563,6 +784,9 @@ export default {
   /** Leaving the phone (another tab, or the whole game: sign-out, a lost session). */
   leave() {
     onPhoneRoute = false;
+    homePage = 0; // the phone comes out of the pocket on its first page
+    lastTap = null;
+    drag = null;
     if (here.app === 'msgs') messagesApp.leave();
     here = { app: '', sub: [] };
     if (boot) finishBoot();
@@ -595,12 +819,12 @@ export default {
           <span class="device__cam" aria-hidden="true"></span>
           <div class="phone__wall" aria-hidden="true"></div>
           <div class="${cls('phone', showApp ? 'phone--app' : 'phone--home', motion.kind && `ph-in--${motion.kind}`)}" data-key="ph-${esc(key)}"${motion.ox ? ` style="--ox:${motion.ox};--oy:${motion.oy}"` : ''}>
-            ${strip()}
+            ${strip({ away: !showApp })}
             ${chips(v, now)}
             ${inner}
-            ${!showApp && motion.kind === 'close' ? '<div class="ph-ghost" aria-hidden="true" data-key="ph-ghost"></div>' : ''}
+            ${!showApp && motion.kind === 'close' ? `<div class="ph-ghost" aria-hidden="true" data-key="ph-ghost"${motion.ghost ? ` style="${esc(motion.ghost)}"` : ''}></div>` : ''}
           </div>
-          ${showApp ? '<a class="homebar" href="#/phone" aria-label="Home screen" data-key="ph-homebar"><i></i></a>' : ''}
+          ${showApp ? '<a class="homebar" href="#/phone" aria-label="Home screen" data-key="ph-homebar"><i></i></a>' : '<span class="homebar homebar--home" aria-hidden="true" data-key="ph-homebar-home"><i></i></span>'}
           ${booting ? '' : bannerHtml()}
           ${booting ? bootHtml() : ''}
           <span class="device__glare" aria-hidden="true"></span>
@@ -611,13 +835,21 @@ export default {
   },
   afterRender(root, { params } = {}) {
     fitDevice(root);
+    wirePager(root);
     if (motion.kind === 'close' && motion.from && !motion.ox) {
-      const o = originOf(launcher(root, motion.from));
       const ph = root.querySelector('.phone--home');
-      if (o && ph) {
-        Object.assign(motion, o);
+      const tile = launcher(root, motion.from);
+      if (ph && tile) {
+        // measured at rest: the settle and the landing pop have already started scaling the icon up
+        ph.classList.add('is-still');
+        const o = originOf(tile);
+        const ghost = ph.querySelector('.ph-ghost');
+        const aim = ghost ? ghostAim(ghost, tile) : '';
+        ph.classList.remove('is-still');
+        Object.assign(motion, o, { ghost: aim });
         ph.style.setProperty('--ox', o.ox);
         ph.style.setProperty('--oy', o.oy);
+        if (aim) ghost.setAttribute('style', aim);
       }
     }
     const { app, sub } = parse(params);
@@ -629,7 +861,8 @@ export default {
       title.focus({ preventScroll: true });
     }
     if (focusIcon) {
-      const el = root.querySelector(`[data-key="app-${focusIcon}"]`);
+      // the icon or widget on screen (the one on the page that slid away would hold an invisible focus)
+      const el = launcher(root, focusIcon)?.closest('a[data-app]') || null;
       focusIcon = '';
       const lost = !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
       if (el && lost) el.focus({ preventScroll: true });
@@ -652,6 +885,7 @@ registerActions({
     const res = await act('/upgrades/buy', { upgradeId: 'burners', level: 0 }, { btn: el });
     if (res && !location.hash.startsWith('#/phone')) location.hash = '#/phone';
   },
-  'phone-boot-skip': () => finishBoot()
+  'phone-boot-skip': () => finishBoot(),
+  'home-page': (el) => goHomePage(Number(el.dataset.page) || 0)
 });
 

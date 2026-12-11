@@ -8,7 +8,8 @@
   --ph-w: 390px;                                    /* the desktop device's screen width */
   --ph-strip-h: 44px;                               /* phone status strip (50px inside the desktop device) */
   --ph-app: 60px;                                   /* app icon (52px on a short screen) */
-  --ph-dock-gap: 18px;                              /* mobile: between the dock and the tab bar */
+  --ph-dock-gap: 22px;                              /* mobile: between the dock and the tab bar (the home indicator sits in it) */
+  --ph-app-bg: #050505;                             /* an open app's surface */
   /* desktop device */
   --dev-bezel: 12px;
   --dev-r: 58px;
@@ -36,64 +37,66 @@
    the bottom-right corner on a desk. Its lit screen counts the unread texts. It sits under every modal (z 400+) and
    over the tab bar (z 70). The handset is clipped at the pocket's mouth (.hs__win), the welt (.hs__lip) is in front. */
 :root {
-  --pk-w: 76px;                                     /* phones: the pocket's slot at the right end of the tab bar */
-  --pk-dev-w: 58px;                                 /* the handset */
-  --pk-dev-h: 108px;
-  --pk-show: 84px;                                  /* how much of it sticks out of the pocket */
-  --pk-lift: 14px;                                  /* a text lands: it jumps this much further out */
+  /* Smaller than it was (the owner: "not the most important thing in the game"): a 44px handset in a 60px slot on
+     phones, about 30px over the tab bar; 72px wide on a desk. */
+  --pk-w: 60px;                                     /* phones: the pocket's slot at the right end of the tab bar */
+  --pk-dev-w: 44px;                                 /* the handset */
+  --pk-dev-h: 82px;
+  --pk-show: 64px;                                  /* how much of it sticks out of the pocket */
+  --pk-lift: 10px;                                  /* a text lands: it jumps this much further out */
   --pk-tilt: -7deg;
-  --pk-rise: 48px;                                  /* phones: how far it reaches above the tab bar */
-  --pk-win-l: 58px;                                 /* the window it shows through reaches this far left and right */
+  --pk-rise: 30px;                                  /* phones: how far it reaches above the tab bar */
+  --pk-win-l: 44px;                                 /* the window it shows through reaches this far left and right */
   --pk-win-r: 0px;
 }
 .pocket { position: fixed; z-index: 72; right: 0; bottom: 0; pointer-events: none; }
 .pocket > * { pointer-events: auto; }
 .hs {
-  position: relative; display: grid; justify-items: center; align-content: end; gap: 5px;
+  position: relative; display: grid; justify-items: center; align-content: end; gap: 4px;
   color: var(--bone); -webkit-tap-highlight-color: transparent;
 }
-.hs__face { position: relative; display: block; width: 100%; height: 26px; }
+.hs__face { position: relative; display: block; width: 100%; height: 20px; }
 /* the window the handset shows through: open above, cut at the pocket's mouth (its bottom edge) */
 /* (room for the glow and the price tag on the left; on phones flush with the screen's edge on the right, so nothing
    overflows) */
 .hs__win { position: absolute; left: calc(var(--pk-win-l) * -1); right: calc(var(--pk-win-r) * -1); bottom: 0; height: calc(var(--pk-show) + var(--pk-lift) + 40px); overflow: hidden; pointer-events: none; }
 .hs__dev {
   position: absolute; left: calc(50% + (var(--pk-win-l) - var(--pk-win-r)) / 2); bottom: calc(var(--pk-show) - var(--pk-dev-h)); width: var(--pk-dev-w); height: var(--pk-dev-h);
-  margin-left: calc(var(--pk-dev-w) / -2); padding: 4px; border-radius: 15px; pointer-events: auto;
+  margin-left: calc(var(--pk-dev-w) / -2); padding: 3px; border-radius: 12px; pointer-events: auto;
   background: linear-gradient(152deg, #3b3333 0%, #1b1616 26%, #0b0909 62%, #1a1414 100%);
   box-shadow:
     inset 0 0 0 1px rgba(255, 217, 210, .12), inset 0 1.5px 0 rgba(255, 255, 255, .16), inset 0 -2px 4px rgba(0, 0, 0, .6),
-    0 0 0 1.5px rgba(255, 59, 74, .92), 0 0 0 3px rgba(7, 6, 6, .85), 0 0 22px 2px rgba(255, 59, 74, .5), 0 14px 26px -8px #000;
+    0 0 0 1.5px rgba(255, 59, 74, .92), 0 0 0 3px rgba(7, 6, 6, .85), 0 0 16px 1px rgba(255, 59, 74, .5), 0 10px 20px -6px #000;
   rotate: var(--pk-tilt); transform-origin: 50% 100%;
   transition: translate .5s var(--ease-out), box-shadow .3s;
 }
 /* side keys: volume on the left edge, power on the right */
-.hs__key { position: absolute; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #2c2424, #0c0a0a); box-shadow: 0 0 0 .5px rgba(255, 59, 74, .35); }
-.hs__key--vol { left: -3.5px; top: 22px; height: 18px; }
-.hs__key--pwr { right: -3.5px; top: 30px; height: 24px; }
+.hs__key { position: absolute; width: 2.5px; border-radius: 2px; background: linear-gradient(90deg, #2c2424, #0c0a0a); box-shadow: 0 0 0 .5px rgba(255, 59, 74, .35); }
+.hs__key--vol { left: -3px; top: 16px; height: 13px; }
+.hs__key--pwr { right: -3px; top: 22px; height: 18px; }
 .hs__scr {
-  position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; height: 100%; padding-top: 15px;
-  border-radius: 11px; overflow: hidden;
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; height: 100%; padding-top: 11px;
+  border-radius: 9px; overflow: hidden;
   background: radial-gradient(120% 62% at 50% 8%, #e0263a 0%, #9c0d1b 30%, #4a050c 62%, #1a0204 100%);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .75), inset 0 0 12px rgba(0, 0, 0, .55);
 }
-.hs__cam { position: absolute; top: 4px; left: 50%; width: 15px; height: 5px; margin-left: -7.5px; border-radius: 3px; background: #050404; box-shadow: 0 0 0 .5px rgba(255, 217, 210, .12); }
-.hs__n { position: relative; font: 600 30px/1 var(--f-ui); letter-spacing: .01em; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px rgba(255, 217, 210, .85), 0 0 20px rgba(255, 59, 74, .95); }
-.hs__new { position: relative; font: 600 8.5px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: var(--white-hot); text-shadow: 0 0 6px rgba(255, 59, 74, .9); }
-.hs__scr > .icon { position: relative; width: 26px; height: 26px; margin-top: 3px; color: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); }
+.hs__cam { position: absolute; top: 3px; left: 50%; width: 11px; height: 4px; margin-left: -5.5px; border-radius: 2px; background: #050404; box-shadow: 0 0 0 .5px rgba(255, 217, 210, .12); }
+.hs__n { position: relative; font: 600 22px/1 var(--f-ui); letter-spacing: .01em; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 6px rgba(255, 217, 210, .85), 0 0 14px rgba(255, 59, 74, .95); }
+.hs__new { position: relative; font: 600 6.5px/1 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--white-hot); text-shadow: 0 0 6px rgba(255, 59, 74, .9); }
+.hs__scr > .icon { position: relative; width: 19px; height: 19px; margin-top: 2px; color: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); }
 .hs__glare { position: absolute; inset: 0; background: linear-gradient(118deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .05) 30%, transparent 31%); pointer-events: none; }
 /* the pocket's welt: a strip of jacket in front of the handset, stitched in red */
 .hs__lip {
-  position: absolute; left: 50%; bottom: -5px; width: calc(var(--pk-dev-w) + 14px); height: 9px; margin-left: calc((var(--pk-dev-w) + 14px) / -2);
+  position: absolute; left: 50%; bottom: -4px; width: calc(var(--pk-dev-w) + 12px); height: 8px; margin-left: calc((var(--pk-dev-w) + 12px) / -2);
   border-radius: 3px; background: linear-gradient(180deg, #2a1d1d, #120d0d 70%, #0a0808);
   box-shadow: inset 0 1px 0 rgba(255, 217, 210, .16), 0 -5px 9px -3px rgba(0, 0, 0, .9), 0 2px 4px rgba(0, 0, 0, .6);
 }
-.hs__lip::after { content: ''; position: absolute; left: 4px; right: 4px; top: 4px; border-top: 1px dashed rgba(255, 59, 74, .55); }
-.hs__label { font: 600 11px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--bone); text-shadow: 0 0 10px rgba(255, 59, 74, .75); white-space: nowrap; }
-.hs:focus-visible .hs__dev { translate: 0 -5px; }
-@media (hover: hover) { .hs:hover .hs__dev { translate: 0 -5px; } }
+.hs__lip::after { content: ''; position: absolute; left: 4px; right: 4px; top: 3.5px; border-top: 1px dashed rgba(255, 59, 74, .55); }
+.hs__label { font: 600 10px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--bone); text-shadow: 0 0 10px rgba(255, 59, 74, .75); white-space: nowrap; }
+.hs:focus-visible .hs__dev { translate: 0 -4px; }
+@media (hover: hover) { .hs:hover .hs__dev { translate: 0 -4px; } }
 .hs:focus-visible { outline: none; }
-.hs:focus-visible .hs__dev { box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .12), 0 0 0 2px var(--white-hot), 0 0 0 4px var(--ember), 0 0 26px 4px rgba(255, 59, 74, .7), 0 14px 26px -8px #000; }
+.hs:focus-visible .hs__dev { box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .12), 0 0 0 2px var(--white-hot), 0 0 0 4px var(--ember), 0 0 20px 3px rgba(255, 59, 74, .7), 0 10px 20px -6px #000; }
 .hs:focus-visible .hs__label { text-decoration: underline; text-decoration-color: var(--ember); text-underline-offset: 4px; }
 .hs:active .hs__dev { translate: 0 2px; }
 /* a text lands: it jumps out of the pocket while the bubble is out, and buzzes with the sound */
@@ -109,23 +112,23 @@
 .hs.has-news .hs__scr::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(80% 50% at 50% 22%, rgba(255, 217, 210, .32), transparent 70%); animation: hs-breathe 2.4s ease-in-out infinite; }
 @keyframes hs-breathe { 0%, 100% { opacity: .15; } 50% { opacity: .85; } }
 /* before the burner: a dead handset with Two-Tone's ticket on it */
-.hs.is-locked .hs__dev { box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .1), inset 0 1.5px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(236, 227, 211, .22), 0 0 0 3px rgba(7, 6, 6, .85), 0 14px 26px -8px #000; filter: saturate(.4); }
-.hs.is-locked .hs__scr { background: radial-gradient(120% 70% at 30% 0%, #1c1a19, #080707 60%); padding-top: 19px; }
-.hs__dead .icon { width: 20px; height: 20px; color: var(--steel); }
+.hs.is-locked .hs__dev { box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .1), inset 0 1.5px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(236, 227, 211, .22), 0 0 0 3px rgba(7, 6, 6, .85), 0 10px 20px -6px #000; filter: saturate(.4); }
+.hs.is-locked .hs__scr { background: radial-gradient(120% 70% at 30% 0%, #1c1a19, #080707 60%); padding-top: 14px; }
+.hs__dead .icon { width: 15px; height: 15px; color: var(--steel); }
 .hs.is-locked .hs__label { color: var(--parchment); text-shadow: none; }
 .hs__tag {
-  position: absolute; right: calc(100% - 3px); top: 12px; padding: 3px 5px 3px 8px; rotate: 12deg; transform-origin: 100% 0;
-  font: 400 11px/1 var(--f-type); color: #1d1712; background: linear-gradient(135deg, #e2d4b8, #ad9b7d);
+  position: absolute; right: calc(100% - 3px); top: 9px; padding: 2.5px 4px 2.5px 7px; rotate: 12deg; transform-origin: 100% 0;
+  font: 400 9.5px/1 var(--f-type); color: #1d1712; background: linear-gradient(135deg, #e2d4b8, #ad9b7d);
   clip-path: polygon(5px 0, 100% 0, 100% 100%, 5px 100%, 0 50%); box-shadow: 0 3px 6px rgba(0, 0, 0, .6);
 }
 .hs__tag::before { content: ''; position: absolute; left: 3px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: #1a1716; }
 /* the string, from the ticket's tip up to the handset's corner */
-.hs__tag::after { content: ''; position: absolute; right: -9px; top: -11px; width: 14px; height: 14px; border-top: 1px solid rgba(185, 171, 147, .85); border-right: 1px solid rgba(185, 171, 147, .85); border-radius: 0 10px 0 0; }
+.hs__tag::after { content: ''; position: absolute; right: -8px; top: -9px; width: 12px; height: 12px; border-top: 1px solid rgba(185, 171, 147, .85); border-right: 1px solid rgba(185, 171, 147, .85); border-radius: 0 10px 0 0; }
 /* the phone is out: the pocket is empty, its slot puts the phone away (lit like the tab of the page you are on) */
 .hs--away { color: var(--ember); }
 .hs--away::after { content: ''; position: absolute; top: -7px; left: 30%; right: 30%; height: 2px; border-radius: 2px; background: var(--ember); box-shadow: 0 0 10px var(--ember); }
-.hs--away .hs__down { position: absolute; left: 50%; bottom: 7px; width: 24px; height: 24px; margin-left: -12px; color: var(--ember); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .8)); }
-.hs--away .hs__label { color: var(--bone); }
+.hs--away .hs__down { position: absolute; left: 50%; bottom: 4px; width: 22px; height: 22px; margin-left: -11px; color: var(--ember); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .8)); }
+.hs--away .hs__label { color: var(--bone); letter-spacing: .08em; }
 /* the text bubble: slides out of the handset, the sender's face and first words, a link into the thread */
 .pkb {
   position: absolute; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px;
@@ -152,7 +155,7 @@
 /* reduced motion: no shake and no jump; the rim glows bright while the bubble is out */
 @media (prefers-reduced-motion: reduce) {
   .hs.is-buzzing .hs__dev { animation: none !important; }
-  .hs.is-ringing .hs__dev { translate: none; box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .12), 0 0 0 2px var(--white-hot), 0 0 0 4px rgba(255, 59, 74, .9), 0 0 34px 8px rgba(255, 59, 74, .8), 0 14px 26px -8px #000; }
+  .hs.is-ringing .hs__dev { translate: none; box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .12), 0 0 0 2px var(--white-hot), 0 0 0 4px rgba(255, 59, 74, .9), 0 0 26px 6px rgba(255, 59, 74, .8), 0 10px 20px -6px #000; }
   .hs.has-news .hs__scr::after { animation: none !important; opacity: .5; }
 }
 
@@ -163,42 +166,54 @@
   .pocket { width: var(--pk-w); padding: 0 0 calc(6px + env(safe-area-inset-bottom)); }
   .hs { min-height: 54px; padding: calc(var(--pk-rise) + 6px) 0 7px; }
   .hs--away { padding-top: 6px; }
-  .pocket::before { content: ''; position: absolute; left: 0; height: 42px; bottom: calc(12px + env(safe-area-inset-bottom)); width: 1px; background: linear-gradient(180deg, transparent, var(--line), transparent); }
+  .pocket::before { content: ''; position: absolute; left: 0; height: 38px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 1px; background: linear-gradient(180deg, transparent, var(--line), transparent); }
   .pkb { right: calc(100% - 6px); bottom: calc(var(--tb-h, 66px) + 6px); width: min(300px, calc(100vw - var(--pk-w) - 14px)); }
   .route-phone .pocket::before { display: none; }
 }
 @media (max-width: 379px) {
-  :root { --pk-w: 68px; --pk-dev-w: 54px; --pk-dev-h: 100px; --pk-show: 78px; --pk-rise: 42px; }
-  .hs__label { font-size: 10px; letter-spacing: .14em; }
+  :root { --pk-w: 56px; --pk-dev-w: 42px; --pk-dev-h: 78px; --pk-show: 61px; --pk-rise: 28px; --pk-win-l: 40px; }
+  .hs__label { font-size: 9.5px; letter-spacing: .12em; }
+  .hs--away .hs__label { letter-spacing: .04em; }
+  .hs__n { font-size: 21px; }
 }
 /* desktop: a pocket in the bottom-right corner, over the page (the content keeps the corner clear at the bottom) */
 @media (min-width: 760px) {
-  :root { --pk-dev-w: 84px; --pk-dev-h: 158px; --pk-show: 122px; --pk-lift: 18px; --pk-tilt: -6deg; --pk-win-l: 80px; --pk-win-r: 24px; }
-  .pocket { right: 28px; bottom: 22px; width: 140px; }
+  :root { --pk-dev-w: 72px; --pk-dev-h: 134px; --pk-show: 92px; --pk-lift: 15px; --pk-tilt: -6deg; --pk-win-l: 68px; --pk-win-r: 20px; }
+  .pocket { right: 24px; bottom: 18px; width: 120px; }
   /* a patch pocket: the handset comes out of its top edge, the label is sewn on below. The link reaches up over the
      handset (all of it is the button); the patch is drawn in its lower part. */
-  .hs { isolation: isolate; padding: calc(var(--pk-show) - 4px) 0 13px; gap: 12px; }
+  .hs { isolation: isolate; padding: calc(var(--pk-show) - 4px) 0 12px; gap: 10px; }
   .hs::after {
-    content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 44px; border-radius: 18px; pointer-events: none;
+    content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 40px; border-radius: 16px; pointer-events: none;
     background: linear-gradient(180deg, rgba(42, 14, 18, .96), rgba(16, 11, 11, .97));
     box-shadow: inset 0 0 0 1px rgba(212, 20, 42, .42), inset 0 1px 0 rgba(255, 217, 210, .08), 0 22px 44px -16px #000, 0 0 40px -18px rgba(255, 59, 74, .7);
   }
   /* the patch's stitching */
-  .hs::before { content: ''; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 34px; border: 1px dashed rgba(255, 59, 74, .32); border-radius: 14px; pointer-events: none; }
+  .hs::before { content: ''; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 30px; border: 1px dashed rgba(255, 59, 74, .32); border-radius: 12px; pointer-events: none; }
   .hs__face { height: 6px; }
-  .hs__lip { left: 10px; right: 10px; bottom: -5px; width: auto; height: 11px; margin: 0; border-radius: 4px 4px 2px 2px; }
-  .hs__scr { padding-top: 22px; border-radius: 13px; }
-  .hs__dev { border-radius: 18px; padding: 5px; }
-  .hs__n { font-size: 40px; }
-  .hs__new { font-size: 10px; }
-  .hs__scr > .icon { width: 34px; height: 34px; }
-  .hs__label { font-size: 12px; }
-  .hs__tag { top: 26px; font-size: 13px; }
+  .hs__lip { left: 9px; right: 9px; bottom: -5px; width: auto; height: 10px; margin: 0; border-radius: 4px 4px 2px 2px; }
+  .hs__scr { padding-top: 19px; border-radius: 12px; }
+  .hs__dev { border-radius: 16px; padding: 4.5px; box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .12), inset 0 1.5px 0 rgba(255, 255, 255, .16), inset 0 -2px 4px rgba(0, 0, 0, .6), 0 0 0 1.5px rgba(255, 59, 74, .92), 0 0 0 3px rgba(7, 6, 6, .85), 0 0 20px 2px rgba(255, 59, 74, .5), 0 14px 26px -8px #000; }
+  .hs__key { width: 3px; }
+  .hs__key--vol { left: -3.5px; top: 26px; height: 20px; }
+  .hs__key--pwr { right: -3.5px; top: 36px; height: 26px; }
+  .hs__cam { top: 4px; width: 14px; height: 5px; margin-left: -7px; }
+  .hs__n { font-size: 34px; }
+  .hs__new { font-size: 9px; letter-spacing: .2em; }
+  .hs__scr > .icon { width: 29px; height: 29px; }
+  .hs.is-locked .hs__scr { padding-top: 24px; }
+  .hs__dead .icon { width: 19px; height: 19px; }
+  .hs__label { font-size: 11px; letter-spacing: .2em; }
+  .hs__tag { top: 22px; font-size: 12px; padding: 3px 5px 3px 8px; }
   .pkb { right: calc(100% + 12px); bottom: 40px; width: 320px; padding: 11px 16px 11px 11px; }
   .pkb__face { width: 46px; height: 46px; }
   .pkb__top b { font-size: 14.5px; }
   .pkb__text { font-size: 13.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  /* on a desk the phone is out on the stage: nothing in the pocket */
+  /* on a desk the phone is out on the stage: nothing in the pocket, so no corner to keep clear. The content's own
+     bottom padding comes back, the one the stage's negative margin cancels (.phone-stage), so the desk is exactly the
+     window: with the pocket's 172px the page scrolled 102px and a wheel over the desk slid the handset's strip (the
+     way back) under the HUD. */
+  .route-phone .content { padding-bottom: 70px; }
   .route-phone .pocket { display: none; }
 }
 
@@ -222,10 +237,20 @@
   font: 600 15px/1 var(--f-ui); letter-spacing: .03em; color: var(--bone); font-variant-numeric: tabular-nums;
 }
 .pstrip__time { min-width: 52px; }
+/* the home screen: the way off the phone where the clock sits, the way a phone shows the app you came from */
+.pstrip__back {
+  align-self: stretch; display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 52%; margin-left: -9px; padding: 0 9px;
+  font: 500 14px/1 var(--f-ui); letter-spacing: .04em; color: var(--bone); white-space: nowrap; text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+.pstrip__back span { overflow: hidden; text-overflow: ellipsis; }
+.pstrip__tri { flex: none; width: 8px; height: 10px; color: var(--ember); filter: drop-shadow(0 0 4px rgba(255, 59, 74, .6)); }
+.pstrip__back:hover { color: #fff; }
+.pstrip__back:active { opacity: .6; }
+.pstrip__back:focus-visible { outline: 2px solid var(--ember); outline-offset: -6px; border-radius: 10px; }
 .pstrip__right { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--bone); }
 .pstrip__carrier { font: 500 10px/1 var(--f-ui); letter-spacing: .2em; color: var(--parchment); text-transform: uppercase; }
 .pstrip svg { display: block; }
-.phone--app .pstrip { background: var(--ph-app-bg); }
+.phone--app .pstrip { background: rgba(8, 8, 8, .84); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); }
 .phone--home .pstrip { text-shadow: 0 1px 6px #000; }
 .is-offline .pstrip__carrier { color: var(--ember); }
 
@@ -237,9 +262,10 @@
 .schip--net { color: var(--bone); border-color: var(--line-red); background: linear-gradient(90deg, rgba(90, 8, 14, .7), rgba(14, 13, 13, .85)); }
 .schip--net .icon { color: var(--ember); }
 
-/* ───────────── home: a strict four-column grid, widgets snapped to it, page dots, the dock ───────────── */
-/* One grid for everything: Recruits 4×2, On the clock and Messages 2×2, The Wire 4×1. The columns of the dock line up
-   with the columns above it. On a short screen the cells shrink (see "a short screen" below). */
+/* ───────────── home: two pages that slide over a fixed dock, one four-column grid ───────────── */
+/* Page 1, the apps: icons only (the shortcuts to the pages, then The Wire and Contacts). Page 2, the widgets: Recruits
+   4×2, On the clock and Messages 2×2, The Wire 4×1. Both snap to the same grid, and the dock's columns line up with
+   it. On a short screen the cells shrink (see "a short screen" below). */
 .phone {
   --hg-pad: 22px;                                   /* side margin of the grid */
   --hg-cx: 18px;                                    /* column gap */
@@ -249,18 +275,36 @@
   --pg-line: rgba(236, 227, 211, .09);              /* hairline between rows */
 }
 .phone--home { display: flex; flex-direction: column; }
-.phome { flex: 1 0 auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; padding-top: 6px; }
+/* The home fits its screen, like a phone's: it never scrolls up and down. A page taller than the room it gets (the
+   widgets on a short phone) scrolls inside itself; the apps page never needs to. */
+.phome { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; padding-top: 14px; }
+/* the pages: a horizontal scroller that snaps a page at a time (a finger, a trackpad; phone.js adds the mouse drag) */
+.hpager {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 100%; min-width: 0; min-height: 0;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; outline: none;
+}
+.hpager::-webkit-scrollbar { display: none; }
+.hpager.is-dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.hpager.is-dragging * { pointer-events: none; }
+.hpage { min-width: 0; min-height: 0; padding-top: 4px; scroll-snap-align: start; scroll-snap-stop: always; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
+.hpage::-webkit-scrollbar { display: none; }
 .hgrid {
   align-self: start; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--hg-cell);
   column-gap: var(--hg-cx); row-gap: var(--hg-ry); padding: 0 var(--hg-pad);
 }
-.hgrid__apps { display: contents; }
+.hgrid--apps { row-gap: calc(var(--hg-ry) + 10px); padding-top: 4px; }
 .w-4x2 { grid-column: span 4; grid-row: span 2; }
 .w-2x2 { grid-column: span 2; grid-row: span 2; }
 .w-4x1 { grid-column: span 4; }
-.hdots { grid-row: 3; display: flex; justify-content: center; gap: 8px; padding: 8px 0 10px; }
-.hdots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(236, 227, 211, .3); }
-.hdots i.on { background: rgba(255, 255, 255, .92); }
+/* the page dots: the page on screen lit; each dot is a button (tap to go there) */
+.hdots { grid-row: 2; display: flex; justify-content: center; gap: 0; padding: 4px 0 6px; }
+.hdot { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hdot i { width: 7px; height: 7px; border-radius: 50%; background: rgba(236, 227, 211, .34); box-shadow: 0 0 4px rgba(0, 0, 0, .7); transition: background .25s, transform .25s var(--ease); }
+.hdot.is-on i { background: rgba(255, 255, 255, .95); transform: scale(1.08); }
+.hdot:hover i { background: rgba(236, 227, 211, .6); }
+.hdot.is-on:hover i { background: #fff; }
+.hdot:focus-visible { outline: 2px solid var(--ember); outline-offset: -2px; }
 
 /* a widget: frosted glass, no outline, the wallpaper shows around it */
 .wdg {
@@ -275,7 +319,8 @@ a.wdg:active { transform: scale(.97); filter: brightness(.8); }
 .wdg__head { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 13px/1 var(--f-body); color: rgba(236, 227, 211, .78); white-space: nowrap; }
 .wdg__head .icon { width: 15px; height: 15px; flex: none; color: var(--parchment); }
 .wdg__head em { font-style: normal; font-weight: 400; color: var(--dust); }
-.wdg__head b { margin-left: auto; font: 500 13px/1 var(--f-ui); letter-spacing: .02em; color: var(--dust); font-variant-numeric: tabular-nums; }
+.wdg__head b { flex: none; margin-left: auto; font: 500 13px/1 var(--f-ui); letter-spacing: .02em; color: var(--dust); font-variant-numeric: tabular-nums; }
+.wdg__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Recruits 4×2: who is looking for work (three faces and their roles), new faces' countdown, the beds */
 .wdg--recruits { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; }
@@ -295,9 +340,11 @@ a.wdg:active { transform: scale(.97); filter: brightness(.8); }
 .wrec__beds.is-full { color: var(--ember); }
 
 /* Messages 2×2: the newest text and who sent it */
-.wdg--msgs { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 9px; }
+.wdg--msgs { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 9px; container-type: inline-size; }
 .wdg--msgs .wdg__head .icon { color: var(--bone); }
-.wdg--msgs .wmsg__n { color: #fff; background: #f2303f; padding: 3px 7px; border-radius: 10px; font: 600 11.5px/1 var(--f-body); }
+.wdg--msgs .wmsg__n { min-width: 20px; color: #fff; background: #f2303f; padding: 3px 7px; border-radius: 10px; font: 600 11.5px/1 var(--f-body); text-align: center; }
+/* a widget two cells wide on a phone: the count alone, like the icon's badge ("12 new" only where there is room) */
+@container (max-width: 179px) { .wmsg__new { display: none; } }
 .wmsg__from { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .wmsg__from .portrait { width: 28px; height: 28px; flex: none; border-radius: 50%; overflow: hidden; }
 .wmsg__from .portrait svg { width: 100%; height: 100%; display: block; }
@@ -322,21 +369,9 @@ a.wdg:active { transform: scale(.97); filter: brightness(.8); }
 .wclock__go.is-ready { color: var(--cash); }
 .wclock__go.is-ready .icon { color: var(--cash); }
 
-/* the way off the phone, back to the page it was opened over */
-.phome__top { display: flex; padding: 2px calc(var(--hg-pad) - 6px) 10px; }
-.phome__back {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px 0 10px; border-radius: 18px;
-  font: 600 13.5px/1 var(--f-body); color: var(--bone); background: rgba(18, 17, 16, .6);
-  backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  box-shadow: inset 0 0 0 .5px rgba(236, 227, 211, .14);
-}
-.phome__back svg { width: 9px; height: 15px; color: var(--ember); }
-.phome__back:hover { background: rgba(40, 14, 16, .7); }
-.phome__back:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-
 /* The Wire 4×1: the newest headline; it is how the Wire app opens */
 .wdg--wire { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 16px 10px 12px; }
-.wwire__mast { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; color: var(--bone); background: linear-gradient(180deg, #2e2b29, #171514); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 6px 14px -8px #000; }
+.wwire__mast { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; color: #1d1712; background: radial-gradient(120% 75% at 50% -8%, rgba(255, 255, 255, .5), transparent 58%), linear-gradient(180deg, #efe6d6, #c9bca3); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 6px 14px -8px #000; }
 .wwire__mast .icon { width: 26px; height: 26px; }
 .wwire__body { display: grid; gap: 4px; min-width: 0; }
 .wwire__kick { display: block; font: 600 12px/1.2 var(--f-body); color: var(--dust); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -365,14 +400,30 @@ a.wdg:active { transform: scale(.97); filter: brightness(.8); }
   min-width: 22px; height: 22px; padding: 0 6px; border: 0; border-radius: 11px;
   font: 600 13px/1 var(--f-body); letter-spacing: 0; color: #fff; background: #f2303f; box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
 }
-/* one tile for every app (dark glass); a glyph's colour comes from the palette, its scale evens out the artwork */
-.app--recruits .app-ic__tile { --acc: var(--ember); --gs: 1.06; }
-.app--contacts .app-ic__tile { --acc: var(--parchment); --gs: 1.04; }
-.app--settings .app-ic__tile { --acc: var(--parchment); --gs: .96; }
-.app--msgs .app-ic__tile { --gs: .92; }
+/* Each app has its own tile, like a real phone's home screen, all from the palette: Messages red, Recruits a bone
+   calling card with the crew's fedora in blood red, the Black Market black with a red rim and an ember glow from
+   below, The Wire newsprint, Contacts warm grey, Settings steel. The dock's four read apart at a glance, and apart
+   from the dark shortcuts to the pages. --gs evens out how big each piece of artwork reads. */
+.app--msgs .app-ic__tile { --acc: #fff; --gs: .9; background: radial-gradient(120% 75% at 50% -8%, rgba(255, 220, 214, .38), transparent 58%), linear-gradient(180deg, #e4283c 0%, #b4101f 60%, #8a0b16 100%); box-shadow: inset 0 1px 0 rgba(255, 220, 214, .4), inset 0 0 0 .5px rgba(255, 220, 214, .2), 0 10px 18px -10px rgba(0, 0, 0, .95); }
+.app--recruits .app-ic__tile { --acc: var(--blood-500); --gs: 1.06; background: radial-gradient(120% 75% at 50% -8%, rgba(255, 255, 255, .55), transparent 58%), linear-gradient(180deg, #f4ecdf 0%, #ddd0ba 62%, #c4b59b 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 0 0 .5px rgba(58, 4, 8, .25), 0 10px 18px -10px rgba(0, 0, 0, .95); }
+.app--recruits .app-ic__tile .icon { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .5)); }
+.app--market .app-ic__tile { --acc: #ff5462; --gs: 1; background: radial-gradient(110% 70% at 50% 118%, rgba(255, 59, 74, .85), rgba(176, 16, 28, .35) 45%, transparent 72%), radial-gradient(120% 75% at 50% -8%, rgba(255, 244, 228, .1), transparent 58%), linear-gradient(180deg, #120d0d 0%, #050303 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 0 1.25px rgba(255, 59, 74, .75), inset 0 -6px 14px -6px rgba(255, 59, 74, .55), 0 0 14px -4px rgba(255, 59, 74, .55), 0 10px 18px -10px rgba(0, 0, 0, .95); }
+.app--market .app-ic__tile .icon { filter: drop-shadow(0 0 7px rgba(255, 59, 74, .85)); }
+.app--wire .app-ic__tile { --acc: #1d1712; --gs: .98; background: radial-gradient(120% 75% at 50% -8%, rgba(255, 255, 255, .5), transparent 58%), linear-gradient(180deg, #efe6d6 0%, #d8ccb6 62%, #bfb198 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 0 .5px rgba(0, 0, 0, .2), 0 10px 18px -10px rgba(0, 0, 0, .95); }
+.app--wire .app-ic__tile .icon { filter: none; }
+.app--contacts .app-ic__tile { --acc: var(--bone); --gs: 1.04; background: radial-gradient(120% 75% at 50% -8%, rgba(255, 244, 228, .22), transparent 58%), linear-gradient(180deg, #58514c 0%, #39342f 60%, #27231f 100%); }
+.app--settings .app-ic__tile { --acc: #141110; --gs: .96; background: radial-gradient(120% 75% at 50% -8%, rgba(255, 255, 255, .4), transparent 58%), linear-gradient(180deg, #a9a29a 0%, #7c766f 60%, #5d5852 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 .5px rgba(0, 0, 0, .25), 0 10px 18px -10px rgba(0, 0, 0, .95); }
+.app--settings .app-ic__tile .icon { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .25)); }
+/* the shortcuts to the pages: dark glass and the tab bar's red glyph */
+.app-ic--page .app-ic__tile { --acc: #e3182c; --gs: .96; background: radial-gradient(120% 75% at 50% -8%, rgba(255, 217, 210, .13), transparent 58%), linear-gradient(180deg, #2a1d1d 0%, #160f0f 62%, #0d0909 100%); box-shadow: inset 0 1px 0 rgba(255, 217, 210, .14), inset 0 0 0 .5px rgba(255, 59, 74, .22), 0 10px 18px -10px rgba(0, 0, 0, .95); }
+.app-ic--page .app-ic__tile .icon { filter: drop-shadow(0 0 5px rgba(255, 59, 74, .45)); }
+.app--ops .app-ic__tile { --gs: 1.02; }
+.app--hideout .app-ic__tile { --gs: .94; }
 /* locked: no colour, a padlock on the corner */
-.app-ic.is-locked .app-ic__tile { background: linear-gradient(180deg, #1b1918, #0e0d0d); box-shadow: inset 0 0 0 .5px rgba(236, 227, 211, .1), 0 10px 18px -12px #000; }
+.app-ic.is-locked .app-ic__tile, .app-ic.is-locked.app--contacts .app-ic__tile { background: linear-gradient(180deg, #1b1918, #0e0d0d); box-shadow: inset 0 0 0 .5px rgba(236, 227, 211, .1), 0 10px 18px -12px #000; }
 .app-ic.is-locked .app-ic__tile .icon { color: var(--steel); opacity: .5; filter: none; }
+/* a badge on a red tile keeps a dark rim so it does not melt into it */
+.app--msgs .badge { box-shadow: 0 0 0 2px rgba(10, 8, 8, .9), 0 1px 4px rgba(0, 0, 0, .5); }
 .app-ic.is-locked .app-ic__label { color: rgba(236, 227, 211, .62); }
 .app-ic__lock { position: absolute; top: -5px; left: calc(50% + var(--ph-app) / 2 - 13px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #0d0c0c; color: var(--parchment); box-shadow: 0 0 0 1px rgba(236, 227, 211, .3), 0 2px 6px #000; }
 .app-ic__lock .icon { width: 11px; height: 11px; }
@@ -384,7 +435,7 @@ a.wdg:active { transform: scale(.97); filter: brightness(.8); }
 
 /* the dock: frosted, inset from the edges, its icons on the grid's columns */
 .dock {
-  grid-row: 4; position: sticky; z-index: 3;
+  grid-row: 3; position: sticky; z-index: 3;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--hg-cx);
   margin: 0 10px; padding: 12px calc(var(--hg-pad) - 10px);
   border-radius: 32px;
@@ -671,6 +722,52 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 .pheat__acts .pbtn [data-cd] { font-variant-numeric: tabular-nums; }
 .pheat__note { font: 400 12.5px/1.45 var(--f-body); color: var(--dust); }
 
+/* ───────────── the Black Market app: the page's cards (market.js marketBody), sized for the handset ───────────── */
+.view--market-app { gap: 18px; }
+.app--market .app__body { padding-top: 16px; }
+.app--market .panel { padding: 16px 14px 14px; }
+.heatcard--phone { gap: 12px; }
+.heatcard--phone .heatcard__gauge > b { font-size: 54px; }
+/* the two heat tools side by side: a medal and the name, one line, the button at the foot */
+.heatcard--phone .heatcard__tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.heatcard--phone .tool {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; align-items: center; gap: 8px 10px;
+  padding: 12px 11px 11px; border-radius: 12px;
+}
+.heatcard--phone .tool > .medal { --s: 38px; grid-area: 1 / 1; }
+.heatcard--phone .tool__body { display: contents; }
+.heatcard--phone .tool__body b { grid-area: 1 / 2; font-size: 13px; line-height: 1.2; letter-spacing: .1em; }
+.heatcard--phone .tool__body span { grid-area: 2 / 1 / 3 / 3; align-self: start; font-size: 12.5px; line-height: 1.4; }
+.heatcard--phone .tool .btn { grid-area: 3 / 1 / 4 / 3; width: 100%; min-width: 0; padding: 0 8px; }
+.heatcard--phone .tool.is-on { border-color: rgba(255, 59, 74, .45); box-shadow: inset 0 0 24px -10px rgba(255, 59, 74, .5); }
+/* nothing to cool: one row (the medal, the number and its level, "All quiet"), the gear comes up the screen */
+.heatcard--calm { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.app--market .heatcard--calm { padding: 12px 14px; }
+.heatcalm__text { display: grid; gap: 4px; min-width: 0; }
+.heatcalm__text h2 { display: flex; align-items: baseline; gap: 8px; font: 500 15px/1.1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--bone); }
+.heatcalm__text h2 b { font: 600 19px/1 var(--f-ui); letter-spacing: .02em; color: var(--bone); font-variant-numeric: tabular-nums; }
+.heatcalm__text h2 em { font: 500 11.5px/1 var(--f-ui); font-style: normal; letter-spacing: .16em; color: var(--ember); }
+.heatcalm__text p { font: 400 12.5px/1.35 var(--f-body); color: var(--dust); }
+.heatcalm__chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 15px; white-space: nowrap;
+  font: 500 11px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--parchment);
+  background: rgba(236, 227, 211, .05); box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .14);
+}
+.heatcalm__chip .icon { width: 14px; height: 14px; color: var(--steel); }
+/* a narrow phone (360): "Grease the precinct" keeps to two lines beside its medal */
+@container screen (max-width: 370px) {
+  .heatcard--phone .tool { gap: 8px; padding-left: 10px; padding-right: 10px; }
+  .heatcard--phone .tool > .medal { --s: 34px; }
+  .heatcard--phone .tool__body b { font-size: 12px; letter-spacing: .06em; }
+}
+.app--market .market__gear { display: grid; gap: 4px; }
+.app--market .gears { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.app--market .gear { padding: 14px 14px 12px; gap: 9px; }
+.app--market .gear:hover:not(.is-locked) { transform: none; }
+.app--market .gear__head h3 { font-size: 20px; }
+.app--market .gear.is-owned:not(.is-locked) { border-color: rgba(212, 20, 42, .32); }
+.app--market .gear__foot .btn { min-width: 112px; }
+
 /* a sheet's content: a face, a name, its rows and its actions */
 .psheet { display: grid; gap: 18px; }
 .psheet__head { display: grid; justify-items: center; gap: 6px; padding-top: 6px; text-align: center; }
@@ -709,6 +806,9 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 }
 .homebar i { display: block; width: 134px; height: 5px; border-radius: 3px; background: rgba(236, 227, 211, .62); box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 2px 8px #000; transition: background .2s; }
 .homebar:hover i { background: var(--bone); }
+/* on the home screen the indicator is only drawn (nothing to go home to), over the wallpaper */
+.homebar--home { pointer-events: none; background: none; }
+.homebar--home i { background: rgba(236, 227, 211, .5); }
 
 /* ───────────── Messages ───────────── */
 .threads { display: grid; gap: 2px; }
@@ -805,20 +905,21 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 .device__screen.is-booting .sig__bar:nth-child(3) { animation-delay: 1.08s; }
 .device__screen.is-booting .sig__bar:nth-child(4) { animation-delay: 1.17s; }
 .device__screen.is-booting .batt { animation: fadein .3s 1.3s both; }
-/* the wallpaper and the widgets come in under the fading boot screen, so the skyline never sits there alone */
-.device__screen.is-booting .pstrip__time, .device__screen.is-booting .phone__wall { animation: fadein .5s 1.7s both; }
+/* the wallpaper and the icons come in under the fading boot screen, so the skyline never sits there alone */
+.device__screen.is-booting .pstrip__time, .device__screen.is-booting .pstrip__back, .device__screen.is-booting .phone__wall { animation: fadein .5s 1.7s both; }
 .device__screen.is-booting .wdg { animation: rise .45s var(--ease-out) both; }
 .device__screen.is-booting .wdg:nth-child(1) { animation-delay: 1.95s; }
 .device__screen.is-booting .wdg:nth-child(2) { animation-delay: 2.01s; }
 .device__screen.is-booting .wdg:nth-child(3) { animation-delay: 2.07s; }
 .device__screen.is-booting .wdg:nth-child(4) { animation-delay: 2.13s; }
-.device__screen.is-booting .hgrid__apps > * { animation: pop .38s var(--ease-out) both; }
-.device__screen.is-booting .hgrid__apps > :nth-child(1) { animation-delay: 2.12s; }
-.device__screen.is-booting .hgrid__apps > :nth-child(2) { animation-delay: 2.16s; }
-.device__screen.is-booting .hgrid__apps > :nth-child(3) { animation-delay: 2.19s; }
-.device__screen.is-booting .hgrid__apps > :nth-child(4) { animation-delay: 2.23s; }
-.device__screen.is-booting .hgrid__apps > :nth-child(5) { animation-delay: 2.26s; }
-.device__screen.is-booting .hgrid__apps > :nth-child(6) { animation-delay: 2.3s; }
+.device__screen.is-booting .hgrid--apps > * { animation: pop .38s var(--ease-out) both; }
+.device__screen.is-booting .hgrid--apps > :nth-child(1) { animation-delay: 1.95s; }
+.device__screen.is-booting .hgrid--apps > :nth-child(2) { animation-delay: 1.99s; }
+.device__screen.is-booting .hgrid--apps > :nth-child(3) { animation-delay: 2.03s; }
+.device__screen.is-booting .hgrid--apps > :nth-child(4) { animation-delay: 2.07s; }
+.device__screen.is-booting .hgrid--apps > :nth-child(5) { animation-delay: 2.12s; }
+.device__screen.is-booting .hgrid--apps > :nth-child(6) { animation-delay: 2.16s; }
+.device__screen.is-booting .hdots { animation: fadein .4s 2.2s both; }
 .device__screen.is-booting .dock { animation: rise .45s 2.32s var(--ease-out) both; }
 .device__screen.is-booting .dock > * { animation: pop .38s var(--ease-out) both; }
 .device__screen.is-booting .dock > :nth-child(1) { animation-delay: 2.38s; }
@@ -894,10 +995,13 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   .phone-stage__bg, .phone-stage__side, .device__btn, .device__cam, .device__glare { display: none; }
   .phone__wall { position: fixed; inset: 0; }
   .phone { min-height: 100dvh; }
-  .phone--home { padding-bottom: calc(var(--tb-h, 66px) + var(--ph-dock-gap)); }
+  .phone--home { height: 100dvh; padding-bottom: calc(var(--tb-h, 66px) + var(--ph-dock-gap)); }
   .phome > .dock { bottom: calc(var(--tb-h, 66px) + var(--ph-dock-gap)); }
-  /* In an app the navigation bar's chevron is the way home; a home bar would sit on top of the tab bar. */
-  .homebar { display: none; }
+  /* In an app the phone's home indicator sits at the foot of its screen, just above the game's tab bar (the navigation
+     bar's chevron is the other way home). */
+  .homebar { position: fixed; bottom: var(--tb-h, 66px); height: 24px; padding-top: 12px; background: linear-gradient(180deg, rgba(5, 5, 5, 0), rgba(5, 5, 5, .9) 60%); }
+  .homebar i { width: 120px; }
+  .homebar--home { height: var(--ph-dock-gap); padding-top: calc(var(--ph-dock-gap) / 2 - 1px); background: none; }
   .notif { position: fixed; top: calc(env(safe-area-inset-top) + var(--ph-strip-h) + 4px); }
   .phboot { position: fixed; inset: 0 0 var(--tb-h, 66px); }
   .nophone__head h1 { font-size: 36px; }
@@ -909,16 +1013,20 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   .app-ic { gap: 5px; }
   .wdg { padding: 12px 14px; }
   .dock { padding-top: 10px; padding-bottom: 10px; }
-  .hdots { padding: 8px 0 9px; }
+  .hdots { padding: 2px 0 4px; }
   /* a status chip under the strip takes a row's worth: the cells give it back */
   .phone--home:has(> .pchips) { --hg-cell: 66px; --hg-ry: 10px; }
+  .wrec__who .portrait { width: min(100%, 54px); }
+  .wdg--recruits { gap: 6px; }
 }
 @container devscreen (max-height: 700px) {
   .phone { --ph-app: 52px; --hg-cell: 70px; --hg-ry: 12px; --hg-cx: 16px; --hg-pad: 18px; }
+  .wrec__who .portrait { width: min(100%, 54px); }
+  .wdg--recruits { gap: 6px; }
   .app-ic { gap: 5px; }
   .wdg { padding: 12px 14px; }
   .dock { padding-top: 10px; padding-bottom: 10px; }
-  .hdots { padding: 8px 0 9px; }
+  .hdots { padding: 2px 0 4px; }
 }
 
 /* ───────────── desktop: the phone is a handset on the desk ───────────── */
@@ -971,11 +1079,12 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   .device__screen .pstrip { height: 50px; padding: 0 28px 0 32px; }
   .device__screen .navbar { top: 50px; }
   .device__screen .app__body { padding-bottom: 46px; }
-  .device__screen .phone--home { padding-bottom: 14px; }
+  .device__screen .phone--home { padding-bottom: 26px; }
   .device__screen .phome > .dock { bottom: 0; } /* the screen's own 14px padding already keeps it off the edge */
   /* the HUD is on screen: its chips are not repeated under the phone's strip */
   .pchips { display: none; }
   .device__screen .homebar { position: absolute; bottom: 0; height: 34px; padding-top: 20px; }
+  .device__screen .homebar--home { height: 26px; padding-top: 13px; }
   .device__screen .notif { position: absolute; top: 54px; }
   .device__screen .phboot { position: absolute; inset: 0; }
   .device__cam { position: absolute; z-index: 10; left: 50%; top: 15px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 38% 34%, #3a3633, #0a0a0a 55%, #000); box-shadow: 0 0 0 1.5px #000, 0 0 0 2.5px rgba(236, 227, 211, .06); pointer-events: none; }
@@ -988,6 +1097,7 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 }
 @media (min-width: 760px) and (max-width: 1023px) {
   .phone-stage { margin: -22px -20px -64px; padding: 22px 20px 26px; gap: 16px; }
+  .route-phone .content { padding-bottom: 64px; }
 }
 @media (min-width: 760px) and (pointer: coarse) { .kbdhint { display: none; } }
 
@@ -1015,6 +1125,9 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   .front__body { padding: 12px 12px 10px; }
   .wash { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   /* Black Market */
+  .paylink { grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; }
+  .paylink__faces { grid-column: 1 / -1; grid-row: 2; }
+  .paylink__go { grid-column: 2; grid-row: 2; justify-self: end; }
   .jailcard { flex-wrap: wrap; gap: 12px; }
   .jailcard__act { width: 100%; justify-content: space-between; }
   .tool { flex-wrap: wrap; }
@@ -1100,13 +1213,36 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
   35% { opacity: 1; }
   to { transform: none; opacity: 1; border-radius: 0; }
 }
-.phone.ph-in--close .hgrid, .phone.ph-in--close .hdots, .phone.ph-in--close .dock { transform-origin: var(--ox, 50%) var(--oy, 50%); animation: ph-settle .34s cubic-bezier(.2, .85, .25, 1) both; }
+.phone.ph-in--close .hpager, .phone.ph-in--close .hdots, .phone.ph-in--close .dock { transform-origin: var(--ox, 50%) var(--oy, 50%); animation: ph-settle .34s cubic-bezier(.2, .85, .25, 1) both; }
 @keyframes ph-settle { from { transform: scale(1.1); opacity: .35; } to { transform: none; opacity: 1; } }
+/* The ghost of the app that closed: it starts as the app's screen (the frosted strip and navigation bar over its dark
+   body), turns into the icon's own tile on the way and lands on the icon at its size and corners, so the app goes
+   back into its icon and becomes it (phone.js ghostAim sets --gx/--gy, --gsx/--gsy, the tile's --gr and colours; the
+   fallback lands small in the middle). The home screen shows through from early on. */
 .ph-ghost {
-  position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: 40px; background: #050505;
-  transform-origin: var(--ox, 50%) var(--oy, 50%); animation: ph-ghost .32s cubic-bezier(.3, .7, .25, 1) forwards;
+  position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; border-radius: 44px; transform-origin: 0 0;
+  animation: ph-ghost .36s cubic-bezier(.3, .7, .25, 1) forwards, ph-ghost-out .36s linear forwards;
 }
-@keyframes ph-ghost { from { transform: none; opacity: 1; } 70% { opacity: .9; } to { transform: scale(.14); opacity: 0; border-radius: 60px; } }
+.ph-ghost::before, .ph-ghost::after { content: ''; position: absolute; inset: 0; }
+.ph-ghost::before {
+  background:
+    linear-gradient(180deg, rgba(18, 17, 16, .97), rgba(12, 11, 11, .97)) top / 100% calc(var(--ph-strip-h) + 76px) no-repeat,
+    linear-gradient(180deg, #0b0a0a, #050505);
+  animation: ph-ghost-app .36s linear forwards;
+}
+.ph-ghost::after { background-color: var(--gbc, #1c1a19); background-image: var(--gbg, none); opacity: 0; animation: ph-ghost-tile .36s linear forwards; }
+@keyframes ph-ghost {
+  from { transform: none; border-radius: 44px; }
+  to {
+    transform: translate(var(--gx, 43%), var(--gy, 43%)) scale(var(--gsx, .14), var(--gsy, .14));
+    border-radius: calc(var(--gr, 16px) / var(--gsx, .14)) / calc(var(--gr, 16px) / var(--gsy, .14));
+  }
+}
+@keyframes ph-ghost-app { from { opacity: .94; } 55%, to { opacity: 0; } }
+@keyframes ph-ghost-tile { 0%, 12% { opacity: 0; } 62%, to { opacity: 1; } }
+@keyframes ph-ghost-out { 0%, 80% { opacity: 1; } to { opacity: 0; } }
+/* phone.js measures the landing spot with every animation stopped (the icon is mid-pop otherwise) */
+.phone.is-still, .phone.is-still * { animation: none !important; }
 .app-ic.is-landing .app-ic__tile, .wdg.is-landing { animation: ph-land .38s .12s var(--ease-out) both; }
 @keyframes ph-land { from { transform: scale(1.18); filter: brightness(1.4); } }
 .phone.ph-in--push .app__body { animation: ph-push .28s cubic-bezier(.2, .85, .25, 1) both; }
@@ -1120,7 +1256,7 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 /* ───────────── accessibility ───────────── */
 @media (prefers-reduced-motion: reduce) {
   .phboot { display: none; }
-  .phone[class*="ph-in--"], .phone[class*="ph-in--"] *, .ph-ghost { animation: none !important; }
+  .phone[class*="ph-in--"], .phone[class*="ph-in--"] *, .ph-ghost, .ph-ghost::before, .ph-ghost::after { animation: none !important; }
   .ph-ghost { display: none; }
   .notif, .notif.is-leaving { animation: none; }
 }

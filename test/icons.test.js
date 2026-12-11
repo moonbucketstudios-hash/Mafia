@@ -50,7 +50,7 @@ describe('icons', () => {
     const phone = read('public/js/views/phone.js');
     const apps = phone.slice(phone.indexOf('export const APPS'), phone.indexOf('};', phone.indexOf('export const APPS')));
     const glyphs = [...apps.matchAll(/ic: '([a-z0-9-]+)'/g)].map((m) => m[1]);
-    assert.equal(glyphs.length, 5, 'five apps: Messages, Recruits, The Wire, Contacts, Settings');
+    assert.equal(glyphs.length, 6, 'six apps: Messages, Recruits, Black Market, The Wire, Contacts, Settings');
     for (const g of glyphs) assert.ok(ids.has(g), g);
     assert.match(apps, /recruits: \{[^}]*ic: 'fedora-crew'/);
     assert.match(apps, /msgs: \{[^}]*ic: 'chat-bubble'/);

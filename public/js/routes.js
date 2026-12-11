@@ -1,7 +1,7 @@
 // Routing tables with no browser or /shared dependencies (main.js uses them; test/routes.test.js pins them).
 /**
- * Old addresses keep working: the phone once held Jobs, Crew, Fronts, the Black Market and The Ledger, and before that
- * the Street had its own tab. Their hashes are rewritten (with their params) to where each page lives now. Returns the
+ * Old addresses keep working: the phone once held Jobs, Crew, Fronts and The Ledger, and before that the Street had its
+ * own tab. (The Black Market is a phone app again, #/phone/market, as well as the Business page, #/market.) Their hashes are rewritten (with their params) to where each page lives now. Returns the
  * new hash, or null when the path is current. Before the burner a phone hash shows the "No phone" screen and keeps
  * the URL, so a deep link (#/phone/recruits) survives the purchase.
  * Recruiting has two doors: the Crew page's Recruit tab (#/crew/recruit, where links from the pages lead) and the
@@ -26,7 +26,7 @@ export function aliasOf(parts) {
         case 'jobs': return `#/ops${tail(sub.slice(0, 1))}`;
         case 'crew': return sub[0] === 'recruit' ? '#/phone/recruits' : '#/crew';
         case 'fronts': return '#/fronts';
-        case 'market': return '#/market';
+        case 'market': return sub.length ? '#/phone/market' : null; // the Black Market app
         case 'ledger': return sub[0] ? `#/player${tail(sub.slice(0, 1))}` : '#/ledger';
         default: return null;
       }
@@ -35,15 +35,17 @@ export function aliasOf(parts) {
   }
 }
 
-/** Where a phone text's button leads (shared/content.js PHONE_TEXTS `app`, and `cat` for a racket on Operations). */
+/**
+ * Where a phone text's button leads (shared/content.js PHONE_TEXTS `app`, and `cat` for a racket on Operations). The
+ * texts are read inside the phone, so the Black Market opens as the phone's app.
+ */
 export function textHref(app, cat = '') {
   switch (app) {
     case 'ops': case 'jobs': return cat ? `#/ops/${encodeURIComponent(cat)}` : '#/ops';
     case 'crew': return '#/crew';
     case 'fronts': return '#/fronts';
-    case 'market': return '#/market';
     case 'ledger': return '#/ledger';
-    case 'recruits': case 'msgs': case 'wire': case 'contacts': case 'settings': return `#/phone/${app}`;
+    case 'market': case 'recruits': case 'msgs': case 'wire': case 'contacts': case 'settings': return `#/phone/${app}`;
     default: return '';
   }
 }

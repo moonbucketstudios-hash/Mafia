@@ -119,3 +119,58 @@ describe('the phone in your pocket: the handset', () => {
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)[^@]*\.hs\.is-buzzing/, 'a glow instead of the shake');
   });
 });
+
+describe('the phone in your pocket: its size', () => {
+  const css = src('public/css/phone.css');
+  /** The pocket's custom properties in the first `:root { ... }` after `from` that sets any (the base block, or the
+      one in a media query). */
+  function vars(from = '') {
+    const at = from ? css.indexOf(from) : 0;
+    assert.ok(at >= 0, `${from} is in phone.css`);
+    const block = [...css.slice(at).matchAll(/:root \{([^}]*)\}/g)].map((m) => m[1]).find((b) => b.includes('--pk-'));
+    return Object.fromEntries([...block.matchAll(/--(pk-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  }
+
+  test('on phones it is a smaller handset (about a quarter smaller), not the most important thing in the game', () => {
+    const base = vars();
+    assert.deepEqual(
+      { w: base['pk-w'], devW: base['pk-dev-w'], devH: base['pk-dev-h'], show: base['pk-show'], rise: base['pk-rise'], lift: base['pk-lift'] },
+      { w: '60px', devW: '44px', devH: '82px', show: '64px', rise: '30px', lift: '10px' },
+      'was a 76px slot with a 58x108 handset reaching 48px over the tab bar'
+    );
+    assert.ok(parseFloat(base['pk-dev-w']) / 58 <= 0.78 && parseFloat(base['pk-dev-h']) / 108 <= 0.78, '25-30% smaller');
+    const small = vars('@media (max-width: 379px)');
+    assert.deepEqual(
+      { w: small['pk-w'], devW: small['pk-dev-w'], devH: small['pk-dev-h'], show: small['pk-show'], rise: small['pk-rise'] },
+      { w: '56px', devW: '42px', devH: '78px', show: '61px', rise: '28px' },
+      'narrow phones (360) shrink it a little more'
+    );
+    assert.match(css, /\.tabbar \{ padding-right: var\(--pk-w\); \}/, 'the five tabs get the rest of the bar');
+  });
+
+  test('on desktop it is the same patch pocket, about 15% smaller', () => {
+    const desk = vars('@media (min-width: 760px)');
+    assert.equal(desk['pk-dev-w'], '72px', 'was 84px');
+    assert.equal(desk['pk-dev-h'], '134px', 'was 158px');
+    assert.equal(desk['pk-show'], '92px', 'was 122px, then 104px: tucked lower, it covers less of the row above it');
+    assert.ok(72 / 84 > 0.8 && 72 / 84 < 0.9);
+    assert.match(css, /\.pocket \{ right: 24px; bottom: 18px; width: 120px; \}/);
+    assert.match(src('public/css/app.css'), /\.content \{[^}]*padding: 26px 30px 172px;/, 'the content still keeps the corner clear');
+  });
+
+  test('on a desk the phone page has no pocket, so it does not keep the corner clear: the desk is exactly the window', () => {
+    // The stage cancels the content's padding with negative margins. With the pocket's 172px under it, the page
+    // scrolled 102px and a wheel over the desk slid the handset's strip (the way back) under the HUD.
+    const blocks = { desk: '@media (min-width: 760px) {', narrowDesk: '@media (min-width: 760px) and (max-width: 1023px) {' };
+    for (const [name, head] of Object.entries(blocks)) {
+      const from = css.indexOf(head);
+      assert.ok(from >= 0, `${head} is in phone.css`);
+      const rules = css.slice(from);
+      const stage = rules.match(/\.phone-stage \{[^}]*?margin: -?\d+px -?\d+px (-\d+)px;/);
+      const pad = rules.match(/\.route-phone \.content \{ padding-bottom: (\d+)px; \}/);
+      assert.ok(stage && pad, `${name}: the stage's margin and the phone route's padding are both set`);
+      assert.equal(Number(pad[1]), -Number(stage[1]), `${name}: the padding is the one the stage's bottom margin cancels`);
+    }
+    assert.match(css, /\.route-phone \.pocket \{ display: none; \}/, 'the pocket is put away on the phone route on a desk');
+  });
+});

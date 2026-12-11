@@ -59,9 +59,10 @@ nudity, never depicts sexual violence, and never involves minors (see [docs/DESI
 - **A burner in your pocket:** you start as a noob on the street with no phone. Save $600 at Two-Tone's pawn counter
   for a burner and the rest of the business opens up: the rackets past the street, recruits, the Black Market and
   fronts. The burner boots up (CARMINE TEL) and lives in your pocket: a lit handset at the end of the tab bar (the
-  bottom-right corner on a desk) that counts your unread texts and buzzes when one lands. Inside: live widgets (who
-  is looking for work, jobs on the clock, the newest text, the Wire) and five apps: Messages (the Consigliere texts you as you
-  climb), Recruits, The Wire, Contacts (the payroll) and Settings. On desktop it stands on a noir desk. See
+  bottom-right corner on a desk) that counts your unread texts and buzzes when one lands. Inside, like a real phone: a
+  home screen of apps (with shortcuts to the pages), a swipe to the live widgets (who is looking for work, jobs on the
+  clock, the newest text, the Wire), and six apps: Messages (the Consigliere texts you as you climb), Recruits, the
+  Black Market, The Wire, Contacts (the payroll) and Settings. On desktop it stands on a noir desk. See
   [docs/PHONE.md](docs/PHONE.md).
 - **Online:** accounts, a global leaderboard, public dossiers (with a surveillance photo of each boss's hideout),
   and **The Wire**, a live city news feed.
