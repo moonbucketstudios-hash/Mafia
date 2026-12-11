@@ -1119,14 +1119,22 @@ describe('the play routes', () => {
     const again = await c.post('/api/play/finish', { id: play.id, inputs: ideal(play) });
     assert.equal(again.status, 400);
     assert.equal(again.body.code, 'play_gone');
-    for (const kind of KIND_IDS.filter((k) => !isLive(k))) {
+    // A start with a ref nothing on the books answers to: each kind refuses it in its own words (a kind whose switch
+    // is off: "Not open yet.").
+    const refusals = {
+      work: ['bad_ref', 'That job is not on your books.'],
+      tip: ['play_gone', 'That tip is gone.'],
+      squeeze: ['no_start', 'That cannot be started.'],
+      chase: ['play_gone', 'The sirens have moved on.'],
+      yard: ['bad_ref', 'Pick the call or the envelope.']
+    };
+    assert.deepEqual(Object.keys(refusals), [...KIND_IDS]);
+    for (const kind of KIND_IDS) {
       const r = await c.post('/api/play/start', { kind, ref: 'r1' });
       assert.equal(r.status, 400, kind);
-      if (!isLive(kind)) assert.equal(r.body.error, 'Not open yet.', kind);
+      const [code, error] = isLive(kind) ? refusals[kind] : ['not_open', 'Not open yet.'];
+      assert.deepEqual([r.body.code, r.body.error], [code, error], kind);
     }
-    const noTip = await c.post('/api/play/start', { kind: 'tip', ref: 'r1' });
-    assert.equal(noTip.status, 400, 'a tip nobody offered');
-    assert.equal(noTip.body.code, 'play_gone');
     const bogus = await c.post('/api/play/start', { kind: 'bogus' });
     assert.equal(bogus.status, 400);
     assert.equal(bogus.body.error, 'No such play.');
