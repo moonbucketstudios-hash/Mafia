@@ -192,13 +192,13 @@ function warmUp() {
 }
 
 // ───────────────────────────── playing ─────────────────────────────
-function why(name, def, now) {
+function why(name, def, now, free = false) {
   if (!prefs.on) return 'off';
   if (!gestured) return 'no-gesture';
   if (typeof document !== 'undefined' && document.hidden) return 'hidden';
   if (!ctx) return unsupported ? 'unsupported' : 'no-context';
   if (def.group === 'story' && name !== 'busted' && now < bustUntil) return 'busted';
-  if (now - (lastAt.get(name) ?? -1e9) < def.gap * 1000) return 'gap';
+  if (!free && now - (lastAt.get(name) ?? -1e9) < def.gap * 1000) return 'gap';
   return '';
 }
 
@@ -221,8 +221,11 @@ function fadeOut(item, sec = 0.02) {
   } catch { /* already stopped */ }
 }
 
-/** Starts a buffer source now (+delay s), with a touch of pitch and level variation. Returns the live item. */
-function start(name, list, { delay = 0, variant, gain = 1 }) {
+/**
+ * Starts a buffer source now (+delay s), with a touch of pitch and level variation. `cut` (s): fade it out after this
+ * long (the first raps of a knock as a heartbeat). Returns the live item.
+ */
+function start(name, list, { delay = 0, variant, gain = 1, cut = 0 }) {
   if (!ctx || !out || !prefs.on) return null;
   const def = SOUNDS[name];
   const src = ctx.createBufferSource();
@@ -240,7 +243,15 @@ function start(name, list, { delay = 0, variant, gain = 1 }) {
     try { src.disconnect(); g.disconnect(); } catch { /* ignore */ }
     if (!live.size) sleepWhenIdle();
   };
-  try { src.start(ctx.currentTime + Math.max(0, delay)); } catch { live.delete(item); return null; }
+  const at = ctx.currentTime + Math.max(0, delay);
+  try { src.start(at); } catch { live.delete(item); return null; }
+  if (cut > 0) {
+    try {
+      g.gain.setValueAtTime(g.gain.value, at + Math.max(0, cut - 0.03));
+      g.gain.linearRampToValueAtTime(0, at + cut);
+      src.stop(at + cut + 0.005);
+    } catch { /* plays out in full */ }
+  }
   clearTimeout(idleTimer);
   if (DEV) { const c = (window.__sfxStarted ||= {}); c[name] = (c[name] || 0) + 1; }
   return item;
@@ -250,14 +261,15 @@ function start(name, list, { delay = 0, variant, gain = 1 }) {
  * Plays a sound by name (sfx-synth.js SOUNDS), `delay` seconds from now. Returns the live item when it started at
  * once, true when it will start shortly (a context waking up, a buffer still rendering), or null when it is not played
  * (effects off, no gesture yet, the tab hidden, the bust playing, too soon after the same sound). `sync`: play only
- * if it can start right now (the typewriter: a late key is worse than none).
+ * if it can start right now (the typewriter: a late key is worse than none). `free`: never mind the sound's minimum gap
+ * (a heartbeat of knocks); `cut` (s): fade it out after this long.
  */
-function play(name, { delay = 0, variant, gain = 1, sync = false } = {}) {
+function play(name, { delay = 0, variant, gain = 1, sync = false, cut = 0, free = false } = {}) {
   const def = Object.hasOwn(SOUNDS, name) ? SOUNDS[name] : null;
   if (!def) return null;
   const now = performance.now();
   if (def.group === 'story') storyAt = now + delay * 1000;
-  const no = why(name, def, now);
+  const no = why(name, def, now, free);
   if (no) { log(name, false, no); return null; }
   lastAt.set(name, now + delay * 1000);
   if (name === 'busted') {
@@ -269,7 +281,7 @@ function play(name, { delay = 0, variant, gain = 1, sync = false } = {}) {
   const list = load(name);
   if (running && Array.isArray(list)) {
     log(name, true);
-    return start(name, list, { delay, variant, gain });
+    return start(name, list, { delay, variant, gain, cut });
   }
   if (sync) {
     resume().catch(() => {});
@@ -282,7 +294,7 @@ function play(name, { delay = 0, variant, gain = 1, sync = false } = {}) {
   Promise.all([resume(), Promise.resolve(list)]).then(([, ready]) => {
     if (!prefs.on || document.hidden || performance.now() - due > 450) { log(name, false, 'late'); return; }
     if (def.group === 'story' && name !== 'busted' && performance.now() < bustUntil) { log(name, false, 'busted'); return; }
-    start(name, ready, { delay: Math.max(0, (due - performance.now()) / 1000), variant, gain });
+    start(name, ready, { delay: Math.max(0, (due - performance.now()) / 1000), variant, gain, cut });
   }).catch(() => log(name, false, 'failed'));
   log(name, true, 'deferred');
   return true;
