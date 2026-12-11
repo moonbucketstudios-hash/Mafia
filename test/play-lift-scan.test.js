@@ -580,7 +580,7 @@ describe('LIFT and SCAN on the page', () => {
   test('the renderers draw from the shared engines, and the stage knows their looks', () => {
     const l = src('public/js/play/engines/lift.js');
     assert.match(l, /from '\/shared\/play\/lift\.js'/);
-    assert.match(l, /liftMeter\(params\)/, 'the stage walks the grade\'s own meter');
+    assert.match(l, /liftRecorder\(params, /, 'the stage records and walks the grade\'s own meter');
     assert.match(l, /getCoalescedEvents/, 'every move at its own time');
     const s = src('public/js/play/engines/scan.js');
     assert.match(s, /from '\/shared\/play\/scan\.js'/);
