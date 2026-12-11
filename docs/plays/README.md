@@ -500,7 +500,15 @@ the outcome modal. (Kinds may import `stage.js` too: the outcome modal reads the
 close(why) }`. One stage at a time: opening one closes the last (the server forfeits the old play on its own start).
 - Time base: GO is `performance.now() + (goAt − play.now)` locally; inputs are whole ms from GO. The limit is
   `deadline − goAt`. The full 3-2-1 plays when `meta.countdown` is true, or (unset) when the lead without a practice
-  demo is at least 1,100 ms; otherwise "Ready…".
+  demo is at least 1,100 ms; otherwise "Ready…". GO waits for the renderer: until it is up the stage says "Ready…",
+  never GO, and a renderer that comes up more than 300 ms past GO gives the round back ("Lost the line. Try again.",
+  a forfeit) rather than start it with the fuse already burning.
+- Input: every finger on the stage is a press, and the thumb lets go when the last one lifts; Space or Enter is a
+  finger too (only the key that pressed lets go, and a window blur or a hidden tab lets go). Inputs are timed by the
+  event's own `timeStamp` (`gesture.js` `eventAge`), not by when the handler got to run, and each frame is drawn for
+  the moment it reaches the screen. A finger already down at GO holds from 0 on a renderer that sets `holdAcrossGo`
+  (the POUR); on a tapping engine a press before GO shows "Too early" and counts for nothing. While a stage is open,
+  `main.js` holds back page redraws (the view poll) and draws once when it closes (`onStageClosed`).
 - Looks: kicker from the kind (`Work it`, `Street tip`, …, plus " · Round X of Y" from `meta.round`/`meta.of`), title,
   icon and hint from the engine's default art, then the play's `skin` (a string names an art; an object may set
   `{ title, icon, art, kicker, hint }`), then the kind's `stage()` hook. Practice is `params.practice`; the reduced
@@ -508,16 +516,25 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
 - Finish: when the renderer says it is done or time is up, the stage posts `/api/play/finish { id, inputs }` and shows
   the server's report as a stamp (`outcome.js` `STAMPS[report.grade]`, text `report.stamp` or the stamp's label) with
   effect chips (`time`, `jail` in ms; `cash`, `bail` in dollars; `heat`, `respect`, `loyalty`). It also grades the same
-  inputs on the page with `gradeRound` (`ctl.graded`), shown only if the request fails.
+  inputs on the page with `gradeRound` (`ctl.graded`, for the sandbox). The finish has an 8 s limit and one retry on a
+  dead line while the server still grades it (up to deadline + 2 s); after 250 ms the pad dims to "Counting the
+  take…". A finish that fails never shows the page's own grade: it shows the grey NO WORD stamp (when a round was
+  played) and says whether the round may not have counted (no answer) or did not (a server error). A report with
+  `refused` shows that reason and no stamp. The stamp lands over the art; chips and buttons sit in the thumb zone.
 - Next step: `report.next = { runId, at? }` shows **Next job ›** (disabled with a fuse until `at`), which calls
   `startPlay(report.kind, runId)`; `report.next = { options }` shows one button per option (walk → Walk away, again →
-  Again, or the kind's `nextLabels`), which post `/api/play/next`. Otherwise the sheet closes 0.9 s after the stamp,
-  unless the kind's `onReport(report, ctl, play)` returns true.
-- Closing early (Esc or the X while loading, ready or playing) posts `/api/play/forfeit { id }`. So does an engine
-  that is a stub ("This round is not open yet.") or a renderer that fails to load.
+  Again, or the kind's `nextLabels`), which post `/api/play/next`. The first tap on any of them holds the rest until
+  its request is back (they come back if it fails). Otherwise the sheet closes 0.9 s after the stamp, unless the
+  kind's `onReport(report, ctl, play)` returns true.
+- Closing early (Esc or the X while loading, ready or playing) posts `/api/play/forfeit { id }`, and no input counts
+  from the moment the close is asked for (`openModal`'s `onClosing`), not after the fade. So does an engine that is a
+  stub ("This round is not open yet.") or a renderer that fails to load or comes up too late.
+- Layout: the play surface is a grid of two cells, the art and the thumb zone, stacked; on a short landscape screen
+  (at most 520 px tall) the sheet takes the whole screen with the art on the left, sized by the height, and the pad
+  beside it. The countdown and the "Too early" cue share the art's cell.
 
 **Renderers** (`public/js/play/engines/<engine>.js`): default export `mount(el, params, api)` →
-`{ slots?, inputs(t), frame?(t), press?(t), release?(t), end?(t), destroy() }`. `api = { area, thumb, art, params,
+`{ slots?, inputs(t), frame?(t), press?(t), release?(t), end?(t), destroy(), holdAcrossGo? }`. `api = { area, thumb, art, params,
 engine, practice, reduced, lead, limit, kind, hint, now(), sfx(name, opts), vibrate(ms), pip(i, tone), shake(), say(text),
 done() }`. A renderer draws from the shared engine's own helpers (`needleAt`, `stopScore`, `fillAt`), never from a
 copy, and drops input the engine would refuse (a tap during the NEEDLE's restart pause, a press before the next bag).

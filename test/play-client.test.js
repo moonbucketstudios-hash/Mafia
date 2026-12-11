@@ -201,6 +201,63 @@ describe('play stamps and the stage', () => {
     assert.match(src('public/js/play/engines/pour.js'), /import \{ fillAt, POUR \} from '\/shared\/play\/pour\.js';/);
   });
 
+  test('a finish that never comes back shows no grade of this page\'s own, and one answer per round', () => {
+    const js = src('public/js/play/stage.js');
+    // NO WORD (grey, an existing sound) in place of the page's own grade; a refused finish shows its reason, no stamp.
+    assert.equal(outcome.STAMPS.NOWORD.cls, 'stamp--noword');
+    assert.equal(outcome.stampOf('NOWORD').label, 'No word');
+    assert.match(src('public/css/play.css'), /\.stamp--noword \{/);
+    assert.match(js, /const type = error \? 'NOWORD' : rep\?\.grade \|\| 'MISS';/);
+    assert.match(js, /const showStamp = error \? !!gradedHere : !!\(rep && !refused && rep\.grade\);/);
+    assert.match(js, /This round may not have counted\./);
+    // A stalled finish is a dead line: a time limit, one retry while the server still grades it, and a word on screen.
+    assert.match(js, /post\('\/play\/finish', \{ id: play\.id, inputs \}, \{ quiet: true, timeoutMs: FINISH_TIMEOUT \}\)/);
+    assert.match(js, /stageEl\.classList\.add\('is-sending'\)/);
+    // The first tap on a result button holds the others until its request is back.
+    assert.match(js, /if \(locked\) return;\n\s*lock\(\);\n\s*\/\/ The director opens the next stage/);
+    assert.match(js, /if \(!d && m\.open\) unlock\(\);/);
+  });
+
+  test('a request with a time limit gives up as a dead line instead of hanging', async () => {
+    const { post } = await load('public/js/api.js');
+    const keep = globalThis.fetch;
+    let aborted = false;
+    globalThis.fetch = (url, init) => new Promise((resolve, reject) => {
+      init.signal.addEventListener('abort', () => { aborted = true; reject(Object.assign(new Error('aborted'), { name: 'AbortError' })); });
+    });
+    try {
+      await assert.rejects(post('/play/finish', { id: 'p1', inputs: {} }, { quiet: true, timeoutMs: 20 }), (e) => e.code === 'timeout' && /in time/.test(e.message));
+      assert.ok(aborted, 'the request itself is called off');
+    } finally {
+      globalThis.fetch = keep;
+    }
+    assert.match(src('public/js/actions.js'), /'timeout'/, 'a timed-out action refreshes the view like a dead line');
+  });
+
+  test('closing stops the round at once, and the page behind the stage waits for it', () => {
+    const js = src('public/js/play/stage.js');
+    assert.match(js, /onClosing: \(why\) => shut\(why\),/, 'no input counts while the sheet fades out');
+    assert.match(src('public/js/ui.js'), /root\.classList\.add\('is-closing'\);\n(\s*\/\/.*\n)*\s*try \{ onClosing\?\.\(value\); \}/);
+    assert.match(js, /if \(now\(\) > LATE_MOUNT\) \{\n\s*unavailable\('Lost the line\. Try again\.'\);/, 'a renderer up too late gives the round back');
+    assert.match(js, /if \(state === 'loading' && t >= 0\) \{ text = 'Ready'; kind = 'ready'; \}/, 'never GO over a stage that is not up');
+    assert.match(js, /if \(!byPress && held\(\) && r\?\.holdAcrossGo\) r\.press\?\.\(0\);/, 'a finger down at GO pours from GO');
+    assert.match(src('public/js/play/engines/pour.js'), /holdAcrossGo: true/);
+    assert.doesNotMatch(src('public/js/play/engines/needle.js'), /holdAcrossGo/, 'a tap is never invented');
+    const main = src('public/js/main.js');
+    assert.match(main, /if \(stageOpen\(\)\) \{/, 'no redraw behind an open stage');
+    assert.match(main, /onStageClosed\(/);
+  });
+
+  test('the stage lays out by its cells: the cues cover the art, landscape puts the pad beside it', () => {
+    const css = src('public/css/play.css');
+    assert.match(css, /\.stage__area, \.stage__count, \.stage__early \{ grid-area: area; \}/);
+    assert.match(css, /\.stage__early \{[^}]*visibility: hidden;/);
+    assert.match(css, /\.stage\.is-early \.stage__early \{ visibility: visible; \}/);
+    assert.match(css, /@media \(max-height: 520px\) and \(min-width: 560px\) \{[^@]*grid-template: "area thumb"/);
+    assert.match(css, /\.stage\.has-result \.stage__thumb > \* \{ opacity: 0; \}/, 'no pad shows through the result');
+    assert.match(css, /\.stage \{[^}]*user-select: none;[^}]*-webkit-touch-callout: none;/);
+  });
+
   test('only the stage surface turns off touch scrolling, and sounds are the existing ones', () => {
     const css = src('public/css/play.css');
     for (const m of css.matchAll(/([^{}]+)\{[^}]*touch-action:\s*none/g)) assert.match(m[1], /stage/, m[1].trim());

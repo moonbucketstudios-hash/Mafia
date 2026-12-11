@@ -5,7 +5,8 @@
 // the same curve the server grades with, and each bag is judged by the same tolerances (params.tol, params.spill).
 //
 // params (shared/play/pour.js gen): { exp, gapMs, limitMs, spill, tol: [3], practice, bags: [{ g, hit, drift }] }.
-// mount(el, params, api) → { slots, inputs(t), frame(t), press(t), release(t), destroy() }; api is the stage's.
+// mount(el, params, api) → { slots, holdAcrossGo, inputs(t), frame(t), press(t), release(t), destroy() }; api is the
+// stage's.
 import { fillAt, POUR } from '/shared/play/pour.js';
 import { esc } from '../../util.js';
 
@@ -356,6 +357,7 @@ export default function mount(el, params, api) {
 
   return {
     slots: n,
+    holdAcrossGo: true, // a finger already down at GO pours from GO
     inputs(t) {
       // Time ran out with the hand still down: the hold ends where the round did.
       if (down != null && up == null) release(t);

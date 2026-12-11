@@ -30,7 +30,7 @@ import { post } from '../api.js';
 import { act, refreshAfterError } from '../actions.js';
 import { setView, serverNow, store } from '../store.js';
 import { sfx, sfxPrefs } from '../sfx.js';
-import { capture } from '../gesture.js';
+import { capture, eventAge } from '../gesture.js';
 import { stampOf, stampHtml } from '../outcome.js';
 import { stageLook, reportHook } from './kinds/index.js';
 import { loadRenderer, startPlay } from './start.js';
@@ -80,9 +80,15 @@ function effectChip({ k, v }) {
 }
 
 let current = null; // the stage on screen
+const closeListeners = new Set();
 
 /** Whether a stage is open. */
 export const stageOpen = () => !!current;
+/** Calls fn whenever the last stage on screen has closed (main.js draws the page it held back then). */
+export function onStageClosed(fn) {
+  closeListeners.add(fn);
+  return () => closeListeners.delete(fn);
+}
 
 /**
  * Opens the stage for `play` ({ id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now }, as
@@ -96,10 +102,21 @@ export function openStage(play, { onReport = null, local = false, reduced = pref
   const prev = current;
   const ctl = mountStage(play, { onReport: onReport || reportHook(play?.kind), local, reduced });
   current = ctl;
-  ctl.closed.then(() => { if (current === ctl) current = null; });
+  ctl.closed.then(() => {
+    if (current !== ctl) return;
+    current = null;
+    for (const fn of closeListeners) {
+      try { fn(); } catch (e) { console.warn('[stage] a close listener failed', e); }
+    }
+  });
   if (prev) prev.close('replaced');
   return ctl;
 }
+
+const SENDING_AFTER = 250; // ms of waiting on /play/finish before the stage says it is counting
+const FINISH_TIMEOUT = 8000; // ms a finish may take before it counts as a dead line
+const LATE_MOUNT = 300; // ms past GO a renderer may still come up; later, the round is given back
+const EARLY_FOR = 650; // ms the "Too early" cue stays up
 
 function mountStage(play, { onReport, local, reduced: wantReduced }) {
   const engine = engineFor(play.engine);
@@ -109,11 +126,12 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   const v = store.view;
   const hook = stageLook(play, v, serverNow()) || {};
   const looks = LOOKS[play.engine] || {};
-  const skinArt = typeof play.skin === 'object' ? play.skin?.art : play.skin;
+  const skin = play.skin && typeof play.skin === 'object' ? play.skin : {};
+  const skinArt = typeof play.skin === 'string' ? play.skin : skin.art;
   const art = [hook.art, skinArt, params.art].find((a) => a && looks[a]) || FIRST_ART[play.engine] || 'default';
-  const look = { ...(looks[art] || { title: 'On the job', icon: 'stopwatch', hint: 'Tap' }), ...(typeof play.skin === 'object' ? play.skin : {}), ...hook };
+  const look = { ...(looks[art] || { title: 'On the job', icon: 'stopwatch', hint: 'Tap' }), ...skin, ...hook };
   const round = meta.round && meta.of > 1 ? ` · Round ${meta.round} of ${meta.of}` : '';
-  const kicker = hook.kicker || `${KICKER[play.kind] || 'On the job'}${round}`;
+  const kicker = hook.kicker || `${skin.kicker || KICKER[play.kind] || 'On the job'}${round}`;
   const practice = !!params.practice;
 
   // The time base: GO is goAt on the server's clock; locally it is now + (goAt − the server's now).
@@ -128,12 +146,15 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   let r = null; // the mounted renderer
   let gest = null;
   let raf = 0;
-  let keyDown = false;
+  let keyHeld = null; // the key (Space or Enter) holding the thumb down
   let shown = '';
   let report = null;
   let graded = null; // the grade on this page, for the inputs sent (the instant feedback; the sandbox compares it)
   let sent = null; // the inputs sent
   let closeTimer = 0;
+  let earlyTimer = 0;
+  let lastTs = 0;
+  let frameGap = 1000 / 60; // the screen's frame interval, smoothed: a frame is drawn for the moment it is on screen
   let resolve;
   const closed = new Promise((res) => { resolve = res; });
 
@@ -143,7 +164,8 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     extra: cls('modal--stage', reduced && 'is-reduced'),
     dismissible: true,
     focus: '.stage__thumb',
-    onClose: (why) => ended(why),
+    onClosing: (why) => shut(why),
+    onClose: () => ended(),
     html: `<section class="${cls('stage', `stage--${esc(play.engine)}`, `stage--${esc(art)}`, practice && 'is-practice')}">
       <header class="stage__head">
         ${medal(look.icon || 'stopwatch', { size: 'sm', tone: 'ember', extra: 'stage__medal' })}
@@ -154,6 +176,7 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
         <div class="stage__area" aria-hidden="true"></div>
         <div class="stage__thumb" role="button" tabindex="0" data-sfx="self" aria-label="${esc(look.hint || 'Tap')}"></div>
         <div class="stage__count" aria-hidden="true"></div>
+        <div class="stage__early" aria-hidden="true"><span>Too early</span></div>
         <div class="stage__result" hidden></div>
       </div>
       <footer class="stage__foot">
@@ -174,6 +197,9 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   const fuseEl = $('.stage__fuse > i');
   const pipsEl = $('.stage__pips');
   $('.modal__x')?.setAttribute('data-sfx', 'self');
+  // No long-press menu anywhere on the sheet (the play surface's own guard is gesture.js's): a thumb that strays onto
+  // the title mid-round must not pop one.
+  stageEl.addEventListener('contextmenu', (e) => e.preventDefault());
   sfx('open');
 
   const say = (text) => {
@@ -202,24 +228,46 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     done() { if (state === 'playing') setTimeout(() => finish('done'), 0); }
   };
 
-  /** GO: from the first frame at or past it, or from an input that lands before that frame does. */
-  function go() {
+  /** Whether the thumb is held right now (a finger on the stage, or Space or Enter down). */
+  const held = () => !!(gest?.pressed || keyHeld);
+
+  /**
+   * GO: from the first frame at or past it once the renderer is up, or from an input that lands before that frame
+   * does. A finger already down at GO pours from GO on an engine that holds (holdAcrossGo: the POUR); a tapping engine
+   * (the NEEDLE) is not handed a tap the player never made.
+   */
+  function go(byPress = false) {
     state = 'playing';
     stageEl.classList.add('is-live');
     sfx('carriage');
     say('Go');
+    if (!byPress && held() && r?.holdAcrossGo) r.press?.(0);
   }
 
-  // ── input ──
+  /** A tap before GO on an engine that does not hold across it: say so, rather than drop it without a word. */
+  function tooEarly() {
+    if (!r || r.holdAcrossGo) return;
+    clearTimeout(earlyTimer);
+    stageEl.classList.add('is-early');
+    sfx('deny', { gain: 0.4 });
+    say('Too early');
+    earlyTimer = setTimeout(() => stageEl.classList.remove('is-early'), EARLY_FOR);
+  }
+
+  // ── input (pointer: every finger is a press; the thumb lets go when the last one lifts) ──
   function press(t) {
     thumb.classList.add('is-down');
-    if (state === 'ready' && t >= 0) go();
+    if (document.activeElement !== thumb) thumb.focus({ preventScroll: true });
+    if (state === 'ready' && t >= 0) go(true);
     if (state === 'playing' && t >= 0) r?.press?.(Math.round(t));
+    else if ((state === 'ready' || state === 'loading') && t < 0) tooEarly();
   }
   function release(t) {
+    if (held()) return;
     thumb.classList.remove('is-down');
     if (state === 'playing') r?.release?.(Math.round(Math.max(0, Math.min(t, limit))));
   }
+  const keyTime = (e) => now() - eventAge(e);
   const onKey = (e) => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
     if (!m.open || state === 'result' || state === 'closed') return;
@@ -227,25 +275,38 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     if (e.target?.closest?.('button, a, input') && !e.target.closest('.stage__thumb')) return;
     e.preventDefault();
     if (e.type === 'keydown') {
-      if (e.repeat || keyDown) return;
-      keyDown = true;
-      press(now());
-    } else if (keyDown) {
-      keyDown = false;
-      release(now());
+      if (e.repeat || keyHeld) return;
+      keyHeld = e.key;
+      press(keyTime(e));
+    } else if (keyHeld === e.key) {
+      // Only the key that pressed lets go: an Enter coming up never ends a hold Space started.
+      keyHeld = null;
+      release(keyTime(e));
     }
   };
+  /** The window lost focus (or the tab was hidden) with a key down: its keyup will never come, so let go now. */
+  const letGo = () => {
+    if (!keyHeld) return;
+    keyHeld = null;
+    release(now());
+  };
+  const onVisibility = () => { if (document.hidden) letGo(); };
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('keyup', onKey, true);
-  gest = capture(playEl, { press: (i) => press(i.t), release: (i) => release(i.t) }, { clock: now });
+  window.addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', onVisibility);
+  gest = capture(playEl, { press: (i) => press(i.t), release: (i) => release(i.t) }, { clock: now, multi: true });
 
   // ── the loop (only while open) ──
   function countdown(t) {
     let text = '';
     let kind = '';
-    if (t < 0) {
+    if (state !== 'loading' && state !== 'ready' && state !== 'playing') {
+      // over: no count over a result (a stage that could not load says so on its own)
+    } else if (t < 0 || state === 'loading') {
       const left = -t;
-      if (full && left <= 1200) { text = String(Math.min(3, Math.max(1, Math.ceil(left / 400)))); kind = 'num'; }
+      if (state === 'loading' && t >= 0) { text = 'Ready'; kind = 'ready'; } // never GO over a stage that is not up yet
+      else if (full && left <= 1200) { text = String(Math.min(3, Math.max(1, Math.ceil(left / 400)))); kind = 'num'; }
       else if (!full && left <= 900) { text = 'Ready'; kind = 'ready'; }
       else if (practice) { text = 'Watch'; kind = 'watch'; }
     } else if (t < GO_FOR) {
@@ -254,16 +315,22 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     }
     if (text === shown) return;
     shown = text;
+    if (kind === 'num') sfx('key', { gain: 0.6 });
     countEl.innerHTML = text ? `<span class="stage__cd stage__cd--${kind}">${esc(text)}${kind === 'ready' ? '<i>…</i>' : ''}</span>` : '';
   }
-  function frame() {
+  function frame(ts) {
     raf = 0;
     if (!m.open || state === 'closed') return;
+    if (lastTs) frameGap = frameGap * 0.9 + Math.min(50, Math.max(8, ts - lastTs)) * 0.1;
+    lastTs = ts;
     const t = now();
     countdown(t);
     if (state === 'ready' && t >= 0) go();
     if (r && (state === 'ready' || state === 'playing')) {
-      try { r.frame?.(t); } catch (e) { console.warn('[stage] frame failed', e); }
+      // Drawn for when this frame reaches the screen, about one frame from its start: the needle the player sees is
+      // where it is when they see it.
+      const shownAt = ts - t0 + Math.min(34, frameGap);
+      try { r.frame?.(shownAt); } catch (e) { console.warn('[stage] frame failed', e); }
     }
     if (state === 'playing') {
       fuseEl.style.transform = `translateX(${(-100 * Math.min(1, Math.max(0, t / limit))).toFixed(2)}%)`;
@@ -286,6 +353,11 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   else {
     loadRenderer(play.engine).then((mount) => {
       if (!m.open || state !== 'loading') return;
+      // Too late to start fair: the needle would already be mid-sweep and the fuse burning. Give the round back.
+      if (now() > LATE_MOUNT) {
+        unavailable('Lost the line. Try again.');
+        return;
+      }
       r = mount(area, params, api);
       const n = r.slots ?? engine.maxInputs ?? 0;
       pipsEl.innerHTML = Array.from({ length: n }, () => '<i></i>').join('');
@@ -297,6 +369,22 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   }
 
   // ── finishing ──
+  /**
+   * POST /play/finish, with a time limit (a stalled line is a dead line), and once more on a dead line while the
+   * server still grades it (up to deadline + 2 s on its clock).
+   */
+  async function send(inputs) {
+    const until = play.deadline + 2000;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await post('/play/finish', { id: play.id, inputs }, { quiet: true, timeoutMs: FINISH_TIMEOUT });
+      } catch (e) {
+        const dead = e?.code === 'network' || e?.code === 'timeout';
+        if (attempt > 0 || !dead || serverNow() > until - 250 || !m.open) throw e;
+      }
+    }
+  }
+
   async function finish(why) {
     if (state !== 'playing') return;
     state = 'finishing';
@@ -304,7 +392,7 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     const t = Math.min(elapsed, limit);
     gest?.destroy();
     gest = null;
-    keyDown = false;
+    keyHeld = null;
     thumb.classList.remove('is-down');
     let inputs = {};
     try { inputs = r.inputs(t) || {}; r.end?.(t); } catch (e) { console.warn('[stage] inputs failed', e); }
@@ -322,13 +410,23 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
         marks: graded.marks || [], effects: [], ...(graded.fault ? { fault: graded.fault } : {}), inputs
       };
     } else {
+      // Waiting on the line: after a beat the pad dims and the stage says it is counting.
+      const waiting = setTimeout(() => {
+        if (state !== 'finishing' || !m.open) return;
+        stageEl.classList.add('is-sending');
+        thumb.insertAdjacentHTML('beforeend', '<p class="stage__sending" role="status">Counting the take<i>…</i></p>');
+      }, SENDING_AFTER);
       try {
-        const data = await post('/play/finish', { id: play.id, inputs }, { quiet: true });
+        const data = await send(inputs);
         if (data.view) setView(data.view);
         report = data.result?.report || null;
       } catch (e) {
-        error = e.message || 'The line went dead.';
+        error = finishError(e);
         refreshAfterError(e);
+      } finally {
+        clearTimeout(waiting);
+        stageEl.classList.remove('is-sending');
+        thumb.querySelector('.stage__sending')?.remove();
       }
     }
     await beat;
@@ -336,44 +434,73 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     showResult(report, graded, error);
   }
 
-  function showResult(rep, graded, error) {
+  /** What a failed finish says: what went wrong, and whether the round counted. */
+  function finishError(e) {
+    const msg = e?.message || 'The line went dead.';
+    if (e?.code === 'network' || e?.code === 'timeout') return `${msg} This round may not have counted.`;
+    if (Number(e?.status) >= 500) return `${msg} This round did not count.`;
+    return msg;
+  }
+
+  function showResult(rep, gradedHere, error) {
     state = 'result';
-    const type = rep?.grade || graded?.grade || 'MISS';
+    // The stamp is the server's word on the round. A failed finish shows no grade of this page's own: the server never
+    // counted it, so a PERFECT here would be a lie. It gets the neutral NO WORD stamp instead; a refused one, none.
+    const refused = typeof rep?.refused === 'string' && rep.refused ? rep.refused : '';
+    const why = error || refused;
+    const type = error ? 'NOWORD' : rep?.grade || 'MISS';
     const s = stampOf(type);
-    const text = rep?.stamp || s?.label || type;
+    const text = error ? s?.label || 'No word' : rep?.stamp || s?.label || type;
+    const showStamp = error ? !!gradedHere : !!(rep && !refused && rep.grade);
     const fx = (rep?.effects || []).map(effectChip).join('');
-    const next = rep?.next || null;
+    const next = refused ? null : rep?.next || null;
     const labels = { walk: 'Walk away', again: 'Again', ...(hook.nextLabels || {}) };
+    // One answer per round: the first tap on any button holds the others until the request is back (a double tap on
+    // Next job would start two rounds, the second forfeiting the first).
+    let locked = false;
     let actions = '';
-    if (error || !engine) {
+    if (why || !engine) {
       actions = `<button class="btn btn--ghost" type="button" data-stage-done>${icon('exit-door')}Close</button>`;
     } else if (next?.runId) {
       const wait = Number(next.at) > serverNow() ? next.at : 0;
       actions = `<button class="btn btn--primary" type="button" data-stage-next${wait ? ' disabled' : ''}>${wait ? `<span class="fuse fuse--btn" data-fuse="${serverNow()}:${wait}" style="--fuse:1"></span>` : ''}Next job<span aria-hidden="true">›</span></button>
         <button class="btn btn--ghost" type="button" data-stage-done>Done</button>`;
-      if (wait) setTimeout(() => { const b = $('[data-stage-next]'); if (b) b.disabled = false; }, wait - serverNow());
+      if (wait) setTimeout(() => { const b = $('[data-stage-next]'); if (b && !locked) b.disabled = false; }, wait - serverNow());
     } else if (Array.isArray(next?.options) && next.options.length) {
       actions = next.options.map((o, i) => `<button class="${cls('btn', i === 0 ? 'btn--primary' : 'btn--ghost')}" type="button" data-stage-choice="${esc(o)}">${esc(labels[o] || o)}</button>`).join('');
     }
-    const msg = error ? `<p class="stage__err">${icon('hazard-sign')}<span>${esc(error)}</span></p>` : '';
-    resultEl.innerHTML = `${rep || graded ? `<div class="stage__stamp">${stampHtml(type, text)}</div>` : ''}
-      ${fx ? `<div class="stage__fxs">${fx}</div>` : ''}${msg}
-      ${actions ? `<div class="stage__actions">${actions}</div>` : ''}`;
+    const msg = why ? `<p class="stage__err">${icon('hazard-sign')}<span>${esc(why)}</span></p>` : '';
+    // The stamp lands over the art; what it did and what comes next sit in the thumb zone (play.css lays them out).
+    resultEl.innerHTML = `${showStamp ? `<div class="stage__stamp">${stampHtml(type, text)}</div>` : ''}
+      <div class="stage__after">${fx ? `<div class="stage__fxs">${fx}</div>` : ''}${msg}
+      ${actions ? `<div class="stage__actions">${actions}</div>` : ''}</div>`;
     resultEl.hidden = false;
     stageEl.classList.add('has-result');
-    say(error ? `${text}. ${error}` : text);
-    if (rep || graded) {
+    stageEl.classList.toggle('is-noword', !!why);
+    say(why ? (showStamp ? `${text}. ${why}` : why) : text);
+    if (showStamp) {
       sfx(s?.sound || RESULT_SOUND[type] || 'tap', { delay: reduced ? 0 : STAMP_AT / 1000 });
       if (!reduced) setTimeout(() => { if (m.open) panel.classList.add('is-thud'); }, STAMP_AT);
     }
-    resultEl.querySelector('[data-stage-done]')?.addEventListener('click', () => m.close('done'));
+    const buttons = () => resultEl.querySelectorAll('[data-stage-next], [data-stage-choice], [data-stage-done]');
+    const lock = () => { locked = true; for (const b of buttons()) b.disabled = true; };
+    const unlock = () => {
+      locked = false;
+      for (const b of buttons()) b.disabled = b.hasAttribute('data-stage-next') && Number(next?.at) > serverNow();
+    };
+    resultEl.querySelector('[data-stage-done]')?.addEventListener('click', () => { lock(); m.close('done'); });
     resultEl.querySelector('[data-stage-next]')?.addEventListener('click', (e) => {
+      if (locked) return;
+      lock();
       // The director opens the next stage from the result; this one closes when it does.
-      startPlay(rep.kind || play.kind, next.runId, { btn: e.currentTarget });
+      startPlay(rep.kind || play.kind, next.runId, { btn: e.currentTarget }).then((d) => { if (!d && m.open) unlock(); });
     });
     for (const b of resultEl.querySelectorAll('[data-stage-choice]')) {
       b.addEventListener('click', async () => {
+        if (locked) return;
+        lock();
         const data = await act('/play/next', { id: rep.id || play.id, choice: b.getAttribute('data-stage-choice') }, { btn: b });
+        if (!data && m.open) unlock();
         if (data?.result?.report && m.open && current === ctl) showResult(data.result.report, null, '');
       });
     }
@@ -386,21 +513,33 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   }
 
   // ── closing ──
-  function ended(why) {
+  /**
+   * The moment a close is asked for (Esc, the X, Done, another stage): no input counts from here on, even while the
+   * sheet fades out. Before the round was over it is a neutral forfeit (another stage taking over is the server's to
+   * forfeit, on its own start).
+   */
+  function shut(why) {
     const was = state;
     state = 'closed';
     cancelAnimationFrame(raf);
     clearTimeout(closeTimer);
+    clearTimeout(earlyTimer);
     gest?.destroy();
     gest = null;
+    keyHeld = null;
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('keyup', onKey, true);
-    try { r?.destroy(); } catch (e) { console.warn('[stage] destroy failed', e); }
-    // Esc or the X before the round was over: a neutral forfeit (another stage taking over is the server's to forfeit).
+    window.removeEventListener('blur', letGo);
+    document.removeEventListener('visibilitychange', onVisibility);
     if ((was === 'loading' || was === 'ready' || was === 'playing') && why !== 'replaced') {
       sfx('close');
       if (!local && play.id) post('/play/forfeit', { id: play.id }, { quiet: true }).then((d) => d?.view && setView(d.view)).catch(refreshAfterError);
     }
+  }
+  /** The sheet is gone (after its fade): the renderer goes, and closed resolves to the report. */
+  function ended() {
+    if (state !== 'closed') shut('done');
+    try { r?.destroy(); } catch (e) { console.warn('[stage] destroy failed', e); }
     resolve(report);
   }
 

@@ -19,6 +19,7 @@ import { aliasOf } from './routes.js';
 
 import { deliverTexts } from './phonebook.js';
 import { actions as playActions } from './play/kinds/index.js';
+import { stageOpen, onStageClosed, preloadEngines } from './play/stage.js';
 
 import hideout from './views/hideout.js';
 import ops from './views/ops.js';
@@ -196,6 +197,7 @@ async function enterGame(me) {
   startLive();
   startPolling();
   startDirector();
+  preloadEngines(); // the play renderers, while the browser is idle: the first round never waits on a download
 }
 
 /** The page on screen is going away (sign-out, lost session, no line to the server): let it clean up. */
@@ -301,21 +303,44 @@ initMusic();
 initSfx();
 setRefresher(() => refresh());
 window.addEventListener('hashchange', route);
+/**
+ * Draws the shell and the page, unless a play stage is up: then once, when it closes. A page redraw can hold the main
+ * thread for tens of ms on a slow phone, and during a round that is exactly when a tap has to land.
+ */
+let heldBack = false;
+function redraw() {
+  if (stageOpen()) {
+    heldBack = true;
+    return;
+  }
+  renderShell();
+  renderView();
+}
+onStageClosed(() => {
+  if (!heldBack || !inGame) return;
+  heldBack = false;
+  renderShell();
+  renderView();
+});
+
 subscribe(() => {
   if (!inGame) return;
   // The burner hears about promotions, a first crew member, heat… before anything is drawn (badges count them).
   const fresh = deliverTexts(store.view);
-  renderShell();
-  renderView();
+  redraw();
   phoneNotify(fresh);
   sfxTexts(fresh);
   pump();
 });
-setPhoneRerender(() => { if (inGame) { renderShell(); renderView(); } });
-onRemote(() => { if (inGame) renderView(); });
-// Snoozing or reopening an event changes the phone's chips as well as the bars.
+setPhoneRerender(() => { if (inGame) redraw(); });
+onRemote(() => {
+  if (!inGame) return;
+  if (stageOpen()) heldBack = true;
+  else renderView();
+});
+// Snoozing or reopening an event changes the phone's chips as well as the bars (never mid-round: the stage covers them).
 onDirectorChange(() => { if (inGame) { renderShell(); renderView(); } });
-onExpire('run', () => { renderShell(); renderView(); });
+onExpire('run', () => redraw());
 onExpire('refresh', () => refreshSoon());
 
 /**
