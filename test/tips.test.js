@@ -24,6 +24,7 @@ import { streetMinute, typicalSlots } from '../shared/formulas.js';
 import { seededRandom } from '../server/game/rng.js';
 import { newState, member, T0, MIN, HOUR } from './helpers.js';
 import { boot, client } from './http-helpers.js';
+import { inputsFor as gradeInputs } from './play-inputs.js';
 import { load, src, storage } from './client-env.js';
 
 const whack = engineFor('whack');
@@ -70,9 +71,11 @@ function finish(s, play, inputs, now = honestAt(play, inputs)) {
 const eff = (report, k) => report.effects.find((e) => e.k === k)?.v ?? 0;
 /** Not a practice round any more on these engines (practice floors a MISS at GOOD). */
 function seasoned(s) {
-  for (const id of ['needle', 'pour', 'whack', 'monte']) s.plays.seen[id] = 5;
+  for (const id of ['lift', 'pour', 'scan', 'monte']) s.plays.seen[id] = 5;
   return s;
 }
+/** A yank from rest: he turns at once (a LIFT MISS, fumbled). */
+const YANK = Object.freeze({ path: [[40, 0], [80, 160]] });
 /** POUR hold (ms from GO) that lands the gauge on `rpm` for this bag. */
 const holdFor = (bag, rpm, exp = POUR.exp) => Math.max(1, Math.round(bag.hit * (rpm / bag.g) ** (1 / exp) - bag.drift));
 
@@ -437,7 +440,7 @@ describe('the spawner', () => {
 
 describe('taking a tip', () => {
   test('take: the heat goes on, the offer goes, the round is dealt in the kind\'s look', () => {
-    for (const [kind, heat, engine] of [['wallet', 2, 'needle'], ['engine', 4, 'pour'], ['snitch', 0, 'whack'], ['monte', 3, 'monte']]) {
+    for (const [kind, heat, engine] of [['wallet', 2, 'lift'], ['engine', 4, 'pour'], ['snitch', 0, 'scan'], ['monte', 3, 'monte']]) {
       const s = offered(boss({ respect: HUSTLER, stash: 5000, heat: 10 }), kind);
       const o = s.tips.offer;
       const { state, play } = take(s, T0 + 2000);
@@ -453,8 +456,12 @@ describe('taking a tip', () => {
       assert.equal(play.meta.kind, kind);
       assert.equal(play.meta.clean, o.clean);
       assert.equal(play.meta.perfect, o.perfect);
-      if (kind === 'wallet') assert.equal(play.params.stops.length, 1);
-      if (kind === 'engine') assert.equal(play.params.bags.length, 1);
+      if (kind === 'wallet') {
+        assert.deepEqual([play.skin.art, play.params.art, play.params.coat], ['coat', 'coat', o.coat], 'his coat on the card is the coat on the stage');
+        assert.ok(TIP_KINDS.wallet.coats.includes(o.coat), o.coat);
+      }
+      if (kind === 'engine') assert.deepEqual([play.params.bags.length, play.params.art, play.skin.art], [1, 'rpm', 'rpm']);
+      if (kind === 'snitch') assert.deepEqual([play.skin.art, play.params.art], ['tenement', 'tenement']);
       if (kind === 'monte') {
         assert.equal(play.params.practice, false, 'the street never deals a practice Monte');
         assert.equal(state.stash, 5000 - o.stake, 'the stake comes out of the stash first');
@@ -495,8 +502,7 @@ describe('taking a tip', () => {
     const o = base.tips.offer;
     const run = (inputs) => {
       const { state, play } = take(base, T0 + 1000);
-      const stop = play.params.stops[0];
-      const ms = typeof inputs === 'function' ? inputs(play, stop) : inputs;
+      const ms = typeof inputs === 'function' ? inputs(play) : inputs;
       return { ...finish(state, play, ms), before: state };
     };
     const perfect = run((play) => ideal(play));
@@ -508,21 +514,12 @@ describe('taking a tip', () => {
     assert.equal(eff(perfect.report, 'respect'), o.respect);
     assert.equal(perfect.state.respect, perfect.before.respect + o.respect);
     assert.match(perfect.state.log[0].text, /^Lifted a fat wallet so smooth he never felt it\. \$[\d,]+ into the stash\.$/);
-    // Find a tap inside the band but outside the core: CLEAN.
-    const clean = run((play, stop) => {
-      for (let t = 1; t < 6000; t++) {
-        const g = engineFor('needle').grade(play.params, { taps: [t] });
-        if (g.marks[0] === 'good') return { taps: [t] };
-      }
-      throw new Error('no good tap');
-    });
+    // Drawn two fifths over his pace, crawling through the stirs: he feels it, but it comes out (CLEAN).
+    const clean = run((play) => gradeInputs('lift', play.params, 'GOOD'));
     assert.equal(clean.report.grade, 'CLEAN');
     assert.equal(clean.report.stamp, 'LIFTED');
     assert.equal(eff(clean.report, 'cash'), o.clean);
-    const miss = run((play) => {
-      for (let t = 1; t < 6000; t++) if (engineFor('needle').grade(play.params, { taps: [t] }).marks[0] === 'miss') return { taps: [t] };
-      throw new Error('no miss');
-    });
+    const miss = run(YANK);
     assert.equal(miss.report.grade, 'FUMBLED');
     assert.equal(miss.report.stamp, 'FUMBLED');
     assert.ok(Math.abs(miss.state.heat - (miss.before.heat + 4)) < 0.2, 'the fumble heat (less a few seconds of cooling)');
@@ -531,14 +528,14 @@ describe('taking a tip', () => {
     assert.equal(eff(miss.report, 'cash'), 0);
     assert.equal(miss.state.log[0].text, TIP_KINDS.wallet.lost);
     // No input at all is a fumble too.
-    assert.equal(run({ taps: [] }).report.grade, 'FUMBLED');
+    assert.equal(run({ path: [] }).report.grade, 'FUMBLED');
   });
 
   test('edge timings: early, late, replayed and double-finished rounds', () => {
     const base = seasoned(offered(boss({ heat: 10 }), 'wallet'));
     const { state, play } = take(base, T0 + 1000);
     // Early: a finish before the floor is the worst grade (a fumble with the fumble heat).
-    const early = finish(state, play, { taps: [] }, play.goAt - 1);
+    const early = finish(state, play, { path: [] }, play.goAt - 1);
     assert.equal(early.report.grade, 'FUMBLED');
     assert.equal(early.report.fault, 'early');
     // Late (past deadline + 2 s): the same as an expiry, a fumble with no extra heat.
@@ -552,7 +549,7 @@ describe('taking a tip', () => {
     throwsGame(() => E.finishPlay(done.state, honestAt(play, ideal(play)) + 10, seededRandom(1), { id: play.id, inputs: ideal(play) }), /over/, 'play_gone');
     throwsGame(() => E.forfeitPlay(done.state, honestAt(play, ideal(play)) + 10, seededRandom(1), { id: play.id }), /over/, 'play_gone');
     // A future-dated input: the worst grade.
-    const future = finish(state, play, { taps: [play.deadline - play.goAt] }, play.goAt + 100);
+    const future = finish(state, play, { path: [[play.deadline - play.goAt, 500]] }, play.goAt + 100);
     assert.equal(future.report.grade, 'FUMBLED');
     // Expired (never finished): FUMBLED with no extra heat, on any tick.
     const expired = E.tick(state, play.deadline + PLAY.expireAfterMs + 1, seededRandom(1)).state;
@@ -622,8 +619,9 @@ describe('taking a tip', () => {
     assert.ok(eff(r1.report, 'respect') > 0);
     assert.ok(Math.abs(r1.state.heat - 50) < 0.3, `${r1.state.heat}`);
     assert.equal(r1.state.stash, s.stash, 'the snitch pays no cash');
-    const three = (play) => ({ hits: play.params.pops.slice(0, 3).map((p) => ({ w: p.w, at: p.at + 20 })) });
-    const r2 = play1(r1.state, T0 + 60_000, three);
+    // His window, marked a moment after the par: CLEAN.
+    const slow = (play) => gradeInputs('scan', play.params, 'GOOD');
+    const r2 = play1(r1.state, T0 + 60_000, slow);
     assert.equal(r2.report.grade, 'CLEAN');
     assert.equal(r2.report.stamp, 'SPOOKED');
     assert.equal(r2.report.relief, 6);
@@ -636,7 +634,7 @@ describe('taking a tip', () => {
     const warm = E.devGrant(r4.state, T0 + HOUR, seededRandom(1), { heat: 60 }).state;
     const nextHour = play1(warm, T0 + HOUR, ideal);
     assert.equal(nextHour.report.relief, 10, 'a new hour');
-    const fumble = play1(r4.state, T0 + 200_000, { hits: [] });
+    const fumble = play1(r4.state, T0 + 200_000, { taps: [] });
     assert.equal(fumble.report.grade, 'FUMBLED');
     assert.ok(fumble.state.heat <= r4.state.heat, 'no heat for a fumbled snitch');
     assert.deepEqual(fumble.report.effects, []);
@@ -900,11 +898,7 @@ describe('the caps, exactly, and the edges of a round', () => {
     const added = play.meta.heatAdded;
     assert.ok(added > 0.6 && added < 0.8, `the take added what was left under 100 (${added}), not +2`);
     assert.equal(play.meta.heat, 2, 'the card\'s figure stays in the meta');
-    const miss = (() => {
-      for (let t = 1; t < 6000; t++) if (engineFor('needle').grade(play.params, { taps: [t] }).marks[0] === 'miss') return { taps: [t] };
-      throw new Error('no miss');
-    })();
-    const r = finish(state, play, miss);
+    const r = finish(state, play, YANK);
     assert.equal(r.report.grade, 'FUMBLED');
     const v = eff(r.report, 'heat');
     assert.ok(v < 1, `far less than the nominal +6: ${v}`);
@@ -918,7 +912,7 @@ describe('the caps, exactly, and the edges of a round', () => {
 
   test('a practice round (the first of each engine) still pays a miss, but no input at all is a fumble', () => {
     const fresh = (kind, over = {}) => take(offered(boss({ respect: RUNNER, heat: 30, ...over }), kind), T0 + 1000);
-    for (const [kind, empty] of [['wallet', { taps: [] }], ['engine', { holds: [] }], ['snitch', { hits: [] }]]) {
+    for (const [kind, empty] of [['wallet', { path: [] }], ['engine', { holds: [] }], ['snitch', { taps: [] }]]) {
       const t = fresh(kind);
       assert.equal(t.play.params.practice, true, `${kind}: the practice round`);
       const r = finish(t.state, t.play, empty, t.play.goAt + engineFor(t.play.engine).floorMs(t.play.params) + 100);
@@ -932,16 +926,14 @@ describe('the caps, exactly, and the edges of a round', () => {
     }
     // Tried and missed: the practice gift still pays Clean.
     const w = fresh('wallet');
-    const miss = (() => {
-      for (let t = 1; t < 9000; t++) if (engineFor('needle').grade({ ...w.play.params, practice: false }, { taps: [t] }).marks[0] === 'miss') return { taps: [t] };
-      throw new Error('no miss');
-    })();
-    const tried = finish(w.state, w.play, miss);
+    assert.equal(engineFor('lift').grade({ ...w.play.params, practice: false }, YANK).grade, 'MISS', 'a yank he would have felt');
+    const tried = finish(w.state, w.play, YANK);
     assert.equal(tried.report.grade, 'CLEAN');
     assert.equal(eff(tried.report, 'cash'), w.play.meta.clean);
     const s = fresh('snitch');
-    const stray = finish(s.state, s.play, { hits: [{ w: (s.play.params.pops[0].w + 1) % 6, at: s.play.params.pops[0].at + 10 }] });
-    assert.equal(stray.report.grade, 'CLEAN', 'a stray tap is a try');
+    const p = s.play.params;
+    const stray = finish(s.state, s.play, { taps: [[p.minMs + 10, (p.rat + 1) % (p.cols * p.rows)]] });
+    assert.equal(stray.report.grade, 'CLEAN', 'a wrong window is a try');
   });
 });
 

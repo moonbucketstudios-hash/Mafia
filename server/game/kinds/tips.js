@@ -1,13 +1,14 @@
 // Street Tips (docs/plays/tips.md): while the boss has the game open, the street drops a tip every 4-7 minutes: an
 // offer with a burning fuse. Take it and play a short round for cash (or, for the Snitch, for heat relief); let it
-// go, or let the fuse burn out, and nothing is lost. Four kinds: the Fat Wallet (NEEDLE, one stop), the Running Engine
-// (POUR, one "bag" read as an RPM gauge), the Snitch in the Window (WHACK) and Three-Card Monte (MONTE, with a walk or
-// double choice after a win).
+// go, or let the fuse burn out, and nothing is lost. Four kinds: the Fat Wallet (LIFT: draw it out of his coat at his
+// pace), the Running Engine (POUR, one "bag" read as an RPM gauge), the Snitch in the Window (SCAN: find his window
+// through binoculars and mark him) and Three-Card Monte (MONTE, with a walk or double choice after a win). Every one is
+// a grown-up, physical round: no tap-on-a-cue game is dealt here (the NEEDLE and the WHACK stay for the dev drill only).
 //
 // State (public, the view shows it): s.tips = { offer, nextAt, lastKind, n, gap?, snitchAt?, quietAt?, kinds?, times?,
 // cools? }.
 //   offer: { id, kind, name, title, line, move, from?, at, until, minutes, clean, perfect, cap, respect, heat,
-//            stake?, pots?, relief?, coach?, first?, fresh? } | null
+//            coat?, stake?, pots?, relief?, coach?, first?, fresh? } | null (coat: the Fat Wallet's mark wears it)
 //   nextAt: when the next tip may spawn (0: 90 s after the next presence tick); lastKind: the last kind spawned (never
 //   twice in a row); n: tips spawned ever; gap: the seeded wait after the current one; snitchAt: the last Snitch
 //   spawn (one per 15 min); quietAt: when Rosa last said the street went quiet (the daily cap); kinds: kinds seen;
@@ -19,11 +20,16 @@ import { GameError } from '../errors.js';
 import { isLive } from '../../../shared/play/features.js';
 import { prepare, isPractice } from '../play.js';
 import { addLog, spend, checkRankUp } from '../engine.js';
-import { POUR } from '../../../shared/play/pour.js';
+import { POUR_RPM, POUR_LOOKS, rpmParams } from '../../../shared/play/pour.js';
+import { LIFT_LOOKS } from '../../../shared/play/lift.js';
+import { SCAN_LOOKS } from '../../../shared/play/scan.js';
 import { clamp, crewStatus, rankForRespect, streetMinute, totalCash, typicalSlots, TIME } from '../../../shared/formulas.js';
 import { formatMoney } from '../../../shared/format.js';
 import { randInt, pick } from '../rng.js';
 import { dayAdd, dayTotal } from '../day.js';
+
+/** The Running Engine's params: one POUR bag read as an RPM gauge (the reading lives in shared/play/pour.js). */
+export { rpmParams };
 
 const { MIN, HOUR } = TIME;
 const DAY = 24 * HOUR;
@@ -48,16 +54,17 @@ export const TIPS = Object.freeze({
   stakeSm: 0.5, // Monte
   potSm: Object.freeze([1, 2, 4]), // a win, a double, a second double (the cap)
   dealerSlow: 1.1, // an idle Dealer slows the shuffle by 10%
-  rpm: Object.freeze({ target: 80, perfect: 3, green: 8, alarm: 92, drift: Object.freeze([150, 300]), wheelman: 2 }),
+  rpm: POUR_RPM, // the Running Engine's gauge (shared/play/pour.js): green 72-88, perfect 77-83, the alarm at 92
   quietMs: 24 * HOUR // Rosa says the street went quiet at most this often
 });
 
 /** The four kinds of tip, in unlock order. Titles and lines go in pairs (the same index). */
 export const TIP_KINDS = Object.freeze({
   wallet: {
-    rank: 0, engine: 'needle', art: 'sweep', icon: 'robber-hand', name: 'Fat Wallet', move: 'Lift it', stamp: 'LIFTED',
-    hint: 'Tap when the needle hits the red',
+    rank: 0, engine: 'lift', art: 'coat', icon: 'robber-hand', name: 'Fat Wallet', move: 'Lift it', stamp: 'LIFTED',
+    hint: LIFT_LOOKS.coat.hint,
     titles: ["A sailor's fat roll", 'A drunk alderman', "A tout's fat take"],
+    coats: ['navy', 'camel', 'tweed'], // the coat each mark wears (the same index): a sailor's pea coat, an alderman's camel
     lines: [
       'A sailor on shore leave is flashing a roll at the bar on Pier 9.',
       'The alderman sent his driver home. His billfold rides in the back pocket.',
@@ -68,7 +75,7 @@ export const TIP_KINDS = Object.freeze({
   },
   engine: {
     rank: 0, engine: 'pour', art: 'rpm', icon: 'car-key', name: 'Running Engine', move: 'Boost it', stamp: 'BOOSTED',
-    hint: 'Hold the key. Let go in the green, before the alarm',
+    hint: POUR_LOOKS.rpm.hint,
     titles: ['A purring Packard', 'A cab, still warm', 'The bread truck'],
     lines: [
       'The driver ran into the cigar shop and left her purring at the curb.',
@@ -79,12 +86,12 @@ export const TIP_KINDS = Object.freeze({
     lost: 'Stalled a running engine at the curb and ran for it. The block will remember your face.'
   },
   snitch: {
-    rank: 1, engine: 'whack', icon: 'hooded-figure', name: 'Snitch in the Window', move: 'Spook him', stamp: 'SPOOKED',
-    hint: 'Tap the window he shows in. Empty windows cost you',
+    rank: 1, engine: 'scan', art: 'tenement', icon: 'hooded-figure', name: 'Snitch in the Window', move: 'Find him', stamp: 'SPOOKED',
+    hint: SCAN_LOOKS.tenement.hint,
     titles: ['A rat at the windows', 'Somebody is singing'],
     lines: [
-      'A face keeps showing at the windows on Delancey. He has been talking to the precinct.',
-      'A snitch watches the block from the tenement across the street. Spook him and the badges lose their eyes.'
+      'A rat in a Delancey tenement has been phoning the precinct. Find his window and mark him for the boys.',
+      'A snitch watches the block from a tenement window across the street. Mark him and the badges lose their eyes.'
     ],
     won: ['Spooked the snitch in the window. The precinct lost an eye on the block.', 'Spooked the snitch so bad he packed a bag and left town.'],
     lost: 'The snitch in the window saw you coming and stayed put.'
@@ -108,7 +115,8 @@ export const FIRST_TIP = Object.freeze({
   from: 'bartender',
   title: 'The camel coat',
   line: 'The camel coat just paid with a hundred. He is drunk.',
-  coach: 'Tap Take it, then tap when the needle hits the red.'
+  coat: 'camel',
+  coach: 'Take it, then draw his wallet out slow. Crawl when he stirs.'
 });
 /** What Rosa says at the daily cap (a Log line; the client shows it once as a toast). */
 export const QUIET_LINE = 'Rosa at The Last Call: "Street\'s gone quiet tonight."';
@@ -266,6 +274,7 @@ export function spawnTip(s, now, rng, kind, { first = false } = {}) {
     offer.perfect = offer.pots[offer.pots.length - 1];
   }
   if (kind === 'snitch') offer.relief = { ...TIPS.relief };
+  if (kind === 'wallet') offer.coat = first ? FIRST_TIP.coat : K.coats[v] || K.coats[0];
   if (first) {
     offer.from = FIRST_TIP.from;
     offer.coach = FIRST_TIP.coach;
@@ -335,32 +344,20 @@ export function devTip(s, now, rng, { kind, fuseS } = {}) {
 
 // ───────────────────────────── a round ─────────────────────────────
 
-/** The Running Engine's params: one POUR bag read as an RPM gauge (target 80, green 72-88, the alarm at 92). */
-export function rpmParams(params, { wheelman = false } = {}) {
-  const R = TIPS.rpm;
-  const band = params.practice ? POUR.practice.band : 1;
-  const r5 = (x) => Math.round(x * 1e5) / 1e5;
-  const perfect = r5(((R.perfect / R.target) * band));
-  const green = r5((((R.green + (wheelman ? R.wheelman : 0)) / R.target) * band));
-  const [d0, d1] = POUR.driftMs;
-  const bags = params.bags.map((b) => ({
-    ...b,
-    g: R.target,
-    drift: R.drift[0] + Math.round(((clamp(b.drift, d0, d1) - d0) * (R.drift[1] - R.drift[0])) / (d1 - d0))
-  }));
-  return { ...params, art: 'rpm', tol: [perfect, green, green], spill: r5((R.alarm - R.target) / R.target), bags };
-}
-
 /** Draws the round of a tip (or a Monte double). → the start spec without skin and meta. */
-function deal(s, now, rng, kind, { level = 0, reduced = false } = {}) {
+function deal(s, now, rng, kind, { level = 0, reduced = false, offer = null } = {}) {
   const K = TIP_KINDS[kind];
   if (kind === 'monte') {
     return prepare(s, now, rng, 'monte', { reduced, opts: { level, slow: idle(s, now, 'dealer') ? TIPS.dealerSlow : 1 } });
   }
-  const opts = kind === 'wallet' ? { stops: 1 } : kind === 'engine' ? { bags: 1 } : {};
-  const spec = prepare(s, now, rng, K.engine, { practice: isPractice(s, K.engine), reduced, opts });
-  if (kind === 'engine') spec.params = rpmParams(spec.params, { wheelman: idle(s, now, 'driver') });
-  return spec;
+  return prepare(s, now, rng, K.engine, { practice: isPractice(s, K.engine), reduced, opts: dealOpts(s, now, kind, offer) });
+}
+
+/** The gen opts of a tip's round: the wallet's coat, the engine's rpm reading (one engine, wider with a Wheelman). */
+function dealOpts(s, now, kind, offer) {
+  if (kind === 'wallet') return { coat: TIP_KINDS.wallet.coats.includes(offer?.coat) ? offer.coat : FIRST_TIP.coat };
+  if (kind === 'engine') return { bags: 1, art: 'rpm', wheelman: idle(s, now, 'driver') };
+  return {};
 }
 
 /** The stage's look for a tip: its title, the kind's icon, art and hint. */
@@ -388,14 +385,15 @@ const report = (grade, stamp, effects, extra = {}) => ({ grade, stamp, effects: 
 const takeHeat = (m) => (Number.isFinite(m.heatAdded) ? m.heatAdded : Number(m.heat) || 0);
 
 /**
- * True when the round had no input at all: no tap, no hold, no hit. A practice round floors every grade at GOOD, so
- * the kind has to tell "tried and missed" (the practice gift) from "did nothing" (a fumble) itself.
+ * True when the round had no input at all: the wallet never moved, no hold, no mark. A practice round floors every
+ * grade at GOOD, so the kind has to tell "tried and missed" (the practice gift) from "did nothing" (a fumble) itself.
  */
-function untouched(graded) {
+function untouched(engine, graded) {
+  if (engine === 'lift') return graded.marks?.[0] === 'still'; // LIFT: the wallet never moved (a yank that turns him is a try)
+  if (engine === 'scan') return !(graded.taps > 0); // SCAN: no window marked
   if (!Array.isArray(graded.marks) || graded.marks.some((k) => k !== 'miss')) return false;
-  if (Array.isArray(graded.pos)) return graded.pos.every((p) => p == null); // NEEDLE: where each tap landed
   if (Array.isArray(graded.fills)) return graded.fills.every((f) => f == null); // POUR: where each hold settled
-  return !(graded.wild > 0); // WHACK: five misses and no stray tap
+  return false;
 }
 
 /** A wallet, engine or snitch that came to nothing: FUMBLED (a fumble on the street adds heat, an abandon does not). */
@@ -429,7 +427,7 @@ function bank(s, m, now, ctx, { stamp = 'BANKED' } = {}) {
 function finishCash(s, play, graded, now, ctx) {
   const m = play.meta;
   if (graded.grade === 'MISS') return fumbled(s, play, now, { heat: TIPS.fumbleHeat });
-  if (play.params?.practice && untouched(graded)) return fumbled(s, play, now);
+  if (play.params?.practice && untouched(play.engine, graded)) return fumbled(s, play, now);
   const perfect = graded.grade === 'PERFECT';
   const cash = Math.max(0, Math.min(perfect ? m.perfect : m.clean, m.cap));
   payCash(s, cash);
@@ -443,7 +441,7 @@ function finishCash(s, play, graded, now, ctx) {
 /** The finish of a Snitch in the Window: heat off (through the hourly cap), and respect on a Perfect. */
 function finishSnitch(s, play, graded, now, ctx) {
   const m = play.meta;
-  if (graded.grade === 'MISS' || (play.params?.practice && untouched(graded))) return fumbled(s, play, now);
+  if (graded.grade === 'MISS' || (play.params?.practice && untouched(play.engine, graded))) return fumbled(s, play, now);
   const perfect = graded.grade === 'PERFECT';
   const relief = relieve(s, now, perfect ? TIPS.relief.perfect : TIPS.relief.clean);
   const respect = perfect ? m.respect : 0;
@@ -488,7 +486,7 @@ export const makeTipKind = ({ live = () => isLive('tip') } = {}) => ({
     const heatAdded = addHeat(s, o.heat);
     s.tips.offer = null;
     s.tips.nextAt = now + gapOf(s.tips);
-    const spec = deal(s, now, rng, o.kind, { reduced });
+    const spec = deal(s, now, rng, o.kind, { reduced, offer: o });
     return { ...spec, skin: skinFor(o), meta: metaFor(o, { reduced, heatAdded }) };
   },
 

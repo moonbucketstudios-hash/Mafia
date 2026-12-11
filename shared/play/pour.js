@@ -4,6 +4,11 @@
 //
 // Input: { holds: [[downMs, upMs]] }, offsets from GO, one hold per bag. Bag 0 is on the scale at GO; each next bag
 // slides in `gapMs` after the previous release, so a press before it arrives is impossible (the stage ignores it).
+//
+// Two looks (params.art): the scale (the default: grams of powder) and `rpm`, the same hold read as a running engine on
+// a tachometer (Street Tips' Running Engine, Work It's Spark the Wires; public/js/play/engines/pour-rpm.js). The rpm
+// reading is a POUR with its own numbers (POUR_RPM, rpmParams): every engine is 8,000 r/min, the bands are a few hundred
+// r/min either side of it, and the alarm sits at 9,200.
 import { seededRandom, randInt, pick } from './rand.js';
 import { bandGrade, roundScore, scaleBands, isTime, worstGrade } from './core.js';
 
@@ -18,6 +23,16 @@ export const POUR = Object.freeze({
   spill: 0.15, // over the line by more than this: "spilt"
   practice: Object.freeze({ band: 1.5, sweep: 1.3 }) // the first round of the engine: 1.5× tolerances, a 1.3× slower fill
 });
+/**
+ * The running engine (art 'rpm'), in hundreds of r/min: the target, the perfect band and the green band either side of
+ * it, the alarm, the seeded drift (ms) after the key comes off, and how much wider an idle Wheelman makes the green.
+ */
+export const POUR_RPM = Object.freeze({ target: 80, perfect: 3, green: 8, alarm: 92, drift: Object.freeze([150, 300]), wheelman: 2 });
+/** The two looks, by art (the stage's LOOKS): their title, medal and hint. */
+export const POUR_LOOKS = Object.freeze({
+  scale: Object.freeze({ title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' }),
+  rpm: Object.freeze({ title: 'Running Engine', icon: 'car-key', hint: 'Hold the key. Let go in the green, before the alarm' })
+});
 const MAX_BAGS = 2;
 const PART = [1, 0.7, 0.3];
 const MARK = ['perfect', 'good', 'close'];
@@ -30,10 +45,32 @@ export function fillAt(bag, ms, exp = POUR.exp) {
 }
 
 /**
- * Params for a seed. opts.practice: 1.5× tolerances and a 1.3× slower fill. opts.bags: 1-2 (default 2).
- * → { v, exp, gapMs, limitMs, spill, tol: [3], practice, bags: [{ g: target grams, hit: ms to the target, drift: ms }] }
+ * The rpm reading of POUR params (art 'rpm'): every bag's target is 8,000 r/min (g 80), its drift is moved into
+ * POUR_RPM.drift, `tol` is the perfect and the green band (the green ±2 wider with `wheelman`; ×1.5 on a practice
+ * round, as the POUR's own bands) and `spill` the alarm. The draws are the scale's: the same seed, the same round.
  */
-function gen(seed, { practice = false, bags = MAX_BAGS } = {}) {
+export function rpmParams(params, { wheelman = false } = {}) {
+  const R = POUR_RPM;
+  const band = params.practice ? POUR.practice.band : 1;
+  const r5 = (x) => Math.round(x * 1e5) / 1e5;
+  const perfect = r5((R.perfect / R.target) * band);
+  const green = r5(((R.green + (wheelman ? R.wheelman : 0)) / R.target) * band);
+  const [d0, d1] = POUR.driftMs;
+  const bags = params.bags.map((b) => ({
+    ...b,
+    g: R.target,
+    drift: R.drift[0] + Math.round(((Math.min(d1, Math.max(d0, b.drift)) - d0) * (R.drift[1] - R.drift[0])) / (d1 - d0))
+  }));
+  return { ...params, art: 'rpm', tol: [perfect, green, green], spill: r5((R.alarm - R.target) / R.target), bags };
+}
+
+/**
+ * Params for a seed. opts.practice: 1.5× tolerances and a 1.3× slower fill. opts.bags: 1-2 (default 2). opts.art
+ * 'rpm': the running engine's reading (rpmParams; opts.wheelman widens its green); any other art is the scale.
+ * → { v, exp, gapMs, limitMs, spill, tol: [3], practice, bags: [{ g: target grams, hit: ms to the target, drift: ms }],
+ *     art? ('rpm') }
+ */
+function gen(seed, { practice = false, bags = MAX_BAGS, art, wheelman = false } = {}) {
   const rng = seededRandom(seed);
   const n = Math.min(MAX_BAGS, Math.max(1, Math.floor(bags) || MAX_BAGS));
   const out = [];
@@ -45,7 +82,8 @@ function gen(seed, { practice = false, bags = MAX_BAGS } = {}) {
     });
   }
   const tol = POUR.tol.map((t) => Math.round(t * (practice ? POUR.practice.band : 1) * 1e5) / 1e5);
-  return { v: 1, exp: POUR.exp, gapMs: POUR.gapMs, limitMs: POUR.limitMs, spill: POUR.spill, tol, practice: !!practice, bags: out };
+  const params = { v: 1, exp: POUR.exp, gapMs: POUR.gapMs, limitMs: POUR.limitMs, spill: POUR.spill, tol, practice: !!practice, bags: out };
+  return art === 'rpm' ? rpmParams(params, { wheelman: wheelman === true }) : params;
 }
 
 /** Shape check only: { holds: [[down, up], …] } of finite ms (missing inputs = no holds), else null. */
