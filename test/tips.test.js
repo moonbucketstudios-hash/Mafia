@@ -1338,6 +1338,36 @@ describe('Street Tips on the page', async () => {
     assert.equal(tips.stage({ kind: 'drill', meta: { drill: true } }), null);
   });
 
+  test('a tip given up on the stage (Esc, the X) says what it cost once the sheet is gone: the heat, the stake, the pot', () => {
+    const COPY_GIVEN = { plain: tips.COPY.given, heat: tips.COPY.givenHeat, snitch: tips.COPY.givenSnitch, stake: tips.COPY.givenStake };
+    const given = (meta) => tips.stage({ kind: 'tip', meta: { name: 'A tip', clean: 100, perfect: 150, ...meta } }).given;
+    assert.equal(given({ kind: 'wallet', heat: 2, heatAdded: 2 }), 'Tip given up. The heat stays on you.');
+    assert.equal(given({ kind: 'engine', heat: 4 }), 'Tip given up. The heat stays on you.', 'an older meta: the nominal heat');
+    assert.equal(given({ kind: 'engine', heat: 4, heatAdded: 0 }), 'Tip given up.', 'at the ceiling the take added none');
+    assert.equal(given({ kind: 'snitch', heat: 0, heatAdded: 0 }), 'Tip given up. The snitch keeps his window.');
+    const m = { kind: 'monte', heat: 3, heatAdded: 3, stake: 798, pots: [1595, 3190, 6380] };
+    assert.equal(given({ ...m, level: 0 }), 'You walked from the crate mid-shuffle. The stake stays on it.');
+    assert.equal(given({ ...m, level: 1 }), 'You walked from the crate mid-shuffle. The stake and the $1,595 pot stay on it.');
+    assert.equal(given({ ...m, level: 2 }), 'You walked from the crate mid-shuffle. The stake and the $3,190 pot stay on it.');
+    // The stage says it in a toast when a round still running is closed, the same way as Work It's.
+    assert.match(src('public/js/play/stage.js'), /if \(!local && hook\.given\) toast\(hook\.given, /);
+    // And it is what the server does: a forfeit is a fumble with the take's heat, or a lost hand with the stake gone.
+    for (const [kind, grade] of [['wallet', 'FUMBLED'], ['engine', 'FUMBLED'], ['snitch', 'FUMBLED'], ['monte', 'LOST']]) {
+      const s = offered(boss({ respect: 2000, stash: 50_000 }), kind);
+      const o = s.tips.offer;
+      const { state, play } = take(s);
+      const ff = E.forfeitPlay(state, play.goAt + 500, seededRandom(1), { id: play.id });
+      assert.equal(ff.result.report.grade, grade, kind);
+      assert.ok(ff.state.heat <= state.heat, `${kind}: no heat on top of the take's`);
+      if (kind === 'monte') assert.deepEqual(ff.result.report.effects, [{ k: 'cash', v: -o.stake }]);
+      else {
+        assert.equal(eff(ff.result.report, 'heat'), play.meta.heatAdded, `${kind}: the take's heat stays`);
+        assert.equal(ff.state.stash, state.stash, kind);
+      }
+      assert.equal(tips.stage(play).given, kind === 'monte' ? COPY_GIVEN.stake : kind === 'snitch' ? COPY_GIVEN.snitch : o.heat > 0 ? COPY_GIVEN.heat : COPY_GIVEN.plain, kind);
+    }
+  });
+
   test('the Monte\'s ladder keeps one format: whole dollars, or every step short once a pot reaches $100K', () => {
     const steps = (pots) => [...tips.stage({ kind: 'tip', meta: { kind: 'monte', name: 'Three-Card Monte', stake: 1, pots, level: 0 } }).bar
       .matchAll(/tipladder__step[^>]*>([^<]*)</g)].map((m) => m[1]);

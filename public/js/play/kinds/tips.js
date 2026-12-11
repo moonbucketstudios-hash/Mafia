@@ -83,8 +83,29 @@ export const COPY = {
   walk: (pot) => `Walk away · bank ${money(pot)}`,
   again: 'Double it',
   monteKicker: (level) => (level > 1 ? 'Street tip · Second double' : level === 1 ? 'Street tip · Double it' : 'Street tip · Three-Card Monte'),
-  ladder: 'The pot'
+  ladder: 'The pot',
+  // A round given up (Esc, the X) is a fumble or a lost hand on the server: said once the sheet is gone.
+  given: 'Tip given up.',
+  givenHeat: 'Tip given up. The heat stays on you.',
+  givenSnitch: 'Tip given up. The snitch keeps his window.',
+  givenStake: 'You walked from the crate mid-shuffle. The stake stays on it.',
+  givenPot: (pot) => `You walked from the crate mid-shuffle. The stake and the ${money(pot)} pot stay on it.`
 };
+
+/**
+ * What a round given up (Esc, the X) costs, in the stage's toast: the heat the take added stays, the Monte's stake (and
+ * the pot a double put back on the crate) is lost. The server's forfeit is a fumble, or a lost hand for the Monte.
+ */
+function givenOf(m) {
+  if (m.kind === 'monte') {
+    const level = Number.isInteger(m.level) ? m.level : 0;
+    const pot = level > 0 && Array.isArray(m.pots) ? Number(m.pots[level - 1]) || 0 : 0;
+    return pot > 0 ? COPY.givenPot(pot) : COPY.givenStake;
+  }
+  if (m.kind === 'snitch') return COPY.givenSnitch;
+  const heat = Number.isFinite(m.heatAdded) ? m.heatAdded : Number(m.heat) || 0;
+  return heat > 0 ? COPY.givenHeat : COPY.given;
+}
 
 /** The offer in the view, if it is a well-formed one this page can draw. */
 function offerOf(v) {
@@ -362,14 +383,18 @@ export const makeTipHooks = ({ live = () => isLive('tip') } = {}) => ({
 
   outcomeExtra: () => null,
 
-  /** On the stage: the kind's name in the kicker; what it pays over the play; the Monte's ladder and its buttons. */
+  /**
+   * On the stage: the kind's name in the kicker; what it pays over the play; the Monte's ladder and its buttons; and
+   * what giving the round up costs (`given`, said once the sheet is gone).
+   */
   stage(play) {
     const m = play?.meta && typeof play.meta === 'object' ? play.meta : {};
     if (!Object.hasOwn(KINDS, m.kind)) return null;
-    if (m.kind !== 'monte') return { kicker: `${COPY.kicker} · ${m.name || ''}`, bar: stakes(m) };
+    const given = givenOf(m);
+    if (m.kind !== 'monte') return { kicker: `${COPY.kicker} · ${m.name || ''}`, bar: stakes(m), given };
     const level = Number.isInteger(m.level) ? m.level : 0;
     const pot = Array.isArray(m.pots) ? m.pots[level] : 0;
-    return { kicker: COPY.monteKicker(level), bar: ladder(m), nextLabels: { walk: COPY.walk(pot), again: COPY.again } };
+    return { kicker: COPY.monteKicker(level), bar: ladder(m), nextLabels: { walk: COPY.walk(pot), again: COPY.again }, given };
   },
 
   /** A fumble or a lost hand flashes the screen's edge red. Closing on a Monte's choice walks with the pot. */

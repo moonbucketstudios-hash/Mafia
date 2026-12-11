@@ -167,7 +167,11 @@ Client hooks (`public/js/play/kinds/tips.js`, through `kinds/index.js` only):
 - `stage(meta)`: the kicker "Street tip · NAME" and the stakes bar; for a Monte, the level ("First hand", "Double",
   "Second double"), the pot ladder, and the choice labels "Walk away · bank $X" and "Double it". Amounts shown side by
   side (the ladder, Clean and Perfect on the card and over the stage, Stake and Win) keep one format: exact dollars,
-  or all short (`$27.4K › $54.8K › $109.5K`) once one of them reaches $100K.
+  or all short (`$27.4K › $54.8K › $109.5K`) once one of them reaches $100K. `given`: what giving the round up (the ×,
+  Esc, before it is over) costs, said in a toast once the sheet is gone, the same way as Work It's: "Tip given up. The
+  heat stays on you." (no heat added: "Tip given up."; the Snitch: "Tip given up. The snitch keeps his window."); a
+  Monte: "You walked from the crate mid-shuffle. The stake stays on it." (after a double: "The stake and the $X pot
+  stay on it.").
 - `onReport`: a red edge flash on FUMBLED or LOST. On a Monte win, closing the stage on the choice (the ×, Esc) is
   the walk: the client sends `next` with `walk` at once and says so ("Walked away from the crate: $X into the
   stash."), instead of leaving the server to walk it quietly later. `stamps`: CLEAN, FUMBLED, WON, LOST.
