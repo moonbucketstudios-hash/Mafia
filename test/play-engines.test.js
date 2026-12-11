@@ -8,7 +8,7 @@ import { ENGINES, ENGINE_IDS, engineFor, engineBuilt } from '../shared/play/inde
 import { bandGrade, timingFault, worstGrade, roundScore, scaleBands, gradeRound, FUTURE_SLACK_MS } from '../shared/play/core.js';
 import { seededRandom, seed32, mulberry32 } from '../shared/play/rand.js';
 import * as RNG from '../server/game/rng.js';
-import needle, { NEEDLE, needleAt } from '../shared/play/needle.js';
+import needle, { NEEDLE, needleAt, closeOf } from '../shared/play/needle.js';
 import pour, { POUR, fillAt } from '../shared/play/pour.js';
 
 /** The tap time (ms from GO) that puts stop k's needle at `x` on its way up, for a needle that started at `from`. */
@@ -249,7 +249,8 @@ describe('NEEDLE', () => {
       assert.equal(normal.reduced, false);
       assert.equal(slow.reduced, true);
       assert.deepEqual(slow.stops.map((s) => s.p), NEEDLE.sweepMs.map((ms) => Math.round(ms * (practice ? 1.3 : 1) * 1.4)));
-      assert.deepEqual(slow.stops.map(({ c, w, ph }) => [c, w, ph]), normal.stops.map(({ c, w, ph }) => [c, w, ph]), 'same bands and phases');
+      assert.deepEqual(slow.stops.map(({ c, ph }) => [c, ph]), normal.stops.map(({ c, ph }) => [c, ph]), 'same centres and phases');
+      slow.stops.forEach((s, k) => assert.ok(Math.abs(s.w - normal.stops[k].w / 1.4) < 0.01, 'bands 1.4× narrower'));
       assert.equal(slow.limitMs, 8400);
       assert.equal(needle.limitMs(slow), 8400);
     }
@@ -260,6 +261,69 @@ describe('NEEDLE', () => {
       assert.equal(needle.grade(p, best).grade, 'PERFECT', `seed ${seed}`);
       assert.ok(best.taps.at(-1) <= p.limitMs, `seed ${seed}: the ideal taps fit the limit`);
     }
+  });
+});
+
+describe('NEEDLE: reduced motion is not a difficulty switch', () => {
+  /** How long (ms) the needle of a stop stays within `half` units of the band centre on one pass. */
+  const windowMs = (stop, half, track = 1000) => (2 * half * stop.p) / (2 * track);
+  test('the perfect, good and close windows last as many ms with and without reduced motion', () => {
+    for (const practice of [false, true]) {
+      for (const seed of [1, 2024, 0xdeadbeef]) {
+        const normal = needle.gen(seed, { practice });
+        const slow = needle.gen(seed, { practice, reduced: true });
+        assert.equal(needle.limitMs(slow), Math.round(needle.limitMs(normal) * 1.4), 'the limit stays 1.4× longer');
+        normal.stops.forEach((n, k) => {
+          const r = slow.stops[k];
+          const pairs = {
+            perfect: [n.w * NEEDLE.core, r.w * NEEDLE.core],
+            good: [n.w, r.w],
+            close: [n.w + closeOf(normal), r.w + closeOf(slow)]
+          };
+          for (const [name, [a, b]] of Object.entries(pairs)) {
+            const ms = [windowMs(n, a), windowMs(r, b)];
+            assert.ok(Math.abs(ms[0] - ms[1]) < 0.05, `stop ${k} ${name}: ${ms[0].toFixed(2)} vs ${ms[1].toFixed(2)} ms (practice ${practice})`);
+          }
+        });
+      }
+    }
+  });
+
+  test('the same timing error grades the same with and without reduced motion', () => {
+    // A tap `err` ms after the needle crossed the centre on its way up, stop by stop.
+    const tapsOff = (p, err) => {
+      const taps = [];
+      let from = 0;
+      for (const stop of p.stops) {
+        const one = needle.ideal({ ...p, stops: [stop] }).taps[0];
+        const t = Math.max(from, Math.round(from + one + err));
+        taps.push(t);
+        from = t + p.restartMs;
+      }
+      return { taps };
+    };
+    let same = 0;
+    let total = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const normal = needle.gen(seed * 7919);
+      const slow = needle.gen(seed * 7919, { reduced: true });
+      for (const err of [-40, -25, -12, -5, 0, 6, 14, 30, 45]) {
+        const a = needle.grade(normal, tapsOff(normal, err));
+        const b = needle.grade(slow, tapsOff(slow, err));
+        total += 1;
+        if (JSON.stringify(a.marks) === JSON.stringify(b.marks)) same += 1;
+      }
+    }
+    // Whole-ms taps fall a hair either side of a window edge now and then; the marks agree all but a sliver of the time.
+    assert.ok(same / total > 0.97, `${same} of ${total} agree`);
+  });
+
+  test('params without a close margin (dealt before it was there) score with the default', () => {
+    const p = needle.gen(5);
+    const old = { ...p };
+    delete old.close;
+    assert.equal(closeOf(old), NEEDLE.close);
+    assert.deepEqual(needle.grade(old, needle.ideal(old)), needle.grade(p, needle.ideal(p)));
   });
 });
 

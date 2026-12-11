@@ -4,9 +4,9 @@
 // the band white-hot and throws six ember sparks; a miss shakes the stage. The hand's path and each stop's score come
 // from the shared engine (needleAt and stopScore), the same functions the server grades with.
 //
-// params (shared/play/needle.js gen): { track, restartMs, limitMs, practice, stops: [{ c, w, p, ph }] }.
+// params (shared/play/needle.js gen): { track, restartMs, limitMs, close, practice, reduced, stops: [{ c, w, p, ph }] }.
 // mount(el, params, api) → { slots, inputs(), frame(t), press(t), destroy() }; api is the stage's (play/stage.js).
-import { needleAt, stopScore, NEEDLE } from '/shared/play/needle.js';
+import { needleAt, stopScore, closeOf, NEEDLE } from '/shared/play/needle.js';
 import { esc } from '../../util.js';
 
 const W = 358;
@@ -173,7 +173,7 @@ export default function mount(el, params, api) {
   const gauge = api.art === 'gauge';
   const posOf = (i, ms) => needleAt(params.stops[i], ms);
   const gap = params.restartMs ?? NEEDLE.restartMs;
-  const near = NEEDLE.close;
+  const near = closeOf(params);
 
   el.innerHTML = gauge ? gaugeSvg(id) : railSvg(id);
   api.thumb.innerHTML = padHtml(api.hint || 'Tap when it crosses the red');
@@ -329,7 +329,7 @@ export default function mount(el, params, api) {
     if (t < start) return; // the hand is between sweeps: a tap now does nothing
     const u = posOf(stop, t - start);
     draw(u);
-    const [, tone] = stopScore(params.stops[stop], u);
+    const [, tone] = stopScore(params.stops[stop], u, near);
     taps.push(t);
     const [word, sound] = CALL[tone] || CALL.miss;
     api.pip(stop, tone);

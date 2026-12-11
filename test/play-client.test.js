@@ -190,7 +190,8 @@ describe('play stamps and the stage', () => {
   });
 
   test('the renderers draw with the engines\' own curves', () => {
-    assert.match(src('public/js/play/engines/needle.js'), /import \{ needleAt, stopScore, NEEDLE \} from '\/shared\/play\/needle\.js';/);
+    assert.match(src('public/js/play/engines/needle.js'), /import \{ needleAt, stopScore, closeOf, NEEDLE \} from '\/shared\/play\/needle\.js';/);
+    assert.match(src('public/js/play/engines/needle.js'), /stopScore\(params\.stops\[stop\], u, near\)/, 'with the round\'s own close margin');
     assert.match(src('public/js/play/engines/pour.js'), /import \{ fillAt, POUR \} from '\/shared\/play\/pour\.js';/);
   });
 

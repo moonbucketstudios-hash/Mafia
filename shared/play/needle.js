@@ -17,7 +17,10 @@ export const NEEDLE = Object.freeze({
   core: 0.35, // |d| ≤ 0.35 × half-width = 1.0; inside the band = 0.7
   close: 60, // within this many units of the band = 0.3 ("close"); else 0
   practice: Object.freeze({ band: 1.5, sweep: 1.3 }), // the first round of the engine: wider bands, slower sweep
-  reduced: 1.4 // a player who asks for reduced motion: the sweep is this much slower, and the limit this much longer
+  // A player who asks for reduced motion: the sweep is this much slower and the limit this much longer, and the bands
+  // and the close margin are this much narrower, so every window lasts as many ms as in the normal round. The needle
+  // moves slower on screen, never easier in time: reduced motion is not a difficulty switch.
+  reduced: 1.4
 });
 const MAX_STOPS = 3;
 /** Score bands for three stops (fewer stops scale them down). */
@@ -30,30 +33,37 @@ export function needleAt(stop, ms) {
   return NEEDLE.track * (f < 0.5 ? 2 * f : 2 - 2 * f);
 }
 
-/** The score of one stop with the needle at `pos`: 1 / 0.7 / 0.3 / 0, and its mark. */
-export function stopScore(stop, pos) {
+/** A round's close margin (track units): params.close, or the default for params dealt before it was there. */
+export const closeOf = (params) => (Number.isFinite(params?.close) ? params.close : NEEDLE.close);
+
+/** The score of one stop with the needle at `pos`: 1 / 0.7 / 0.3 / 0, and its mark. `close`: closeOf(params). */
+export function stopScore(stop, pos, close = NEEDLE.close) {
   const d = Math.abs(pos - stop.c);
   if (d <= NEEDLE.core * stop.w) return [1, 'perfect'];
   if (d <= stop.w) return [0.7, 'good'];
-  if (d <= stop.w + NEEDLE.close) return [0.3, 'close'];
+  if (d <= stop.w + close) return [0.3, 'close'];
   return [0, 'miss'];
 }
+const round2 = (x) => Math.round(x * 100) / 100;
 
 /**
  * Params for a seed. opts.practice: 1.5× bands and a 1.3× slower sweep. opts.reduced (the player asked for reduced
- * motion): a 1.4× slower sweep, on top of practice, and a 1.4× longer limit, so PERFECT stays as reachable. opts.stops:
- * 1-3 (default 3). The same seed gives the same bands and phases either way.
- * → { v, track, restartMs, limitMs, practice, reduced, stops: [{ c: band centre, w: half-width, p: sweep ms, ph: phase 0..1 }] }
+ * motion): a 1.4× slower sweep, on top of practice, and a 1.4× longer limit, with the bands and the close margin 1.4×
+ * narrower, so each window (perfect, good, close) lasts the same number of ms as in the normal round. opts.stops: 1-3
+ * (default 3). The same seed gives the same centres and phases either way.
+ * → { v, track, restartMs, limitMs, close, practice, reduced,
+ *     stops: [{ c: band centre, w: half-width, p: sweep ms, ph: phase 0..1 }] }
  */
 function gen(seed, { practice = false, reduced = false, stops = MAX_STOPS } = {}) {
   const rng = seededRandom(seed);
   const n = Math.min(MAX_STOPS, Math.max(1, Math.floor(stops) || MAX_STOPS));
-  const slow = (practice ? NEEDLE.practice.sweep : 1) * (reduced ? NEEDLE.reduced : 1);
+  const pace = reduced ? NEEDLE.reduced : 1;
+  const slow = (practice ? NEEDLE.practice.sweep : 1) * pace;
   const out = [];
   for (let k = 0; k < n; k++) {
     out.push({
       c: randInt(rng, NEEDLE.centre[0], NEEDLE.centre[1]),
-      w: Math.round(NEEDLE.halfWidth[k] * (practice ? NEEDLE.practice.band : 1)),
+      w: round2((NEEDLE.halfWidth[k] * (practice ? NEEDLE.practice.band : 1)) / pace),
       p: Math.round(NEEDLE.sweepMs[k] * slow),
       ph: randInt(rng, 0, 999) / 1000
     });
@@ -62,7 +72,8 @@ function gen(seed, { practice = false, reduced = false, stops = MAX_STOPS } = {}
     v: 1,
     track: NEEDLE.track,
     restartMs: NEEDLE.restartMs,
-    limitMs: Math.round(NEEDLE.limitMs * (reduced ? NEEDLE.reduced : 1)),
+    limitMs: Math.round(NEEDLE.limitMs * pace),
+    close: round2(NEEDLE.close / pace),
     practice: !!practice,
     reduced: !!reduced,
     stops: out
@@ -90,6 +101,7 @@ function grade(params, inputs) {
   const parts = [];
   const marks = [];
   const pos = [];
+  const close = closeOf(params);
   let from = 0;
   for (let k = 0; k < stops.length; k++) {
     const t = clean.taps[k];
@@ -101,7 +113,7 @@ function grade(params, inputs) {
     }
     if (t < from) return worstGrade('gap');
     const p = needleAt(stops[k], t - from);
-    const [part, mark] = stopScore(stops[k], p);
+    const [part, mark] = stopScore(stops[k], p, close);
     parts.push(part);
     marks.push(mark);
     pos.push(Math.round(p));
