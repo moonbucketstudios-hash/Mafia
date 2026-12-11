@@ -17,7 +17,6 @@ import { esc, cls, clock, prefersReducedMotion } from '../../util.js';
 import { icon, medal } from '../../ui.js';
 import { serverNow, store } from '../../store.js';
 import { startPlay } from '../start.js';
-import { onStageClosed } from '../stage.js';
 
 const COACH_KEY = 'rl.coach.work';
 const opOf = (run) => (Object.hasOwn(OPS_BY_ID, run?.opId) ? OPS_BY_ID[run.opId] : { id: run?.opId, cat: 'street', name: 'Old business', icon: 'briefcase' });
@@ -144,10 +143,11 @@ const lunges = new Map(); // runId → { startedAt, from, to }: rows to lunge on
 let listening = false;
 function onReport(report) {
   // The rows lunge once the last stage is gone and the page behind it has been drawn again (main.js draws on the same
-  // signal). Registered on the first report, not at load: this module loads inside the stage's own import graph.
+  // signal). stage.js is loaded by now (it is the one calling); it is imported here rather than at the top so this
+  // file closes no import cycle, whichever module loads it first (the phone's widget does too).
   if (!listening) {
     listening = true;
-    onStageClosed(() => setTimeout(lungeRows, 40));
+    import('../stage.js').then(({ onStageClosed }) => onStageClosed(() => setTimeout(lungeRows, 40))).catch(() => { listening = false; });
   }
   const was = opened.get(report.id);
   opened.delete(report.id);

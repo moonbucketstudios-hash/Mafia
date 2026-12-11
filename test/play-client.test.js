@@ -284,8 +284,8 @@ describe('the client module graph', () => {
   // A kind's client file starts plays (play/start.js) and may open the stage itself (play/stage.js). Either import
   // used to close a cycle (outcome.js → kinds/index.js → the kind → stage.js → outcome.js) in which outcome.js read the
   // kinds' stamps before kinds/index.js had defined them, and the whole client failed to boot. Every way into the graph
-  // is loaded first in a fresh process, on a copy where Work It's file imports both (it imports start.js and stage.js
-  // of its own; the copy adds openStage on top).
+  // is loaded first in a fresh process, on a copy where Work It's file imports both (it imports start.js of its own
+  // and reaches stage.js lazily; the copy adds a static openStage import on top).
   test('a kind that imports startPlay and openStage loads from every entry point', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rl-graph-'));
     try {
@@ -295,10 +295,10 @@ describe('the client module graph', () => {
       const work = join(dir, 'public/js/play/kinds/work.js');
       const code = readFileSync(work, 'utf8');
       assert.match(code, /^import \{ startPlay \} from '\.\.\/start\.js';$/m);
-      assert.match(code, /^import \{ onStageClosed \} from '\.\.\/stage\.js';$/m);
+      assert.doesNotMatch(code, /^import .* from '\.\.\/stage\.js';$/m, 'Work It reaches stage.js lazily, so the phone may load it first');
       writeFileSync(work, `import { openStage as openStageToo } from '../stage.js';\n${code}\nexport const open = () => openStageToo;\n`);
       const base = pathToFileURL(`${dir}/`).href;
-      for (const entry of ['views/common.js', 'play/kinds/index.js', 'outcome.js', 'play/stage.js', 'director.js', 'views/ops.js', 'views/hideout.js', 'shell.js']) {
+      for (const entry of ['views/common.js', 'play/kinds/index.js', 'outcome.js', 'play/stage.js', 'director.js', 'views/ops.js', 'views/hideout.js', 'shell.js', 'views/phone.js']) {
         const script = `
           import { register } from 'node:module';
           register('data:text/javascript,' + encodeURIComponent(\`export async function resolve(s, c, n) { return n(s.startsWith('/shared/') ? ${JSON.stringify(base)} + s.slice(1) : s, c); }\`));
