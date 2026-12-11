@@ -69,10 +69,12 @@ function nextJob(s, now, selfId, live) {
 
 /**
  * The word on a round's stamp. A practice round never grades below GOOD (the foundation's gift, and the cut is a GOOD's);
- * when the gift is all that made it a GOOD, the stamp says WARM-UP, so it does not call a board of misses good.
+ * when the gift is all that made it a GOOD, the stamp says WARM-UP, so it does not call a board of misses good. The
+ * bands are the ones the round was graded on (an engine whose bands scale with its params says so: the POUR's one bag).
  */
 function stampWord(play, graded, grade) {
-  const bands = engineFor(play.engine)?.bands;
+  const eng = engineFor(play.engine);
+  const bands = typeof eng?.bandsFor === 'function' ? eng.bandsFor(play.params) : eng?.bands;
   const gift = play.params?.practice && grade === 'GOOD' && bands && roundScore(graded.score) < bands.good;
   return gift ? 'WARM-UP' : grade;
 }

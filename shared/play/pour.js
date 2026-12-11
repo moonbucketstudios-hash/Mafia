@@ -36,8 +36,10 @@ export const POUR_LOOKS = Object.freeze({
 const MAX_BAGS = 2;
 const PART = [1, 0.7, 0.3];
 const MARK = ['perfect', 'good', 'close'];
-/** Score bands for two bags (one bag scales them down). */
+/** Score bands for two bags (one bag scales them down: bandsFor). */
 const BANDS = Object.freeze({ perfect: 1.8, good: 1.0 });
+/** The bands a round on these params is graded on: one bag (the running engine) gets half the two bags'. */
+const bandsFor = (params) => scaleBands(BANDS, params.bags.length, MAX_BAGS);
 
 /** Grams on the scale after `ms` of pouring (drift included by the caller): g × (ms / hit)^exp. */
 export function fillAt(bag, ms, exp = POUR.exp) {
@@ -130,7 +132,7 @@ function grade(params, inputs) {
     from = up + params.gapMs;
   }
   const score = roundScore(parts.reduce((a, b) => a + b, 0));
-  const grade = bandGrade(score, scaleBands(BANDS, bags.length, MAX_BAGS), { practice: params.practice });
+  const grade = bandGrade(score, bandsFor(params), { practice: params.practice });
   return { ok: true, parts, marks, fills, score, grade };
 }
 
@@ -149,6 +151,7 @@ function ideal(params) {
 export default Object.freeze({
   id: 'pour',
   bands: BANDS,
+  bandsFor,
   minGapMs: 20,
   maxInputs: MAX_BAGS,
   gen,

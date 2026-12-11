@@ -412,6 +412,19 @@ describe('Work It: the lifecycle', () => {
     assert.equal(finish(c.state, c.play, 'MISS').report.stamp, 'MISS');
   });
 
+  test('the running engine\'s one key: an earned GOOD on its practice round says GOOD, an empty one WARM-UP', () => {
+    // One bag grades on half the two bags' bands (pour.js bandsFor): the stamp reads the same bands.
+    const a = start(withRun(45_000, { opId: 'boost_car' }), T0 + 1000);
+    assert.deepEqual([a.play.engine, a.play.params.art, a.play.params.bags.length, a.play.params.practice], ['pour', 'rpm', 1, true]);
+    const good = finish(a.state, a.play, 'GOOD');
+    assert.equal(good.report.grade, 'GOOD');
+    assert.match(good.report.stamp, /^GOOD −\d:\d\d$/);
+    const b = start(withRun(45_000, { opId: 'boost_car' }), T0 + 1000);
+    const warm = finish(b.state, b.play, 'MISS');
+    assert.equal(warm.report.grade, 'GOOD', 'practice never grades below GOOD');
+    assert.match(warm.report.stamp, /^WARM-UP −\d:\d\d$/);
+  });
+
   test('the play and the report: skin, meta, stamp, effects, run and the next job', () => {
     const s = seasoned(withRun(100_000, { opId: 'club_pills', startedAt: T0 - 50_000 }));
     // Another job: its round 1 is done, its round 2 opens at 40%, 8 s from now.
