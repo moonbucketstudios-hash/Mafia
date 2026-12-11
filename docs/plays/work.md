@@ -15,7 +15,7 @@ more get rounds; Nightlife's only once Roxie has given her word.
 | `server/game/kinds/work.js` | the kind: start, finish, forfeit, expire |
 | `public/js/play/kinds/work.js` | the client hooks: the row's button, pips and chips, the coach mark, the rail card, the stage's kicker and run bar, the cut and the row's lunge |
 | `public/css/play-work.css` | their looks |
-| `public/js/views/phone.js` | one line: the On the clock widget's "Work it ›" chip |
+| `public/js/views/phone.js` | the On the clock widget's "Work it" mark (and its count in the widget's label) |
 | `shared/play/{sort,dial}.js`, `shared/play/decks.js` | the SORT and DIAL engines, and the words and looks of their decks (crates, door) and the dial |
 | `public/js/play/engines/{sort,dial}.js`, `public/css/play-{sort,dial}.css` | their renderers and looks |
 | `test/work.test.js` | the rules, the math, the lifecycle, the report, every racket's round, the client hooks, the copy, and one round over HTTP |
@@ -91,7 +91,9 @@ more. Walking away after GO does break the PERFECT streak (§3).
 little more, +25-27% on 20-45 s jobs: Collect opens a second before the end (an old rule), and that second is not
 shaved (Dime Bags cycles in 19 s unworked, 15 s worked: +26.6%). Human play lands at +16-19%.
 
-The practice round (an engine's first counted play) is the foundation's: easier, and never below GOOD.
+The practice round (an engine's first counted play) is the foundation's: easier, and never below GOOD. When that
+floor is all that made it a GOOD, its stamp says WARM-UP (with the GOOD's cut: "WARM-UP −0:02"), not GOOD, so the
+stamp never calls a board of misses good; the grade, the cut and the stats are still a GOOD's.
 
 ## 3. The kind (`server/game/kinds/work.js`)
 
@@ -142,7 +144,7 @@ Report (`POST /api/play/finish` → `result.report`, with the foundation's `id`,
 ```js
 {
   grade: 'PERFECT' | 'GOOD' | 'MISS',
-  stamp: 'PERFECT −0:12',            // the grade, and the time taken off when there is any
+  stamp: 'PERFECT −0:12',            // the grade (WARM-UP for a practice GOOD that was only the floor), and the time taken off when there is any
   effects: [{ k: 'time', v: -12000 }, { k: 'loyalty', v: 1 }],   // what really changed
   run: { runId, endsAt },            // the job's end now (the server's word; the row counts down to it)
   next: { runId, at? } | null        // the job to work next: Next job › on the stage
@@ -179,33 +181,40 @@ their title, medal and hint from `shared/play/decks.js`, so the row, the stage a
 
 | Engine | The move | One round |
 |---|---|---|
-| SORT · crates | six crates, one at a time: swipe right (or LOAD, or →) on good iron, left (KICK BACK, ←) on a gun with its serial still on it, rust or a cracked stock | each card up 1.3 s (1.95 s in practice); 6 right PERFECT, 4-5 GOOD; about 9 s |
+| SORT · crates | six crates, one at a time: swipe right (or LOAD, or →) on good iron, left (KICK BACK, ←) on a gun with its serial still on it, rust or a cracked stock. A thumb that lands on a button may still swipe the card; a button press with no swipe calls as it lifts, timed when it went down. Each card's line ends on its verdict ("Load.", "Back.") only in practice (`decks.js cardLine`) | each card up 1.3 s (1.95 s in practice); 6 right PERFECT, 4-5 GOOD; about 9 s |
 | SORT · door | six guests at the Paradise Lounge: let in, or turn away the Morals Squad, the Herald's camera, the Vescari rose and the man on Roxie's list. Only men come to the door: the women who work at the Lounge are never on a card | as the crates |
-| DIAL | the inside man's slip gives three numbers; turn the dial (drag, or ← →) to each and lift (or Enter) on it: a click every number, a knock one off, a double click on it | dead on 1.0, one off 0.7, two off 0.3; PERFECT 2.7, GOOD 1.5; 10 s (13 s in practice) |
+| DIAL | the inside man's slip gives three numbers; turn the dial (drag, or ← →) to each and lift (or Enter) on it: a click every number, a knock one off, a double click on it. A lift further off than the last band (two off, three in practice) is the thumb taking a new grip and sets nothing (`dial.js liftSets`); Enter sets any number | dead on 1.0, one off 0.7, two off 0.3; PERFECT 2.7, GOOD 1.5; 10 s (13 s in practice) |
 
 ## 5. The client (`public/js/play/kinds/work.js`)
 
 Hooks (README §17):
 - **runExtras** (each job row in On the clock, Operations and the Hideout): a red **Work it** button
-  (`data-act="work-it"`, with the racket's medal icon) and a pip per round (spent: white-hot PERFECT, red GOOD, dark
-  MISS; ember: ready now; dim: not yet). While the next round waits, a chip "Round 2 · 0:41" counting down
-  (`data-cd-on="run"` redraws the row when it opens). Once every round is spent (or the rest lapsed), a "Worked
-  −0:24" chip with the checked shield. Nothing in jail, nothing on a finished row (Collect has the row), nothing on
-  jobs with no rounds.
+  (`data-act="work-it"`, with the racket's medal icon; 44 px tall on any touch screen) and a pip per round (spent:
+  a white-hot dot PERFECT, a red dot GOOD, a struck-through ring MISS or given up; ember: ready now; a hollow ring:
+  not yet). A hidden countdown in the button (`data-cd` at the round's `until`, `data-cd-on="run"`) redraws the row
+  the moment its window closes, so the button never outlives the round. While the next round waits, a chip "Round 2
+  · 0:41" counting down (`data-cd-on="run"` redraws the row when it opens). Once every round is spent (or the rest
+  lapsed), a "Worked −0:24" chip with the checked shield (the cut to the nearest second), but only when a round was
+  played to its end: a job whose rounds were all given up says nothing. Nothing in jail, nothing on a finished row
+  (Collect has the row), nothing on jobs with no rounds. While one round is being dealt, the other Work it buttons
+  hold still (`is-held`): one start at a time.
 - **The coach mark**: on the first row that gets the button, until the boss's first round or a tap on it (stored in
   `localStorage['rl.coach.work']`): "Work it: do the job yourself and it finishes sooner."
 - **railCards**: with two or more jobs on the clock and a round ready, one "Right now" card: "Work the board", "2 rounds
-  ready" and "<job> first", with a Work it › button for the job that ends first (with one job the row's button says
-  it all).
+  ready" and "<job> first", with a Work it › button for the round the server would offer as Next job › (`nextRound`:
+  the most time off; with one job the row's button says it all).
 - **The row on a phone** (under 760 px): the button or chip takes the right of the row, so the job's clock moves over
   it and the name keeps the room it had before Work It, two lines at most (CSS only, `play-work.css`; the row's
   markup is unchanged).
 - **stage**: the kicker, and the mini run bar over the play: the job, its countdown, its progress, a hatched white-hot
-  ghost over the stretch a PERFECT would cut and the mark "Perfect −0:04".
+  ghost over the stretch a PERFECT would cut and the mark "Perfect −0:04" (played at a normal pace: never sooner
+  than the round's own length and the clamp's second). And `given`: walking away from a round (Esc, the X) says
+  "Round given up. The job runs on." in a toast once the sheet is gone (the stage's `shut`, README §17).
 - **onReport**: the bar's cut flashes and goes dark, its countdown rolls down to the new end; once the sheet is gone
   the row's progress bar lunges forward with a white-hot ghost (400 ms) and its digits roll.
-- **The phone**: the On the clock widget shows a small "Work it ›" chip on each job with a round ready (the widget
-  already links to Operations).
+- **The phone**: the On the clock widget marks each job with a round ready with a lit ember and "Work it" beside its
+  clock: a status on the clock's own line, not a button (the whole widget links to Operations), and the widget's
+  label counts the rounds to work. A widget too short for two jobs and "+N more" drops that line whole.
 
 The rules on the client are the shared ones (`workRound`), so a button never shows for a round the server would
 refuse; the server is still the judge (a refusal is a toast).
