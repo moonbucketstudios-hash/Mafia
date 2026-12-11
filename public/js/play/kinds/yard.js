@@ -15,7 +15,7 @@
 import { isLive } from '/shared/play/features.js';
 import { yardOptions, YARD, YARD_REFS } from '/shared/play/yard.js';
 import { esc, cls } from '../../util.js';
-import { icon, npcPortrait, closeModalsIn } from '../../ui.js';
+import { icon, npcPortrait, closeModalsIn, onModalClosed, toast } from '../../ui.js';
 import { typewriter } from '../../dialogue.js';
 import { store, serverNow, subscribe } from '../../store.js';
 import { startPlay } from '../start.js';
@@ -39,11 +39,13 @@ export const YARD_UI = Object.freeze({
   stage: {
     call: { kicker: 'Do your time · One call', title: 'Call Ferro', icon: 'rotary-phone', hint: 'Pull each number round to the stop. Dial it from memory' },
     callPractice: { kicker: 'Do your time · One call', title: 'Call Ferro', icon: 'rotary-phone', hint: 'Somebody scratched the number on the wall. Pull each hole to the stop' },
-    envelope: { kicker: 'Do your time · Visiting room', title: 'Slip the Guard', icon: 'envelope', hint: 'Drag the envelope while he looks away. Freeze when he looks' },
-    envelopePractice: { kicker: 'Do your time · Visiting room', title: 'Slip the Guard', icon: 'envelope', hint: 'Drag it to your visitor. When he looks, hold still' }
+    envelope: { kicker: 'Do your time · Visiting room', title: 'Slip the Guard', icon: 'envelope', hint: 'Hold to slide the envelope while he looks away. Let go when he looks' },
+    envelopePractice: { kicker: 'Do your time · Visiting room', title: 'Slip the Guard', icon: 'envelope', hint: 'Hold to slide it to your visitor. When his keys jingle, let go' }
   },
   ferro: 'Matteo Ferro',
-  done: 'Done'
+  done: 'Done',
+  hungUp: 'You hung up. That call is spent.', // Esc or the X before the round was over
+  pulledBack: 'You kept the envelope. That try is spent.'
 });
 
 const pct = (f) => Math.round(f * 100);
@@ -158,11 +160,35 @@ function outcomeRow(o, v) {
   return html ? { html: `<div class="outcome__yard">${html}</div>`, wire: (panel, modal) => reportRow(panel, modal) } : null;
 }
 
-/** A start from a button: the banner's, or the report's (the report then goes, under the stage that opened over it). */
+/**
+ * A start from a button: the banner's, the report's or the jail chip's dialog (a sheet it sat in then goes, under the
+ * stage that opened over it, so the round ends back on the page).
+ */
 async function start(ref, el) {
-  const inReport = !!el?.closest?.('.modal--outcome');
+  const sheet = el?.closest?.('.modal--outcome, .modal--confirm');
   const d = await startPlay('yard', ref, { btn: el, engine: YARD_REFS[ref].engine });
-  if (inReport && d?.result?.play) closeModalsIn(null, '.modal--outcome');
+  if (sheet && d?.result?.play) closeModalsIn(null, sheet.closest('.modal--outcome') ? '.modal--outcome' : '.modal--confirm');
+  if (d?.result?.play) watchHangUp(ref, [...document.querySelectorAll('.modal--stage')].pop());
+}
+
+/**
+ * Esc or the X before the round was over forfeits it, and the attempt was spent when it started: say so once the stage
+ * has gone (the stage itself closes without a word on a forfeit). A round that reached its result (a stamp, or the
+ * stage's own "No word") needs no line.
+ */
+let watched = null;
+let hangWired = false;
+function watchHangUp(ref, root) {
+  watched = root ? { ref, root } : null;
+  if (hangWired) return;
+  hangWired = true;
+  onModalClosed(() => {
+    const w = watched;
+    if (!w || w.root.isConnected) return;
+    watched = null;
+    if (w.root.querySelector('.stage__result:not([hidden])')) return;
+    toast(w.ref === 'call' ? YARD_UI.hungUp : YARD_UI.pulledBack, 'info', { ic: w.ref === 'call' ? 'rotary-phone' : 'envelope' });
+  });
 }
 
 /** How a yard play looks on the stage. */
@@ -188,11 +214,16 @@ function onReport(rep, ctl) {
   box.innerHTML = `${ferro ? npcPortrait('consigliere', { size: 56, extra: 'yard-line__face', label: YARD_UI.ferro }) : ''}
     <p class="yard-line__text" data-yard-line></p>
     <button class="btn btn--ghost btn--sm yard-line__done" type="button">${esc(YARD_UI.done)}</button>`;
+  // Ferro's line first, then what it changed (the stage's chips), then Done in thumb reach.
   after.prepend(box);
+  const fxs = after.querySelector('.stage__fxs');
+  const done = box.querySelector('.yard-line__done');
+  if (fxs) fxs.after(done);
+  else box.after(done);
   const text = box.querySelector('[data-yard-line]');
   let closeTimer = 0;
   const close = () => { clearTimeout(closeTimer); ctl.close('done'); };
-  box.querySelector('.yard-line__done').addEventListener('click', close);
+  done.addEventListener('click', close);
   const readMs = 1800 + rep.line.length * 38;
   if (ferro) {
     // Typed after the stamp lands, the way a message comes in.

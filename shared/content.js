@@ -84,7 +84,7 @@ const BASE_TEXTS = [
 export const PLAY_TEXTS = [
   { id: 'nico.squeeze', feature: 'squeeze', from: 'nico', when: 'rank:1', text: 'A fence always keeps a little more in his sock. Next time you collect, lean on him. Let go before he snaps.' },
   { id: 'nico.wheel', feature: 'chase', from: 'nico', when: 'rank:2', app: 'recruits', label: 'Find recruits', text: 'Next time the sirens come, have a Wheelman behind the wheel. Crew, Recruit.' },
-  { id: 'jail.call', feature: 'yard', from: 'ferro', when: 'jail', text: 'They give you one call. Make it to me. Dial from memory; the guards do not lend paper.' }
+  { id: 'jail.call', feature: 'yard', from: 'ferro', when: 'jail', app: 'ops', label: 'Make your call', text: 'They give you one call. Make it to me. Dial from memory; the guards do not lend paper.' }
 ];
 
 /** The phone's texts with the play texts of the live features (`live`: a LIVE-shaped map, for tests). */

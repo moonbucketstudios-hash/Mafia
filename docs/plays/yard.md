@@ -1,7 +1,7 @@
 # RED LEDGER · Do Your Time
 
-Jail is no longer dead air. While the boss sits in County, the jail banner (Operations) and a slim banner over the
-Hideout's rail get a **Do your time** row with two moves:
+Jail is no longer dead air. While the boss sits in County, the jail banner (Operations, and at the top of the
+Hideout) and the HUD jail chip's dialog get a **Do your time** row with two moves:
 
 - **Make your call** (engine ROTARY): dial Ferro's number from memory on the inmate phone. CONNECTED cuts 20% of the
   time left and of the bail (35% with a Lawyer on the crew).
@@ -130,9 +130,11 @@ second (`(d || 10) × 100` ms) and the next digit cannot start until it is back.
 
 The stage (`public/js/play/engines/rotary.js`): the steel inmate phone on a cinderblock wall with a red Dymo strip of
 the seven slots; on the thumb, the black bakelite wheel (neutral greys, bone-ringed holes, chrome finger stop), the
-holes 44 px or more on a phone and on a tall desk. The finger goes into a hole and drags the wheel round (pointer
-capture; a drag that jumps more than 100° is ignored); a clack and sparks at the stop; the wheel ticks back ('key'
-per hole). Keys 0-9 dial on a desk. Practice refuses a wrong hole with a 'deny' and a ghost finger pulls the first
+holes 48 units across (44 px or more on a phone, 375x667 included, and on a tall desk). The finger goes into a hole
+and drags the wheel round (pointer capture; a drag that jumps more than 100° is ignored); a clack and sparks at the
+stop; the wheel ticks back ('key' per hole). A finger put in the next hole while the wheel is still springing home is
+kept: the hole shows a ring and a short buzz, and the finger catches the hole the moment the wheel is free (a key
+press waits the same way), so a quick dialer never loses a digit to the spring. Keys 0-9 dial on a desk. Practice refuses a wrong hole with a 'deny' and a ghost finger pulls the first
 digit before GO. A wrong digit ends the call at once ("Wrong number", a shake); seven right ring twice ('buzz') and
 "Somebody picks up". On CONNECTED the result shows Ferro's portrait and types his line (`dialogue.js` typewriter).
 
@@ -152,8 +154,11 @@ drags: the envelope never moves faster than 0.15 px/ms, so the crossing takes tw
   grade }`. Helpers: `watchAt`, `nextWatch`, `xAt`, `reachedAt`, `caughtAt(params, path, until)`, `pathFault`.
 
 The stage (`public/js/play/engines/guard.js`): the visiting room, the guard's wire-glass window with an eye medallion
-that lights while he watches, the keys, the red wood table with a felt groove, the visitor's hand. Drag anywhere on
-the play area (relative, so a thumb never covers the envelope), or hold Space / → on a desk. Each state is a word and
+that lights while he watches, the keys, the red wood table with a felt groove, the visitor's hand. **Hold to slide**:
+a finger held anywhere on the play area (or Space / → on a desk) slides the envelope at the felt's pace; lifting it
+stops the envelope dead. A resting thumb never twitches it and no stroke is thrown away. The thumb zone has a big red
+SLIDE plate (like POUR's HOLD) whose chevrons march while the envelope moves; while he watches it goes dark and says
+"Let go", and pulses if it is still held. The tell reads "He turns: let go". Each state is a word and
 a shape as well as a light (`data-mode`: away, tell, watch, caught, slipped), so reduced motion loses nothing. The
 keys tell is three 'key' clicks; caught is a red flash, a shake, a buzz and 'busted'; slipped is sparks and 'coins'.
 A practice guard freezes the envelope while he looks and says "He would have seen that".
@@ -182,13 +187,21 @@ A practice guard freezes the envelope while he looks and says "He would have see
 - `stamps`: CONNECTED (rotary phone, 'text'), WRONG_NUMBER (candlestick phone, 'deny'), SLIPPED (envelope, 'coins'),
   CAUGHT (handcuffs, the BUSTED look, 'busted'). MISS uses the stage's own stamp with the report's word.
 - `onReport` puts the report's line over the effect chips: CONNECTED with Ferro's portrait, typed; the rest plain.
-  A Done button closes the stage; it closes by itself once the line has been read.
+  A Done button after the chips (line, chips, then Done in thumb reach) closes the stage; it closes by itself once the
+  line has been read.
+- Esc or the X before the round is over forfeits it, and the attempt was spent when it started: once the stage has
+  gone a toast says so ("You hung up. That call is spent." / "You kept the envelope. That try is spent.").
+- **Where to find it.** On the Hideout the jail banner (with the row) is the first thing in the column while the boss
+  is in County, above the hero and Operations (`public/js/views/hideout.js`). The HUD jail chip (`bail-prompt`) opens
+  a dialog with the bail and, under it, the same row (`blockerExtras('jail')`); without the cash for bail it still
+  opens, titled "Sitting in County", with the row and no pay button (`public/js/main.js`, `confirmDialog` `extra`).
 - Sounds are from the set only: tap, deny, key, buzz, text, coins, busted.
 
 ## 7. The phone text
 
 `jail.call` (Ferro, `when: 'jail'`, feature `yard`): "They give you one call. Make it to me. Dial from memory; the
-guards do not lend paper." It goes out with `LIVE.yard`, once, the first time a boss with a burner is in jail. While
+guards do not lend paper." It links to Operations ("Make your call", `app: 'ops'`), where the row is. It goes out
+with `LIVE.yard`, once, the first time a boss with a burner is in jail. While
 a chase from the bust is on offer or running (`s.plays.chase`), the jail texts wait (`public/js/phonebook.js`): a boss
 who gets away is never told about the call; one who is boxed in gets it as the chase lands.
 

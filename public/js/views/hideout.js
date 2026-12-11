@@ -300,12 +300,15 @@ export default {
       </section>`;
 
     // Jail and laying low have no banner here; when a play kind has something to do about them (a call from County),
-    // it gets a slim one over the rail.
+    // it gets a slim one: jail's at the top of the page (a boss in County can do nothing else, so it is the first thing
+    // he sees), laying low's over the rail.
     const blocked = [
       s.jail && s.jail.until > now && { which: 'jail', ic: 'handcuffs', title: 'You are sitting in County.', bad: true },
       s.layLowUntil && s.layLowUntil > now && { which: 'laylow', ic: 'shadow-follower', title: 'Laying low.' }
     ].filter(Boolean).map((b) => ({ ...b, extra: blockerExtras(b.which, v, now) })).filter((b) => b.extra);
-    const blockHtml = blocked.map((b) => `<div class="${cls('banner banner--play', b.bad && 'banner--bad')}" data-key="hb-${b.which}">${medal(b.ic, { size: 'md', tone: b.bad ? 'ember' : '' })}<div><b>${esc(b.title)}</b><div class="banner__extra">${b.extra}</div></div></div>`).join('');
+    const bannerOf = (b) => `<div class="${cls('banner banner--play', b.bad && 'banner--bad')}" data-key="hb-${b.which}">${medal(b.ic, { size: 'md', tone: b.bad ? 'ember' : '' })}<div><b>${esc(b.title)}</b><div class="banner__extra">${b.extra}</div></div></div>`;
+    const jailHtml = blocked.filter((b) => b.which === 'jail').map(bannerOf).join('');
+    const blockHtml = blocked.filter((b) => b.which !== 'jail').map(bannerOf).join('');
 
     const tipCard = `
       <section class="panel tip">
@@ -350,6 +353,7 @@ export default {
       </section>`;
 
     return `<div class="view view--hideout">
+      ${jailHtml}
       ${hero}
       ${hideoutPanel(v, now)}
       <div class="grid-2 dash">

@@ -1,18 +1,20 @@
 // GUARD on the stage (docs/plays/yard.md): the visiting room in Carmine County. The art is a dark red wooden table under
 // the guard's wire-glass window, with his face in it (the police officer's head), an eye medallion that glows ember
-// while he watches, his keys on a hook, and your visitor's hand waiting at the far end of a felt groove. Drag anywhere
-// on the stage and the bone envelope slides along the felt, never faster than it allows; his keys jingle (three clicks)
-// 400 ms before he turns to look, and while he watches the envelope must not move (FREEZE). Reach the hand and it
-// slipped; move under his eye and you are caught. Space (or →) slides it at full pace on a desk. The schedule, the
-// pace and the catch rule come from the shared engine (watchAt, nextWatch, caughtAt), the same functions the server
-// grades with, and the path the stage sends is the one it drew.
+// while he watches, his keys on a hook, and your visitor's hand waiting at the far end of a felt groove. Hold anywhere
+// on the stage (the SLIDE plate in the thumb zone says so) and the bone envelope slides along the felt at the felt's
+// pace; let go and it stops dead. His keys jingle (three clicks) 400 ms before he turns to look, and while he watches
+// the envelope must not move (FREEZE: let go). Reach the hand and it slipped; move under his eye and you are caught.
+// Space or Enter (the stage's thumb keys) or → hold it on a desk. Holding, not dragging: the felt allows 0.15 px/ms,
+// so a drag would leave the thumb far ahead of the envelope, and a resting thumb's tremor would move it under his eye.
+// The schedule, the pace and the catch rule come from the shared engine (watchAt, nextWatch, caughtAt), the same
+// functions the server grades with, and the path the stage sends is the one it drew.
 //
 // A practice round (the first envelope) never catches: the envelope will not move while he watches, and the stage says
 // what would have happened.
 //
 // params (shared/play/guard.js gen): { track, speed, tellMs, graceMs, still, stillMs, maxStep, slack, limitMs,
-// practice, watches: [{ a, b }] }. mount(el, params, api) → { slots, holdAcrossGo, inputs(t), frame(t), end(t),
-// destroy() }; api is the stage's.
+// practice, watches: [{ a, b }] }. mount(el, params, api) → { slots, holdAcrossGo, inputs(t), frame(t), press(t),
+// release(t), end(t), destroy() }; api is the stage's.
 import { GUARD, watchAt, nextWatch, caughtAt } from '/shared/play/guard.js';
 import { SPRITE } from '../../sprite.js';
 import { esc } from '../../util.js';
@@ -26,19 +28,23 @@ let uid = 0;
 
 /** Every word the visiting room shows or says (test/yard.test.js runs them through copyCheck). */
 export const GUARD_UI = Object.freeze({
-  hint: 'Drag the envelope while he looks away. Freeze when he looks',
+  hint: 'Hold to slide it while he looks away. Let go when he looks',
   room: 'Visiting room',
   rule: 'Nothing passes the table',
   you: 'You',
   visitor: 'Visitor',
   freeze: 'Freeze',
   away: 'He looks away',
-  tell: 'Keys',
-  still: 'Hold still',
+  tell: 'He turns: let go',
+  still: 'Let go',
   caught: 'Caught',
   slipped: 'Slipped',
   seen: 'He would have seen that',
-  keys: 'Drag anywhere · Space slides it'
+  hold: 'Hold',
+  holdSub: 'to slide',
+  letGo: 'Let go',
+  letGoSub: 'he is looking',
+  keys: 'Hold anywhere · Space or → slides it'
 });
 
 const use = (name, x, y, s, extra = '') => `<use href="${SPRITE}#gi-${name}" x="${x}" y="${y}" width="${s}" height="${s}"${extra}/>`;
@@ -137,6 +143,10 @@ function artSvg(id) {
 const padHtml = (id, hint) => `<div class="grd-pad">
     <span class="stage__hint">${hint}</span>
     <div class="grd-lamp" data-lamp><i aria-hidden="true"></i><b data-lamp-text>${esc(GUARD_UI.away)}</b></div>
+    <span class="grd-slide" aria-hidden="true">
+      <span class="grd-slide__cap"><b data-slide-word>${esc(GUARD_UI.hold)}</b><em data-slide-sub>${esc(GUARD_UI.holdSub)}</em></span>
+      <span class="grd-slide__chev"><svg viewBox="0 0 54 24"><path d="M3 3l9 9-9 9M21 3l9 9-9 9M39 3l9 9-9 9"/></svg></span>
+    </span>
     <div class="grd-rail" data-rail>
       <span class="grd-rail__fill" data-fill></span>
       <span class="grd-rail__hand"><svg class="icon" aria-hidden="true"><use href="${SPRITE}#gi-shaking-hands"></use></svg></span>
@@ -164,7 +174,8 @@ export default function mount(el, params, api) {
   const pad = api.thumb.querySelector('.grd-pad');
   const lampText = api.thumb.querySelector('[data-lamp-text]');
   const rail = api.thumb.querySelector('[data-rail]');
-  const playEl = api.thumb.parentElement || api.thumb;
+  const slideWord = api.thumb.querySelector('[data-slide-word]');
+  const slideSub = api.thumb.querySelector('[data-slide-sub]');
 
   const path = []; // [[t, x], …]: the inputs
   let x = 0; // the envelope (0 … track)
@@ -172,9 +183,8 @@ export default function mount(el, params, api) {
   let lastFrame = null; // the last frame's time
   let moving = false;
   let stopOwed = false; // it stopped and the stop is not in the path yet
-  let pending = 0; // px of drag since the last frame (track units)
-  let drag = null; // { id, x, scale }
-  let keyHold = false;
+  let holding = false; // a finger on the stage, or Space / Enter (the stage's press and release)
+  let keyHold = false; // → on a desk
   let over = false;
   let mode = '';
   let told = -1; // the watch whose keys have jingled
@@ -197,6 +207,10 @@ export default function mount(el, params, api) {
     pad.dataset.mode = m;
     lampText.textContent = text;
     stateEl.textContent = text;
+    // The plate says what the thumb should do: hold to slide, or let go while he looks.
+    const watching = m === 'watch';
+    slideWord.textContent = watching ? GUARD_UI.letGo : GUARD_UI.hold;
+    slideSub.textContent = watching ? GUARD_UI.letGoSub : GUARD_UI.holdSub;
   }
 
   function draw() {
@@ -229,7 +243,7 @@ export default function mount(el, params, api) {
     const c = caughtAt(params, path, t);
     if (c === null) return;
     over = true;
-    drag = null;
+    holding = false;
     keyHold = false;
     setMode('caught', GUARD_UI.caught);
     art.classList.add('is-caught');
@@ -242,7 +256,7 @@ export default function mount(el, params, api) {
   }
   function slipped() {
     over = true;
-    drag = null;
+    holding = false;
     keyHold = false;
     setMode('slipped', GUARD_UI.slipped);
     art.classList.add('is-slipped');
@@ -253,48 +267,36 @@ export default function mount(el, params, api) {
     later(() => api.done(), 480);
   }
 
-  // ── input: a drag anywhere on the stage (relative: lift and take it again), Space or → to slide ──
-  const onDown = (e) => {
-    if (over || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const r = rail.getBoundingClientRect();
-    const handle = rail.querySelector('[data-handle]')?.getBoundingClientRect();
-    const travel = Math.max(120, r.width - (handle?.width || 64));
-    drag = { id: e.pointerId, x: e.clientX, scale: track / travel };
-    pad.classList.add('is-holding');
-  };
-  const onMove = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    pending += (e.clientX - drag.x) * drag.scale;
-    drag.x = e.clientX;
-  };
-  const onUp = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    drag = null;
-    pad.classList.remove('is-holding');
-  };
-  const keyOk = (e) => (e.key === ' ' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey
+  // ── input: hold anywhere on the stage (the stage's press and release, fingers and Space / Enter), or → ──
+  function hold(on) {
+    if (on && over) return;
+    const was = holding || keyHold;
+    if (on) holding = true;
+    else holding = false;
+    const now = holding || keyHold;
+    pad.classList.toggle('is-holding', now);
+    if (now && !was) api.vibrate(8);
+  }
+  const keyOk = (e) => e.key === 'ArrowRight' && !e.ctrlKey && !e.metaKey && !e.altKey
     && !(e.target?.closest?.('button, a, input, textarea, select') && !e.target.closest('.stage__thumb'));
   const onKeyDown = (e) => {
     if (!keyOk(e)) return;
     e.preventDefault();
     if (!over) keyHold = true;
+    pad.classList.toggle('is-holding', holding || keyHold);
   };
   const onKeyUp = (e) => {
-    if (e.key !== ' ' && e.key !== 'ArrowRight') return;
+    if (e.key !== 'ArrowRight') return;
     keyHold = false;
+    pad.classList.toggle('is-holding', holding);
   };
-  const letGo = () => { keyHold = false; };
-  playEl.addEventListener('pointerdown', onDown);
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
+  const letGo = () => { keyHold = false; pad.classList.toggle('is-holding', holding); };
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', letGo);
 
   function frame(t) {
     if (t < 0) {
-      pending = 0;
       setMode('away', GUARD_UI.away);
       draw();
       return;
@@ -320,9 +322,8 @@ export default function mount(el, params, api) {
     const dt = lastFrame == null ? 0 : Math.max(0, t - lastFrame);
     const prevFrame = lastFrame;
     lastFrame = t;
-    let want = pending;
-    pending = 0;
-    if (keyHold) want = Infinity;
+    // Held: the felt's pace; let go: dead still.
+    let want = holding || keyHold ? Infinity : 0;
     if (over || t > (params.limitMs ?? GUARD.limitMs)) want = 0;
     if (practice && w && w.a + graceMs <= t && want > 0) {
       // the practice guard only glares: the envelope stays put, and the stage says why
@@ -339,11 +340,13 @@ export default function mount(el, params, api) {
       stopOwed = false;
       x = nx;
       art.classList.add('is-moving');
+      pad.classList.add('is-moving');
       if (t - last.t >= SAMPLE_MS || x >= track) push(t, x);
     } else if (moving) {
       moving = false;
       stopOwed = true;
       art.classList.remove('is-moving');
+      pad.classList.remove('is-moving');
     }
     if (stopOwed && Math.abs(last.x - x) > 1e-6 && push(t, x)) stopOwed = false;
     else if (stopOwed && Math.abs(last.x - x) <= 1e-6) stopOwed = false;
@@ -359,7 +362,9 @@ export default function mount(el, params, api) {
   draw();
   return {
     slots: 1,
-    holdAcrossGo: true, // Space held through GO slides from GO (and no "Too early" for a thumb resting on the stage)
+    holdAcrossGo: true, // a thumb (or Space) held through GO slides from GO, and no "Too early" for a thumb resting there
+    press() { hold(true); },
+    release() { hold(false); },
     inputs(t) {
       // The round ended mid-slide: the last stretch goes in, when the gap allows.
       if (!over && Math.abs(last.x - x) > 1e-6) push(Math.max(t, last.t + GUARD.minGapMs), x);
@@ -368,16 +373,13 @@ export default function mount(el, params, api) {
     frame,
     end() {
       over = true;
-      drag = null;
+      holding = false;
       keyHold = false;
+      pad.classList.remove('is-holding', 'is-moving');
     },
     destroy() {
       for (const t of timers) clearTimeout(t);
       timers.clear();
-      playEl.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', letGo);

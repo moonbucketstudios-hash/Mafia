@@ -648,6 +648,8 @@ describe('Do Your Time on the page', () => {
       assert.match(o, /data-act="yard-envelope"/);
       const h = hideout.render({ view: v, now: T0, params: [] });
       assert.match(h, /banner--play[\s\S]*data-yard[\s\S]*data-act="yard-call"/);
+      // In County there is nothing else to do: the banner is the first thing on the Hideout, above the hero.
+      assert.ok(h.indexOf('data-key="hb-jail"') > 0 && h.indexOf('data-key="hb-jail"') < h.indexOf('class="hero"'), 'the jail banner leads the Hideout');
       for (const other of [freeView(), view(Object.assign(newState(), { layLowUntil: T0 + 600_000 }))]) {
         store.view = other;
         for (const html of [ops.render({ view: other, now: T0, params: [] }), hideout.render({ view: other, now: T0, params: [] })]) {
@@ -659,6 +661,22 @@ describe('Do Your Time on the page', () => {
     }
     assert.equal(kinds.blockerExtras('laylow', v, T0), '');
     assert.equal(kinds.blockerExtras('jail', freeView(), T0), '');
+  });
+
+  test('the HUD jail chip and Ferro\'s text lead to the row', () => {
+    // The chip's dialog carries the row under the bail, and still opens (with no pay button) when bail is out of reach.
+    const main = src('public/js/main.js');
+    const bail = main.slice(main.indexOf('async function bailPrompt'), main.indexOf('}', main.indexOf('if (ok) act(\'/jail/bail\'')));
+    assert.match(bail, /blockerExtras\('jail', v, serverNow\(\)\)/);
+    assert.match(bail, /if \(short && !row\)/, 'the old toast only when there is nothing to offer');
+    assert.match(bail, /confirm: short \? '' :/);
+    assert.match(bail, /extra: row \?/);
+    assert.match(src('public/js/ui.js'), /\$\{confirm \? `<button[^`]*data-confirm-yes/, 'a dialog with no yes button');
+    // A start from the dialog closes it under the stage.
+    assert.match(src('public/js/play/kinds/yard.js'), /closest\?\.\('\.modal--outcome, \.modal--confirm'\)/);
+    const call = PLAY_TEXTS.find((x) => x.id === 'jail.call');
+    assert.equal(call.app, 'ops');
+    assert.equal(call.label, 'Make your call');
   });
 
   test('the buttons say what each does, how many are left, and why not in the server\'s words', () => {
@@ -810,6 +828,29 @@ describe('Do Your Time on the page', () => {
     assert.match(src('public/js/play/engines/rotary.js'), /api\.sfx\('key'/);
     assert.match(src('public/js/play/engines/rotary.js'), /api\.sfx\('buzz'\)/);
     assert.match(src('public/js/play/engines/guard.js'), /api\.sfx\('key'/);
+  });
+
+  test('the envelope is hold to slide, the dial keeps a press made while it springs home, Done comes after the chips', () => {
+    // GUARD: a finger held anywhere (the stage's press and release) slides at the felt's pace; nothing reads a drag,
+    // so no stroke is thrown away and a resting thumb never twitches the envelope.
+    const guard = src('public/js/play/engines/guard.js');
+    assert.match(guard, /holdAcrossGo: true/);
+    assert.match(guard, /press\(\) \{ hold\(true\); \}/);
+    assert.match(guard, /release\(\) \{ hold\(false\); \}/);
+    assert.doesNotMatch(guard, /pointermove|pointerdown|addEventListener\('pointer/, 'no drag code left');
+    assert.match(guard, /let want = holding \|\| keyHold \? Infinity : 0;/);
+    assert.match(guard, /data-slide-word/, 'the SLIDE plate in the thumb zone');
+    assert.equal(GUARD_UI.tell, 'He turns: let go');
+    // ROTARY: a hole pressed while the wheel is still coming home is kept and caught when it is back.
+    const rot = src('public/js/play/engines/rotary.js');
+    const take = rot.slice(rot.indexOf('function take('), rot.indexOf('if (practice && d !== expected())'));
+    assert.match(take, /waiting = how\.auto \? \{ d, key: true \} : \{ d, pointerId: how\.pointerId, angle: how\.angle \}/);
+    assert.match(rot, /if \(waiting && !grab && !spring && t >= lockUntil\)/);
+    assert.ok(Number(rot.match(/^const RH = (\d+);/m)[1]) >= 24, 'finger holes 48 units across');
+    // The stage's report: line, chips, then Done in thumb reach.
+    assert.match(src('public/js/play/kinds/yard.js'), /if \(fxs\) fxs\.after\(done\);/);
+    // Esc or the X mid-round says the attempt is spent.
+    assert.match(src('public/js/play/kinds/yard.js'), /toast\(w\.ref === 'call' \? YARD_UI\.hungUp : YARD_UI\.pulledBack/);
   });
 });
 

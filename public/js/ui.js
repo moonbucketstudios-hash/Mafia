@@ -351,9 +351,10 @@ export function closeAllModals() {
 
 /**
  * Confirm dialog. Resolves true/false.
- * opts: title, text, confirm (label), cancel (label), danger, ic
+ * opts: title, text, confirm (label; '' for no yes button, only the cancel), cancel (label), danger, ic, extra (markup
+ * under the text, e.g. a play kind's row: its data-act buttons work as anywhere else)
  */
-export function confirmDialog({ title, text = '', confirm = 'Confirm', cancel = 'Never mind', danger = false, ic = 'hazard-sign', host = null } = {}) {
+export function confirmDialog({ title, text = '', confirm = 'Confirm', cancel = 'Never mind', danger = false, ic = 'hazard-sign', host = null, extra = '' } = {}) {
   let answer = false;
   const m = openModal({
     kind: 'modal',
@@ -365,13 +366,14 @@ export function confirmDialog({ title, text = '', confirm = 'Confirm', cancel = 
       ${medal(ic, { size: 'lg', tone: danger ? 'ember' : '' })}
       <h2 class="confirm__title">${esc(title)}</h2>
       ${text ? `<p class="confirm__text">${esc(text)}</p>` : ''}
+      ${extra}
       <div class="confirm__actions">
         <button class="btn btn--ghost" type="button" data-confirm-no>${esc(cancel)}</button>
-        <button class="${cls('btn', danger ? 'btn--danger' : 'btn--primary')}" type="button" data-confirm-yes>${esc(confirm)}</button>
+        ${confirm ? `<button class="${cls('btn', danger ? 'btn--danger' : 'btn--primary')}" type="button" data-confirm-yes>${esc(confirm)}</button>` : ''}
       </div>
     </div>`
   });
-  m.panel.querySelector('[data-confirm-yes]').addEventListener('click', () => { answer = true; m.close(); });
+  m.panel.querySelector('[data-confirm-yes]')?.addEventListener('click', () => { answer = true; m.close(); });
   m.panel.querySelector('[data-confirm-no]').addEventListener('click', () => m.close());
   return m.closed.then(() => answer);
 }

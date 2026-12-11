@@ -19,6 +19,7 @@ import { aliasOf } from './routes.js';
 
 import { deliverTexts } from './phonebook.js';
 import { actions as playActions } from './play/kinds/index.js';
+import { blockerExtras } from './play/kinds/index.js'; // the jail chip's dialog offers what a kind can do about the sentence
 import { stageOpen, onStageClosed, preloadEngines } from './play/stage.js';
 
 import hideout from './views/hideout.js';
@@ -262,15 +263,22 @@ async function bailPrompt(el) {
   const v = store.view;
   if (!v?.state.jail || v.state.jail.until <= serverNow()) { refresh(); return; }
   const cost = bailCost(v.state.jail, serverNow());
-  if (cost > economyAt().cash) {
+  const short = cost > economyAt().cash;
+  // What a play kind can do about the sentence (Do Your Time's call and envelope) goes under the price, so the jail
+  // chip leads to it too; it closes this dialog when it starts.
+  const row = blockerExtras('jail', v, serverNow());
+  if (short && !row) {
     toast(`Bail is ${formatMoney(cost)}. You do not have it. Sit tight; it gets cheaper.`, 'error', { ic: 'handcuffs' });
     return;
   }
   const ok = await confirmDialog({
-    title: 'Post bail?',
-    text: `${formatMoney(cost)} and you walk out today. Your lawyer will complain about the paperwork.`,
-    confirm: `Pay ${formatMoney(cost)}`,
-    ic: 'padlock-open',
+    title: short ? 'Sitting in County' : 'Post bail?',
+    text: short ? `Bail is ${formatMoney(cost)}. You do not have it. Sit tight; it gets cheaper.`
+      : `${formatMoney(cost)} and you walk out today. Your lawyer will complain about the paperwork.`,
+    confirm: short ? '' : `Pay ${formatMoney(cost)}`,
+    cancel: short ? 'Close' : 'Never mind',
+    ic: short ? 'handcuffs' : 'padlock-open',
+    extra: row ? `<div class="confirm__extra">${row}</div>` : '',
     host: phoneHost(el)
   });
   if (ok) act('/jail/bail', {}, { btn: el?.isConnected ? el : null, success: 'Bail posted. Back on the street.', successIcon: 'padlock-open' });

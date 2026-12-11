@@ -21,7 +21,7 @@ const H = 230;
 // The dial (its own viewBox, centred on the wheel's axle): holes on a circle of radius R, the wheel from RI to RO.
 const VB = 142;
 const R = 98;
-const RH = 22;
+const RH = 24; // a finger hole 48 units across: 44 px or more wherever the dial fits a phone's thumb zone
 const RO = 129;
 const RI = 57;
 const STOP = 120; // degrees clockwise from twelve o'clock: where a hole meets the finger stop
@@ -212,6 +212,7 @@ function dialSvg(id) {
     </g>
     <path d="M${n2(polar(STOP - 132, RO - 2)[0])} ${n2(polar(STOP - 132, RO - 2)[1])} A${RO - 2} ${RO - 2} 0 0 1 ${n2(polar(STOP - 40, RO - 2)[0])} ${n2(polar(STOP - 40, RO - 2)[1])}" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="3" stroke-linecap="round"/>
     <circle class="rot__next" r="${RH + 3}" data-next/>
+    <circle class="rot__wait" r="${RH - 1}" data-wait/>
     <g transform="rotate(${STOP + 14})" filter="url(#${id}-shadow)">
       <path d="M-5 ${-RO - 9} Q0 ${-RO - 14} 5 ${-RO - 9} L4 ${-R + 4} Q0 ${-R + 9} -4 ${-R + 4} Z" fill="url(#${id}-chrome)" stroke="#2a2626" stroke-width=".8"/>
       <circle cy="${-RO - 6}" r="3" fill="#2a2626"/><circle cy="${-RO - 6}" r="1.6" fill="url(#${id}-chrome)"/>
@@ -263,6 +264,7 @@ export default function mount(el, params, api) {
   const countEl = $a('[data-count]');
   const grip = $d('[data-grip]');
   const nextEl = $d('[data-next]');
+  const waitEl = $d('[data-wait]');
   const ghost = $d('[data-ghost]');
   const fxArt = $a('[data-fx]');
   const fxDial = $d('[data-fx]');
@@ -271,6 +273,7 @@ export default function mount(el, params, api) {
   let grab = null; // { d, pointerId, angle, turned, auto: { t0, dur } | null, atStop }
   let spring = null; // { from, t0, until, last }: the wheel on its way back
   let lockUntil = 0; // no hole can be taken before this (the wheel is still springing back)
+  let waiting = null; // { d, pointerId, angle } or { d, key: true }: a hole pressed while the wheel was coming home
   let live = false; // GO has come and the round is not over
   let over = false; // seven digits in, or a wrong one
   let status = '';
@@ -344,11 +347,23 @@ export default function mount(el, params, api) {
     }
     return best ? best.d : null;
   }
-  /** Takes hole d at t (a finger, or a key with `auto`), when the wheel is free; false when it is not. */
+  /**
+   * Takes hole d at t (a finger, or a key with `auto`), when the wheel is free; false when it is not. A hole pressed
+   * while the wheel is still springing back is kept (`waiting`): the finger rides it home, and the wheel catches it
+   * the moment it is back (frame), so a quick dialer never loses a press.
+   */
   function take(d, t, how) {
     if (!live || over || grab) return false;
     if (t < showMs) { api.say(ROTARY_UI.waitSlip); return false; }
-    if (t < lockUntil || spring) return false; // still springing back: the finger slips off
+    if (t < lockUntil || spring) {
+      waiting = how.auto ? { d, key: true } : { d, pointerId: how.pointerId, angle: how.angle };
+      const [x, y] = polar(holeAngle(d), R);
+      waitEl.setAttribute('cx', n2(x));
+      waitEl.setAttribute('cy', n2(y));
+      waitEl.classList.add('is-on');
+      api.vibrate(4);
+      return false;
+    }
     if (practice && d !== expected()) { refuse(d, ROTARY_UI.notThat); return false; }
     grab = { d, turned: 0, atStop: false, pointerId: null, angle: 0, auto: null, ...how };
     const [x, y] = polar(holeAngle(d), R);
@@ -433,6 +448,12 @@ export default function mount(el, params, api) {
     take(d, t, { pointerId: e.pointerId, angle: angleAt(0, 0, p.x, p.y) });
   };
   const onMove = (e) => {
+    if (waiting && waiting.pointerId === e.pointerId) {
+      // Riding the wheel home: where the finger is now is where the pull starts from when it catches.
+      const p = toDial(e);
+      if (p && Math.hypot(p.x, p.y) >= 18) waiting.angle = angleAt(0, 0, p.x, p.y);
+      return;
+    }
     const g = grab;
     if (!g || g.auto || g.pointerId !== e.pointerId) return;
     const p = toDial(e);
@@ -444,6 +465,7 @@ export default function mount(el, params, api) {
     turnTo(g.turned + delta);
   };
   const onUp = (e) => {
+    if (waiting && waiting.pointerId === e.pointerId) { waiting = null; waitEl.classList.remove('is-on'); }
     if (!grab || grab.auto || grab.pointerId !== e.pointerId) return;
     letGo(api.now() - eventAge(e), e.type === 'pointercancel');
   };
@@ -509,6 +531,17 @@ export default function mount(el, params, api) {
         if (t >= g.auto.t0 + g.auto.dur) letGo(g.auto.t0 + g.auto.dur);
       }
       a = angleNow(t);
+      // The wheel is home with a finger (or a key) still waiting on a hole: it catches it now.
+      if (waiting && !grab && !spring && t >= lockUntil) {
+        const w = waiting;
+        waiting = null;
+        waitEl.classList.remove('is-on');
+        if (live && !over) {
+          if (w.key) take(w.d, t, { auto: { t0: t, dur: Math.max(KEY_MIN_MS, travelDeg(w.d) / KEY_DEG_MS) } });
+          else take(w.d, t, { pointerId: w.pointerId, angle: w.angle });
+          a = angleNow(t);
+        }
+      }
       if (t < showMs) setSlip('open');
       else {
         setSlip('gone');
@@ -538,6 +571,8 @@ export default function mount(el, params, api) {
     end() {
       live = false;
       over = true;
+      waiting = null;
+      waitEl.classList.remove('is-on');
       if (grab) { grab = null; dial.classList.remove('is-grabbed'); }
     },
     destroy() {
