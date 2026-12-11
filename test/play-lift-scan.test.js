@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 
 import { engineFor, engineBuilt, ENGINES } from '../shared/play/index.js';
 import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../shared/play/core.js';
-import lift, { LIFT, LIFT_UI, LIFT_LOOKS, liftMeter, liftRate, liftRecorder, joltOf, stirAt, stirTellAt } from '../shared/play/lift.js';
+import lift, { LIFT, LIFT_UI, LIFT_LOOKS, liftMeter, liftRate, liftRecorder, liftThrottle, joltOf, stirAt, stirTellAt } from '../shared/play/lift.js';
 import scan, { SCAN, SCAN_UI, SCAN_LOOKS, SCAN_SCENES, cellOf, windowDist, markOf } from '../shared/play/scan.js';
 import { copyCheck } from '../server/game/copycheck.js';
 import * as E from '../server/game/engine.js';
@@ -394,6 +394,60 @@ describe('LIFT: the stage\'s record (liftRecorder)', () => {
     }
     assert.ok(clears > 40 && clears < 101, `some clear, some run out (${clears})`);
   });
+
+  test('liftThrottle: held it climbs from a gentle kick to its top, let go it falls to rest; each step at its own time', () => {
+    const { kick, rise, top, fall, stepMs } = LIFT.key;
+    const th = liftThrottle(0.4);
+    const steps = [];
+    th.run(0, 0, true, () => assert.fail('no time, no move'));
+    assert.equal(th.pace, kick, 'a press starts gently');
+    th.run(0, 400, true, (t, d) => steps.push([t, d]));
+    assert.ok(Math.abs(th.pace - (kick + rise * 0.4)) < 1e-9);
+    assert.ok(steps.length >= 400 / stepMs && steps.every(([t], i) => t > (i ? steps[i - 1][0] : 0) && t - (i ? steps[i - 1][0] : 0) <= stepMs));
+    assert.equal(steps.at(-1)[0], 400);
+    const drawn = steps.reduce((a, [, d]) => a + d, 0);
+    const climb = 0.4 * (kick * 400 + (rise * 0.4 * 400) / 2); // ease × the pace's integral over 400 ms
+    assert.ok(Math.abs(drawn - climb) < 0.05 * climb, `${drawn} vs ${climb}: the climb's distance`);
+    th.run(400, 3000, true, () => {});
+    assert.equal(th.pace, top, 'held long, it tops out (a rush)');
+    th.run(3000, 3000 + fall, false, () => {});
+    assert.ok(Math.abs(th.pace - top / Math.E) < 0.01, 'let go, it falls to 1/e in fall ms');
+    th.run(3000 + fall, 6000, false, () => assert.ok(true));
+    assert.equal(th.pace, 0, 'and comes to rest');
+  });
+
+  test('a desk player\'s lift is the same at any frame rate: a slow frame or a stall never reads as a rest and a lurch', () => {
+    // feathers the throttle from what each frame shows: holds while under 0.85× his pace, lets go (or crawls) on the tell
+    function desk(params, frames, stir) {
+      const rec = liftRecorder(params);
+      const th = liftThrottle(params.ease);
+      let held = false;
+      let last = null;
+      for (const t of frames) {
+        if (t >= params.limitMs || rec.meter.done) break;
+        th.run(last ?? t, t, held, (at, d) => rec.moveTo(at, rec.p + d, t));
+        rec.settle(t, t);
+        last = t;
+        const want = params.stirs.some((x) => t >= x.a - params.tellMs + 260 && t < x.b + 260) ? stir : 0.85;
+        held = want > 0 && (th.pace < want - 0.05 || th.pace < 0.05);
+      }
+      rec.close(Math.min(last, params.limitMs));
+      return lift.grade(params, { path: rec.path });
+    }
+    const frames = (ms, stall = ms) => Array.from({ length: 400 }, (_, i) => i * ms + Math.floor(i / 5) * (stall - ms));
+    for (const seed of seeds) {
+      const params = lift.gen(seed);
+      for (const stir of [0, 0.2]) {
+        const smooth = desk(params, frames(1000 / 60), stir);
+        assert.equal(smooth.grade, 'PERFECT', `seed ${seed}`);
+        for (const [ms, stall] of [[1000 / 15], [1000 / 15, 140], [1000 / 30, 180]]) {
+          const g = desk(params, frames(ms, stall), stir);
+          assert.equal(g.grade, smooth.grade, `seed ${seed} stir ${stir} at ${Math.round(ms)} ms frames (stalls ${stall})`);
+          assert.ok(Math.abs(g.clearAt - smooth.clearAt) < 400, `seed ${seed}: ${g.clearAt} vs ${smooth.clearAt}`);
+        }
+      }
+    }
+  });
 });
 
 describe('SCAN: the facade', () => {
@@ -597,6 +651,8 @@ describe('LIFT and SCAN on the page', () => {
     assert.match(l, /from '\/shared\/play\/lift\.js'/);
     assert.match(l, /liftRecorder\(params, /, 'the stage records and walks the grade\'s own meter');
     assert.match(l, /getCoalescedEvents/, 'every move at its own time');
+    assert.match(l, /Math\.min\(CLOCK_MS, t - lastFrame\)/, 'a slow frame still counts all its time on the throttle');
+    assert.match(l, /liftThrottle\(ease\)/, 'the desk\'s throttle is the shared one the tests run at any frame rate');
     const s = src('public/js/play/engines/scan.js');
     assert.match(s, /from '\/shared\/play\/scan\.js'/);
     assert.match(s, /markOf\(params, /, 'each mark is judged by the grade\'s own rule');
@@ -605,6 +661,7 @@ describe('LIFT and SCAN on the page', () => {
     assert.match(s, /drag\.on === 'map'/, 'the map has its own mapping: the frame follows the thumb');
     assert.match(s, /import \{ eventAge, SLOP_PX \} from '\.\.\/\.\.\/gesture\.js'/, 'a tap is the stage\'s own slop');
     assert.doesNotMatch(s, /'knock'/, 'a mark is taken with the carriage, not a knock');
+    assert.match(s, /holdStep\(t, gap\)/, 'a slow frame still counts all its time towards a hold');
     const stage = src('public/js/play/stage.js');
     assert.match(stage, /lift: LIFT_LOOKS/);
     assert.match(stage, /scan: SCAN_LOOKS/);

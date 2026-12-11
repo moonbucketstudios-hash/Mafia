@@ -41,6 +41,7 @@ const DETENT = 46; // facade units of looking per detent click
 const GLIDE_MS = 350; // a tap on a window, or an arrow key, glides the glasses there in this long
 const STEER = 0.5; // a slide on Mark him steers the sights at half the finger's travel
 const MAP_K = 10; // facade units per map unit
+const CLOCK_MS = 200; // the longest frame a hold counts in full (past it the page was away)
 let uid = 0;
 
 const f1 = (x) => (Math.round(x * 10) / 10).toString();
@@ -888,7 +889,8 @@ export default function mount(el, params, api) {
 
   // ── the loop ──
   function frame(t) {
-    const dt = clamp(t - lastT, 0, 50);
+    const gap = clamp(t - lastT, 0, CLOCK_MS); // the clock: a slow frame still counts all its time towards a hold
+    const dt = Math.min(gap, 50); // the look: a long frame does not throw a flick
     lastT = t;
     const tau = t + api.lead;
     if (demo && t < 0 && tau < demo && !drag) demoFrame(tau);
@@ -916,7 +918,7 @@ export default function mount(el, params, api) {
     const d = over ? { x: 0, y: 0 } : driftAt(t);
     eye.x = view.x + d.x;
     eye.y = view.y + d.y;
-    holdStep(t, dt);
+    holdStep(t, gap);
     // focus: the glasses come into focus over minMs after GO; a fast look settles with a short pull
     // (before GO the glasses are out of focus: nobody reads the facade on the count)
     let blur = 0;

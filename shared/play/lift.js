@@ -6,7 +6,7 @@
 // off to a crawl and move with him: faster than a crawl heats, and so does a dead stop (his movement tugs the wallet
 // against your fingers). Attention at the top: he turns, FUMBLED. Speed control under tension, all the way through:
 // not stop-and-go. Pure and public: the server grades with it, the stage draws, records and pre-grades with the same
-// meter (liftMeter, liftRecorder).
+// meter (liftMeter, liftRecorder) and the desk's throttle (liftThrottle).
 //
 // Input: { path: [[t, p], …] }: the wallet's progress p (0 in the pocket … 1000 clear of it) at t ms from GO, sampled
 // every 30-50 ms while it moves, t strictly increasing. The wallet sits at p = 0 at GO, moves in a straight line from
@@ -43,6 +43,9 @@ export const LIFT = Object.freeze({
   minGapMs: 30,
   maxSamples: 300,
   coats: Object.freeze(['camel', 'navy', 'tweed']),
+  // the desk's throttle (liftThrottle, never graded): held, × his pace from kick by rise a second to top; let go, it
+  // falls to 1/e every fall ms; a frame is carried in steps of stepMs
+  key: Object.freeze({ kick: 0.25, rise: 1.5, top: 2, fall: 300, stepMs: 25 }),
   practice: Object.freeze({ heat: 0.7, stirs: 1, tellMs: 900 }) // the first lift: a patient mark, the same clock
 });
 
@@ -306,6 +309,34 @@ export function liftRecorder(params, { sampleMs = 40, settleMs = 100, onVertex =
     close(t) {
       if (last.p !== p) vertex(Math.max(t, last.t + GAP), p);
     }
+  };
+}
+
+/**
+ * The desk's throttle (public/js/play/engines/lift.js), pure so it can be tested with the recorder, on LIFT.key: held,
+ * the pace (× his comfortable pace `ease`, units/ms) climbs from `kick` by `rise` a second up to `top`; let go, it
+ * falls to 1/e every `fall` ms, to rest under 0.03. run(from, to, held, move) carries it from one frame to the next in
+ * steps of at most `stepMs`, each step's distance handed to move(t, units) at the step's own time, so a slow frame (a
+ * busy laptop draws at 15 fps) reads as the steady draw it was, never as a rest and then a lurch. → { pace, run, stop }.
+ */
+export function liftThrottle(ease, { kick, rise, top, fall, stepMs } = LIFT.key) {
+  let pace = 0;
+  return {
+    get pace() { return pace; },
+    run(from, to, held, move) {
+      const dt = Math.max(0, to - from);
+      const n = Math.max(1, Math.ceil(dt / stepMs));
+      const h = dt / n;
+      for (let i = 1; i <= n; i++) {
+        if (held) pace = Math.min(top, Math.max(pace, kick) + (rise * h) / 1000);
+        else if (pace > 0) {
+          pace *= Math.exp(-h / fall);
+          if (pace < 0.03) pace = 0;
+        }
+        if (pace > 0 && h > 0) move(from + h * i, pace * ease * h);
+      }
+    },
+    stop() { pace = 0; }
   };
 }
 

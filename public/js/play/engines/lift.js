@@ -18,7 +18,7 @@
 // stirHeat, stirStill, jerkFree, jerk, slowDown, stirJerk, tellMs, leaveMs, perfect, limitMs, floorMs, practice,
 // reduced, s, stirs: [{ a, b }] }.
 // mount(el, params, api) → { slots, holdAcrossGo, inputs(t), frame(t), end(t), destroy() }; api is the stage's.
-import { LIFT, LIFT_UI, liftRecorder, stirTellAt, stirAt } from '/shared/play/lift.js';
+import { LIFT, LIFT_UI, liftRecorder, liftThrottle, stirTellAt, stirAt } from '/shared/play/lift.js';
 import { eventAge } from '../../gesture.js';
 import { esc } from '../../util.js';
 
@@ -48,7 +48,7 @@ const HEAD = { x: 206, y: 21 };
 const GAUGE = { x: 34, y: 34, r: 19 };
 const PIVOT = { x: 190, y: 470 + DY }; // he sways about his feet
 const TRAM_STOP = 250; // where the front of his tram stops (clear of his hat)
-const KEY = { kick: 0.25, rise: 1.5, top: 2, fall: 300 }; // the throttle: × his pace, per second, ms to fall by e
+const CLOCK_MS = 200; // the longest frame the throttle counts in full
 // The pace dial: 0 … 2× his pace over 120°; its bands, normally and while he stirs (× his pace).
 const DIAL = { slow: 0.6, easy: [0.65, 1], crawl: [0.1, 0.3] };
 let uid = 0;
@@ -520,7 +520,7 @@ export default function mount(el, params, api) {
   const meter = rec.meter;
   let drag = null; // { id, x, y, per }
   let keyHeld = false;
-  let keyPace = 0; // the throttle (× his pace)
+  const throttle = liftThrottle(ease); // Space or →: held, the pace climbs; let go, it falls away (LIFT.key)
   let lastFrame = null;
   let shown = 0; // the attention on screen (eased)
   let peakShown = 0;
@@ -812,14 +812,15 @@ export default function mount(el, params, api) {
       draw(t, 0, 0, 0, { pace: 0 });
       return;
     }
-    const dt = lastFrame == null ? 0 : Math.max(0, Math.min(50, t - lastFrame));
+    // the throttle runs on the clock: a slow frame (a busy laptop draws this at 15 fps) still counts all its time, so
+    // the wallet moves at the pace the needle shows; past CLOCK_MS the page was away, and that time is not a draw
+    const dt = lastFrame == null ? 0 : Math.max(0, Math.min(CLOCK_MS, t - lastFrame));
     lastFrame = t;
     if (!over) {
       if (t < limit) {
-        // the throttle: held, the pace climbs from a gentle start; let go, it falls away
-        if (keyHeld) keyPace = Math.min(KEY.top, Math.max(keyPace, KEY.kick) + (KEY.rise * dt) / 1000);
-        else if (keyPace > 0) { keyPace *= Math.exp(-dt / KEY.fall); if (keyPace < 0.03) keyPace = 0; }
-        if (keyPace > 0) moveTo(t, rec.p + keyPace * ease * dt);
+        // the throttle: held, the pace climbs from a gentle start; let go, it falls away (in short steps, each a move
+        // at its own time: the recorder never reads a slow frame as a rest)
+        throttle.run(t - dt, t, keyHeld, (s, d) => moveTo(s, rec.p + d));
       }
       rec.settle(t, api.now());
     }

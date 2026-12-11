@@ -355,8 +355,10 @@ Params: `{ v, exp, gapMs, limitMs, spill, tol, practice, bags: [{ g, hit, drift 
 **LIFT.** (The Fat Wallet tip, in place of the NEEDLE's tap.) Close behind a man in a camel coat at an evening tram
 stop, two fingers on the corner of a fat wallet at his slash pocket: drag to draw it out (anywhere on the stage, or
 the thumb zone's draw strip: 200-320 px of finger for the whole 1000-unit track, so the grip stays under the finger;
-lift and take it again to carry on). On a desk Space or → is a throttle: held, the pace climbs from 0.25× his pace by
-1.5× a second up to 2×; let go, it falls away (by e every 300 ms). His attention (0 … 1) is a meter walked one vertex
+lift and take it again to carry on). On a desk Space or → is a throttle (`liftThrottle` on `LIFT.key`): held, the pace
+climbs from 0.25× his pace by 1.5× a second up to 2×; let go, it falls away (to 1/e every 300 ms). It runs on the
+clock in 25 ms steps, each a move at its own time, so a slow frame (a laptop drawing at 15 fps) or a stall draws the
+same lift as 60 fps. His attention (0 … 1) is a meter walked one vertex
 at a time (`liftMeter`, the same walk on the page and the server): each stretch between two samples moves at one
 velocity and changes attention at `liftRate`'s rate. Outside a stir, past his seeded comfortable pace (`ease`,
 0.36-0.46 units/ms: 2.2-2.8 s steady) it heats 0.0011/ms per step of pace over; at or under it, it cools (0.0002/ms
@@ -400,7 +402,7 @@ a man shaving, a couple dancing, washing on a line, a cat on the sill, at most o
 read, two lookalikes with one of his tells each (a man on the phone to his bookie, a man at his crossword): the read
 takes two tells, never colour alone. A mark is a steadied hold: the window under the sights is boxed (between windows
 nothing is), and holding Mark him fills the box and the button's ring over `holdMs` = 450 ms while the sights stay on
-that window, with a key detent at each third; a slide of the thumb on the button steers the sights at half its
+that window (on the clock: a slow frame counts all its time), with a key detent at each third; a slide of the thumb on the button steers the sights at half its
 travel, against the drift. Off the window the fill starts again; let go early and nothing is marked ("Hold to mark",
 or "Sights on a window"). Full, the mark is taken (a carriage click) at that moment, never before the focus. On a
 desk the arrows glide the glasses window to window (350 ms a step) and Enter or Space is the hold. The glasses open on
