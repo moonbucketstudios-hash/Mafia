@@ -353,20 +353,22 @@ Params: `{ v, exp, gapMs, limitMs, spill, tol, practice, bags: [{ g, hit, drift 
 `fills` (grams on the scale).
 
 **COUNT.** Counting cash by hand. A target is shown ("THE PRICE $120", "HE OWES $740", "THE TAKE $2,300"); bills
-come off a seeded stack one at a time. Flick a bill **up** (30 px, from anywhere on the stage; or COUNT, ↑, Space) to
-count it onto the pile, or **left** (TOSS, ←) into the gutter when it is a fake. When the counter reads the target,
+come off a seeded stack one at a time. Flick a bill **up** (30 px, from anywhere on the stage; or COUNT, Up, Space) to
+count it onto the pile, or **left** (TOSS, Left) into the gutter when it is a fake. When the counter reads the target,
 **slap** the pile square (SQUARE, Enter, or a tap on the pile). The counter only counts: it never lights up on the
 target, so reading it against the target, and stopping there, is the player's job.
-- The stack: 5-9 good bills make the target, 0-2 fakes sit among them (never last: the bill that makes the target is
-  good), then 2-3 good bills of notes already in the count (count one more and you are over; a good bill tossed can be
-  made up only when the bills after the count happen to add up to it). A fake is one of the scale's two biggest notes,
-  told by a drawn shape, never colour alone (`COUNT_TELLS`): `seal` (no seal), `numeral` (the corner numeral at half
-  size), `border` (the left border smeared), `thread` (no security thread); two fakes never share a tell.
-- Notes by `scale` (`COUNT_SCALES`): 1 street `[1, 5, 10, 20]`, 2 store `[5, 10, 20, 50]`, 3 rackets `[10, 20, 50,
-  100]`, 4 take `[50, 100, 500]`, each with weights. The bills are Port Carmine Reserve Notes, drawn on the stage (an
-  engraved border, an oval with a generic profile, the seal, the thread, big numerals); never a real banknote.
+- The stack: 5-8 good bills make the target, 0-2 fakes sit among them (nine bills at most to the target, so two fakes
+  come with 5-7 good bills; never last: the bill that makes the target is good), then 2-3 good bills of notes already
+  in the count (count one more and you are over; a good bill tossed can be made up only when the bills after the
+  count happen to add up to it). A fake is one of the scale's two biggest notes, told by a drawn shape, never
+  colour alone (`COUNT_TELLS`): `seal` (no seal), `numeral` (the corner numeral at half size), `border` (the left
+  border smeared), `thread` (no security thread); two fakes never share a tell.
+- Notes by `scale` (`COUNT_SCALES`): 1 street `[1, 5, 10, 20]` ($35-$100 in most rounds), 2 store `[5, 10, 20, 50]`
+  ($60-$200), 3 rackets `[10, 20, 50, 100]` ($190-$530), 4 take `[50, 100, 500]` ($500-$2,350), each with weights.
+  The bills are Port Carmine Reserve Notes, drawn on the stage (an engraved border, an oval with a generic profile,
+  the seal, the thread, big numerals); never a real banknote.
 - Inputs: `calls: [[t, 'U' | 'L'], …]`, one per bill in stack order, and `at` (the slap; left out when there was
-  none). `minGapMs` 120 between any two inputs, the slap included; `maxInputs` 15 (14 bills at most, and the slap).
+  none). `minGapMs` 120 between any two inputs, the slap included; `maxInputs` 13 (12 bills at most, and the slap).
 - Grade: three parts, `[square, clean, pace]`. Square: the slap lands with the pile on the target and no fake in it.
   Clean: no good bill tossed (one is a slip, half the part; two, nothing). Pace: slapped within the par (slow, half).
   A miss on the square takes the other two with it. Bands: PERFECT 3, GOOD 2.5: so a square with one slip **or** slow
@@ -375,30 +377,44 @@ target, so reading it against the target, and stopping there, is the player's jo
   it stops there too), `time` (on the target, never slapped); then `clean`/`slip`/`slips`/`none` and
   `fast`/`slow`/`none`. The grade adds `pile`, `target`, `slips`, `at` (the slap, or null), `par` and `bills` (per
   bill: `count`, `toss` (a fake tossed), `slip`, `fake`, `over`).
-- Timing: the par is seeded, `800 + need × beat + fakes × 250` ms with `beat` 460-540 and `need` the honest count's
-  bills; every bill counted past the honest count (making up a slip) adds a beat (`parFor`). The limit is 8 s; a call
-  or a slap after it is not made. `floorMs` = the honest count's bills × 120 ms. Practice: five or six good bills and
-  one fake, the par and the limit ×1.5 (12 s), never below GOOD, and on the stage a ghost finger counts a bill and
+- Timing: the par is seeded, `900 + need × beat + fakes × 300` ms with `beat` 520-600 and `need` the honest count's
+  bills (3.5-6.9 s); every bill counted past the honest count (making up a slip) adds a beat (`parFor`). The limit is
+  1.4× the par, 8-10 s (never less than 2.2 s over the par); a call or a slap after it is not made. So the pace asks
+  for a real look at every bill: a clean count at about 0.6 s a bill is PERFECT in most rounds, at 0.8 s a bill it is
+  GOOD (slow) and never out of time. `floorMs` = the honest count's bills × 120 ms. Practice: five or six good bills
+  and one fake, the par and the limit ×1.5 (12 s), never below GOOD, and on the stage a ghost finger counts a bill and
   tosses a fake before GO, the tell circled in pencil on every fake. Reduced motion: the very same round (the player
   sets the pace here), drawn without the flights and the shake.
 - Params: `{ v, art, label, scale, target, par, beat, gapMs, limitMs, practice, reduced, bills: [{ d, f, s }] }` (the
   note, the tell id or `''`, a seed for the bill's art). `countWalk(params, calls)` walks the calls the way the stage
   plays them; `squareAt(params)` is the honest count's length; `parFor(params, used)` the par. The stage's renderer
-  judges every flick with them.
+  judges every flick with them, and shows the par as a brass mark on the stage's fuse (it moves a beat on for each
+  bill past the honest count, and dims once the ember is past it).
+- The stage's hands (`flickOf`, `countHands`, pure and tested): every finger is its own, and the one that moves owns
+  the bill, so a thumb resting on the stage or the other thumb never blocks a flick. Off the buttons a finger flicks
+  either way; on a button it never makes the dangerous call it did not choose: SQUARE never flicks, TOSS never counts,
+  COUNT counts up or tosses on a clear flick left (a flick from rest on the big middle button; a slip costs less than
+  a fake counted). A button finger that never flicked acts as its button when it lifts, timed when it went down. A
+  thumb set down before GO flicks when it moves after GO (timed as it crosses) and a button held across GO acts as it
+  lifts; a flick, a button or a key before GO shows "Too early" on the art. A quick plain tap on the bill nudges it and
+  pulses COUNT. At the limit the buttons still held act in the order they went down, then the end cue shows.
 - Looks (`params.art`, `COUNT_ARTS`, stage LOOKS from `COUNT_LOOKS`): `roll` ("Count the Roll": a banded roll and a
-  gloved thumb over a bar table, the price pencilled on a napkin; label `price`, scale 1), `envelope` ("Count the
-  Envelope": a torn envelope on a leather blotter under a lamp, a revolver beside it, what he owes typed on a slip;
-  label `owes`, scale 3), `register` ("Empty the Drawer": the liquor store's cash drawer under the register keys, the
-  register's own flags; label `tape`, scale 2). The tally down the right is the target, a brass drum counter and an
-  adding-machine tape (pencil on the roll).
+  gloved hand holding the bill's corner over a bar table under a pendant lamp, the price pencilled on a napkin; label
+  `price`, scale 1), `envelope` ("Count the Envelope": a torn envelope on a leather blotter under a brass desk lamp, a
+  revolver beside it, what he owes typed on a slip; label `owes`, scale 3), `register` ("Empty the Drawer": the liquor
+  store's cash drawer in its housing under the register's key bank (NO SALE, TOTAL, its tape curling out), sodium
+  street light through the blinds, the register's own flags; label `tape`, scale 2). Each has a warm pool behind the
+  bill in the hand, and the pile's edge thickens a sheet per bill. The tally down the right is the target, a brass
+  drum counter and an adding-machine tape (pencil on the roll).
 - A feature picks a round with `gen` opts: `art` (or `deck`, the drill's word), `scale` (1-4) and `label` (one of
   `COUNT_LABELS`: `price` "The price", `owes` "He owes", `take` "The take", `tape` "The tape says", `cut` "Your cut");
   each falls back to the art's. Through `prepare(…, { opts: { art, scale, label } })`, and the same art in the play's
-  `skin` (`{ art, title?, hint?, icon? }`), so the stage's title and hint match; the renderer draws `api.art` when it is
-  a COUNT art, else `params.art`.
+  `skin` (`{ art, title?, hint?, icon? }`), so the stage's title matches; the renderer draws `api.art` when it is
+  a COUNT art, else `params.art`. The hint is the skin's (or the kind's) own when it gives one, else `countHint(label)`
+  ("…Slap it square on the take"), so a label needs no hint of its own.
 - Sounds (`sfx.js` names only): a soft `key` per bill counted (gain 0.32), `tap` on a toss (a slip shakes the art
-  too), `deny` on a fake counted, an over or a short slap, `coins` on the square slap; `api.vibrate(12)` on the good
-  actions only (a count, a fake tossed, the square slap).
+  too), `deny` on a fake counted, an over or a short slap (and, at gain 0.4, on a "Too early"), `coins` on the square
+  slap; `api.vibrate(12)` on the good actions only (a count, a fake tossed, the square slap).
 
 An engine package adds its file, replaces its stub line in `shared/play/index.js`, and adds its tests to
 `test/play-engines.test.js` (or a test file of its own): perfect, edge, missing, late and malformed inputs.
@@ -519,9 +535,12 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
   (generation, perfect, edge, missing, late, malformed, practice and reduced-motion inputs; a reduced round's
   windows last as many ms as a normal one's).
 - `test/play-count.test.js`: the COUNT: the deal (the target, the fakes and their tells, scales, labels, arts),
-  practice and reduced motion, every grade (perfect, slow, a slip made up, two slips, over, short, a fake counted, no
-  slap, the limit), the timing rules and malformed inputs, the drill on each art, the copy, and the renderer's use of
-  the shared helpers.
+  practice and reduced motion, the pace a careful eye can keep (0.6 s a bill PERFECT in most rounds, 0.8 s a bill
+  GOOD and never out of time), every grade (perfect, slow, a slip made up, two slips, over, short, a fake counted, no
+  slap, the limit), the timing rules and malformed inputs, the stage's hands (`flickOf`, `countHands`: SQUARE never
+  flicks, TOSS never counts, a resting or second thumb blocks nothing, a thumb set down before GO flicks after it, the
+  buttons held at the limit), the drill on each art, the copy and the hint by label, and the renderer's use of the
+  shared helpers.
 - `test/play-core.test.js`: the lifecycle on a throwaway drill (`registerKind`) over both engines; every finish check;
   single use; forfeit; one stage play; expiry; the hidden-state rule; choices, passes and side plays; a broken kind
   (an expire, forfeit, choice default, housekeeping or onCollect that throws; a finish the kind refuses); the engine
@@ -569,7 +588,9 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
   finger too (only the key that pressed lets go, and a window blur or a hidden tab lets go). Inputs are timed by the
   event's own `timeStamp` (`gesture.js` `eventAge`), not by when the handler got to run, and each frame is drawn for
   the moment it reaches the screen. A finger already down at GO holds from 0 on a renderer that sets `holdAcrossGo`
-  (the POUR); on a tapping engine a press before GO shows "Too early" and counts for nothing. While a stage is open,
+  (the POUR); on a tapping engine a press before GO shows "Too early" and counts for nothing. The COUNT sets
+  `holdAcrossGo` too, with no `press`: a thumb resting on the bill at GO is no tap, it acts when it moves or lifts,
+  and the COUNT says "Too early" itself for a flick, a button or a key that lands before GO. While a stage is open,
   `main.js` holds back page redraws (the view poll) and draws once when it closes (`onStageClosed`).
 - Looks: kicker from the kind (`Work it`, `Street tip`, …, plus " · Round X of Y" from `meta.round`/`meta.of`), title,
   icon and hint from the engine's default art, then the play's `skin` (a string names an art; an object may set

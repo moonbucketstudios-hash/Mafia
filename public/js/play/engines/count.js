@@ -2,16 +2,18 @@
 // the bills come off the stack one at a time, large in the hand. Flick a bill up (30 px, from anywhere on the stage,
 // the pad too) and it flies onto the pile on the table with a paper snap, the brass counter rolls and the tape prints
 // it; flick it left and it goes into the gutter. COUNT, TOSS and SQUARE in the thumb zone do the same (a tap calls as
-// the thumb lifts, timed when it went down; a thumb that lands on a button may still flick), and so do ↑ or Space, ←
-// and Enter. When the counter reads the target, slap the pile square (SQUARE, Enter, or a tap on the pile): the bills
-// knock square, a bank strap goes round them. A fake counted, a count past the target, or a slap short of it ends the
-// round there. Each bill is judged by the shared engine's own walk (countWalk) and the slap by its par (parFor), so
-// what the stage shows is what the server grades.
-// - 'roll': a street deal at a bar table: the roll in a gloved hand, a tumbler, a cigarette burning in the tray, the
-//   price pencilled on a napkin;
-// - 'envelope': a fat envelope torn open on a leather blotter under a brass lamp, a revolver beside it, what he owes
-//   typed on a slip;
-// - 'register': the liquor store's drawer pulled open under the register's keys, the register's own tape.
+// the thumb lifts, timed when it went down; a thumb on a button flicks only the way that button allows, SQUARE never:
+// flickOf), and so do Up or Space, Left and Enter. Every finger is its own (countHands), and a thumb may rest on the
+// bill across GO. When the counter reads the target, slap the pile square (SQUARE, Enter, or a tap on the pile): the
+// bills knock square, a bank strap goes round them. A fake counted, a count past the target, or a slap short of it ends
+// the round there. Each bill is judged by the shared engine's own walk (countWalk) and the slap by its par (parFor, a
+// brass mark on the fuse), so what the stage shows is what the server grades.
+// - 'roll': a street deal at a bar table under a pendant lamp: a gloved hand holding the bill's corner, a tumbler, a
+//   cigarette burning in the tray, the price pencilled on a napkin;
+// - 'envelope': a fat envelope torn open on a leather blotter under a brass desk lamp, a revolver beside it, what he
+//   owes typed on a slip;
+// - 'register': the liquor store's drawer pulled open under the register's key bank, sodium street light through the
+//   blinds, the register's own tape.
 // The bills are Port Carmine Reserve Notes, drawn here: an engraved border, an oval with a generic profile, the seal, a
 // thread and big numerals in two corners. A fake lacks one of them or gets it wrong (no seal, a wrong-size numeral, a
 // smeared border, no thread): shapes, never colour alone. On a practice round the tell is circled in pencil.
