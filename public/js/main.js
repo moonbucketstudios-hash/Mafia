@@ -18,6 +18,7 @@ import { esc } from './util.js';
 import { aliasOf } from './routes.js';
 
 import { deliverTexts } from './phonebook.js';
+import { actions as playActions } from './play/kinds/index.js';
 
 import hideout from './views/hideout.js';
 import ops from './views/ops.js';
@@ -280,6 +281,8 @@ registerActions({
   'bail-prompt': (el) => bailPrompt(el),
   'open-event': () => openSnoozedEvent()
 });
+// The play kinds' buttons (Work it, Take it, Do your time…): play/kinds/index.js.
+registerActions(playActions);
 
 // Esc steps back: inside the phone from a page to its app, from an app to the home screen and from there to the page the
 // phone was opened over; a public dossier goes back to the rankings. Not while a dialogue or sheet is open (they close
