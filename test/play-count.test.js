@@ -5,13 +5,22 @@
 // each art, the copy on the art and the cues, and the page's use of the shared helpers.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
+import { engineFor, engineBuilt, ENGINES, ENGINE_IDS } from '../shared/play/index.js';
 import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../shared/play/core.js';
 import count, {
-  COUNT, COUNT_SCALES, TELL_IDS, COUNT_ARTS, ART_IDS,
+  COUNT, COUNT_SCALES, COUNT_TELLS, TELL_IDS, COUNT_LABELS, COUNT_ARTS, ART_IDS, COUNT_LOOKS, COUNT_WORDS, NOTE_WORDS,
   artOf, squareAt, parFor, countWalk
 } from '../shared/play/count.js';
+import { copyCheck } from '../server/game/copycheck.js';
+import * as E from '../server/game/engine.js';
+import { GameError } from '../server/game/engine.js';
 import { seededRandom } from '../server/game/rng.js';
+import { newState, T0 } from './helpers.js';
+
+const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+const throwsGame = (fn, re, code) => assert.throws(fn, (e) => e instanceof GameError && (!re || re.test(e.message)) && (!code || e.code === code));
 const sum = (bills) => bills.reduce((a, b) => a + b.d, 0);
 
 /** Calls over the stack: a verb per bill ('U' count, 'L' toss), `gap` ms apart from `t0`; the slap a gap after the last. */
@@ -32,7 +41,11 @@ function seedWhere(fn, opts = {}) {
 }
 
 describe('COUNT: the deal', () => {
-  test('keeps the engine interface', () => {
+  test('is built, registered after the Release 1 ids, and keeps the engine interface', () => {
+    assert.equal(engineFor('count'), count);
+    assert.ok(engineBuilt('count') && !count.stub);
+    assert.equal(ENGINES.count, count);
+    assert.equal(ENGINE_IDS.at(-1), 'count');
     assert.equal(count.id, 'count');
     assert.deepEqual([...count.decks], ['roll', 'envelope', 'register']);
     assert.deepEqual([...ART_IDS], [...count.decks]);
@@ -271,5 +284,91 @@ describe('COUNT: the grade', () => {
     assert.equal(count.grade(pr, play(pr, honest(pr), { slapAt: 11000 })).marks[0], 'square', 'an 11 s slap is in the limit');
     assert.equal(count.grade(pr, play(pr, honest(pr), { slapAt: pr.par })).grade, 'PERFECT');
     assert.equal(gradeRound(count, pr, count.ideal(pr), 12000).grade, 'PERFECT');
+  });
+});
+
+describe('the dev drill plays COUNT', () => {
+  const start = (ref, extra = {}) => E.startPlay(newState(), T0, seededRandom(3), { kind: 'drill', ref, dev: true, ...extra });
+  const finish = (out, inputs, at) => E.finishPlay(out.state, at, seededRandom(1), { id: out.result.play.id, inputs }).result.report;
+
+  test('a start on each art and a practice round; the ideal finish is PERFECT, a late one a MISS, and nothing else changes', () => {
+    for (const [ref, art, practice] of [['count', 'roll', false], ['count:roll', 'roll', false], ['count:envelope', 'envelope', false],
+      ['count:register', 'register', false], ['count:envelope:practice', 'envelope', true], ['count:practice:register', 'register', true],
+      ['count:practice', 'roll', true]]) {
+      const out = start(ref);
+      const { play: pl } = out.result;
+      assert.equal(pl.engine, 'count', ref);
+      assert.equal(pl.params.art, art, ref);
+      assert.equal(pl.params.scale, COUNT_ARTS[art].scale, ref);
+      assert.equal(pl.params.practice, practice, ref);
+      assert.equal(pl.deadline - pl.goAt, pl.params.limitMs);
+      assert.equal(out.state.plays.seen.count, undefined, 'a drill never counts towards the practice round');
+      const best = count.ideal(pl.params);
+      const report = finish(out, best, pl.goAt + best.at + 200);
+      assert.deepEqual([report.grade, report.score, report.marks], ['PERFECT', 3, ['square', 'clean', 'fast']], ref);
+      assert.deepEqual(report.effects, []);
+    }
+    const out = start('count:envelope');
+    const best = count.ideal(out.result.play.params);
+    const { calls } = best;
+    assert.equal(finish(out, { calls }, out.result.play.goAt + best.at + 200).marks[0], 'time', 'never slapped');
+    const slow = start('count:register', { reduced: true }).result.play;
+    assert.equal(slow.params.reduced, true);
+    assert.equal(slow.params.limitMs, 8000, 'reduced motion never changes the time');
+  });
+
+  test('a bad ref is refused with the list of built engines, the COUNT\'s arts named', () => {
+    for (const ref of ['count:door', 'count:envelope:register', 'count:Envelope', 'count:', 'count:practice:practice', 'count:roll:roll']) {
+      throwsGame(() => start(ref), /Drill on a built engine: needle, pour, sort .*count \(add :envelope or :register\).* or dial/, 'bad_ref');
+    }
+  });
+});
+
+describe('COUNT copy', () => {
+  test('every string the engine shows passes the copy check', () => {
+    assert.ok(copyCheck('count.arts', Object.fromEntries(ART_IDS.map((id) => [id, { title: COUNT_ARTS[id].title, hint: COUNT_ARTS[id].hint }])), { max: 80 }));
+    assert.ok(copyCheck('count.looks', COUNT_LOOKS, { max: 80 }));
+    assert.ok(copyCheck('count.labels', COUNT_LABELS, { max: 20 }));
+    assert.ok(copyCheck('count.tells', COUNT_TELLS, { max: 20 }));
+    assert.ok(copyCheck('count.words', COUNT_WORDS, { max: 40 }));
+    assert.ok(copyCheck('count.notes', NOTE_WORDS, { max: 14 }));
+    assert.ok(copyCheck('count.scales', Object.fromEntries(Object.entries(COUNT_SCALES).map(([k, S]) => [k, S.name])), { max: 10 }));
+    for (const file of ['shared/play/count.js', 'public/js/play/engines/count.js', 'public/css/play-count.css']) {
+      const text = src(file);
+      assert.doesNotMatch(text, /\bvice\b/i, `${file} shows no racket id`);
+      assert.doesNotMatch(text, /\bpimp/i, file);
+    }
+  });
+
+  test('the notes are the city\'s own: Port Carmine Reserve Notes, and the fakes are told by shapes', () => {
+    assert.equal(COUNT_WORDS.bank, 'Port Carmine');
+    assert.equal(COUNT_WORDS.note, 'Reserve Note');
+    assert.deepEqual(Object.keys(COUNT_TELLS), ['seal', 'numeral', 'border', 'thread']);
+    const js = src('public/js/play/engines/count.js');
+    for (const tell of TELL_IDS) assert.match(js, new RegExp(`fake === '${tell}'`), `the renderer draws the ${tell} tell`);
+    assert.doesNotMatch(js, /federal reserve|united states|in god we trust/i, 'never a real banknote');
+  });
+});
+
+describe('COUNT on the page', () => {
+  test('the renderer draws from the shared engine, and the stage knows its looks', () => {
+    const r = src('public/js/play/engines/count.js');
+    assert.match(r, /from '\/shared\/play\/count\.js'/);
+    assert.match(r, /countWalk\(params, calls\)/, 'each flick is judged by the grade\'s own walk');
+    assert.match(r, /parFor\(params, w\.used\)/, 'the slap by the grade\'s own par');
+    assert.match(r, /squareAt\(params\)/);
+    // the stage's sounds: only the names sfx.js has, and a soft key per bill
+    const sounds = [...r.matchAll(/api\.sfx\('([a-z]+)'/g)].map((m) => m[1]);
+    assert.deepEqual([...new Set(sounds)].sort(), ['coins', 'deny', 'key', 'tap']);
+    assert.match(r, /api\.sfx\('key', \{ gain: 0\.\d+ \}\)/);
+    assert.match(r, /api\.vibrate\(12\)/);
+    assert.doesNotMatch(r, /navigator\.vibrate/, 'the stage vibrates, and only while the sound is on');
+    const stage = src('public/js/play/stage.js');
+    assert.match(stage, /count: COUNT_LOOKS/);
+    assert.match(stage, /count: 'roll'/);
+    assert.match(src('public/index.html'), /<link rel="stylesheet" href="\/css\/play-count\.css">/);
+    assert.match(src('public/dev/play.html'), /href="\/css\/play-count\.css"/);
+    for (const opt of ['count:roll', 'count:envelope', 'count:register']) assert.match(src('public/dev/play.html'), new RegExp(`value="${opt}"`));
+    for (const [id, look] of Object.entries(COUNT_LOOKS)) assert.deepEqual(look, { title: COUNT_ARTS[id].title, icon: COUNT_ARTS[id].icon, hint: COUNT_ARTS[id].hint });
   });
 });

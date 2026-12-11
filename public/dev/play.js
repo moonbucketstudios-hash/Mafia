@@ -1,7 +1,8 @@
 // Stage sandbox (dev preview page, public/dev/play.html). Loaded as an external module so it runs under the app's
-// Content-Security-Policy. Plays the NEEDLE (sweep or gauge), the POUR, the SORT (crates or door) and the DIAL on the
-// real stage (play/stage.js), either graded here with the shared engine, or against the server as a drill: POST
-// /api/play/start { kind: 'drill', ref: 'needle' | 'pour' | 'sort' | 'sort:door' | 'dial' (+ ':practice'), reduced? }
+// Content-Security-Policy. Plays the NEEDLE (sweep or gauge), the POUR, the SORT (crates or door), the DIAL and the
+// COUNT (roll, envelope or register) on the real stage (play/stage.js), either graded here with the shared engine, or
+// against the server as a drill: POST /api/play/start { kind: 'drill', ref: 'needle' | 'pour' | 'sort' | 'sort:door' |
+// 'dial' | 'count' | 'count:envelope' | 'count:register' (+ ':practice'), reduced? }
 // and the stage's own /api/play/finish. Against the server, the
 // last round shows the server's grade next to the one this page gave the same inputs, and whether they agree. The
 // Reduced motion box starts at the device's setting, so the sandbox deals what a player on this device is dealt.
@@ -61,7 +62,8 @@ async function playServer(btn) {
   out(`Starting a ${engine} drill on the server…`);
   try {
     // The box has the last word on the pace; it starts at the device's setting, as the game's startBody() asks.
-    // A SORT drill names its deck (sort:door); the other engines' looks are only art, picked on this page.
+    // A SORT drill names its deck (sort:door), a COUNT drill its art (count:envelope); the other engines' looks are
+    // only art, picked on this page.
     const deck = engineFor(engine)?.decks?.includes(art) ? `:${art}` : '';
     const data = await post('/play/start', { kind: 'drill', ref: `${engine}${deck}${practice ? ':practice' : ''}`, ...(reduced ? { reduced: true } : {}) }, { quiet: true });
     const play = data.result?.play;

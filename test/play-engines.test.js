@@ -44,8 +44,8 @@ function holdsAt(params, errs) {
 }
 
 describe('play engines: the registry and the shared parts', () => {
-  test('all ten ids are listed; needle, pour, sort and dial are built, the other six are stubs that grade as not open', () => {
-    assert.deepEqual([...ENGINE_IDS], ['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard']);
+  test('the ten Release 1 ids and the engines since are listed; needle, pour, sort, dial and count are built, the other six are stubs that grade as not open', () => {
+    assert.deepEqual([...ENGINE_IDS], ['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard', 'count']);
     assert.deepEqual(Object.keys(ENGINES), [...ENGINE_IDS]);
     for (const id of ENGINE_IDS) {
       const E = engineFor(id);
@@ -53,7 +53,7 @@ describe('play engines: the registry and the shared parts', () => {
       for (const k of ['gen', 'grade', 'floorMs', 'limitMs', 'sanitize', 'times', 'count']) assert.equal(typeof E[k], 'function', `${id}.${k}`);
       for (const k of ['minGapMs', 'maxInputs']) assert.equal(typeof E[k], 'number', `${id}.${k}`);
       assert.ok(E.bands && typeof E.bands.perfect === 'number' && typeof E.bands.good === 'number', `${id}.bands`);
-      if (['needle', 'pour', 'sort', 'dial'].includes(id)) {
+      if (['needle', 'pour', 'sort', 'dial', 'count'].includes(id)) {
         assert.ok(engineBuilt(id) && !E.stub);
         continue;
       }
