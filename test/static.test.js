@@ -96,3 +96,52 @@ describe('static: the flash scene is gone', () => {
     }
   });
 });
+
+describe('static: the play stage', () => {
+  let ctx;
+  before(async () => { ctx = await boot(); });
+  after(() => ctx.close());
+
+  test('the page loads the play stylesheets after the screens, and the stage modules and engines are served', async () => {
+    const html = await (await fetch(ctx.base + '/')).text();
+    const screens = html.indexOf('/css/screens.css');
+    const sheets = ['play', 'play-work', 'play-tips', 'play-squeeze', 'play-chase', 'play-yard'].map((n) => `/css/${n}.css`);
+    let last = screens;
+    for (const sheet of sheets) {
+      const at = html.indexOf(`<link rel="stylesheet" href="${sheet}">`);
+      assert.ok(at > last, `${sheet} is linked after the sheets before it`);
+      last = at;
+    }
+    const files = [...sheets.map((s) => [s, /text\/css/]),
+      ...['gesture', 'play/stage', 'play/rail', 'play/engines/needle', 'play/engines/pour',
+        ...['index', 'work', 'tips', 'squeeze', 'chase', 'yard'].map((k) => `play/kinds/${k}`)].map((m) => [`/js/${m}.js`, /javascript/]),
+      ...['index', 'core', 'rand', 'needle', 'pour'].map((m) => [`/shared/play/${m}.js`, /javascript/])];
+    for (const [path, type] of files) {
+      const res = await fetch(ctx.base + path);
+      assert.equal(res.status, 200, path);
+      assert.match(res.headers.get('content-type'), type, path);
+      await res.arrayBuffer();
+    }
+  });
+
+  test('the stage sandbox is a developer page: served in dev mode only, and runs under the CSP', async () => {
+    const live = await boot({ dev: false });
+    try {
+      for (const path of ['/dev/play.html', '/dev/play.js']) {
+        const res = await fetch(live.base + path);
+        assert.equal(res.status, 404, path);
+        await res.arrayBuffer();
+      }
+    } finally {
+      await live.close();
+    }
+    const page = await fetch(ctx.base + '/dev/play.html');
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /<script type="module" src="\/dev\/play\.js"><\/script>/);
+    assert.doesNotMatch(html.replace(/<script type="module" src="[^"]+"><\/script>/g, ''), /<script|\son[a-z]+=/i, 'no inline script or handler');
+    const js = await (await fetch(ctx.base + '/dev/play.js')).text();
+    assert.match(js, /post\('\/play\/start', \{ kind: 'drill', ref:/);
+    assert.match(js, /openStage\(play, \{ local: true, reduced \}\)/);
+  });
+});
