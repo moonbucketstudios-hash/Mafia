@@ -151,7 +151,8 @@ The worst grade is `{ grade: 'MISS', parts: [], score: 0, fault }`. It is never 
 framework then keeps `s.plays.choice = { id, kind, ref, engine, skin, meta, options, until }` (public). `POST
 /api/play/next { id, choice }` calls the kind's `next(s, choice, pick, now, rng, ctx)`, which returns `{ report }` or
 `{ start: spec }` (a new stage play, dealt like a start). An unanswered choice gets the kind's default after 30 s
-(`next(…, null, now, null, ctx)`: no pick and no rng), and so does a forfeit of the choice's id.
+(`next(…, null, now, null, ctx)`: no pick and no rng), and so does a forfeit of the choice's id. There is one open
+choice at a time: a finish that opens a new one gives an older, unanswered one its default first.
 
 **Expiry.** Housekeeping (every tick) closes the open play 5 s past its deadline through the kind's `expire`, and an
 open play whose kind no longer exists at once.
@@ -217,6 +218,8 @@ export default {
   refuses the whole action (HTTP 400). Hooks run in registry order (`work tip squeeze chase yard drill`).
 - `ctx = { now, rng, posts, passive, present, bust?, hidden? }`. `ctx.hidden` is the play's hidden record during
   `finish`, `forfeit` and `expire` (and only then). `ctx.bust` is the bust record during `onCollect` (§10).
+- `forfeit` and `expire` must not draw from rng: they also run inside other actions (a second start, a collect) and
+  inside every tick.
 - `graded` is what the finish checks produced: the engine's grade, or the worst grade with its `fault`, plus `late`.
 - A side play's `take` returns it in the play shape (`{ id, engine, params, goAt, deadline, issuedAt, meta, … }`);
   the framework then runs the finish checks and the kind's `finish` (or `forfeit`) on it. Side plays may keep their

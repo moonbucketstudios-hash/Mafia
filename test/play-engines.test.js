@@ -70,6 +70,7 @@ describe('play engines: the registry and the shared parts', () => {
   test('the PRNG moved to shared/play/rand.js and the server re-exports the very same functions', () => {
     assert.equal(RNG.seededRandom, seededRandom);
     assert.equal(mulberry32, seededRandom);
+    assert.equal(RNG.mulberry32, seededRandom);
     const a = seededRandom(99);
     const b = RNG.seededRandom(99);
     for (let i = 0; i < 5; i++) assert.equal(a(), b());

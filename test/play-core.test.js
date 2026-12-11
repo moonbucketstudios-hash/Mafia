@@ -481,6 +481,15 @@ describe('choices, passes and side plays', () => {
       assert.deepEqual(calls.at(-1), [null, true], 'the default: no choice, and no rng to draw from');
       const forfeited = E.forfeitPlay(done.state, at + 1000, seededRandom(3), { id: play.id }).result.report;
       assert.equal(forfeited.grade, 'DEFAULT');
+
+      // A new choice while one is still open: the old one gets its default first.
+      calls.length = 0;
+      const second = E.startPlay(done.state, at + 1000, seededRandom(5), { kind: 'tchoice', ref: 'table' });
+      assert.equal(second.state.plays.choice.id, play.id, 'starting a play leaves the open choice alone');
+      const p3 = second.result.play;
+      const done2 = finish(second.state, p3, ideal(p3));
+      assert.deepEqual(calls, [[null, true]]);
+      assert.equal(done2.state.plays.choice.id, p3.id);
     } finally {
       unregisterKind('tchoice');
     }

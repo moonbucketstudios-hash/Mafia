@@ -259,10 +259,13 @@ export function finishPlay(s, now, rng, ctx, { id, inputs } = {}) {
   if (!K) throw new GameError('That round is over.', 'play_gone');
   const graded = gradePlay(play, inputs, now);
   const report = finishReport(withHidden(ctx, hidden, () => K.finish(s, play, graded, now, ctx)) ?? {}, play, graded);
-  if (isObj(report.next) && Array.isArray(report.next.options) && report.next.options.length) {
+  const options = isObj(report.next) && Array.isArray(report.next.options) ? report.next.options.filter((o) => typeof o === 'string') : [];
+  if (options.length) {
+    // One open choice at a time: an older one left unanswered gets its default first, so nothing it held is lost.
+    if (s.plays.choice) resolveChoice(s, now, ctx);
     s.plays.choice = {
       id: play.id, kind: play.kind, ref: play.ref, engine: play.engine, skin: play.skin, meta: play.meta,
-      options: report.next.options.filter((o) => typeof o === 'string'), until: now + PLAY.choiceWaitMs
+      options, until: now + PLAY.choiceWaitMs
     };
   }
   return { report };

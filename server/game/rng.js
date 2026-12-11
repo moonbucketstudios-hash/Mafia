@@ -17,8 +17,8 @@ export function cryptoRandom() {
 }
 
 // The seedable PRNG (mulberry32) and the small helpers live in shared/play/rand.js, where the play engines use them
-// in the browser too; re-exported here so every existing import keeps working.
-export { seededRandom, randInt, pick } from '../../shared/play/rand.js';
+// in the browser too; re-exported here so every existing import keeps working (mulberry32 is seededRandom by name).
+export { seededRandom, mulberry32, randInt, pick } from '../../shared/play/rand.js';
 
 /** Weighted pick: items with weightFn(item) > 0. Returns null for an empty/zero-weight list. */
 export function weightedPick(rng, items, weightFn) {
