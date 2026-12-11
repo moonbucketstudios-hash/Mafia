@@ -4,10 +4,10 @@
 // is left out of PHONE_TEXTS, and the client can use the same switch to keep its hooks quiet.
 export const LIVE = Object.freeze({
   work: true, // Work It (P1a): live
-  tip: false, // Street Tips (P2)
-  squeeze: false, // The Squeeze (P3): sends nico.squeeze
-  chase: true, // The Getaway (P4): sends nico.wheel
-  yard: true // Do Your Time (P5): sends jail.call
+  tip: true, // Street Tips (P2): live
+  squeeze: true, // The Squeeze (P3): live, sends nico.squeeze
+  chase: true, // The Getaway (P4): live, sends nico.wheel
+  yard: true // Do Your Time (P5): live, sends jail.call
 });
 
 /** True once a play feature has shipped. */

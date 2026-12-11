@@ -1,1 +1,238 @@
-/* RED LEDGER — hands-on play, The squeeze: the front-door scene and its stamps (PLAN §4.8). Owned by that kind's package; empty until it lands. */
+/* RED LEDGER — hands-on play, The Squeeze (docs/plays/squeeze.md): the squeeze row in the operation report
+   (play/kinds/squeeze.js), and the HOLD's own stage for the drill and the sandbox (play/engines/hold.js). The row is
+   about 358×120 on a 390 px phone: his face with the tells drawn over it, what he says and the take, the hold button. */
+
+/* ───────────── the row ───────────── */
+.sqz {
+  --tension: 0;
+  position: relative; display: grid; align-items: center; column-gap: 10px; row-gap: 4px;
+  grid-template-columns: 64px minmax(0, 1fr) 96px;
+  grid-template-areas: "face head head" "face say hold" "face sum hold" "coach coach coach";
+  min-height: 120px; padding: 8px 10px 9px; border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background:
+    radial-gradient(120% 140% at 100% 50%, rgba(212, 20, 42, calc(.16 + var(--tension) * .3)), transparent 62%),
+    linear-gradient(180deg, rgba(20, 9, 10, .96), rgba(8, 5, 5, .96));
+  box-shadow: inset 0 1px 0 rgba(255, 217, 210, .06), 0 14px 30px -18px #000;
+  animation: sqzin .55s var(--ease-out) .85s both;
+}
+.sqz::before { /* a red hairline down the left edge, like a ledger's margin */
+  content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px; border-radius: 2px;
+  background: linear-gradient(180deg, transparent, var(--crimson), transparent); opacity: .7;
+}
+@keyframes sqzin { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* his face: three moods stacked (calm, hot at a flare, cold when he walks) and the tells over them */
+.sqz__face { grid-area: face; align-self: stretch; }
+.sqz__face, .holdstage__face {
+  position: relative; width: 64px; min-height: 100px; border-radius: 8px; overflow: hidden;
+  border: 1px solid rgba(255, 59, 74, .35); background: #0b0606;
+  box-shadow: 0 0 0 3px rgba(7, 6, 6, .8), 0 10px 22px -10px #000;
+}
+.moodface { position: absolute; inset: 0; opacity: 0; transition: opacity .12s linear; }
+.moodface .portrait { width: 100%; height: 100%; background: none; }
+.moodface .portrait > svg { position: absolute; left: 50%; top: 0; width: auto; height: 100%; aspect-ratio: 1; translate: -50% 0; filter: brightness(1.22) contrast(1.04); }
+.moodface--calm { opacity: 1; }
+:is(.sqz, .holdstage).is-hot .moodface--hot { opacity: 1; }
+:is(.sqz, .holdstage).is-walked .moodface--cold { opacity: 1; }
+:is(.sqz, .holdstage):is(.is-hot, .is-walked) .moodface--calm { opacity: 0; }
+.sqz.is-walked .moodface--hot { opacity: 0; }
+.sqz__face::after, .holdstage__face::after { /* vignette and film edge */
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 100% at 50% 35%, transparent 55%, rgba(0, 0, 0, .55));
+  box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .06);
+}
+/* a warm lamp from the right (where the hold button burns), so the face reads in the dark */
+.sqz__face::before, .holdstage__face::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(105deg, transparent 52%, rgba(255, 120, 80, calc(.16 + var(--tension) * .14)) 86%, rgba(255, 170, 120, .26));
+}
+.sqz__flash { position: absolute; inset: 0; z-index: 2; opacity: 0; pointer-events: none; background: radial-gradient(circle at 50% 40%, rgba(255, 217, 210, .85), rgba(255, 59, 74, .35) 55%, transparent 80%); }
+
+.tells { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* a bead of sweat breaks at his temple, under the hat brim, and runs down to the jaw as you lean on him; its wet
+   trail grows behind it (a tear would start at the eye: this starts above it, and stays small) */
+.tells__sweat {
+  opacity: clamp(0, calc((var(--tension) - .18) * 4), 1);
+  transform: translate(69px, calc(23px + var(--tension) * 27px)) scale(calc(.5 + var(--tension) * .22));
+}
+.tells__trail { opacity: calc(var(--tension) * .55); }
+.tells__burst { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.tells__crack path { stroke-dasharray: 220; stroke-dashoffset: 220; }
+:is(.sqz, .holdstage).is-flare .tells__burst { animation: tellburst .5s var(--ease-out); }
+@keyframes tellburst { 0% { opacity: 0; transform: scale(.55); } 18% { opacity: 1; transform: scale(1.08); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(1); } }
+.sqz.is-walked .tells__crack path { animation: crackdraw .32s cubic-bezier(.2, .9, .3, 1) forwards; }
+@keyframes crackdraw { to { stroke-dashoffset: 0; } }
+.sqz.is-walked .tells__sweat { opacity: 0; }
+
+/* the head (kicker and streak chip), his words, the take */
+.sqz__head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 17px; }
+.sqz__kicker { font: 600 10px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: var(--ember); white-space: nowrap; }
+.sqz__chip {
+  font: 600 9px/1 var(--f-ui); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--white-hot); white-space: nowrap;
+  padding: 3px 6px; border-radius: 999px; border: 1px solid rgba(255, 217, 210, .4); background: rgba(138, 11, 20, .55);
+}
+.sqz__chip[hidden] { display: none; }
+.sqz__chip.is-bump { animation: chipbump .45s var(--ease-out); }
+@keyframes chipbump { 0% { transform: scale(1); } 35% { transform: scale(1.22); box-shadow: 0 0 14px rgba(255, 59, 74, .7); } 100% { transform: scale(1); } }
+.sqz__say { grid-area: say; position: relative; align-self: stretch; min-height: 44px; padding: 6px 8px 6px 14px; display: grid; align-items: center; }
+.hbubble { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hbubble__calm { fill: rgba(236, 227, 211, .07); stroke: rgba(236, 227, 211, .28); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.hbubble__burst { fill: rgba(212, 20, 42, .22); stroke: var(--ember); stroke-width: 1.3; vector-effect: non-scaling-stroke; opacity: 0; }
+.sqz.is-hot .hbubble__calm, .sqz.is-walked .hbubble__calm { opacity: 0; }
+.sqz.is-hot .hbubble__burst, .sqz.is-walked .hbubble__burst { opacity: 1; }
+.sqz__line {
+  position: relative; margin: 0; font: 400 12px/1.25 var(--f-type); color: var(--parchment);
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sqz__line::before { content: '“'; } .sqz__line::after { content: '”'; }
+.sqz.is-hot .sqz__line { color: var(--white-hot); }
+.sqz.is-flare .sqz__say { animation: saykick .3s ease-out; }
+@keyframes saykick { 0% { transform: translateX(0); } 30% { transform: translateX(-3px) rotate(-1deg); } 60% { transform: translateX(2px); } 100% { transform: none; } }
+.sqz__sum { grid-area: sum; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; min-width: 0; min-height: 24px; }
+.sqz__gain { font: italic 900 22px/1 var(--f-display); color: var(--cash); text-shadow: 0 0 16px var(--cash-glow); font-variant-numeric: tabular-nums; }
+.sqz__gain:empty { display: none; }
+.sqz.is-beat .sqz__gain { animation: gainbeat .2s ease-out; }
+@keyframes gainbeat { 40% { transform: scale(1.08); } }
+.sqz__note { min-width: 0; font: 500 10px/1.25 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dust); }
+
+/* the hold button: 96 px round, the blood ring fills over the full squeeze */
+.sqz__hold { grid-area: hold; position: relative; display: grid; place-items: center; }
+.sqz__btn, .holdstage__meter {
+  position: relative; display: grid; place-items: center; width: 96px; height: 96px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--bone); cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  transition: transform .12s var(--ease-out), filter .2s;
+}
+.sqz__btn:focus-visible { outline: 2px solid var(--white-hot); outline-offset: 3px; }
+.sqz__btn[aria-disabled="true"] { cursor: default; }
+.sqz[data-state="wait"] .sqz__btn { filter: saturate(.4) brightness(.7); }
+.sqz[data-state="ready"] .sqz__btn { animation: sqzready 1.8s ease-in-out infinite; }
+@keyframes sqzready { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 59, 74, 0)); } 50% { filter: drop-shadow(0 0 10px rgba(255, 59, 74, .65)); } }
+.sqz.is-held .sqz__btn { transform: scale(.95); filter: drop-shadow(0 0 calc(6px + var(--tension) * 14px) rgba(255, 59, 74, .75)); }
+.hring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.hring__fill, .hring__glow { stroke-dasharray: 100; stroke-dashoffset: 100; }
+.hring__glow { opacity: 0; transition: opacity .2s; }
+:is(.sqz, .holdstage).is-held .hring__glow { opacity: calc(.35 + var(--tension) * .55); }
+.sqz.is-beat .hring__glow { animation: ringbeat .22s ease-out; }
+@keyframes ringbeat { 30% { opacity: 1; } }
+:is(.sqz, .holdstage).is-flare .hring__fill { animation: ringflick .36s steps(2, jump-none) 2; }
+@keyframes ringflick { 0% { stroke: #ffd9d2; opacity: 1; } 50% { stroke: #ff3b4a; opacity: .35; } 100% { stroke: #ffd9d2; opacity: 1; } }
+.hring__crack { opacity: 0; }
+.hring__crack path { stroke-dasharray: 160; stroke-dashoffset: 160; }
+.sqz.is-walked .hring__crack { opacity: 1; }
+.sqz.is-walked .hring__crack path { animation: crackdraw .3s cubic-bezier(.2, .9, .3, 1) .05s forwards; }
+.sqz.is-walked .hring__fill { stroke: #4a0a10; }
+.sqz__cap { position: relative; display: grid; justify-items: center; gap: 2px; pointer-events: none; text-align: center; }
+.sqz__cap b { font: 600 16px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--white-hot); font-variant-numeric: tabular-nums; }
+.sqz__cap b:empty { display: none; }
+.sqz__cap em { max-width: 70px; font: 500 8.5px/1.15 var(--f-ui); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--parchment); }
+.sqz__cap em:empty { display: none; }
+.sqz__ic { width: 22px; height: 22px; color: var(--ember); display: none; }
+.sqz__ic--rest { display: block; }
+.sqz.is-held .sqz__ic--rest, .sqz.is-squeezed .sqz__ic--rest, .sqz.is-folded .sqz__ic--rest, .sqz.is-walked .sqz__ic--rest { display: none; }
+.sqz.is-held .sqz__ic--held, .sqz.is-squeezed .sqz__ic--held, .sqz.is-folded .sqz__ic--held { display: block; color: var(--cash); }
+.sqz.is-walked .sqz__ic--walk { display: block; width: 30px; height: 30px; color: var(--ember); animation: skullflash .5s ease-out; }
+@keyframes skullflash { 0% { transform: scale(1.8); opacity: 0; filter: drop-shadow(0 0 12px #ff3b4a); } 40% { opacity: 1; } 100% { transform: none; filter: none; } }
+.sqz.is-slip .sqz__cap em { color: var(--ember); }
+.sqz.is-slip .sqz__btn { animation: slip .3s ease-out; }
+@keyframes slip { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-1px); } }
+.sqz[data-state="sending"] .sqz__cap em { animation: fusewait 1s ease-in-out infinite; }
+.sqz__fx { position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; }
+
+/* the coach line on the first squeeze */
+.sqz__coach {
+  grid-area: coach; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 -2px;
+  padding-top: 8px; border-top: 1px dashed rgba(255, 59, 74, .28);
+  font: 600 10.5px/1.2 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--white-hot); transition: opacity .3s;
+}
+.sqz__coach .icon { width: 14px; height: 14px; color: var(--ember); }
+.sqz__coach.is-done { opacity: .35; }
+
+/* while held: he trembles more the longer you lean */
+.sqz.is-held .sqz__face { animation: tremble .14s linear infinite; }
+@keyframes tremble {
+  0%, 100% { transform: none; }
+  25% { transform: translate(calc(var(--tension) * 1.2px), calc(var(--tension) * -.8px)); }
+  75% { transform: translate(calc(var(--tension) * -1.2px), calc(var(--tension) * .6px)); }
+}
+.sqz.is-flare .sqz__face { animation: flarejolt .3s ease-out; }
+@keyframes flarejolt { 0% { transform: none; } 25% { transform: translateX(-3px) rotate(-1.5deg); } 55% { transform: translateX(2px) rotate(1deg); } 100% { transform: none; } }
+
+/* the stamp: the report's own rubber stamp, small, on the ring where the button was (his face and words stay in view) */
+/* wider than the button's column, so it hangs from the row's right edge into his words, never out past the border */
+.sqz .sqz__stamp {
+  position: absolute; right: -6px; top: 50%; z-index: 3; margin: 0; translate: 0 -50%;
+  gap: 6px; padding: 5px 8px; border-width: 4px; border-radius: 6px; white-space: nowrap;
+  font: 700 15px/1 var(--f-ui); letter-spacing: .1em; background: rgba(8, 5, 5, .78);
+}
+.sqz .sqz__stamp .icon { width: 16px; height: 16px; }
+.sqz__stamp span { display: grid; justify-items: center; gap: 2px; }
+.sqz__stamp small { font-size: .92em; letter-spacing: .06em; }
+.sqz[data-state="done"] .sqz__cap { opacity: 0; }
+.sqz__stamp--squeezed { color: var(--cash); text-shadow: 0 0 18px var(--cash-glow); }
+.sqz__stamp--folded { color: var(--white-hot); text-shadow: 0 0 22px rgba(255, 59, 74, .7); }
+.sqz__stamp--walked { color: var(--ember); text-shadow: 0 0 22px rgba(255, 59, 74, .6); }
+
+/* the results */
+.sqz.is-squeezed { border-color: rgba(124, 211, 91, .45); }
+.sqz.is-folded { border-color: rgba(255, 217, 210, .55); box-shadow: 0 0 34px -10px rgba(255, 59, 74, .7); }
+.sqz.is-folded .sqz__flash { animation: sqzflash .6s ease-out; }
+.sqz.is-folded .sqz__gain { color: var(--cash-hot); }
+.sqz.is-walked { border-color: var(--ember); background: radial-gradient(120% 140% at 100% 50%, rgba(138, 11, 20, .5), transparent 62%), linear-gradient(180deg, rgba(16, 6, 7, .98), rgba(5, 3, 3, .98)); }
+.sqz.is-walked .sqz__gain { color: var(--ember); text-shadow: 0 0 16px rgba(255, 59, 74, .55); }
+.sqz.is-walked .sqz__note { color: var(--ember); }
+.sqz.is-walked .sqz__hold::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; animation: walkflash .5s ease-out forwards; }
+@keyframes walkflash { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 74, .9), inset 0 0 30px rgba(255, 59, 74, .9); } 100% { box-shadow: 0 0 0 18px rgba(255, 59, 74, 0), inset 0 0 0 rgba(255, 59, 74, 0); } }
+@keyframes sqzflash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+.sqz.is-shake { animation: sqzshake .42s ease-out; }
+@keyframes sqzshake { 0%, 100% { transform: none; } 15% { transform: translateX(-6px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(3px); } }
+.sqz.is-gone { opacity: .62; }
+.sqz.is-gone .sqz__btn { filter: saturate(.2) brightness(.6); }
+.sqz.is-gone .sqz__note { color: var(--parchment); text-transform: none; letter-spacing: .02em; font: 400 12px/1.3 var(--f-type); }
+.sqz.is-gone .sqz__sum { min-height: 0; }
+.sqz.is-gone .sqz__say { opacity: .5; }
+
+/* the Take figure in the report's stats, while and after you squeeze */
+.ostat--pay b.sqz-take--up { color: var(--cash-hot); animation: takeup .55s var(--ease-out); }
+.ostat--pay b.sqz-take--down { color: var(--bone); text-shadow: none; animation: takedown .42s ease-out; } /* the take he left you: what he took is the red −$X in the row */
+@keyframes takeup { 30% { transform: scale(1.12); } }
+@keyframes takedown { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
+
+@media (min-width: 760px) {
+  .sqz { grid-template-columns: 92px minmax(0, 1fr) 108px; column-gap: 14px; row-gap: 6px; padding: 12px 14px; min-height: 140px; }
+  .sqz__face { width: 92px; min-height: 120px; }
+  .sqz__btn { width: 104px; height: 104px; }
+  .sqz__line { font-size: 14px; }
+  .sqz__gain { font-size: 26px; }
+  .sqz .sqz__stamp { font-size: 18px; }
+}
+/* a phone from 385 px up has room for a bigger face */
+@media (min-width: 385px) and (max-width: 759px) {
+  .sqz { grid-template-columns: 74px minmax(0, 1fr) 96px; }
+  .sqz__face { width: 74px; }
+}
+/* phones: a smaller stamp */
+@media (max-width: 759px) {
+  .sqz .sqz__stamp { font-size: 13px; letter-spacing: .05em; padding: 4px 7px; border-width: 3px; }
+  .sqz .sqz__stamp .icon { width: 14px; height: 14px; }
+}
+@media (max-width: 359px) {
+  .sqz { grid-template-columns: 56px minmax(0, 1fr) 88px; column-gap: 8px; padding: 8px; }
+  .sqz__face { width: 56px; }
+  .sqz__btn { width: 88px; height: 88px; }
+  .sqz .sqz__stamp { font-size: 13px; }
+}
+
+/* ───────────── the HOLD on the stage (drill, sandbox) ───────────── */
+.holdstage { --tension: 0; display: flex; align-items: center; justify-content: center; gap: 22px; width: 100%; height: 100%; min-height: 200px; }
+.holdstage__face { width: 150px; height: 176px; }
+.holdstage__meter { width: 150px; height: 150px; cursor: default; }
+.holdstage__pct { position: relative; font: italic 900 30px/1 var(--f-display); color: var(--cash); text-shadow: 0 0 16px var(--cash-glow); font-variant-numeric: tabular-nums; }
+.holdstage.is-held .holdstage__face { animation: tremble .14s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sqz, .sqz *, .holdstage, .holdstage * { animation: none !important; transition: none !important; }
+  .sqz .sqz__stamp { opacity: 1; transform: rotate(-8deg); }
+  .sqz.is-walked .tells__crack path, .sqz.is-walked .hring__crack path { stroke-dashoffset: 0; }
+}

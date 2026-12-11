@@ -27,7 +27,7 @@ export default {
     const [engine, ...rest] = String(ref ?? '').split(':');
     const mods = engineBuilt(engine) ? drillMods(engine, rest) : null;
     if (!mods) {
-      throw new GameError('Drill on a built engine: needle, pour, sort (add :door for the Door), junction, rotary, guard or dial (add :practice for a practice round).', 'bad_ref');
+      throw new GameError('Drill on a built engine: needle, pour, sort (add :door for the Door), whack, monte, hold, junction, rotary, guard or dial (add :practice for a practice round).', 'bad_ref');
     }
     const opts = mods.deck ? { deck: mods.deck } : undefined;
     return { ...prepare(s, now, rng, engine, { practice: mods.practice, reduced, opts, count: false }), skin: 'drill', meta: { drill: true } };

@@ -4,11 +4,14 @@
 import { stubEngine } from './core.js';
 import needle from './needle.js';
 import pour from './pour.js';
+import sort from './sort.js';
+import dial from './dial.js';
+import whack from './whack.js';
+import monte from './monte.js';
+import hold from './hold.js';
 import junction from './junction.js';
 import rotary from './rotary.js';
 import guard from './guard.js';
-import sort from './sort.js';
-import dial from './dial.js';
 
 export const ENGINE_IDS = Object.freeze(['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard']);
 
@@ -17,9 +20,9 @@ export const ENGINES = Object.freeze({
   pour,
   sort, // P1b: Work It, Check the Crates and Work the Door
   dial, // P1b: Work It, Crack the Dial
-  whack: stubEngine('whack'), // P2: Street Tips, Snitch in the Window
-  monte: stubEngine('monte'), // P2: Street Tips, Three-Card Monte
-  hold: stubEngine('hold'), // P3: The Squeeze
+  whack, // P2: Street Tips, Snitch in the Window (dev only: the drill and the sandbox)
+  monte, // P2: Street Tips, Three-Card Monte
+  hold, // P3: The Squeeze
   junction, // P4: The Getaway
   rotary, // P5: Do Your Time, the phone call
   guard // P5: Do Your Time, the envelope

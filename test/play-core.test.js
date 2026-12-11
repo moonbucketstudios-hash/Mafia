@@ -1119,11 +1119,14 @@ describe('the play routes', () => {
     const again = await c.post('/api/play/finish', { id: play.id, inputs: ideal(play) });
     assert.equal(again.status, 400);
     assert.equal(again.body.code, 'play_gone');
-    for (const kind of KIND_IDS) {
+    for (const kind of KIND_IDS.filter((k) => !isLive(k))) {
       const r = await c.post('/api/play/start', { kind, ref: 'r1' });
       assert.equal(r.status, 400, kind);
       if (!isLive(kind)) assert.equal(r.body.error, 'Not open yet.', kind);
     }
+    const noTip = await c.post('/api/play/start', { kind: 'tip', ref: 'r1' });
+    assert.equal(noTip.status, 400, 'a tip nobody offered');
+    assert.equal(noTip.body.code, 'play_gone');
     const bogus = await c.post('/api/play/start', { kind: 'bogus' });
     assert.equal(bogus.status, 400);
     assert.equal(bogus.body.error, 'No such play.');

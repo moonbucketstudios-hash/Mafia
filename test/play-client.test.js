@@ -42,8 +42,12 @@ describe('play kinds: the hook slots', () => {
       assert.ok(k, kind);
       assert.match(src(`public/js/play/kinds/${file}.js`), new RegExp(`kind: '${kind}'`));
       for (const hook of ['runExtras', 'railCards', 'blockerExtras', 'pocketPill', 'outcomeExtra', 'stage']) assert.equal(typeof k[hook], 'function', `${kind}.${hook}`);
-      // A shipped kind (its LIVE switch on) has its own stamps and actions; its test file covers them (test/<kind>.test.js).
-      if (isLive(kind)) continue;
+      // A kind that has shipped (its LIVE line flipped) brings its own stamps and actions; the rest stay empty.
+      if (isLive(kind)) {
+        assert.equal(typeof k.stamps, 'object', `${kind}.stamps`);
+        assert.ok(Object.values(k.actions).every((f) => typeof f === 'function'), `${kind}.actions`);
+        continue;
+      }
       assert.deepEqual(k.stamps, {});
       assert.deepEqual(k.actions, {});
       assert.equal(kinds.stageLook({ kind, engine: 'needle' }, null, T0), null, kind);

@@ -94,7 +94,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/roxie/visit` | — | `{ view, result: { visit: 'roxie' } }`: Roxie's event is now waiting (`view.event`). Before her word (Nightlife racket shut) it is her offer, `roxie_offer`, and needs `VICE_RESPECT` (250, `shared/data.js`) respect: below it `400 code:"respect"` ("Roxie does not talk business with a nobody…"). After her word it is one of her visits (`roxie_tip`, `roxie_fine`, `roxie_warning`, not the last one again). Also no other event waiting, not in jail, and not before `state.roxieAt` (she is back `ROXIE_VISIT_MINUTES` = 30 after each meeting, the offer included) |
 | `POST /api/tutorial/done` | | `{ view }` |
 | `POST /api/phone/sync` | `{ booted?, got?: { textId: ms }, read?: [textId] }` | `{ view }`; merges what this device's burner has seen into `state.phone` (earliest times win, read only grows, unknown text ids are dropped). Needs a burner (`400` otherwise). |
-| `POST /api/play/start` | `{ kind, ref?, reduced? }` (`kind`: `work tip squeeze chase yard`, plus `drill` in dev mode; `reduced: true` when the device asks for reduced motion, anything else is dropped) | `{ view, result: { play, forfeited? } }`; `play = { id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now }`. Hands-on rounds: [docs/plays/README.md](plays/README.md) §2. Release 1 kinds answer `400 code:"not_open"` ("Not open yet.") until their feature ships; an unknown kind is `400 code:"bad_kind"` |
+| `POST /api/play/start` | `{ kind, ref?, reduced? }` (`kind`: `work tip squeeze chase yard`, plus `drill` in dev mode; `reduced: true` when the device asks for reduced motion, anything else is dropped) | `{ view, result: { play, forfeited? } }`; `play = { id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now }`. Hands-on rounds: [docs/plays/README.md](plays/README.md) §2. Release 1 kinds answer `400 code:"not_open"` ("Not open yet.") until their feature ships; `squeeze` has no start (`400 code:"no_start"`: a collect deals it, [docs/plays/squeeze.md](plays/squeeze.md)); an unknown kind is `400 code:"bad_kind"` |
 | `POST /api/play/finish` | `{ id, inputs }` (`inputs` deep-copied through a whitelist: [docs/plays/README.md](plays/README.md) §2) | `{ view, result: { report } }`; `report = { id, kind, grade, stamp, parts, score, effects, fault?, late?, next?, … }`. Malformed, early or impossible inputs are graded as the worst grade, not refused; a used or unknown id is `400 code:"play_gone"` |
 | `POST /api/play/forfeit` | `{ id }` | `{ view, result: { report } }` (the kind's neutral result) |
 | `POST /api/play/next` | `{ id, choice: 'walk' \| 'again' }` | `{ view, result: { report } }` or `{ view, result: { play, forfeited? } }` |
@@ -113,9 +113,12 @@ avenue (`roxieAt = now`),
 `POST /api/dev/jail { seconds? }` puts the boss in jail for `seconds` (10-3600, default 120) as a bust would.
 `POST /api/dev/bust` ends every active run now with risk 1 and no botch, so the next collect is a bust (The Getaway
 QA; "No job on the clock to bust." when there is none).
+`POST /api/dev/tip { kind?, fuseS? }` puts a street tip of that kind on the street now (any rank; `fuseS` shortens
+its fuse), or with no kind makes the next tip due at the next `GET /api/state` ([docs/plays/tips.md](plays/tips.md)).
 All return `{ view }`. Dev mode also adds the `drill` play kind: `POST /api/play/start { kind: 'drill', ref }` with
 `ref` = a built engine's id (`sort:crates` or `sort:door` for a deck; add `:practice` for a practice round) deals a
-real round with no game effect, for the stage and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does not exist.
+real round with no game effect, for the stage and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it
+does not exist.
 
 - `me = { playerId, name }`.
 - Names: 3–20 code points after trimming (inner whitespace collapsed), only letters (`\p{L}`), decimal digits, spaces
@@ -189,9 +192,11 @@ real round with no game effect, for the stage and QA ([docs/plays/README.md](pla
   // Plays (docs/plays/README.md §4):
   plays: { open: null | Play, seen: { [engine | 'sort:<deck>']: n }, squeeze: [], chase: null,  // public; one stage play at most
            choice: null | { id, kind, ref, engine, skin, meta, options, until } },
-  hidden: { plays: { [playId]: { at, seed?, secret? } } },  // server-only (seeds, secrets); the view strips it wholesale
+  hidden: { plays: { [playId]: { at, seed?, secret? } },    // server-only (seeds, secrets); the view strips it wholesale
+            squeeze?: { [id]: { L, at } } },                // where each open squeeze snaps (docs/plays/squeeze.md); gone when empty
   day: { b: [[hourIndex, { [counter]: n }]] },              // the rolling 24 h ledger, at most 24 hourly buckets
-  tips: { offer: null, nextAt: 0, lastKind: null, n: 0 },   // Street Tips (docs/plays/tips.md)
+  tips: { offer: null | Offer, nextAt: 0, lastKind: null, n: 0, gap?, snitchAt?, quietAt?, kinds?, times?, cools? },
+                                           // Street Tips (docs/plays/tips.md): one offer on the street at most
   seq: 1                                   // id counter for crew/runs/buffs/candidates/plays
 }
 Member    = { id, name, nick, gender, seed, role, level, xp, skill, loyalty, invested, hiredAt, runId: null, jailUntil: 0, hurtUntil: 0, wageMult: 1,
@@ -245,7 +250,9 @@ view = {
   payout, respect, heatDelta, seized, jailSeconds,
   crewArrested: [{ id, name }], crewLevelUps: [{ id, name, level }],
   rankUp: null | { from: { index, title }, to: { index, title } },
-  event: boolean }         // true if a dialogue event is now pending (view.event)
+  event: boolean,          // true if a dialogue event is now pending (view.event)
+  squeeze?: { id, runId, base, flares, full, until, issuedAt, who, line, flare, coach, streak } }
+                           // a single collect that deals The Squeeze (docs/plays/squeeze.md); never on Collect all
 ```
 
 ## 5. Engine rules (server/game)

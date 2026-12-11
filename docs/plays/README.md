@@ -37,7 +37,7 @@ Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State ·
 | `shared/play/index.js` | engine id → engine; the ten ids, unbuilt ones as stubs |
 | `shared/play/core.js` | grade words, band grading, the timing rules, `worstGrade`, `stubEngine` |
 | `shared/play/rand.js` | the seeded PRNG (mulberry32) and its helpers; `server/game/rng.js` re-exports it |
-| `shared/play/<engine>.js` | the built engines, one file each (§7) |
+| `shared/play/<engine>.js` | the built engines, one file each (§7): WHACK and MONTE are in [tips.md](tips.md) §4, HOLD in [squeeze.md](squeeze.md) |
 | `shared/play/features.js` | `LIVE`: which features have shipped (§14) |
 
 Everything under `shared/` is served to the browser, so engines hold no secrets. A round's params are public, and so,
@@ -316,9 +316,9 @@ as many ms as in the normal round (`test/play-engines.test.js` checks it).
 | pour | foundation | `{ holds: [[downMs, upMs]] }` | built |
 | sort | Work It (Arms, Nightlife) | `{ calls: [{ i, d: 'in'\|'out', at }] }` | built ([work.md](work.md) §4) |
 | dial | Work It (Heists) | `{ stops: [{ n: 0..39, at }] }` | built ([work.md](work.md) §4) |
-| whack | Street Tips | `{ hits: [{ w: 0..5, at }] }` | stub |
-| monte | Street Tips | `{ pick: 0..2, at }` | stub |
-| hold | The Squeeze | `{ holdMs }` | stub |
+| whack | Street Tips | `{ hits: [{ w: 0..5, at }] }` | built ([tips.md](tips.md) §4) |
+| monte | Street Tips | `{ pick: 0..2, at }` | built ([tips.md](tips.md) §4) |
+| hold | The Squeeze | `{ holdMs }` | built ([squeeze.md](squeeze.md)) |
 | junction | The Getaway | `{ turns: [{ j, d: 'L'\|'U'\|'R', at }] }` | built |
 | rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | built |
 | guard | Do Your Time | `{ path: [[t, x]] }` | built |
@@ -363,8 +363,8 @@ the open play.
 
 It exists only with `RL_DEV=1` (the same gate as `/api/dev/*`, see CONTRACT §2): outside dev mode the route's enum
 leaves `drill` out and the engine refuses it too (`devOnly`), both as "No such play.". Any other ref is refused with
-"Drill on a built engine: needle, pour, sort (add :door for the Door), junction, rotary, guard or dial (add :practice
-for a practice round)."
+"Drill on a built engine: needle, pour, sort (add :door for the Door), whack, monte, hold, junction, rotary, guard or
+dial (add :practice for a practice round)."
 
 ## 9. Presence
 
@@ -399,8 +399,9 @@ ctx.bust = {
 `dayAdd(s, now, key, n = 1)` adds to this hour's counter and returns the rolling 24 h total; `dayTotal(s, now, key,
 windowHours = 24)` sums the last N hours, this one included (buckets stamped in the future still count, so a clock
 that went back cannot dodge a cap). Keys are short identifiers (`/^[A-Za-z][A-Za-z0-9_]{0,23}$/`), and only a
-bucket's own counters count (`constructor` is a counter like any other, not something an object inherits). Release 1 uses it
-for the 40 tips a day cap and the 20 heat an hour relief cap.
+bucket's own counters count (`constructor` is a counter like any other, not something an object inherits). Release 1 keeps
+the books of tips spawned and heat relief in it. Its 24 buckets cover 23-24 h, so a cap that must hold over every
+rolling window keeps its own timestamps as well (Street Tips: `s.tips.times`, `s.tips.cools`, [tips.md](tips.md) §2).
 
 ## 12. Run modifiers
 

@@ -204,9 +204,10 @@ export const empty = (ic, title, text, action = '') =>
 
 // ───────────────────────────── toasts ─────────────────────────────
 const TOAST_ICONS = { error: 'hazard-sign', success: 'checked-shield', info: 'quill-ink', money: 'money-stack' };
+/** Shows a toast for `ms`. → a function that takes it away early (a no-op once it has gone). */
 export function toast(message, kind = 'info', { ic, ms = 3800 } = {}) {
   const host = document.getElementById('toasts');
-  if (!host) return;
+  if (!host) return () => {};
   const el = document.createElement('div');
   el.className = `toast toast--${kind}`;
   el.innerHTML = `${medal(ic || TOAST_ICONS[kind] || 'quill-ink', { size: 'xs' })}<span class="toast__text">${esc(message)}</span>`;
@@ -220,6 +221,7 @@ export function toast(message, kind = 'info', { ic, ms = 3800 } = {}) {
   };
   const t = setTimeout(kill, ms);
   el.addEventListener('click', () => { clearTimeout(t); kill(); });
+  return () => { clearTimeout(t); if (el.isConnected && !el.classList.contains('is-out')) kill(); };
 }
 
 // ───────────────────────────── modals & bottom sheets ─────────────────────────────

@@ -577,6 +577,7 @@ export function createApp({
     action('/dev/event', engine.devEvent, (b) => ({ eventId: str(b.eventId) }));
     action('/dev/jail', engine.devJail, (b) => ({ seconds: num(b.seconds) }));
     action('/dev/bust', engine.devBust); // The Getaway's QA (docs/plays/chase.md): the next collect is a bust
+    action('/dev/tip', engine.devTip, (b) => ({ kind: str(b.kind), fuseS: num(b.fuseS) }));
   }
 
   api.get('/leaderboard', async (req, res) => {

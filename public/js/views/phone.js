@@ -25,6 +25,7 @@ import { isBooted, markBooted, deliverTexts, unreadCount, inbox, appSeen, markAp
 import { burnerSVG } from './phone-art.js';
 import { textTone, musicToggle, musicVolume } from '../music.js';
 import { sfxToggle, sfxVolume } from '../sfx.js';
+import { tipsQuietToggle } from '../play/tips-quiet.js';
 import { recruitsApp } from './crew.js';
 import { payrollSection, marketApp } from './market.js';
 import { phoneWireView } from './ledger.js';
@@ -97,6 +98,11 @@ const settingsView = {
         <div class="prow__trail">${sfxToggle({ extra: 'pswitch', key: 'set-sfx-sw' })}</div></li>`,
       `<li class="prow has-lead prow--vol" data-key="set-sfx-vol"><div class="prow__main">${glyph('sound-on')}${sfxVolume()}</div></li>`
     ];
+    // Street tips: quiet (the same switch as the Dossier's, kept on this device).
+    const tips = [
+      `<li class="prow has-lead" data-key="set-tips"><div class="prow__main">${glyph('robber-hand')}<span class="prow__text"><span class="prow__title">Street tips: quiet</span><span class="prow__sub">No buzz. Tips wait on Operations</span></span></div>
+        <div class="prow__trail">${tipsQuietToggle({ extra: 'pswitch', key: 'set-tips-sw' })}</div></li>`
+    ];
     const account = [
       row({ key: 'set-out', act: 'signout', chev: false, lead: glyph('exit-door'), title: 'Sign out' }),
       row({ key: 'set-out-all', act: 'signout-all', chev: false, lead: glyph('padlock', 'ember'), title: 'Sign out everywhere', sub: 'Every phone and browser on this boss', extra: 'prow--danger' })
@@ -104,6 +110,7 @@ const settingsView = {
     return `<div class="view view--settings">
       ${group(profile, { key: 'g-profile' })}
       ${group(sound, { head: 'Sound', key: 'g-sound' })}
+      ${group(tips, { head: 'Street tips', key: 'g-tips' })}
       ${group(account, { head: 'Account', key: 'g-account' })}
     </div>`;
   }
