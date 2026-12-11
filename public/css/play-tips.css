@@ -41,13 +41,21 @@
 .tipcard__line { font: 400 13.5px/1.45 var(--f-type); color: var(--parchment); }
 .tipcard__line b { font-weight: 400; color: var(--white-hot); }
 .tipcard__coach { padding: 7px 10px 7px 12px; border-radius: 0 var(--r-sm) var(--r-sm) 0; font: italic 400 13.5px/1.35 var(--f-display); color: var(--bone); background: linear-gradient(90deg, rgba(212, 20, 42, .2), rgba(212, 20, 42, .04)); box-shadow: inset 3px 0 0 var(--ember); }
+.tipcard__line--wide { display: none; } /* an ordinary tip's line: only on a desk's wide rail, below */
 @media (min-width: 760px) { .tipcard__title { font-size: 17px; } }
-/* a desk's wide rail: the words and the two buttons stay together on the left, the buttons side by side */
+/* a desk's rail: one row, the buttons side by side on the card's right edge like every other card in the rail, and
+   Rosa's line and coach under the words, out to the same edge */
 @container tipcard (min-width: 640px) {
-  .tipcard { grid-template-columns: 56px minmax(0, 440px) auto; justify-content: start; column-gap: 18px; }
+  .tipcard { grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 18px; }
   .tipcard__acts { grid-auto-flow: column; align-self: center; }
   .tipcard__acts .btn { --h: 36px; padding: 0 16px; }
-  .tipcard__line, .tipcard__coach { max-width: 720px; }
+  .tipcard__line, .tipcard__coach { grid-column: 2 / -1; }
+}
+/* the full-width rail on Operations: the tip's own line fills the middle, set off by a hairline, so the ring, the
+   words, the story and the buttons read as one ticket instead of two islands with a gap between them */
+@container tipcard (min-width: 900px) {
+  .tipcard { grid-template-columns: 56px fit-content(320px) minmax(0, 1fr) auto; grid-template-areas: 'fuse text line acts'; column-gap: 22px; }
+  .tipcard__line, .tipcard__line--wide { display: block; grid-area: line; align-self: center; padding: 3px 0 3px 20px; border-left: 1px solid rgba(255, 59, 74, .35); text-wrap: pretty; }
 }
 
 /* 160 px beside other cards: the ring, the move and the title on top, Take it and a small Let it go below. */

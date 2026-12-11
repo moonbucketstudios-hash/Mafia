@@ -125,9 +125,11 @@ function cardHtml(o, now) {
   const odds = o.kind === 'monte'
     ? `<button class="tipcard__odds" type="button" data-act="tip-odds" aria-label="${esc(COPY.odds)}" title="${esc(COPY.odds)}">?</button>`
     : '';
+  // Rosa's first tip always says its line. Any other tip's line shows only on a desk's wide rail (play-tips.css),
+  // where it fills the card between the words and the buttons.
   const lead = o.first
     ? `<p class="tipcard__line"><b>${esc(COPY.from)}:</b> ${esc(o.line)}</p>${o.coach ? `<p class="tipcard__coach">${esc(o.coach)}</p>` : ''}`
-    : '';
+    : o.line ? `<p class="tipcard__line tipcard__line--wide">${esc(o.line)}</p>` : '';
   return `<article class="${cls('tipcard', `tipcard--${o.kind}`, o.first && 'tipcard--first')}" data-tip="${esc(o.id)}" aria-label="${esc(`${COPY.kicker}: ${o.title}`)}">
     ${fuseRing(o.at, o.until, inner, { size: 56, extra: 'tipcard__fuse', now })}
     <div class="tipcard__text">

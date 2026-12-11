@@ -1202,6 +1202,22 @@ describe('Street Tips on the page', async () => {
     assert.match(c.html, /Rosa, The Last Call/);
   });
 
+  test('on a desk the card is one unit: the buttons on its right edge, the tip\'s own line filling the middle', () => {
+    const s = offered(boss({ respect: RUNNER }), 'engine');
+    const html = kinds.railCards(viewOf(s), T0)[0].html;
+    const esc = (t) => t.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+    assert.ok(html.includes(`<p class="tipcard__line tipcard__line--wide">${esc(s.tips.offer.line)}</p>`), 'an ordinary tip carries its line for the wide rail');
+    assert.equal((kinds.railCards(viewOf(first()), T0)[0].html.match(/tipcard__line/g) || []).length, 1, 'Rosa\'s card says her line once');
+    const css = src('public/css/play-tips.css');
+    assert.match(css, /\.tipcard__line--wide \{ display: none; \}/, 'off a desk the ordinary line stays hidden: phones keep their card');
+    const wide = css.match(/@container tipcard \(min-width: 640px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+    assert.match(wide, /\.tipcard \{ grid-template-columns: 56px minmax\(0, 1fr\) auto;/, 'the words take the room, the buttons sit on the right edge');
+    assert.doesNotMatch(wide, /justify-content: start/, 'never parked mid-card with the right third empty');
+    const desk = css.match(/@container tipcard \(min-width: 900px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+    assert.match(desk, /grid-template-areas: 'fuse text line acts'/);
+    assert.match(desk, /\.tipcard__line, \.tipcard__line--wide \{ display: block; grid-area: line;/);
+  });
+
   test('a Snitch shows the heat it takes off; a Monte its stake, its win and its odds', () => {
     const snitch = kinds.railCards(viewOf(offered(boss({ respect: RUNNER, heat: 40 }), 'snitch')), T0)[0].html;
     assert.match(snitch, /Heat −6/);

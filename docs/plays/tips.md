@@ -135,8 +135,10 @@ Client hooks (`public/js/play/kinds/tips.js`, through `kinds/index.js` only):
   (Clean and Perfect, Heat −6 and −10, or Stake and Win with a `?`), **Take it** (`data-act="tip-take"`) and **Let it
   go** (`data-act="tip-pass"`, a 250 ms crumple first). The fuse trembles in its last 10 s; a burnt card crumples
   and leaves without waiting for the next poll. Narrow rails (under 300 px) get a compact card; on phones both
-  buttons are 44 px high with 8 px between them, and on a wide desktop rail (640 px and up) the card is one row with
-  the buttons beside the text. The `?` keeps a 12 px halo of tap area around it.
+  buttons are 44 px high with 8 px between them. On a desk's rail (640 px and up) the card is one row with the two
+  buttons side by side on its right edge, like every other card in the rail; on the full-width rail of Operations
+  (900 px and up) the tip's own line (Rosa's, or the street's) fills the middle, set off by a hairline, so the card
+  reads as one ticket. Off a desk an ordinary tip's line stays hidden. The `?` keeps a 12 px halo of tap area around it.
 - A card that lands on a poll does not shove the page under the player's finger: the rail it opens slides open
   (260 ms, none under reduced motion), and the card ignores taps for its first 600 ms. While Take it is on its way,
   Let it go is disabled, and taking or passing clears the tip's own toasts (arrival, the `?`) so none sit over the
