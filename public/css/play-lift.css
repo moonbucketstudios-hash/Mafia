@@ -115,7 +115,7 @@
 }
 /* a short phone: the dial gives way to the strip */
 @media (max-height: 640px) and (max-width: 759px) { .lift-pad { gap: 4px; padding: 6px 10px 8px; } .lift-pace svg { max-height: 66px; } }
-@media (max-height: 520px) and (min-width: 560px) { .lift-pad { gap: 4px; padding: 6px 8px; } .lift-pad__hint { display: none; } .lift-pad__short { display: block; } .lift-strip { height: 50px; } .lift-strip__grip { width: 42px; height: 42px; } }
+@media (max-height: 520px) and (min-width: 560px) { .lift-pad { gap: 4px; padding: 6px 8px; } .lift-pad__hint { display: none; } .lift-pad__short { display: block; } .lift-strip { height: 54px; } .lift-strip__grip { width: 46px; height: 46px; } }
 
 /* reduced motion: no sway, no slide, no flicker; the stir is an ember edge on his shoulder and the dial's band */
 @media (prefers-reduced-motion: reduce) {

@@ -646,6 +646,17 @@ describe('LIFT and SCAN copy', () => {
 });
 
 describe('LIFT and SCAN on the page', () => {
+  test('the LIFT grip is drawn a finger wide everywhere: 44 px or more on a phone held sideways too', () => {
+    const css = src('public/css/play-lift.css');
+    const land = css.match(/@media \(max-height: 520px\) and \(min-width: 560px\) \{([^\n]*)\}/)?.[1] || '';
+    const grip = land.match(/\.lift-strip__grip \{ width: (\d+)px; height: (\d+)px; \}/);
+    const strip = land.match(/\.lift-strip \{ height: (\d+)px; \}/);
+    assert.ok(grip && strip, land);
+    assert.ok(Number(grip[1]) >= 44 && Number(grip[2]) >= 44, `the grip at ${grip[1]} px`);
+    assert.equal(Number(strip[1]), Number(grip[2]) + 8, 'the groove holds it with its 4 px margin');
+    assert.match(css, /\.lift-strip__grip \{\s*position: absolute; top: 4px; left: 4px; width: 48px; height: 48px;/, 'the desk\'s grip');
+  });
+
   test('the renderers draw from the shared engines, and the stage knows their looks', () => {
     const l = src('public/js/play/engines/lift.js');
     assert.match(l, /from '\/shared\/play\/lift\.js'/);
