@@ -36,7 +36,7 @@ export function refreshAfterError(err) {
   if (!err || err.code === 'auth') return;
   const status = Number(err.status) || 0;
   // A dead line or a server error: the refresh also tells main.js to show (or clear) the offline strip.
-  if (err.code === 'network' || status >= 500 || (status >= 400 && status !== 429 && status !== 401)) refresher?.();
+  if (err.code === 'network' || err.code === 'timeout' || status >= 500 || (status >= 400 && status !== 429 && status !== 401)) refresher?.();
 }
 /** The director registers how outcomes/events are presented. */
 export const onResult = (fn) => { resultHandler = fn; };

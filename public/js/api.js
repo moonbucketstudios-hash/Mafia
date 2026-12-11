@@ -17,23 +17,34 @@ export const onAuthLost = (fn) => authListeners.add(fn);
 
 /**
  * @param {string} path  e.g. '/state' (prefixed with /api)
- * @param {{ method?: string, body?: object, quiet?: boolean }} [opts]
+ * @param {{ method?: string, body?: object, quiet?: boolean, timeoutMs?: number }} [opts] timeoutMs: give up after
+ *   this long (an ApiError with code 'timeout'); none by default
  */
-export async function api(path, { method = 'GET', body, quiet = false } = {}) {
+export async function api(path, { method = 'GET', body, quiet = false, timeoutMs = 0 } = {}) {
   const init = { method, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } };
   if (method !== 'GET' && method !== 'HEAD') {
     init.headers['Content-Type'] = 'application/json';
     init.headers['X-Requested-With'] = 'RedLedger';
     init.body = JSON.stringify(body ?? {});
   }
+  let timer = 0;
+  if (timeoutMs > 0 && typeof AbortController === 'function') {
+    const ctl = new AbortController();
+    init.signal = ctl.signal;
+    timer = setTimeout(() => ctl.abort(), timeoutMs);
+  }
   let res;
   try {
     res = await fetch(`/api${path}`, init);
-  } catch {
-    const err = new ApiError('The line went dead. Check your connection and try again.', { code: 'network' });
+  } catch (e) {
+    clearTimeout(timer);
+    const err = e?.name === 'AbortError'
+      ? new ApiError('The line went quiet. Nobody answered in time.', { code: 'timeout' })
+      : new ApiError('The line went dead. Check your connection and try again.', { code: 'network' });
     if (!quiet) toast(err.message, 'error');
     throw err;
   }
+  clearTimeout(timer);
   let data = null;
   try { data = await res.json(); } catch { /* not JSON */ }
   if (!res.ok || !data || data.ok !== true) {

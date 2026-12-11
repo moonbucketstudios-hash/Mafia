@@ -23,7 +23,9 @@ export const STAMPS = {
   raid: { icon: 'siren', cls: 'stamp--raid' },
   PERFECT: { icon: 'checked-shield', cls: 'stamp--perfect', label: 'Perfect', sound: 'cash' },
   GOOD: { icon: 'hand-ok', cls: 'stamp--good', label: 'Good', sound: 'coins' },
-  MISS: { icon: 'broken-skull', cls: 'stamp--miss', label: 'Miss', sound: 'deny' }
+  MISS: { icon: 'broken-skull', cls: 'stamp--miss', label: 'Miss', sound: 'deny' },
+  // The stage's word when a finish never came back: no grade, because the server never gave one.
+  NOWORD: { icon: 'candlestick-phone', cls: 'stamp--noword', label: 'No word', sound: 'tap' }
 };
 
 /**

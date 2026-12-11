@@ -275,11 +275,12 @@ function restoreFocus(prev) {
  * Opens a modal (a bottom sheet on phones). Returns a controller { root, panel, close(value), closed: Promise }.
  * opts: html, label, extra (class), dismissible, kind: 'modal' | 'sheet' (sheet = bottom sheet on mobile) | 'stage'
  *       (the play stage, play/stage.js: full height on phones, a centred card on a desk; a stray click beside it never
- *       closes it, only Esc and its X do), onClose(value), focus (selector to focus first), host (where it lives: the
+ *       closes it, only Esc and its X do), onClose(value) (once it has faded out), onClosing(value) (the moment a close
+ *       is asked for, before the fade), focus (selector to focus first), host (where it lives: the
  *       page by default; the phone's handset screen on a desk, so a sheet rises from the bottom of the phone and an
  *       alert sits on its glass)
  */
-export function openModal({ html, label = '', extra = '', dismissible = true, kind = 'sheet', onClose, focus, host = null } = {}) {
+export function openModal({ html, label = '', extra = '', dismissible = true, kind = 'sheet', onClose, onClosing, focus, host = null } = {}) {
   const root = document.createElement('div');
   root.className = cls('modal', `modal--${kind}`, host && 'modal--in-device', extra);
   root.style.zIndex = String(400 + stack.length * 10);
@@ -304,6 +305,8 @@ export function openModal({ html, label = '', extra = '', dismissible = true, ki
       if (i >= 0) stack.splice(i, 1);
       root.classList.remove('is-open');
       root.classList.add('is-closing');
+      // At once, before the fade: what must stop the moment a close is asked for (the play stage's input).
+      try { onClosing?.(value); } catch (e) { console.warn('[modal] onClosing failed', e); }
       const done = () => {
         const hadFocus = root.contains(document.activeElement) || document.activeElement === document.body || !document.activeElement;
         root.remove();
