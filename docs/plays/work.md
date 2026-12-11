@@ -252,8 +252,9 @@ Hooks (README §17):
   played to its end: a job whose rounds were all given up says nothing. Nothing in jail, nothing on a finished row
   (Collect has the row), nothing on jobs with no rounds. While one round is being dealt, the other Work it buttons
   hold still (`is-held`): one start at a time.
-- **The coach mark**: on the first row that gets the button, until the boss's first round or a tap on it (stored in
-  `localStorage['rl.coach.work']`): "Work it: do the job yourself and it finishes sooner."
+- **The coach mark**: on the first row on the page that gets the button (On the clock, soonest done first), until
+  the boss's first round or a tap on it (stored in `localStorage['rl.coach.work']`): "Work it: do the job yourself
+  and it finishes sooner."
 - **railCards**: with two or more jobs on the clock and a round ready, one "Right now" card: "Work the board", "2 rounds
   ready" and "<job> first", with a Work it › button for the round the server would offer as Next job › (`nextRound`:
   the most time off; with one job the row's button says it all).

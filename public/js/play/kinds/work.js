@@ -76,6 +76,16 @@ function readyRuns(v, now) {
   return ready.sort((a, b) => (b.run === first) - (a.run === first));
 }
 
+/**
+ * The row the one-time coach mark goes on: the first with a round ready in the pages' own order (On the clock on
+ * Operations and the Hideout: soonest done first), so it sits on the top Work it button and never under the tab bar.
+ */
+function coachRun(v, now) {
+  if (jailed(v, now)) return null;
+  const rows = (v?.state?.active || []).slice().sort((a, b) => a.endsAt - b.endsAt);
+  return rows.find((run) => workInfo(run, v, now)?.state === 'ready') || null;
+}
+
 function runExtras(run, v, now) {
   const w = workInfo(run, v, now);
   if (!w) return '';
@@ -89,9 +99,9 @@ function runExtras(run, v, now) {
   if (w.state === 'wait') {
     return `<span class="chip wchip">${icon('stopwatch')}<span>Round ${w.round} · <b data-cd="${w.at}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">${esc(clock((w.at - now) / 1000))}</b></span></span>${pips(run, w)}`;
   }
-  // Ready: the button, and on the first row that gets one (until the first round), the coach mark. The hidden
-  // countdown redraws the row the moment the round's window closes (data-cd-on="run"), so the button goes with it.
-  const first = readyRuns(v, now)[0]?.run.runId === run.runId;
+  // Ready: the button, and on the first row on the page that gets one (until the first round), the coach mark. The
+  // hidden countdown redraws the row the moment the round's window closes (data-cd-on="run"), so the button goes with it.
+  const first = coachRun(v, now)?.runId === run.runId;
   const coach = first && !(v.state.stats?.rounds > 0) && !coachGone();
   return `<button class="${cls('btn btn--primary btn--sm wbtn', coach && 'is-coached', starting && 'is-held')}" type="button" data-act="work-it" data-run="${esc(run.runId)}" data-engine="${esc(w.skin.engine)}" aria-label="${esc(`Work it: ${w.skin.title}, round ${w.round} of ${w.n}`)}">${icon(w.skin.icon)}<span>Work it</span><i class="wbtn__cd" data-cd="${w.until + 1}" data-cd-on="run" hidden></i></button>${pips(run, w)}${coach
     ? `<button class="wcoach" type="button" data-act="work-coach" aria-label="Got it"><b>Work it:</b> do the job yourself and it finishes sooner.<i aria-hidden="true">✕</i></button>` : ''}`;

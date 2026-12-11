@@ -790,6 +790,18 @@ describe('Work It: the client\'s hooks', () => {
     const [a, b] = v.state.active;
     const first = K.runExtras(a, v, T0) + K.runExtras(b, v, T0);
     assert.equal((first.match(/data-act="work-coach"/g) || []).length, 1, 'one coach mark, on the first ready row');
+    // On the first ready row in the pages' order (soonest done first), whatever Next job › would open first.
+    const three = viewOf(['dime_bags', 'liquor_store', 'jewelry'], { rounds: 0 });
+    const onPage = three.state.active.slice().sort((x, y) => x.endsAt - y.endsAt);
+    const coached = onPage.map((r) => /data-act="work-coach"/.test(K.runExtras(r, three, T0)));
+    assert.deepEqual(coached, [true, false, false], onPage.map((r) => r.opId).join(','));
+    const late = viewOf(['dime_bags', 'liquor_store', 'jewelry'], { rounds: 0 });
+    late.state.active.slice().sort((x, y) => x.endsAt - y.endsAt)[0].work.done.push('F'); // the top row's round is spent
+    late.state.active.forEach((r) => { if (r.work.done.length) r.work.lastAt = T0 - 60_000; });
+    const lateOnPage = late.state.active.slice().sort((x, y) => x.endsAt - y.endsAt);
+    const readyNow = lateOnPage.filter((r) => /data-act="work-it"/.test(K.runExtras(r, late, T0)));
+    assert.equal(readyNow.filter((r) => /data-act="work-coach"/.test(K.runExtras(r, late, T0))).map((r) => r.runId).join(), readyNow[0]?.runId,
+      'the next ready row down takes it');
     a.work.done.push('P');
     a.work.lastAt = T0;
     a.endsAt -= 10_000;
