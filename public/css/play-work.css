@@ -4,7 +4,7 @@
 
 /* ───────────────────────────── the row: button, pips, chips ───────────────────────────── */
 .run__extra:has(.wbtn), .run__extra:has(.wchip) { align-content: center; justify-items: center; min-width: 96px; }
-.wbtn { --h: 36px; padding: 0 12px 0 10px; gap: 6px; }
+.wbtn { padding: 0 12px 0 10px; gap: 6px; }
 .wbtn .icon { width: 17px; height: 17px; filter: drop-shadow(0 0 4px rgba(255, 59, 74, .5)); }
 .wbtn:not(:disabled) { animation: wbtnglow 2.4s ease-in-out infinite; }
 @keyframes wbtnglow {
