@@ -480,4 +480,12 @@ describe('SORT and DIAL on the page', () => {
     }
     for (const opt of ['sort:crates', 'sort:door', 'dial:dial']) assert.match(src('public/dev/play.html'), new RegExp(`value="${opt}"`));
   });
+
+  test('a DIAL callout ("Dead on") never prints over the panel\'s header: the header steps back while one shows', () => {
+    const d = src('public/js/play/engines/dial.js');
+    assert.match(d, /t\.setAttribute\('y', '86'\);[\s\S]{0,200}calls \+= 1;\s*door\.classList\.add\('is-calling'\);/);
+    assert.match(d, /calls -= 1;\s*if \(!calls\) door\.classList\.remove\('is-calling'\);/, 'back once the last one has gone');
+    assert.match(src('public/css/play-dial.css'), /\.dial-stage\.is-calling \.dialv__hud \{ opacity: 0; \}/);
+    assert.match(d, /<text class="dialv__hud" x="176" y="54" data-hud><\/text>/, 'the header sits where a rising callout ends');
+  });
 });

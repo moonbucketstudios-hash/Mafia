@@ -26,6 +26,8 @@
 .dialv__tick-bad { stroke: #b0101c; }
 .dialv__hud { font: 500 9.5px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: rgba(236, 227, 211, .62); }
 .dialv__hud--r { font: 600 15px var(--f-ui); letter-spacing: .1em; fill: var(--ember); filter: drop-shadow(0 0 4px rgba(255, 59, 74, .6)); }
+.dialv__hud { transition: opacity .15s; }
+.dial-stage.is-calling .dialv__hud { opacity: 0; } /* a callout rises over the header: the header steps back meanwhile */
 .dialv__plate { font: 500 6.6px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: rgba(201, 187, 165, .7); }
 .dialv__wteeth line { stroke: rgba(42, 29, 6, .7); stroke-width: .8; }
 .dialv__tooth { fill: #4c5158; stroke: #0b0b0d; stroke-width: .8; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }

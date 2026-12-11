@@ -322,6 +322,9 @@ export default function mount(el, params, api) {
     fx.appendChild(g);
     later(() => g.remove(), 700);
   }
+  // The word rises over the panel's header ("NUMBER 2 / 3" and the number read): the header steps back while one
+  // shows, so the two never print over each other.
+  let calls = 0;
   function callout(word, tone, x = 250) {
     const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     t.setAttribute('class', `dialv__call is-${tone}`);
@@ -330,7 +333,13 @@ export default function mount(el, params, api) {
     t.setAttribute('text-anchor', 'middle');
     t.textContent = word;
     fx.appendChild(t);
-    later(() => t.remove(), 950);
+    calls += 1;
+    door.classList.add('is-calling');
+    later(() => {
+      t.remove();
+      calls -= 1;
+      if (!calls) door.classList.remove('is-calling');
+    }, 950);
   }
   function blink(cls, ms = 500) {
     door.classList.remove(cls);
