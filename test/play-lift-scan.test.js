@@ -550,9 +550,21 @@ describe('the dev drill plays LIFT and SCAN', () => {
     assert.deepEqual([report.grade, report.score, report.marks], [local.grade, local.score, local.marks]);
   });
 
+  test('a LIFT drill names its coat, with or without practice, and the round is the coat\'s own deal', () => {
+    for (const [ref, coat, practice] of [['lift', 'camel', false], ['lift:navy', 'navy', false], ['lift:tweed:practice', 'tweed', true],
+      ['lift:practice:camel', 'camel', true]]) {
+      const { play } = start(ref).result;
+      assert.deepEqual([play.engine, play.params.coat, play.params.practice], ['lift', coat, practice], ref);
+      const plain = start(practice ? 'lift:practice' : 'lift').result.play.params;
+      assert.deepEqual({ ...play.params, coat: '' }, { ...plain, coat: '' }, `${ref}: the coat changes nothing but the look`);
+    }
+    assert.deepEqual(Object.keys(lift.drillLooks), LIFT.coats, 'every coat the engine draws, and nothing else');
+  });
+
   test('a bad ref is refused with the list of built engines, LIFT and SCAN among them', () => {
-    for (const ref of ['lift:coat', 'lift:practice:practice', 'scan:door', 'scan:tenement', 'lift:']) {
-      throwsGame(() => start(ref), /Drill on a built engine: needle, pour, sort .*lift, scan or dial/, 'bad_ref');
+    for (const ref of ['lift:coat', 'lift:practice:practice', 'scan:door', 'scan:tenement', 'lift:', 'lift:navy:navy', 'lift:navy:tweed',
+      'scan:navy', 'lift:constructor', 'lift:toString']) {
+      throwsGame(() => start(ref), /Drill on a built engine: needle, pour, sort .*lift \(add :navy or :tweed for the coat\), scan or dial/, 'bad_ref');
     }
   });
 });
@@ -601,6 +613,6 @@ describe('LIFT and SCAN on the page', () => {
       assert.match(src('public/index.html'), new RegExp(`<link rel="stylesheet" href="/css/${sheet}\\.css">`));
       assert.match(src('public/dev/play.html'), new RegExp(`href="/css/${sheet}\\.css"`));
     }
-    for (const opt of ['lift:coat', 'scan:tenement']) assert.match(src('public/dev/play.html'), new RegExp(`value="${opt}"`));
+    for (const opt of ['lift:coat', 'lift:coat:navy', 'lift:coat:tweed', 'scan:tenement']) assert.match(src('public/dev/play.html'), new RegExp(`value="${opt}"`));
   });
 });

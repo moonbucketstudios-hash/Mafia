@@ -2,7 +2,7 @@
 // Content-Security-Policy. Plays the NEEDLE (sweep or gauge), the POUR, the SORT (crates or door), the DIAL, the LIFT
 // and the SCAN on the real stage (play/stage.js), either graded here with the shared engine, or against the server as
 // a drill: POST /api/play/start { kind: 'drill', ref: 'needle' | 'pour' | 'sort' | 'sort:door' | 'dial' | 'lift' |
-// 'scan' (+ ':practice'), reduced? }
+// 'lift:navy' | 'lift:tweed' | 'scan' (+ ':practice'), reduced? }. An option's third part is a drill look (the coat).
 // and the stage's own /api/play/finish. Against the server, the
 // last round shows the server's grade next to the one this page gave the same inputs, and whether they agree. The
 // Reduced motion box starts at the device's setting, so the sandbox deals what a player on this device is dealt.
@@ -19,8 +19,8 @@ const out = (text, err = false) => {
   $('out').classList.toggle('is-err', err);
 };
 const choice = () => {
-  const [engine, art] = $('engine').value.split(':');
-  return { engine, art, practice: $('practice').checked, reduced: $('reduced').checked, lead: Number($('lead').value) || 1200 };
+  const [engine, art, look] = $('engine').value.split(':');
+  return { engine, art, look, practice: $('practice').checked, reduced: $('reduced').checked, lead: Number($('lead').value) || 1200 };
 };
 const reroll = () => { $('seed').value = String(Math.floor(Math.random() * 2 ** 31)); };
 
@@ -42,10 +42,10 @@ const agrees = (a, b) => !!a && !!b && a.grade === b.grade && a.score === b.scor
 
 /** A round graded on this page: the play the server would send, built here from the seed. */
 function playHere() {
-  const { engine, art, practice, reduced, lead } = choice();
+  const { engine, art, look, practice, reduced, lead } = choice();
   const E = engineFor(engine);
   const seed = Number($('seed').value) >>> 0;
-  const params = E.gen(seed, { practice, reduced, ...(E.decks?.includes(art) ? { deck: art } : {}) });
+  const params = E.gen(seed, { practice, reduced, ...(E.decks?.includes(art) ? { deck: art } : {}), ...(E.drillLooks?.[look] || {}) });
   const now = Date.now();
   const goAt = now + lead + (practice ? PRACTICE_DEMO_MS : 0);
   const play = { id: `local-${seed}`, kind: 'drill', engine, skin: { art }, params, goAt, deadline: goAt + E.limitMs(params), now };
@@ -57,14 +57,16 @@ function playHere() {
 
 /** A drill on the server: the stage posts the finish itself. */
 async function playServer(btn) {
-  const { engine, art, practice, reduced } = choice();
+  const { engine, art, look, practice, reduced } = choice();
   btn.disabled = true;
   out(`Starting a ${engine} drill on the server…`);
   try {
     // The box has the last word on the pace; it starts at the device's setting, as the game's startBody() asks.
     // A SORT drill names its deck (sort:door); the other engines' looks are only art, picked on this page.
+    // A LIFT drill names its coat the same way (lift:navy).
     const deck = engineFor(engine)?.decks?.includes(art) ? `:${art}` : '';
-    const data = await post('/play/start', { kind: 'drill', ref: `${engine}${deck}${practice ? ':practice' : ''}`, ...(reduced ? { reduced: true } : {}) }, { quiet: true });
+    const dress = look && engineFor(engine)?.drillLooks?.[look] ? `:${look}` : '';
+    const data = await post('/play/start', { kind: 'drill', ref: `${engine}${deck}${dress}${practice ? ':practice' : ''}`, ...(reduced ? { reduced: true } : {}) }, { quiet: true });
     const play = data.result?.play;
     if (!play) throw new Error('The server answered without a play.');
     // The drill's skin is the server's; the art picked here chooses between the NEEDLE's two looks (a SORT deck's

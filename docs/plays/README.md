@@ -428,7 +428,7 @@ An engine package adds its file, replaces its stub line in `shared/play/index.js
 
 A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
 `POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`, `sort`, `sort:crates`, `sort:door`, `dial`, `lift`,
-`scan`; add `:practice` for practice params, and
+`lift:navy`, `lift:tweed`, `scan`; add `:practice` for practice params, and
 `reduced: true` for the reduced-motion pace), then
 `POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
 `marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
@@ -436,8 +436,9 @@ the open play.
 
 It exists only with `RL_DEV=1` (the same gate as `/api/dev/*`, see CONTRACT §2): outside dev mode the route's enum
 leaves `drill` out and the engine refuses it too (`devOnly`), both as "No such play.". Any other ref is refused with
-"Drill on a built engine: needle, pour, sort (add :door for the Door), lift, scan or dial (add :practice for a practice
-round)."
+"Drill on a built engine: needle, pour, sort (add :door for the Door), lift (add :navy or :tweed for the coat), scan or
+dial (add :practice for a practice round)." An engine lists its drill looks in `drillLooks` (the LIFT: `camel`, `navy`,
+`tweed`, each the `gen` opts it deals); the sandbox offers them as `lift:coat:navy` and `lift:coat:tweed`.
 
 ## 9. Presence
 
