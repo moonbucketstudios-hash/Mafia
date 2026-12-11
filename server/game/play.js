@@ -1,4 +1,4 @@
-// The play framework (docs/plays/README.md, PLAN §4.1): hands-on rounds the server deals, times and grades. A play is
+// The play framework (docs/plays/README.md §2-§6): hands-on rounds the server deals, times and grades. A play is
 // started by a kind (server/game/kinds), drawn by a shared engine (shared/play) from a seed the server keeps hidden,
 // played on the client against GO, and finished with timestamped inputs that pass the generic checks below before the
 // engine grades them and the kind applies the effects. Pure functions over the cloned state, run inside the engine's
@@ -119,7 +119,8 @@ export function prepare(s, now, rng, engineId, { practice = false, opts = {}, co
 }
 
 /**
- * The generic validation of a finish (PLAN §4.1 steps 2-5), in this order, once the play has been taken (step 1):
+ * The generic validation of a finish (docs/plays/README.md §3, steps 2-5), in this order, once the play has been
+ * taken (step 1):
  *  2. later than deadline + 2 s: graded as "no input" (late: true);
  *  3. sooner after GO than the engine's floorMs: the worst grade (fault 'early');
  *  4. inputs that fail the engine's shape check, or whose timestamps are not finite, ≥ 0, strictly increasing and

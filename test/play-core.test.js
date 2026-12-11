@@ -1,4 +1,4 @@
-// The play framework (docs/plays/README.md, PLAN §4): the lifecycle of a play (start, finish, forfeit, next, pass,
+// The play framework (docs/plays/README.md): the lifecycle of a play (start, finish, forfeit, next, pass,
 // expiry), the generic validation of a finish, single use, the hidden-state rule, the kind hooks the engine calls
 // (housekeeping, onCollect, take), the state defaults, the 24 h ledger, the run modifiers, street minutes, the phone
 // texts behind the feature switch, the copy check and the routes. The lifecycle runs on a throwaway 'drill' kind
@@ -60,7 +60,7 @@ function walk(x, visit, path = '$') {
     }
   }
 }
-/** The hidden-state rule (PLAN §4.6): nothing a client receives carries a seed, a secret or the hidden bag. */
+/** The hidden-state rule (docs/plays/README.md §5): nothing a client receives carries a seed, a secret or the hidden bag. */
 function assertNothingHidden(x, numbers) {
   walk(x, (k, v, path) => {
     assert.ok(!['hidden', 'secret', 'seedUsed'].includes(k), `${path} leaks`);
@@ -859,9 +859,9 @@ describe('the play texts wait for their features', () => {
 describe('copy check', () => {
   test('passes clean copy and lists every problem in bad copy', () => {
     assert.equal(copyCheck('ok', { title: 'Lean on the fence', lines: ['He folds.', 'Blood on the cuff.'] }), true);
-    const errors = copyErrors('bad', { a: 'The pimp on the corner', b: ['Vice squad', 'two girls'], c: 'x'.repeat(161), d: ' ' });
+    const errors = copyErrors('bad', { a: 'The hooker on the corner', b: ['Vice squad', 'two girls'], c: 'x'.repeat(161), d: ' ' });
     assert.equal(errors.length, 5);
-    assert.ok(errors.some((e) => e.startsWith('bad.a:') && /pimp/.test(e)));
+    assert.ok(errors.some((e) => e.startsWith('bad.a:') && /hooker/.test(e)));
     assert.ok(errors.some((e) => e.startsWith('bad.b[0]:') && /Vice/.test(e)));
     assert.ok(errors.some((e) => e.startsWith('bad.b[1]:') && /girls/.test(e)));
     assert.ok(errors.some((e) => /161 chars/.test(e)));

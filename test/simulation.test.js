@@ -49,7 +49,7 @@ function checkInvariants(s, now, where) {
   JSON.stringify(v);
 }
 
-/** PLAN §4.6: a play action's result has no key named L, secret or seed (nor hidden, seedUsed) outside the params. */
+/** The hidden-state rule (docs/plays/README.md §5): a play action's result has no key named L, secret or seed (nor hidden, seedUsed) outside the params. */
 function assertCleanResult(x, where, path = '$') {
   if (Array.isArray(x)) return x.forEach((v, i) => assertCleanResult(v, where, `${path}[${i}]`));
   if (!x || typeof x !== 'object') return;

@@ -1,4 +1,4 @@
-// Every play kind (docs/plays/README.md, PLAN §4.1). The five Release 1 kinds ship as stubs that refuse with "Not open
+// Every play kind (docs/plays/README.md §6). The five Release 1 kinds ship as stubs that refuse with "Not open
 // yet."; each feature package replaces its own file and touches nothing here. The registry is built on first use: the
 // kind modules may import the engine, which imports this file.
 //

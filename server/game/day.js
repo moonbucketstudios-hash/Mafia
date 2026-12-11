@@ -1,4 +1,4 @@
-// The rolling 24 h ledger (docs/plays/README.md, PLAN §4.4): hourly buckets of counters such as tips spawned, cash
+// The rolling 24 h ledger (docs/plays/README.md §11): hourly buckets of counters such as tips spawned, cash
 // minted by plays and heat relief, so a daily or hourly cap can ask "how many in the last N hours".
 // state.day = { b: [[hourIndex, { key: n, … }], …] }: at most DAY_BUCKETS buckets, oldest first, pruned in housekeeping.
 const HOUR = 3_600_000;

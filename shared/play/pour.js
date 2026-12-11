@@ -1,4 +1,4 @@
-// POUR (docs/plays/README.md, PLAN §3.1): hold to pour powder onto the scale, release before the target. The fill
+// POUR (docs/plays/README.md §7): hold to pour powder onto the scale, release before the target. The fill
 // keeps drifting on for a moment after you let go, so you release early. Two bags. Pure and public: the server grades
 // with it, the stage draws and pre-grades with the same functions.
 //

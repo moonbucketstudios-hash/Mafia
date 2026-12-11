@@ -1,4 +1,4 @@
-// Per-run modifiers in one clamp (docs/plays/README.md, PLAN §4.5). A run remembers its planned length; plays that
+// Per-run modifiers in one clamp (docs/plays/README.md §12). A run remembers its planned length; plays that
 // move it (Work It's shave today; Crew Calls' pay and risk in Release 2) write run.mods through addRunMod, and
 // applyRunMods is the only function that rewrites endsAt from them:
 //   endsAt = max(now + 1000, startedAt + planned × (1 − shave))

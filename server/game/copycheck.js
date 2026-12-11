@@ -1,9 +1,10 @@
-// Copy and content safety for play strings, written once (docs/plays/README.md, PLAN §4.9). Every play kind's test
-// runs copyCheck over its own strings (skin titles, card captions, counterpart lines, stamps, texts); Nightlife copy
-// also runs the Nightlife list. The rules are the game's content lines, the same ones the content tests hold the
-// events, outcome lines and texts to (test/vice.test.js, test/delia.test.js): an 18+ noir game with blood and adult
-// language, but no minors, no sexual violence, no nudity or sex acts, no trafficking, no slurs, no gore, never "pimp",
-// and the racket the players read as Nightlife never says its internal id. Plus a length budget per line.
+// Copy and content safety for play strings, written once (docs/plays/README.md §15). Every
+// play kind's test runs copyCheck over its own strings (skin titles, card captions, counterpart lines, stamps, texts);
+// Nightlife copy also runs the Nightlife list. The rules are the game's content lines, the same ones the content tests
+// hold the events, outcome lines and texts to (test/vice.test.js, test/delia.test.js): an 18+ noir game with blood and
+// adult language, but no minors, no sexual violence, no nudity or sex acts, no trafficking, no slurs (the trade's
+// included), no gore, and the racket the players read as Nightlife never says its internal id. Plus a length budget
+// per line.
 
 /** Banned everywhere: [pattern, why]. */
 export const COPY_RULES = Object.freeze([
@@ -13,7 +14,7 @@ export const COPY_RULES = Object.freeze([
   [/\btraffick/i, 'no trafficking'],
   [/\bnaked|\bnude\b|\bnudity|\btopless|\bundress/i, 'no nudity'],
   [/\b(sex act|sexual|intercourse|orgasm|fondl\w*|grop(e|ed|ing))\b/i, 'no sex acts on screen'],
-  [/\b(pimp|whore|hooker)s?\b/i, 'never "pimp" (or its cousins): the boss sells protection and connections'],
+  [/\b(pimp|whore|hooker)s?\b/i, 'none of the trade slurs: the boss sells protection and connections, never people'],
   [/\bvice\b/i, 'players read the racket as Nightlife (the id stays internal)'],
   [/\bwelsh(er|ed|ing)?\b|\bpaddy\b|\bgyp(ped|py)?\b/i, 'no slurs, including the old ones hiding in crime slang'],
   [/\b(entrails|intestines|disembowel\w*|decapitat\w*|dismember\w*|eyeballs?|brain matter|skull fragments?)\b/i, 'blood yes, gory anatomy no']
