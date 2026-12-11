@@ -8,7 +8,7 @@
 // how it went (GOT AWAY, WINGED or BOXED IN, with what it changed), and its buttons come back.
 //
 // A chase still on offer after a reload has a card on the "Right now" rail with the same two buttons.
-import { OPS_BY_ID } from '/shared/formulas.js';
+import { OPS_BY_ID, bailCost } from '/shared/formulas.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, clock } from '../../util.js';
 import { icon, onModalClosed } from '../../ui.js';
@@ -39,7 +39,8 @@ export const COPY = Object.freeze({
   busted: 'Busted',
   freed: 'Back on the street: {names}',
   wounds: 'Lick your wounds', // the report's own last button on a bust (outcome.js)…
-  drive: 'Back to work' // … and what it says once the chase got you clear
+  drive: 'Back to work', // … and what it says once the chase got you clear
+  bail: 'Post bail {cost}'
 });
 const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
 
@@ -119,9 +120,11 @@ function land(id, rep, { sound = '' } = {}) {
     const next = p.panel.querySelector('[data-outcome-next]');
     if (next && rep.grade !== 'BOXED_IN' && next.textContent.trim() === COPY.wounds) next.textContent = COPY.drive;
   }
-  // The bail button only while there is still a term to bail out of.
+  // The bail button only while there is still a term to bail out of, at the price of the term the chase left.
   const v = store.view;
-  if (!(v?.state?.jail && v.state.jail.until > serverNow())) p.panel.querySelector('[data-outcome-bail]')?.remove();
+  const bail = p.panel.querySelector('[data-outcome-bail]');
+  if (!(v?.state?.jail && v.state.jail.until > serverNow())) bail?.remove();
+  else if (bail) bail.innerHTML = `${icon('handcuffed')}${esc(fill(COPY.bail, { cost: formatMoney(bailCost(v.state.jail, serverNow())) }))}`;
   if (sound) sfx(sound);
   p.panel.querySelector('[data-outcome-next]')?.focus({ preventScroll: true });
 }
