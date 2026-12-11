@@ -11,8 +11,9 @@ import { eventView } from './events.js';
  */
 export function buildView(state, now, extras = {}) {
   // `event` is exposed in its sanitized form below; recentEvents, eventCooldowns and storyFlags are server bookkeeping
-  // (story flags would reveal which dialogue branches are still to come).
-  const { event, recentEvents, eventCooldowns, storyFlags, ...rest } = state;
+  // (story flags would reveal which dialogue branches are still to come). `hidden` is the plays' server-only bag (play
+  // seeds and secrets, docs/plays/README.md), stripped wholesale; the public s.plays stays.
+  const { event, recentEvents, eventCooldowns, storyFlags, hidden, ...rest } = state;
   const publicState = structuredClone(rest);
   // The one story flag the browser needs: Roxie's word opens the Vice racket (formulas.viceOpen reads it from here).
   publicState.flags = { ...publicState.flags, viceOpen: viceOpen(state) };

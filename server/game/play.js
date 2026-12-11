@@ -1,0 +1,333 @@
+// The play framework (docs/plays/README.md, PLAN §4.1): hands-on rounds the server deals, times and grades. A play is
+// started by a kind (server/game/kinds), drawn by a shared engine (shared/play) from a seed the server keeps hidden,
+// played on the client against GO, and finished with timestamped inputs that pass the generic checks below before the
+// engine grades them and the kind applies the effects. Pure functions over the cloned state, run inside the engine's
+// mutate() (engine.js wraps them as the /api/play/* actions).
+//
+// State: s.plays = { open, seen, squeeze, chase, choice } is public (the view shows it); s.hidden.plays[id] = { at,
+// seed, secret? } is server-only (buildView strips s.hidden wholesale).
+import { GameError } from './errors.js';
+import { engineFor } from '../../shared/play/index.js';
+import { timingFault, worstGrade } from '../../shared/play/core.js';
+import { seed32 } from '../../shared/play/rand.js';
+import { kindFor, kinds } from './kinds/index.js';
+import { dayPrune } from './day.js';
+
+export const PLAY = Object.freeze({
+  countdownMs: 1200, // READY… GO before an engine's first three plays
+  shortCountdownMs: 900, // and after that
+  demoMs: 2000, // a practice round's ghost-finger demo, before GO
+  finishGraceMs: 2000, // a finish later than deadline + this is graded as "no input"
+  expireAfterMs: 5000, // housekeeping closes a play this long past its deadline (the kind's expire)
+  futureSlackMs: 400, // the last input may be this much later than the server's own elapsed time since GO
+  choiceWaitMs: 30_000, // an unanswered choice (walk or double) takes the kind's default after this
+  hiddenKeepMs: 10 * 60_000 // a hidden record no play points at any more is dropped after this
+});
+export const PLAY_ID_MAX = 40;
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const validId = (id) => typeof id === 'string' && id.length > 0 && id.length <= PLAY_ID_MAX;
+const validRef = (ref) => ref === undefined || (typeof ref === 'string' && ref.length <= PLAY_ID_MAX);
+
+function validPlay(p) {
+  return isObj(p) && validId(p.id) && typeof p.kind === 'string' && typeof p.engine === 'string' && isObj(p.params)
+    && Number.isFinite(p.goAt) && Number.isFinite(p.deadline) && Number.isFinite(p.issuedAt);
+}
+
+// ───────────────────────────── state ─────────────────────────────
+
+/** Defaults for s.plays and s.hidden (normalizeState). A malformed open play or choice is dropped. Mutates s. */
+export function normalizePlays(s) {
+  const h = isObj(s.hidden) ? s.hidden : {};
+  s.hidden = { ...h, plays: isObj(h.plays) ? h.plays : {} };
+  const p = isObj(s.plays) ? s.plays : {};
+  const seen = {};
+  if (isObj(p.seen)) for (const [k, n] of Object.entries(p.seen)) if (Number.isSafeInteger(n) && n > 0) seen[k] = n;
+  s.plays = {
+    ...p,
+    open: validPlay(p.open) ? p.open : null,
+    seen,
+    squeeze: Array.isArray(p.squeeze) ? p.squeeze.filter(isObj) : [],
+    chase: isObj(p.chase) ? p.chase : null,
+    choice: isObj(p.choice) && validId(p.choice.id) && typeof p.choice.kind === 'string' && Array.isArray(p.choice.options)
+      && Number.isFinite(p.choice.until) ? p.choice : null
+  };
+  return s;
+}
+
+/** The client's copy of a play: everything it needs to draw and time the round, and the server's clock. */
+export function publicPlay(play, now) {
+  const { id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta } = play;
+  return { id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now };
+}
+
+function playId(s) {
+  const id = `p${s.seq}`;
+  s.seq += 1;
+  return id;
+}
+
+function takeHidden(s, id) {
+  const h = Object.hasOwn(s.hidden.plays, id) ? s.hidden.plays[id] : null;
+  delete s.hidden.plays[id];
+  return h;
+}
+
+/** Runs a kind hook with the play's hidden record on ctx.hidden (and only for that call). */
+function withHidden(ctx, hidden, fn) {
+  const had = Object.hasOwn(ctx, 'hidden');
+  const prev = ctx.hidden;
+  ctx.hidden = hidden;
+  try {
+    return fn();
+  } finally {
+    if (had) ctx.hidden = prev;
+    else delete ctx.hidden;
+  }
+}
+
+/** The kind for a request. Unknown kinds, and dev-only kinds outside dev mode, do not exist as far as anyone can tell. */
+function playKind(kind, dev) {
+  const K = kindFor(kind);
+  if (!K || (K.devOnly && dev !== true)) throw new GameError('No such play.', 'bad_kind');
+  return K;
+}
+
+// ───────────────────────────── for kinds ─────────────────────────────
+
+/** True while an engine's practice round is still to come (nobody has started a counted play on it yet). */
+export function isPractice(s, engineId) {
+  return !((s.plays.seen[engineId] || 0) > 0);
+}
+
+/**
+ * The engine part of a kind's start(): draws a 32-bit seed from the injected rng, generates the public params, sets
+ * GO after the countdown (1,200 ms for an engine's first three plays, then 900; + the 2 s demo on a practice round) and
+ * the deadline (GO + the engine's limit), and counts the play in s.plays.seen (unless opts.count is false).
+ * → { engine, params, seedUsed, goAt, deadline }. Throws "Not open yet." for an engine that is not built.
+ */
+export function prepare(s, now, rng, engineId, { practice = false, opts = {}, count = true, leadMs } = {}) {
+  const E = engineFor(engineId);
+  if (!E || E.stub) throw new GameError('Not open yet.', 'not_open');
+  const seedUsed = seed32(rng);
+  const params = E.gen(seedUsed, { ...opts, practice: !!practice });
+  const seen = s.plays.seen[engineId] || 0;
+  const lead = Number.isFinite(leadMs) ? leadMs : (seen < 3 ? PLAY.countdownMs : PLAY.shortCountdownMs) + (practice ? PLAY.demoMs : 0);
+  if (count) s.plays.seen[engineId] = seen + 1;
+  const goAt = now + Math.max(0, Math.round(lead));
+  return { engine: engineId, params, seedUsed, goAt, deadline: goAt + E.limitMs(params) };
+}
+
+/**
+ * The generic validation of a finish (PLAN §4.1 steps 2-5), in this order, once the play has been taken (step 1):
+ *  2. later than deadline + 2 s: graded as "no input" (late: true);
+ *  3. sooner after GO than the engine's floorMs: the worst grade (fault 'early');
+ *  4. inputs that fail the engine's shape check, or whose timestamps are not finite, ≥ 0, strictly increasing and
+ *     minGapMs apart, that outnumber maxInputs, or that end later than the server's elapsed time + 400 ms: the worst
+ *     grade (fault 'malformed' | 'time' | 'gap' | 'count' | 'future');
+ *  5. the engine's grade(params, inputs).
+ * `inputs` null means the route's sanitizer already found them malformed.
+ */
+export function gradePlay(play, inputs, now) {
+  const E = engineFor(play.engine);
+  if (!E || E.stub) return worstGrade('engine');
+  if (now > play.deadline + PLAY.finishGraceMs) return { ...E.grade(play.params, undefined), late: true };
+  const elapsed = now - play.goAt;
+  if (elapsed < E.floorMs(play.params)) return worstGrade('early');
+  const clean = inputs === null ? null : E.sanitize(inputs);
+  if (!clean) return worstGrade('malformed');
+  const fault = timingFault(E.times(clean), E.count(clean), {
+    minGapMs: E.minGapMs, maxInputs: E.maxInputs, maxAt: elapsed + PLAY.futureSlackMs
+  });
+  if (fault) return worstGrade(fault);
+  return E.grade(play.params, clean);
+}
+
+/** A kind's report in the shape every client reads: { id, kind, grade, stamp, parts, score, effects, …kind fields }. */
+function finishReport(report, play, graded = null) {
+  if (!isObj(report)) return null;
+  return {
+    grade: graded ? graded.grade : null,
+    stamp: null,
+    parts: graded ? graded.parts : [],
+    score: graded ? graded.score : 0,
+    effects: [],
+    ...(graded?.fault ? { fault: graded.fault } : {}),
+    ...(graded?.late ? { late: true } : {}),
+    ...report,
+    id: play.id,
+    kind: play.kind
+  };
+}
+
+// ───────────────────────────── the lifecycle ─────────────────────────────
+
+/** Opens the stage play a kind's start (or next) returned. Throws a plain Error for a kind bug (that is a 500). */
+function openPlay(s, now, K, ref, spec) {
+  if (!isObj(spec) || !engineFor(spec.engine) || !isObj(spec.params) || !Number.isFinite(spec.goAt)
+    || !Number.isFinite(spec.deadline) || spec.deadline < spec.goAt) {
+    throw new Error(`play kind ${K.kind}: start returned a bad play`);
+  }
+  const play = {
+    id: playId(s), kind: K.kind, ref: ref ?? null, engine: spec.engine, skin: spec.skin ?? null, params: spec.params,
+    goAt: spec.goAt, deadline: spec.deadline, issuedAt: now, meta: isObj(spec.meta) ? spec.meta : null
+  };
+  s.plays.open = play;
+  const hidden = { at: now };
+  if (spec.seedUsed !== undefined) hidden.seed = spec.seedUsed;
+  if (spec.secret !== undefined) hidden.secret = spec.secret;
+  s.hidden.plays[play.id] = hidden;
+  return play;
+}
+
+/** Closes the open play through its kind ('forfeit' or 'expire'). Returns the kind's report or null. */
+function closeOpen(s, now, ctx, how) {
+  const play = s.plays.open;
+  s.plays.open = null;
+  const hidden = takeHidden(s, play.id);
+  const K = kindFor(play.kind);
+  if (!K) return null;
+  try {
+    const report = withHidden(ctx, hidden, () => (how === 'expire' ? K.expire(s, play, now, ctx) : K.forfeit(s, play, now, ctx)));
+    return finishReport(report, play);
+  } catch (e) {
+    if (e instanceof GameError) return null; // a kind that is not open (any more) has nothing to undo
+    throw e;
+  }
+}
+
+/**
+ * Step 1 of a finish or forfeit: the play with this id, removed so it can only be used once. The open stage play, or
+ * a side play a kind keeps in its own state (an open squeeze, the chase), through the kind's optional take(s, id, now,
+ * action) hook, which returns it in the play shape { id, engine, params, goAt, deadline, issuedAt, meta, … } or null.
+ */
+function takePlay(s, id, now, action) {
+  if (s.plays.open && s.plays.open.id === id) {
+    const play = s.plays.open;
+    s.plays.open = null;
+    return play;
+  }
+  for (const K of kinds()) {
+    if (typeof K.take !== 'function') continue;
+    const play = K.take(s, id, now, action);
+    if (play) return { ...play, id, kind: K.kind };
+  }
+  return null;
+}
+
+/** An unanswered (or forfeited) choice: the kind's default, next(…, choice null, …, rng null). */
+function resolveChoice(s, now, ctx) {
+  const c = s.plays.choice;
+  s.plays.choice = null;
+  const K = kindFor(c.kind);
+  if (!K || typeof K.next !== 'function') return null;
+  try {
+    const out = K.next(s, c, null, now, null, ctx);
+    return finishReport(out?.report ?? {}, c);
+  } catch (e) {
+    if (e instanceof GameError) return null;
+    throw e;
+  }
+}
+
+/**
+ * POST /api/play/start { kind, ref }. One stage play at a time: an open one is forfeited first (neutral). Starting
+ * burns the attempt: the kind counts it in start(), and a fresh seed is drawn every time.
+ * → { play: { id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now }, forfeited?: report }
+ */
+export function startPlay(s, now, rng, ctx, { kind, ref, dev } = {}) {
+  const K = playKind(kind, dev);
+  if (typeof K.start !== 'function') throw new GameError('That cannot be started.', 'no_start');
+  if (!validRef(ref)) throw new GameError('No such play.', 'bad_ref');
+  const forfeited = s.plays.open ? closeOpen(s, now, ctx, 'forfeit') : null;
+  const spec = K.start(s, now, rng, ctx, { ref });
+  const play = openPlay(s, now, K, ref, spec);
+  return { play: publicPlay(play, now), ...(forfeited ? { forfeited } : {}) };
+}
+
+/**
+ * POST /api/play/finish { id, inputs } → { report }. Generic validation first (gradePlay), then the kind's finish,
+ * which applies the effects through the clamps and returns the report. A report with next: { options } leaves a
+ * choice open (s.plays.choice) for POST /api/play/next.
+ */
+export function finishPlay(s, now, rng, ctx, { id, inputs } = {}) {
+  const play = validId(id) ? takePlay(s, id, now, 'finish') : null;
+  if (!play) throw new GameError('That round is over.', 'play_gone');
+  const hidden = takeHidden(s, play.id);
+  const K = kindFor(play.kind);
+  if (!K) throw new GameError('That round is over.', 'play_gone');
+  const graded = gradePlay(play, inputs, now);
+  const report = finishReport(withHidden(ctx, hidden, () => K.finish(s, play, graded, now, ctx)) ?? {}, play, graded);
+  if (isObj(report.next) && Array.isArray(report.next.options) && report.next.options.length) {
+    s.plays.choice = {
+      id: play.id, kind: play.kind, ref: play.ref, engine: play.engine, skin: play.skin, meta: play.meta,
+      options: report.next.options.filter((o) => typeof o === 'string'), until: now + PLAY.choiceWaitMs
+    };
+  }
+  return { report };
+}
+
+/** POST /api/play/forfeit { id } → { report }: the kind's neutral result (for an open choice, its default). */
+export function forfeitPlay(s, now, rng, ctx, { id } = {}) {
+  if (validId(id) && s.plays.choice?.id === id) return { report: resolveChoice(s, now, ctx) ?? { id, kind: null, effects: [] } };
+  const play = validId(id) ? takePlay(s, id, now, 'forfeit') : null;
+  if (!play) throw new GameError('That round is over.', 'play_gone');
+  const hidden = takeHidden(s, play.id);
+  const K = kindFor(play.kind);
+  if (!K) throw new GameError('That round is over.', 'play_gone');
+  const report = withHidden(ctx, hidden, () => K.forfeit(s, play, now, ctx));
+  return { report: finishReport(report ?? {}, play) };
+}
+
+/**
+ * POST /api/play/next { id, choice } → { report } or { play }: answers the choice a finished play left open (Monte:
+ * 'walk' or 'again'). The kind's next(s, choice record, choice, now, rng, ctx) returns { report } or { start: spec }
+ * (the same shape start() returns), which opens a new stage play.
+ */
+export function nextPlay(s, now, rng, ctx, { id, choice } = {}) {
+  const c = s.plays.choice;
+  if (!c || !validId(id) || c.id !== id) throw new GameError('That offer is gone.', 'play_gone');
+  if (!c.options.includes(choice)) throw new GameError('Pick one of the options.', 'bad_choice');
+  s.plays.choice = null;
+  const K = kindFor(c.kind);
+  if (!K || typeof K.next !== 'function') throw new GameError('That offer is gone.', 'play_gone');
+  const out = K.next(s, c, choice, now, rng, ctx) || {};
+  if (out.start) {
+    const forfeited = s.plays.open ? closeOpen(s, now, ctx, 'forfeit') : null;
+    const play = openPlay(s, now, K, c.ref ?? undefined, out.start);
+    return { play: publicPlay(play, now), ...(forfeited ? { forfeited } : {}) };
+  }
+  return { report: finishReport(out.report ?? {}, c) };
+}
+
+/** POST /api/play/pass { kind, ref } → {}: let an offer go (a street tip). */
+export function passPlay(s, now, rng, ctx, { kind, ref, dev } = {}) {
+  const K = playKind(kind, dev);
+  if (typeof K.pass !== 'function') throw new GameError('Nothing to let go.', 'no_pass');
+  if (!validRef(ref)) throw new GameError('No such play.', 'bad_ref');
+  K.pass(s, ref, now, ctx);
+  return {};
+}
+
+/** Forfeits the open play if `test(play)` holds (collecting a job forfeits its Work It round). Returns the report. */
+export function forfeitOpenIf(s, now, ctx, test) {
+  return s.plays.open && test(s.plays.open) ? closeOpen(s, now, ctx, 'forfeit') : null;
+}
+
+/**
+ * Runs at the end of every tick's housekeeping: closes the open play 5 s past its deadline (the kind's expire), gives
+ * an unanswered choice its default after 30 s, drops hidden records nothing points at, prunes the 24 h ledger, then
+ * each kind's housekeeping(s, now, rng, ctx) in registry order. None of this draws from rng; a kind's housekeeping
+ * may only draw when ctx.present (GET /api/state), so scripted-rng tests keep their sequences.
+ */
+export function playHousekeeping(s, now, rng, ctx) {
+  const open = s.plays.open;
+  if (open && (!kindFor(open.kind) || now > open.deadline + PLAY.expireAfterMs)) closeOpen(s, now, ctx, 'expire');
+  const c = s.plays.choice;
+  if (c && (!kindFor(c.kind) || now > c.until)) resolveChoice(s, now, ctx);
+  for (const [id, h] of Object.entries(s.hidden.plays)) {
+    if (id !== s.plays.open?.id && !(h?.at > now - PLAY.hiddenKeepMs)) delete s.hidden.plays[id];
+  }
+  dayPrune(s, now);
+  for (const K of kinds()) if (typeof K.housekeeping === 'function') K.housekeeping(s, now, rng, ctx);
+}
