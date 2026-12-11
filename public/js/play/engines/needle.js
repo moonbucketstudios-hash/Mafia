@@ -139,23 +139,25 @@ function gaugeSvg(id) {
     <line x1="${fx0 - 4}" x2="${fx1 + 4}" y1="${GY + 0.5}" y2="${GY + 0.5}" stroke="url(#${id}-chrome)" stroke-width="5"/>
     <g data-band>
       <path class="ndl__glow" fill="none" stroke="#d4142a" stroke-width="26" opacity=".55" filter="url(#${id}-glow)" data-arc="glow"/>
+      <path fill="none" stroke="#ff3b4a" stroke-width="2.4" filter="url(#${id}-ember)" data-arc="edge"/>
       <path class="ndl__closezone" fill="none" stroke="rgba(255,59,74,.4)" stroke-width="1.4" stroke-dasharray="2 3" data-arc="close"/>
       <path fill="none" stroke="#b0101c" stroke-width="16" data-arc="band"/>
       <path fill="none" stroke="#ff5a66" stroke-width="16" stroke-opacity=".9" data-arc="core"/>
       <path class="ndl__flash" fill="none" stroke="#fff6f2" stroke-width="22" data-arc="flash"/>
     </g>
     <g>${ticks}</g>
-    <text class="ndl__dialname" x="${GX}" y="${GY - 58}" text-anchor="middle">Pressure</text>
-    <text class="ndl__dialsub" x="${GX}" y="${GY - 44}" text-anchor="middle">×100 lbs</text>
+    <text class="ndl__dialname" x="${GX - 26}" y="${GY + 20}" text-anchor="end">Pressure</text>
+    <text class="ndl__dialsub" x="${GX + 26}" y="${GY + 20}">×100 lbs</text>
     <text class="ndl__hud" x="16" y="24" data-hud-left></text>
     <g class="ndl__trail" data-trail filter="url(#${id}-ember)"></g>
     <g data-hand>
-      <path d="M-18 -5 L-18 5 L${GR - 30} 1.4 L${GR - 22} 0 L${GR - 30} -1.4 Z" fill="#000" opacity=".5" filter="url(#${id}-soft)" transform="translate(3 4)"/>
-      <path class="ndl__blade" d="M-18 -4.6 L-18 4.6 L${GR - 30} 1.5 L${GR - 22} 0 L${GR - 30} -1.5 Z" fill="url(#${id}-bone)" stroke="#5c5552" stroke-width=".5"/>
-      <circle cx="-18" cy="0" r="5.5" fill="url(#${id}-bone)" stroke="#5c5552" stroke-width=".6"/>
+      <path d="M-8 -5 L-8 5 L${GR - 30} 1.4 L${GR - 22} 0 L${GR - 30} -1.4 Z" fill="#000" opacity=".5" filter="url(#${id}-soft)" transform="translate(3 4)"/>
+      <path class="ndl__blade" d="M-8 -4.6 L-8 4.6 L${GR - 30} 1.5 L${GR - 22} 0 L${GR - 30} -1.5 Z" fill="url(#${id}-bone)" stroke="#5c5552" stroke-width=".5"/>
+      <circle cx="-8" cy="0" r="5" fill="url(#${id}-bone)" stroke="#5c5552" stroke-width=".6"/>
     </g>
-    <circle cx="${GX}" cy="${GY}" r="13" fill="url(#${id}-hub)" stroke="#111" stroke-width="1"/>
-    <circle cx="${GX}" cy="${GY}" r="3.5" fill="#141416"/>
+    <circle cx="${GX}" cy="${GY}" r="16" fill="url(#${id}-hub)" stroke="#111" stroke-width="1"/>
+    <circle cx="${GX}" cy="${GY}" r="4" fill="#141416"/>
+    <path d="${arc(GR - 3, 70, 400)}" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width="2.4" stroke-linecap="round"/>
     <g data-fx></g>
   </svg>`;
 }
@@ -201,7 +203,7 @@ export default function mount(el, params, api) {
     hud.textContent = n > 1 ? `Stop ${i + 1} of ${n}` : 'One shot';
     if (gauge) {
       const core = s.w * NEEDLE.core;
-      const spans = { glow: [s.c - s.w - 10, s.c + s.w + 10, GR - 14], close: [s.c - s.w - near, s.c + s.w + near, GR - 1], band: [s.c - s.w, s.c + s.w, GR - 14], core: [s.c - core, s.c + core, GR - 14], flash: [s.c - s.w, s.c + s.w, GR - 14] };
+      const spans = { glow: [s.c - s.w - 10, s.c + s.w + 10, GR - 14], edge: [s.c - s.w, s.c + s.w, GR + 5], close: [s.c - s.w - near, s.c + s.w + near, GR - 1], band: [s.c - s.w, s.c + s.w, GR - 14], core: [s.c - core, s.c + core, GR - 14], flash: [s.c - s.w, s.c + s.w, GR - 14] };
       for (const p of band.querySelectorAll('[data-arc]')) {
         const [u0, u1, r] = spans[p.getAttribute('data-arc')];
         p.setAttribute('d', arc(r, u0, u1));
