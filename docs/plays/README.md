@@ -711,8 +711,8 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
   keeps at least `--deck` (`clamp(184px, 31dvh, 272px)`, up to 300 px on a phone 780 px tall or more); on a shorter
   screen the art narrows instead. The play surface (`play`) and the console (`deck`) are CSS size containers: inside
   the console `--deck` is its own height (`100cqh`), and every pad (the COUNT's buttons, the LIFT's pace dial and
-  strip, the SCAN's map and mark, the POUR's key and the tachometer's, the MONTE's three keys, the SORT's buttons, the
-  guard's plate, the junction's cards) sizes its controls from it, never under 44 px; the COUNT says how once (its
+  strip, the SCAN's map and mark, the POUR's key and the tachometer's, the MONTE's three keys, the SORT's buttons and the
+  swipe mat over them (a card's dashed outline that leans the way the thumb is calling), the guard's plate, the junction's cards) sizes its controls from it, never under 44 px; the COUNT says how once (its
   hint; the flick cue only stands in for a skin with no hint), and as the console gets shorter it drops its par, then
   its hint, and keeps its fakes list at every height an upright phone gives it (`@container deck`). Desktop and
   landscape are unchanged. After a round with a next step (Next job, Walk away / Double it, Close) the console stays

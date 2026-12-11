@@ -119,6 +119,7 @@
   font: 500 10.5px/1 var(--f-ui); letter-spacing: .3em; text-transform: uppercase; color: rgba(201, 187, 165, .55);
 }
 .sort-pad__track b { font-weight: 500; white-space: nowrap; }
+.sort-pad__ghost { display: contents; }
 .sort-pad__chev { display: inline-flex; gap: 2px; }
 .sort-pad__chev i {
   width: 9px; height: 9px; border: solid var(--crimson); border-width: 2px 2px 0 0; opacity: .25;
@@ -157,9 +158,30 @@
 /* an upright phone whose stage reflects the art under it (play.css): the deck is HTML over the art, so it reflects too */
 @media (max-width: 759px) and (min-height: 521px) {
   .stage__area > .sort-stage { -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .28)); }
-  /* the pad spreads over the console (--deck is its height there, play.css): the cue in the middle, taller buttons */
-  .sort-pad { justify-content: space-evenly; }
-  .sort-pad__btn { height: clamp(56px, calc(var(--deck) * .19), 76px); width: min(168px, calc(50% - 5px)); }
+  /* the pad fills the console (--deck is its height there, play.css): the hint on top, the buttons at the thumb, and
+     between them the swipe mat, as tall as the console allows: a card's outline the size of the space, chevrons out
+     to both sides. A finger anywhere on the stage moves the card (it is one surface), and the outline leans the way the
+     call is going, toward the button that lights. */
+  .sort-pad { justify-content: space-between; gap: 12px; }
+  .sort-pad__track { flex: 1 1 auto; min-height: 0; width: 100%; gap: 12px; }
+  .sort-pad__ghost {
+    display: grid; place-items: center; height: min(100%, 160px); aspect-ratio: 3 / 2; max-width: 74%;
+    border-radius: 10px; border: 1.5px dashed rgba(255, 59, 74, .4);
+    background:
+      radial-gradient(80% 70% at 50% 50%, rgba(110, 9, 16, .32), transparent 75%),
+      repeating-linear-gradient(-45deg, rgba(255, 217, 210, .025) 0 2px, transparent 2px 9px);
+    box-shadow: inset 0 0 26px -10px rgba(0, 0, 0, .9);
+    transition: transform .16s var(--ease-out), border-color .16s, box-shadow .16s;
+  }
+  .sort-pad__ghost b { padding: 0 10px; text-align: center; white-space: normal; }
+  .sort-pad:has(.sort-pad__btn--yes.is-lit) .sort-pad__ghost { transform: translateX(14px) rotate(5deg); border-color: rgba(255, 217, 210, .8); box-shadow: inset 0 0 26px -10px rgba(0, 0, 0, .9), 0 0 22px -8px rgba(255, 59, 74, .9); }
+  .sort-pad:has(.sort-pad__btn--no.is-lit) .sort-pad__ghost { transform: translateX(-14px) rotate(-5deg); border-color: var(--ember); box-shadow: inset 0 0 26px -10px rgba(0, 0, 0, .9), 0 0 22px -8px rgba(255, 59, 74, .9); }
+  .sort-pad__btn { height: clamp(56px, calc(var(--deck) * .2), 84px); width: min(176px, calc(50% - 5px)); }
+  .sort-pad__keys { display: none; }
+}
+/* a console too short for the outline keeps the cue on one line */
+@container deck (max-height: 250px) {
+  .sort-pad__ghost { height: auto; aspect-ratio: auto; max-width: none; border: 0; background: none; box-shadow: none; }
 }
 @media (max-height: 640px) and (max-width: 759px) { .sort-pad__track, .sort-pad__keys { display: none; } .sort-pad { justify-content: space-around; padding: 8px; } }
 @media (max-height: 520px) and (min-width: 560px) {
@@ -173,4 +195,6 @@
   .sort-card.is-gone-r, .sort-card.is-gone-l, .sort-card.is-burnt { transform: none; }
   .sort-fx__call { animation: callout-still .46s linear both; }
   .sort-pad__chev i, .sort-card.is-low .sortc__fuse, .sort-card.is-low .sortc__head-ember { animation: none; }
+  .sort-pad:is(:has(.sort-pad__btn--yes.is-lit), :has(.sort-pad__btn--no.is-lit)) .sort-pad__ghost { transform: none; }
 }
+.modal--stage.is-reduced .sort-pad:is(:has(.sort-pad__btn--yes.is-lit), :has(.sort-pad__btn--no.is-lit)) .sort-pad__ghost { transform: none; }

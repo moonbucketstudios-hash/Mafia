@@ -530,7 +530,7 @@ const padHtml = (hint, deck) => `<div class="sort-pad">
     <span class="stage__hint">${esc(hint)}</span>
     <span class="sort-pad__track" aria-hidden="true">
       <span class="sort-pad__chev sort-pad__chev--l"><i></i><i></i><i></i></span>
-      <b>${esc(SORT_CALLS.swipe)}</b>
+      <span class="sort-pad__ghost"><b>${esc(SORT_CALLS.swipe)}</b></span>
       <span class="sort-pad__chev sort-pad__chev--r"><i></i><i></i><i></i></span>
     </span>
     <span class="sort-pad__btns">

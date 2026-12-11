@@ -488,4 +488,17 @@ describe('SORT and DIAL on the page', () => {
     assert.match(src('public/css/play-dial.css'), /\.dial-stage\.is-calling \.dialv__hud \{ opacity: 0; \}/);
     assert.match(d, /<text class="dialv__hud" x="176" y="54" data-hud><\/text>/, 'the header sits where a rising callout ends');
   });
+
+  test('on an upright phone the SORT console is a swipe mat between the hint and the buttons, leaning with the call', () => {
+    assert.match(src('public/js/play/engines/sort.js'), /<span class="sort-pad__ghost"><b>\$\{esc\(SORT_CALLS\.swipe\)\}<\/b><\/span>/);
+    const css = src('public/css/play-sort.css');
+    assert.match(css, /\.sort-pad__ghost \{ display: contents; \}/, 'desks and phones on their side keep the one-line cue');
+    const upright = css.match(/@media \(max-width: 759px\) and \(min-height: 521px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+    assert.match(upright, /\.sort-pad__track \{ flex: 1 1 auto;/, 'the mat takes the height between the hint and the buttons: no empty bottom third');
+    assert.match(upright, /\.sort-pad__ghost \{[^}]*aspect-ratio: 3 \/ 2;/, 'a card\'s outline');
+    assert.match(upright, /\.sort-pad:has\(\.sort-pad__btn--yes\.is-lit\) \.sort-pad__ghost \{ transform: translateX\(14px\) rotate\(5deg\);/);
+    assert.match(upright, /\.sort-pad:has\(\.sort-pad__btn--no\.is-lit\) \.sort-pad__ghost \{ transform: translateX\(-14px\) rotate\(-5deg\);/);
+    assert.match(upright, /\.sort-pad__btn \{ height: clamp\(56px, calc\(var\(--deck\) \* \.2\), 84px\);/);
+    assert.match(css, /@container deck \(max-height: 250px\) \{\s*\.sort-pad__ghost \{ height: auto; aspect-ratio: auto;/, 'a short console keeps the cue on one line');
+  });
 });
