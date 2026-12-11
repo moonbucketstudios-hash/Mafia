@@ -55,6 +55,8 @@ describe('client wiring', () => {
     assert.match(shell, /renderPocketPill\(el\);/);
     const out = src('outcome.js');
     assert.match(out, /outcomeExtra\(o, v\)|outcomeExtra\(o, store\.view\)/);
-    assert.match(out, /\.\.\.kindStamps/);
+    // The kinds' stamps plug in at draw time (stampOf), never by a spread while the modules load (an import cycle).
+    assert.match(out, /if \(Object\.hasOwn\(kindStamps, type\)\) return kindStamps\[type\];/);
+    assert.match(out, /const s = stampOf\(type\);/);
   });
 });

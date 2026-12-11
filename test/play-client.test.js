@@ -2,7 +2,12 @@
 // promise that with every kind still a stub nothing on the existing pages changes. Rendered from real views.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, src } from './client-env.js';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { load, src, ROOT } from './client-env.js';
 
 const { newState, T0 } = await load('test/helpers.js');
 const { buildView } = await load('server/game/view.js');
@@ -152,7 +157,8 @@ describe('play stamps and the stage', () => {
     assert.match(js, /post\('\/play\/finish', \{ id: play\.id, inputs \}/);
     assert.match(js, /post\('\/play\/forfeit', \{ id: play\.id \}/);
     assert.match(js, /startPlay\(rep\.kind \|\| play\.kind, next\.runId, \{ btn: e\.currentTarget \}\)/, 'Next job › starts the next round');
-    assert.match(js, /export const startPlay = \(kind, ref, opts = \{\}\) => act\('\/play\/start', startBody\(kind, ref\), opts\);/);
+    assert.match(src('public/js/play/start.js'), /return act\('\/play\/start', startBody\(kind, ref\), rest\);/);
+    assert.match(js, /export \{ preloadEngine, preloadEngines, startBody, startPlay \} from '\.\/start\.js';/);
     assert.match(js, /act\('\/play\/next', \{ id: rep\.id \|\| play\.id, choice:/);
     assert.match(js, /performance\.now\(\) \+ lead/, 'the time base runs from the server\'s goAt');
     assert.match(src('public/js/ui.js'), /dismissible && kind !== 'stage' \? ' data-modal-close'/, 'a stray click beside the stage never closes it');
@@ -203,5 +209,45 @@ describe('play stamps and the stage', () => {
       for (const [, name] of src(file).matchAll(/sfx\('([a-z]+)'/g)) assert.ok(SOUNDS.has(name), `${file}: ${name}`);
       for (const [, name] of src(file).matchAll(/\[\s*'[A-Za-z ]+',\s*'([a-z]+)'\s*\]/g)) assert.ok(SOUNDS.has(name), `${file}: ${name}`);
     }
+  });
+});
+
+describe('the client module graph', () => {
+  // A kind's client file starts plays (play/start.js) and may open the stage itself (play/stage.js). Either import
+  // used to close a cycle (outcome.js → kinds/index.js → the kind → stage.js → outcome.js) in which outcome.js read the
+  // kinds' stamps before kinds/index.js had defined them, and the whole client failed to boot. Every way into the graph
+  // is loaded first in a fresh process, on a copy where Work It's file imports both.
+  test('a kind that imports startPlay and openStage loads from every entry point', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rl-graph-'));
+    try {
+      const root = fileURLToPath(ROOT);
+      cpSync(join(root, 'public/js'), join(dir, 'public/js'), { recursive: true });
+      cpSync(join(root, 'shared'), join(dir, 'shared'), { recursive: true });
+      const work = join(dir, 'public/js/play/kinds/work.js');
+      const code = readFileSync(work, 'utf8').replace('actions: {}', "actions: { 'play-work': (el) => startPlay('work', el.dataset.run, { btn: el, engine: 'needle' }) }, open: openStage");
+      writeFileSync(work, `import { startPlay } from '../start.js';\nimport { openStage } from '../stage.js';\n${code}`);
+      const base = pathToFileURL(`${dir}/`).href;
+      for (const entry of ['views/common.js', 'play/kinds/index.js', 'outcome.js', 'play/stage.js', 'director.js', 'views/ops.js', 'views/hideout.js', 'shell.js']) {
+        const script = `
+          import { register } from 'node:module';
+          register('data:text/javascript,' + encodeURIComponent(\`export async function resolve(s, c, n) { return n(s.startsWith('/shared/') ? ${JSON.stringify(base)} + s.slice(1) : s, c); }\`));
+          const classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+          globalThis.document = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: { classList, style: { setProperty() {}, removeProperty() {} } } };
+          globalThis.window = { localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
+          await import(${JSON.stringify(`${base}public/js/${entry}`)});
+          const kinds = await import(${JSON.stringify(`${base}public/js/play/kinds/index.js`)});
+          if (typeof kinds.actions['play-work'] !== 'function') throw new Error('the kind action is missing');
+        `;
+        assert.doesNotThrow(() => execFileSync(process.execPath, ['--input-type=module', '-e', script], { stdio: 'pipe' }), entry);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('play/start.js is a leaf: no stage, no outcome modal, no kinds', () => {
+    const imports = [...src('public/js/play/start.js').matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
+    assert.deepEqual(imports.sort(), ['../actions.js', '../util.js', '/shared/play/index.js']);
+    assert.doesNotMatch(src('public/js/outcome.js'), /\.\.\.kindStamps/, 'the kinds\' stamps are read at draw time (stampOf)');
   });
 });

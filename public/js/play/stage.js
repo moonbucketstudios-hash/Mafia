@@ -31,8 +31,11 @@ import { act, refreshAfterError } from '../actions.js';
 import { setView, serverNow, store } from '../store.js';
 import { sfx, sfxPrefs } from '../sfx.js';
 import { capture } from '../gesture.js';
-import { STAMPS, stampHtml } from '../outcome.js';
+import { stampOf, stampHtml } from '../outcome.js';
 import { stageLook, reportHook } from './kinds/index.js';
+import { loadRenderer, startPlay } from './start.js';
+
+export { preloadEngine, preloadEngines, startBody, startPlay } from './start.js';
 
 /** The kicker's first words per play kind (a kind's stage() hook can say more: "Narcotics · Round 1 of 2"). */
 const KICKER = { work: 'Work it', tip: 'Street tip', squeeze: 'The squeeze', chase: 'The getaway', yard: 'Do your time', drill: 'Drill' };
@@ -57,21 +60,6 @@ function engineFor(id) {
   return e && !e.stub && typeof e.grade === 'function' ? e : null;
 }
 
-const renderers = new Map();
-/** The renderer module for an engine (loaded once, on first use: a new engine needs no change here). */
-function loadRenderer(id) {
-  if (!/^[a-z]{2,16}$/.test(String(id))) return Promise.reject(new Error('Unknown engine.'));
-  if (!renderers.has(id)) {
-    renderers.set(id, import(`./engines/${id}.js`).then((m) => m.default || m.mount).catch((e) => {
-      renderers.delete(id);
-      throw e;
-    }));
-  }
-  return renderers.get(id);
-}
-/** Fetches an engine's renderer ahead of time (a card that is about to start a play). */
-export const preloadEngine = (id) => loadRenderer(id).catch(() => null);
-
 /** One effect of a play as a chip: "−0:12 on the clock", "+$1,050", "+2 heat". */
 function effectChip({ k, v }) {
   const n = Number(v) || 0;
@@ -95,20 +83,6 @@ let current = null; // the stage on screen
 
 /** Whether a stage is open. */
 export const stageOpen = () => !!current;
-
-/**
- * The body of POST /api/play/start: { kind, ref }, plus reduced: true when this device asks for reduced motion (the
- * server then deals the slower pace: the NEEDLE sweeps 1.4× slower).
- */
-export function startBody(kind, ref) {
-  return { kind, ...(ref == null ? {} : { ref: String(ref) }), ...(prefersReducedMotion() ? { reduced: true } : {}) };
-}
-
-/**
- * Starts a play from a button (a kind's data-act action, the stage's Next job ›): POST /api/play/start through act(),
- * so the view lands and the director opens the stage from the result. opts go to act ({ btn }).
- */
-export const startPlay = (kind, ref, opts = {}) => act('/play/start', startBody(kind, ref), opts);
 
 /**
  * Opens the stage for `play` ({ id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now }, as
@@ -365,7 +339,7 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   function showResult(rep, graded, error) {
     state = 'result';
     const type = rep?.grade || graded?.grade || 'MISS';
-    const s = Object.hasOwn(STAMPS, type) ? STAMPS[type] : null;
+    const s = stampOf(type);
     const text = rep?.stamp || s?.label || type;
     const fx = (rep?.effects || []).map(effectChip).join('');
     const next = rep?.next || null;

@@ -478,6 +478,7 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
 | File | What it is |
 |---|---|
 | `public/js/play/stage.js` | the stage sheet: countdown, time base, input, finish, stamp, next step, forfeit on close |
+| `public/js/play/start.js` | `startPlay`, `startBody` and the renderer loader (`preloadEngine`, `preloadEngines`): a leaf module kinds import |
 | `public/js/play/engines/{needle,pour}.js` | the renderers, loaded by engine id on first use |
 | `public/js/play/kinds/{work,tips,squeeze,chase,yard}.js` | one module of client hooks per kind (empty stubs until their package ships) |
 | `public/js/play/kinds/index.js` | collects the hooks for the views (a hook that throws is logged and skipped) |
@@ -486,10 +487,14 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
 | `public/css/play.css`, `public/css/play-<kind>.css` | the stage's look; one empty sheet per kind, already linked |
 | `public/dev/play.html`, `play.js` | the stage sandbox (dev mode only, §8) |
 
-**Starting a play.** `startPlay(kind, ref, { btn })` in `stage.js` posts `/api/play/start` with `startBody(kind, ref)`
-(`{ kind, ref }`, plus `reduced: true` when the device prefers reduced motion) through `act()`. The director opens the
+**Starting a play.** `startPlay(kind, ref, { btn, engine? })` in `play/start.js` (`stage.js` re-exports it) posts
+`/api/play/start` with `startBody(kind, ref)` (`{ kind, ref }`, plus `reduced: true` when the device prefers reduced
+motion) through `act()`; with `engine` it fetches that renderer while the request is out. The director opens the
 stage from any result that carries a `play` (`openStage(result.play)`), before it queues the result's outcomes. A
-kind's data-act action should call `startPlay`, never build the body itself.
+kind's data-act action should call `startPlay`, never build the body itself, and import it from `play/start.js`:
+that module imports nothing but the action runner, so a kind file never closes an import cycle through the stage and
+the outcome modal. (Kinds may import `stage.js` too: the outcome modal reads the kinds' stamps only when it draws one,
+`stampOf(type)`.) After sign-in, `preloadEngines()` fetches every built engine's renderer while the browser is idle.
 
 **The stage.** `openStage(play, { onReport?, local?, reduced? })` → `ctl = { play, closed, report, graded, inputs,
 close(why) }`. One stage at a time: opening one closes the last (the server forfeits the old play on its own start).

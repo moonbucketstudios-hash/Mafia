@@ -1,6 +1,6 @@
 // Operation report: the outcome modal with a rubber-stamp landing (CLEAN JOB / SIDEWAYS / BUSTED / RAIDED). The stamp
-// registry (STAMPS) is shared with the play stage (play/stage.js), and the play kinds can add a row to the report or
-// take the stamp's place (play/kinds/index.js outcomeExtra).
+// registry (STAMPS, stampOf) is shared with the play stage (play/stage.js), and the play kinds can add a row to the
+// report or take the stamp's place (play/kinds/index.js outcomeExtra).
 import { OPS_BY_ID, CATEGORIES_BY_ID, bailCost } from '/shared/formulas.js';
 import { formatMoney, formatDuration, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion, hashStr } from './util.js';
@@ -12,8 +12,9 @@ import { sfxOutcome } from './sfx.js';
 import { outcomeExtra, stamps as kindStamps } from './play/kinds/index.js';
 
 /**
- * Every rubber stamp by type: { icon, cls, label, sound }. The four operation results, the three play grades every
- * engine reports (PERFECT / GOOD / MISS: the stage's sound for each is `sound`), and whatever the play kinds add.
+ * The rubber stamps every page knows, by type: { icon, cls, label, sound }. The four operation results and the three
+ * play grades every engine reports (PERFECT / GOOD / MISS: the stage's sound for each is `sound`). The play kinds add
+ * their own (kinds/index.js stamps), which stampOf() looks up when a stamp is drawn.
  */
 export const STAMPS = {
   success: { icon: 'checked-shield', cls: 'stamp--success' },
@@ -22,13 +23,22 @@ export const STAMPS = {
   raid: { icon: 'siren', cls: 'stamp--raid' },
   PERFECT: { icon: 'checked-shield', cls: 'stamp--perfect', label: 'Perfect', sound: 'cash' },
   GOOD: { icon: 'hand-ok', cls: 'stamp--good', label: 'Good', sound: 'coins' },
-  MISS: { icon: 'broken-skull', cls: 'stamp--miss', label: 'Miss', sound: 'deny' },
-  ...kindStamps
+  MISS: { icon: 'broken-skull', cls: 'stamp--miss', label: 'Miss', sound: 'deny' }
 };
+
+/**
+ * The stamp of `type`: a play kind's own first, then STAMPS; null when neither has it. The kinds' stamps are read here,
+ * at draw time, and never while the modules load: a kind's file may import the stage, which imports this module, and
+ * reading them at load time would find them not yet defined (an import cycle through kinds/index.js).
+ */
+export function stampOf(type) {
+  if (Object.hasOwn(kindStamps, type)) return kindStamps[type];
+  return Object.hasOwn(STAMPS, type) ? STAMPS[type] : null;
+}
 
 /** A rubber stamp of `type` reading `text` (the type's label when empty). */
 export function stampHtml(type, text = '', { extra = '' } = {}) {
-  const s = Object.hasOwn(STAMPS, type) ? STAMPS[type] : null;
+  const s = stampOf(type);
   return `<div class="${cls('stamp', s?.cls || `stamp--${type}`, extra)}">${icon(s?.icon || 'wax-seal')}<span>${esc(text || s?.label || type)}</span></div>`;
 }
 
