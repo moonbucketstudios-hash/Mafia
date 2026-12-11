@@ -1,18 +1,22 @@
 // SCAN on the stage (docs/plays/README.md, SCAN): night, through binoculars, across the street at a tenement of
 // twelve lit windows (3 across, 4 floors) under a sodium street light, an unmarked car at the curb. The facade is
-// bigger than the glasses: drag anywhere (the art or the thumb zone) to look around it, with a glide when you let go.
-// The rat is the man on the telephone (receiver to his ear, the cord to the stand), his notebook and a card on the
-// sill, his head bowed to the car below; the other windows hold ordinary lives and, after the first read, two that
-// share one tell each. Tap his window in the glasses to mark him, or put him in the sights and press Mark him (Enter
-// or Space on a desk; the arrows step the glasses window to window). The glasses focus over the first half second: a
-// mark before that is not taken. A wrong window is struck out and named; a second one burns the read.
+// bigger than the glasses: drag the art to look round it (it moves with the finger, and glides when you let go), or
+// drag the frame on the thumb zone's map of the facade (the frame follows the thumb); a tap on a window, in the glasses
+// or on the map, glides the glasses to it. The glasses drift in your hands (breath and a slow wander). The rat is the
+// man on the telephone (receiver to his ear, the cord to the stand), his notebook and a card on the sill, his head
+// bowed to the car below; the other windows hold ordinary lives and, after the first read, two that share one tell
+// each. A mark is a steadied hold: the window in the sights is boxed, and holding Mark him fills the box while the
+// sights stay on that window (holdMs); slide the thumb on the button to steer against the drift. Off the window, the
+// fill starts again. On a desk the arrows glide window to window and Enter or Space is the hold. The glasses focus over
+// the first half second: a mark before that is not taken. A wrong window is struck out and named; a second one burns
+// the read.
 //
-// params (shared/play/scan.js gen): { label, street, cols, rows, rat, start, par, minMs, limitMs, wrongMax, practice,
-// reduced, s, windows: [{ k, l, c }] }. markOf() is the grader's own rule, so what the stage says a mark was is what
-// the server grades.
+// params (shared/play/scan.js gen): { label, street, cols, rows, rat, start, par, minMs, holdMs, limitMs, wrongMax,
+// practice, reduced, s, windows: [{ k, l, c }] }. markOf() is the grader's own rule, so what the stage says a mark was
+// is what the server grades.
 // mount(el, params, api) → { slots, holdAcrossGo, inputs(t), frame(t), end(t), destroy() }; api is the stage's.
 import { SCAN, SCAN_UI, markOf } from '/shared/play/scan.js';
-import { eventAge } from '../../gesture.js';
+import { eventAge, SLOP_PX } from '../../gesture.js';
 import { esc } from '../../util.js';
 
 const VW = 358;
@@ -30,9 +34,13 @@ const ROW_Y = [96, 242, 388, 534];
 const STREET_Y = 668;
 // how far the glasses can look: every window can sit in the sights, and down to the car at the curb
 const PAN = { x0: 96, x1: 444, y0: 118, y1: 712 };
-const TAP_PX = 10;
+const TAP_PX = SLOP_PX; // a press that slides less than this is a tap (14 on touch: a thumb rolls)
+const TAP_PX_TOUCH = 14;
 const TAP_MS = 420;
 const DETENT = 46; // facade units of looking per detent click
+const GLIDE_MS = 350; // a tap on a window, or an arrow key, glides the glasses there in this long
+const STEER = 0.5; // a slide on Mark him steers the sights at half the finger's travel
+const MAP_K = 10; // facade units per map unit
 let uid = 0;
 
 const f1 = (x) => (Math.round(x * 10) / 10).toString();
@@ -274,6 +282,10 @@ function worldSvg(id, params) {
     </g>
     <rect x="-140" y="-80" width="820" height="980" fill="url(#${id}-night)"/>
     <g data-marks></g>
+    <g class="scan__target" data-target>
+      <rect x="-9" y="-9" width="${WIN_W + 18}" height="${WIN_H + 18}" rx="3" pathLength="100" class="scan__box"/>
+      <rect x="-9" y="-9" width="${WIN_W + 18}" height="${WIN_H + 18}" rx="3" pathLength="100" class="scan__fill" data-fill stroke-dasharray="0 100"/>
+    </g>
   </g>`;
 }
 
@@ -349,7 +361,9 @@ function padHtml(id, params, hint) {
       </div>
       <button type="button" class="scan-mark" data-mark tabindex="-1">
         <span class="scan-mark__ring" aria-hidden="true"></span>
+        <svg class="scan-mark__fill" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" data-ring stroke-dasharray="0 100"/></svg>
         <b>${esc(SCAN_UI.mark)}</b>
+        <span class="ghost-finger"></span>
       </button>
     </div>
     <span class="scan-pad__keys">${esc(SCAN_UI.keys)}</span>
@@ -379,10 +393,17 @@ export default function mount(el, params, api) {
   const pad = api.thumb.querySelector('.scan-pad');
   const frameEl = pad.querySelector('[data-frame]');
   const markBtn = pad.querySelector('[data-mark]');
-  const ghost = pad.querySelector('.ghost-finger');
+  const ringEl = pad.querySelector('[data-ring]');
+  const mapEl = pad.querySelector('.scan-map');
+  const ghost = mapEl.querySelector('.ghost-finger');
+  const ghostBtn = markBtn.querySelector('.ghost-finger');
+  const targetEl = $('[data-target]');
+  const fillEl = $('[data-fill]');
   const surface = api.area.closest('.stage__play') || api.area;
 
   const taps = []; // [[t, w], …]: the inputs
+  const struck = new Set();
+  const labels = []; // words written on the facade: { x0, x1, y0, y1 }, so none lands on another
   let wrong = 0;
   let over = false;
   let outcome = '';
@@ -400,6 +421,24 @@ export default function mount(el, params, api) {
   let focusK = 0;
   let pull = null; // a short focus pull after a fast look settles: { t0 }
   let shownView = '';
+  // the hold: who holds it (a finger on Mark him, or a key), the window it is on, how full (0..1)
+  const holdMs = params.holdMs ?? SCAN.holdMs;
+  const hold = { on: false, by: '', w: -1, k: 0, at: 0, ticks: 0 };
+  let shownTarget = '';
+  let shownFill = '';
+  // the drift in the hands: a slow wander and the breath (held breath while marking), none under reduced motion
+  const dr = artRng(((params.s || 1) ^ 0x2545f491) >>> 0);
+  const ph = Array.from({ length: 7 }, () => dr() * Math.PI * 2);
+  let breath = 1;
+  const eye = { x: view.x, y: view.y }; // where the glasses actually point: the view plus the drift
+  function driftAt(t) {
+    if (reduced || t < 0) return { x: 0, y: 0 };
+    const s = t / 1000;
+    return {
+      x: 9 * Math.sin(s * 2.7 + ph[0]) + 5 * Math.sin(s * 4.1 + ph[1]) + 3 * Math.sin(s * 6.3 + ph[2]) + breath * 2 * Math.sin(s * 1.65 + ph[3]),
+      y: 8 * Math.sin(s * 2.3 + ph[4]) + 4 * Math.sin(s * 3.7 + ph[5]) + 3 * Math.sin(s * 5.9 + ph[6]) + breath * 6 * Math.sin(s * 1.65)
+    };
+  }
 
   // ── geometry ──
   function pxPerUnit() {
@@ -416,8 +455,8 @@ export default function mount(el, params, api) {
     return { vx: (clientX - ox) / k, vy: (clientY - oy) / k };
   }
   const inLens = (vx, vy) => LENS.some(([x, y]) => Math.hypot(vx - x, vy - y) <= LR - 2);
-  const toWorld = (vx, vy) => ({ x: view.x + (vx - CX) / Z, y: view.y + (vy - CY) / Z });
-  const toScreen = (x, y) => ({ vx: CX + (x - view.x) * Z, vy: CY + (y - view.y) * Z });
+  const toWorld = (vx, vy) => ({ x: eye.x + (vx - CX) / Z, y: eye.y + (vy - CY) / Z });
+  const toScreen = (x, y) => ({ vx: CX + (x - eye.x) * Z, vy: CY + (y - eye.y) * Z });
   /** The window at a facade point (a little slack round each), or -1. */
   function windowAt(x, y, slack = 8) {
     for (let w = 0; w < n; w++) {
@@ -426,15 +465,15 @@ export default function mount(el, params, api) {
     }
     return -1;
   }
-  /** The window in the sights: the one under the middle, else the nearest one close to it, else -1. */
-  function windowInSights() {
-    const hit = windowAt(view.x, view.y, 14);
-    if (hit >= 0) return hit;
-    let best = -1;
-    let bd = 76;
+  /** The window in the sights: the one under the middle of the glasses (a little slack round its frame), or -1. */
+  const windowInSights = () => windowAt(eye.x, eye.y, 4);
+  /** The window nearest the sights (the arrows step from it). */
+  function nearestWindow() {
+    let best = params.start;
+    let bd = Infinity;
     for (let w = 0; w < n; w++) {
       const c = winCenter(w);
-      const d = Math.hypot(c.x - view.x, c.y - view.y);
+      const d = Math.hypot(c.x - eye.x, c.y - eye.y);
       if (d < bd) { bd = d; best = w; }
     }
     return best;
@@ -452,37 +491,44 @@ export default function mount(el, params, api) {
       api.sfx('key', { gain: 0.16 });
     }
   }
-  function stepTo(w, t) {
-    const c = winCenter(w);
-    aim = { x: clamp(c.x, PAN.x0, PAN.x1), y: clamp(c.y, PAN.y0, PAN.y1), from: { x: view.x, y: view.y }, t0: t, ms: reduced ? 0 : 200 };
+  /** Glides the glasses to a facade point (a window's middle, the street) in `ms`. */
+  function glideTo(x, y, t, ms = GLIDE_MS) {
+    aim = { x: clamp(x, PAN.x0, PAN.x1), y: clamp(y, PAN.y0, PAN.y1), from: { x: view.x, y: view.y }, t0: t, ms: reduced ? 0 : ms };
     view.vx = 0;
     view.vy = 0;
   }
+  const stepTo = (w, t, ms) => { const c = winCenter(w); glideTo(c.x, c.y, t, ms); };
 
   // ── marking ──
   function mark(t, w, from) {
     if (over || w < 0 || w >= n) return;
     if (t < 0 || t > limit) return;
-    if (t < minMs) {
-      // the glasses are still coming into focus: not a mark
-      sightsEl.classList.remove('is-nudge');
-      void sightsEl.getBoundingClientRect();
-      sightsEl.classList.add('is-nudge');
-      api.sfx('tap', { gain: 0.3 });
-      return;
-    }
+    if (t < minMs) { nudge(); return; } // the glasses are still coming into focus: not a mark
     if (t - lastTap < SCAN.minGapMs) return;
-    if (taps.some(([, x]) => x === w)) return; // already struck out
+    if (struck.has(w)) return; // already struck out
     const tt = Math.max(Math.round(t), taps.length ? taps[taps.length - 1][0] + SCAN.minGapMs : 0);
     lastTap = tt;
     taps.push([tt, w]);
     const what = markOf(params, tt, w);
-    api.sfx('knock', { gain: 0.7 });
+    api.sfx('carriage', { gain: 0.45 });
     if (what === 'found') found(tt, w);
     else miss(tt, w, from);
   }
+  /** The round is over: the hold, the box and the rings let go (the stage may stop drawing frames). */
+  function settleUp() {
+    hold.on = false;
+    hold.k = 0;
+    markBtn.classList.remove('is-down');
+    targetEl.classList.remove('is-on', 'is-holding');
+    shownTarget = '';
+    shownFill = '0';
+    fillEl.setAttribute('stroke-dasharray', '0 100');
+    ringEl.setAttribute('stroke-dasharray', '0 100');
+    noteEl.textContent = '';
+  }
   function found(t, w) {
     over = true;
+    settleUp();
     outcome = wrong === 0 && t <= params.par ? 'perfect' : 'good';
     pencil(w, 'is-found');
     const c = winCenter(w);
@@ -499,12 +545,14 @@ export default function mount(el, params, api) {
   }
   function miss(t, w) {
     wrong += 1;
+    struck.add(w);
     strike(w);
     flash('is-miss');
     api.sfx('deny', { gain: 0.7 });
     api.shake();
     if (wrong > wrongMax) {
       over = true;
+      settleUp();
       outcome = 'burned';
       callout(SCAN_UI.burned, 'miss');
       api.pip(0, 'miss');
@@ -516,22 +564,40 @@ export default function mount(el, params, api) {
       api.say(`${SCAN_UI.wrong}. ${SCAN_UI.captions[params.windows[w].k] || ''}`);
     }
   }
-  /** A pencil ring round a window (him: ember; after the read: bone, dashed). */
+  /**
+   * Where a word goes by window w: above it, below it, or across its sill, whichever is free of the words already on
+   * the facade (a caption and his tag never land on each other). → the baseline y.
+   */
+  function placeWord(w, text, size, order) {
+    const r = winRect(w, params.cols);
+    const half = (text.length * size * 0.68) / 2 + 4;
+    const cx = r.x + r.w / 2;
+    const at = { above: r.y - 18, below: r.y + r.h + 30, sill: r.y + r.h - 10 };
+    let y = at[order[0]];
+    for (const k of order) {
+      const box = { x0: cx - half, x1: cx + half, y0: at[k] - size, y1: at[k] + 4 };
+      if (!labels.some((b) => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1)) { y = at[k]; break; }
+    }
+    labels.push({ x0: cx - half, x1: cx + half, y0: y - size, y1: y + 4 });
+    return y;
+  }
+  /** A pencil ring round a window (him: ember; after the read: bone, dashed, with his word under it). */
   function pencil(w, cls) {
     const r = winRect(w, params.cols);
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', `scan__ring ${cls}`);
-    g.innerHTML = `<ellipse cx="${r.x + r.w / 2}" cy="${r.y + r.h / 2 + 2}" rx="${r.w / 2 + 16}" ry="${r.h / 2 + 16}" pathLength="100" transform="rotate(-4 ${r.x + r.w / 2} ${r.y + r.h / 2})"/>
-      ${cls === 'is-told' ? `<text class="scan__tag" x="${r.x + r.w / 2}" y="${r.y + r.h + 34}" text-anchor="middle">${esc(params.label)}</text>` : ''}`;
+    const tag = cls === 'is-told' ? `<text class="scan__tag" x="${r.x + r.w / 2}" y="${placeWord(w, params.label, 14, ['below', 'above', 'sill'])}" text-anchor="middle">${esc(params.label)}</text>` : '';
+    g.innerHTML = `<ellipse cx="${r.x + r.w / 2}" cy="${r.y + r.h / 2 + 2}" rx="${r.w / 2 + 16}" ry="${r.h / 2 + 16}" pathLength="100" transform="rotate(-4 ${r.x + r.w / 2} ${r.y + r.h / 2})"/>${tag}`;
     marksEl.appendChild(g);
   }
-  /** A wrong window: struck through in red pencil, and named. */
+  /** A wrong window: struck through in red pencil, and named above it. */
   function strike(w) {
     const r = winRect(w, params.cols);
+    const text = SCAN_UI.captions[params.windows[w].k] || '';
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', 'scan__strike');
     g.innerHTML = `<path d="M${r.x - 4} ${r.y + 6} L${r.x + r.w + 4} ${r.y + r.h - 4}" pathLength="100"/><path d="M${r.x + r.w + 2} ${r.y + 4} L${r.x - 2} ${r.y + r.h - 2}" pathLength="100" style="animation-delay:90ms"/>
-      <text class="scan__caption" x="${r.x + r.w / 2}" y="${r.y + r.h + 32}" text-anchor="middle">${esc(SCAN_UI.captions[params.windows[w].k] || '')}</text>`;
+      <text class="scan__caption" x="${r.x + r.w / 2}" y="${placeWord(w, text, 13, ['above', 'below', 'sill'])}" text-anchor="middle">${esc(text)}</text>`;
     marksEl.appendChild(g);
     const mw = pad.querySelector(`[data-mw="${w}"]`);
     if (mw) mw.classList.add('is-struck');
@@ -539,9 +605,7 @@ export default function mount(el, params, api) {
   /** After a lost read: where he was (the glasses swing to him). */
   function reveal() {
     pencil(params.rat, 'is-told');
-    const c = winCenter(params.rat);
-    stepTo(params.rat, lastT);
-    aim = { ...aim, x: clamp(c.x, PAN.x0, PAN.x1), y: clamp(c.y, PAN.y0, PAN.y1), ms: reduced ? 0 : 420 };
+    stepTo(params.rat, lastT, 420);
   }
 
   // ── juice ──
@@ -573,18 +637,81 @@ export default function mount(el, params, api) {
     svg.classList.add(cls);
   }
 
-  // ── input: drag to look (the art or the thumb zone), a tap on a window in the glasses marks it; Mark him marks the
-  //    window in the sights; on a desk the arrows step window to window and Enter or Space marks ──
+  // ── the hold: Mark him (or Enter/Space) held with the sights on one window fills the box round it; off the window
+  //    it starts again; full, the mark is taken (never before the glasses focus) ──
+  function holdStart(by, t) {
+    if (over || hold.on) return;
+    hold.on = true;
+    hold.by = by;
+    hold.w = -1;
+    hold.k = 0;
+    hold.at = t;
+    hold.ticks = 0;
+    markBtn.classList.add('is-down');
+    api.sfx('press', { gain: 0.35 });
+  }
+  function holdEnd(t, { quiet = false } = {}) {
+    if (!hold.on) return;
+    const short = t - hold.at < TAP_MS && hold.k < 0.5;
+    const offWindow = hold.w < 0;
+    hold.on = false;
+    hold.k = 0;
+    hold.w = -1;
+    markBtn.classList.remove('is-down');
+    if (over || quiet || t < 0) return;
+    if (offWindow) { nudge(); callout(SCAN_UI.aim, 'good'); } else if (short) { nudge(); callout(SCAN_UI.hold, 'good'); }
+  }
+  function nudge() {
+    sightsEl.classList.remove('is-nudge');
+    void sightsEl.getBoundingClientRect();
+    sightsEl.classList.add('is-nudge');
+    api.sfx('tap', { gain: 0.3 });
+  }
+  /** One frame of the hold: fills on one window, starts again off it, taken when full. */
+  function holdStep(t, dt) {
+    if (!hold.on || over || t < 0) return;
+    const w = windowInSights();
+    if (w < 0 || struck.has(w) || w !== hold.w) {
+      if (hold.k > 0.15) api.sfx('tap', { gain: 0.2 });
+      hold.w = w >= 0 && !struck.has(w) ? w : -1;
+      hold.k = 0;
+      hold.ticks = 0;
+      return;
+    }
+    hold.k = Math.min(1, hold.k + dt / holdMs);
+    const tick = Math.floor(hold.k * 3);
+    if (tick > hold.ticks && hold.k < 1) {
+      hold.ticks = tick;
+      api.sfx('key', { gain: 0.24 });
+    }
+    if (hold.k >= 1 && t >= minMs) {
+      const at = hold.w;
+      hold.on = false;
+      hold.k = 0;
+      hold.w = -1;
+      markBtn.classList.remove('is-down');
+      mark(t, at, 'hold');
+    }
+  }
+
+  // ── input: drag the art to look (it moves with the finger); drag the map's frame (it follows the thumb); a tap on a
+  //    window, in the glasses or on the map, glides there; hold Mark him to mark, sliding on it to steer; on a desk the
+  //    arrows glide window to window and Enter or Space is the hold ──
   const timeOf = (e) => api.now() - eventAge(e);
   const onDown = (e) => {
     if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const onBtn = !!e.target?.closest?.('[data-mark]');
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: timeOf(e), at: performance.now(), moved: 0, onBtn, k: pxPerUnit(), v: [] };
+    const on = e.target?.closest?.('[data-mark]') ? 'btn' : e.target?.closest?.('.scan-map') ? 'map' : 'art';
+    const t = timeOf(e);
+    const mr = on === 'map' ? mapEl.querySelector('svg').getBoundingClientRect() : null;
+    drag = {
+      id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: t, at: performance.now(), moved: 0, on,
+      k: pxPerUnit(), mk: mr && mr.width ? mr.width / 58 / MAP_K : 0, slop: e.pointerType === 'touch' ? TAP_PX_TOUCH : TAP_PX, v: []
+    };
     aim = null;
     view.vx = 0;
     view.vy = 0;
-    if (onBtn) markBtn.classList.add('is-down');
     pad.classList.add('is-looking');
+    if (on === 'btn') holdStart('touch', t);
   };
   const onMove = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -595,8 +722,22 @@ export default function mount(el, params, api) {
       drag.x = c.clientX;
       drag.y = c.clientY;
       drag.moved = Math.max(drag.moved, Math.hypot(c.clientX - drag.x0, c.clientY - drag.y0));
-      if (drag.onBtn && drag.moved < TAP_PX) continue;
       if (api.now() < 0) continue; // before GO the glasses stay put
+      if (drag.on === 'btn') {
+        // steering: the sights follow the thumb, finely
+        lookBy((dx / drag.k / Z) * STEER, (dy / drag.k / Z) * STEER);
+        continue;
+      }
+      if (drag.moved < drag.slop) continue; // still a tap
+      if (drag.on === 'map') {
+        // the map: the frame follows the thumb (from where it went down, once it is a drag)
+        const fx0 = drag.live ? dx : c.clientX - drag.x0;
+        const fy0 = drag.live ? dy : c.clientY - drag.y0;
+        drag.live = true;
+        if (drag.mk) lookBy(fx0 / drag.mk, fy0 / drag.mk);
+        continue;
+      }
+      // the art: the facade moves with the finger
       const ux = -dx / drag.k / Z;
       const uy = -dy / drag.k / Z;
       lookBy(ux, uy);
@@ -608,23 +749,36 @@ export default function mount(el, params, api) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
-    markBtn.classList.remove('is-down');
     pad.classList.remove('is-looking');
-    const tap = d.moved < TAP_PX && performance.now() - d.at < TAP_MS && e.type === 'pointerup';
+    const t = timeOf(e);
+    if (d.on === 'btn') { holdEnd(t, { quiet: e.type !== 'pointerup' }); return; }
+    const tap = d.moved < d.slop && performance.now() - d.at < TAP_MS && e.type === 'pointerup';
     if (tap) {
-      if (d.onBtn) mark(d.t0, windowInSights(), 'sights');
-      else {
-        const p = toView(d.x0, d.y0);
-        if (p && p.vx >= 0 && p.vx <= VW && p.vy >= 0 && p.vy <= VH && inLens(p.vx, p.vy)) {
-          const q = toWorld(p.vx, p.vy);
-          const w = windowAt(q.x, q.y);
-          if (w >= 0) mark(d.t0, w, 'tap');
+      if (over || t < 0) return;
+      if (d.on === 'map') {
+        // a tap on the map: glide to the window there, or to the spot
+        const r = mapEl.querySelector('svg').getBoundingClientRect();
+        const x = ((d.x0 - r.left) / r.width) * 58;
+        const y = ((d.y0 - r.top) / r.height) * 76;
+        const w = windowAt((x - 2) * MAP_K, y * MAP_K, 10);
+        if (w >= 0) stepTo(w, t);
+        else glideTo((x - 2) * MAP_K, y * MAP_K, t);
+        api.sfx('key', { gain: 0.22 });
+        return;
+      }
+      const p = toView(d.x0, d.y0);
+      if (p && p.vx >= 0 && p.vx <= VW && p.vy >= 0 && p.vy <= VH && inLens(p.vx, p.vy)) {
+        const q = toWorld(p.vx, p.vy);
+        const w = windowAt(q.x, q.y);
+        if (w >= 0) {
+          stepTo(w, t);
+          api.sfx('key', { gain: 0.22 });
         }
       }
       return;
     }
-    // a flick glides on
-    if (!reduced && d.v.length >= 2) {
+    // a flick on the art glides on
+    if (d.on === 'art' && !reduced && d.v.length >= 2) {
       const [a, b] = [d.v[0], d.v[d.v.length - 1]];
       const ms = Math.max(16, b[0] - a[0]);
       let sx = 0;
@@ -636,38 +790,53 @@ export default function mount(el, params, api) {
     }
   };
   const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const keyOk = (e) => !(e.ctrlKey || e.metaKey || e.altKey)
+    && !(e.target?.closest?.('input, textarea, select, a') || (e.target?.closest?.('button') && !e.target.closest('.stage__thumb')));
   const onKey = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target?.closest?.('input, textarea, select, a') || (e.target?.closest?.('button') && !e.target.closest('.stage__thumb'))) return;
+    if (!keyOk(e)) return;
     const t = timeOf(e);
     if (KEYS[e.key]) {
       e.preventDefault();
       if (over || t < 0) return;
-      const [dc, dr] = KEYS[e.key];
-      const here = windowInSights();
-      const base = here >= 0 ? here : params.start;
+      const [dc, dr2] = KEYS[e.key];
+      // from the window being glided to, else the one nearest the sights
+      const base = aim && aim.w >= 0 ? aim.w : nearestWindow();
       const c = clamp((base % params.cols) + dc, 0, params.cols - 1);
-      const r = Math.floor(base / params.cols) + dr;
-      if (r >= params.rows && dr > 0) {
-        // past the ground floor: look down at the street
-        aim = { x: view.x, y: PAN.y1, from: { x: view.x, y: view.y }, t0: t, ms: reduced ? 0 : 220 };
-      } else stepTo(clamp(r, 0, params.rows - 1) * params.cols + c, t);
+      const r = Math.floor(base / params.cols) + dr2;
+      if (r >= params.rows && dr2 > 0) {
+        glideTo(view.x, PAN.y1, t); // past the ground floor: look down at the street
+        aim.w = -1;
+      } else {
+        const w = clamp(r, 0, params.rows - 1) * params.cols + c;
+        stepTo(w, t);
+        aim.w = w;
+      }
       api.sfx('key', { gain: 0.22 });
       return;
     }
-    if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
-      if (over || t < 0) return;
-      mark(t, windowInSights(), 'sights');
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (e.repeat || over) return;
+      holdStart('key', t);
     }
   };
+  const onKeyUp = (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && hold.on && hold.by === 'key') holdEnd(timeOf(e));
+  };
+  const onBlur = () => { if (hold.on) holdEnd(api.now(), { quiet: true }); };
   surface.addEventListener('pointerdown', onDown, true);
   surface.addEventListener('pointermove', onMove);
   surface.addEventListener('pointerup', onUp);
   surface.addEventListener('pointercancel', onUp);
   document.addEventListener('keydown', onKey);
+  document.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
 
-  // ── the practice demo: before GO the glasses look round two windows and back (never resting on him) ──
-  const demo = api.practice && api.lead >= 2600;
+  // ── the practice demo, all inside the Watch (it ends 300 ms before the 3-2-1's last 1.3 s): a ghost thumb drags the
+  //    map's frame round two windows (never his), then holds Mark him and the box fills; the glasses glide back ──
+  const span = api.lead - 1600;
+  const demo = api.practice && span >= 1000 ? span : 0;
+  const DEMO = { legs: [[0.04, 0.22], [0.27, 0.45]], hold: [0.52, 0.8], back: [0.84, 0.98] };
   const demoStops = (() => {
     if (!demo) return [];
     const near = [...Array(n).keys()].filter((w) => w !== params.rat && w !== params.start).sort((a, b) => {
@@ -675,41 +844,55 @@ export default function mount(el, params, api) {
       const db = Math.abs(winCenter(b).y - s0.y) + Math.abs(winCenter(b).x - s0.x);
       return da - db;
     });
-    return [near[0], near[2] ?? near[1], params.start].map(winCenter);
+    return [near[0], near[2] ?? near[1]];
   })();
-  let demoSaid = false;
-  function demoFrame(t) {
-    const tau = t + api.lead; // ms since the stage opened
-    // three looks, all inside the Watch before the 3-2-1 (scaled to the lead the round has)
-    const k = Math.min(1, (api.lead - 1300) / 2200);
-    const legs = [[300, 900], [1100, 1700], [1850, 2200]].map(([a, b]) => [a * k, b * k]);
-    let from = s0;
-    let ghostOn = false;
-    for (let k = 0; k < legs.length; k++) {
-      const [a, b] = legs[k];
-      const to = demoStops[k];
-      if (tau >= a && tau < b) {
-        const q = smooth((tau - a) / (b - a));
-        view.x = clamp(from.x + (to.x - from.x) * q, PAN.x0, PAN.x1);
-        view.y = clamp(from.y + (to.y - from.y) * q, PAN.y0, PAN.y1);
-        ghostOn = true;
-        if (!demoSaid) { demoSaid = true; callout(SCAN_UI.demo, 'good'); }
-      } else if (tau >= b) {
-        view.x = clamp(to.x, PAN.x0, PAN.x1);
-        view.y = clamp(to.y, PAN.y0, PAN.y1);
-      }
-      from = to;
+  let demoSaid = 0;
+  let demoFill = -1;
+  function demoFrame(tau) {
+    const f = tau / demo;
+    const at = (w) => { const c = winCenter(w); return { x: clamp(c.x, PAN.x0, PAN.x1), y: clamp(c.y, PAN.y0, PAN.y1) }; };
+    const home = { x: clamp(s0.x, PAN.x0, PAN.x1), y: clamp(s0.y, PAN.y0, PAN.y1) };
+    const pts = [home, at(demoStops[0]), at(demoStops[1])];
+    let p = home;
+    let onMap = false;
+    DEMO.legs.forEach(([a, b], k) => {
+      if (f >= b) p = pts[k + 1];
+      else if (f >= a) { const q = smooth((f - a) / (b - a)); p = { x: pts[k].x + (pts[k + 1].x - pts[k].x) * q, y: pts[k].y + (pts[k + 1].y - pts[k].y) * q }; onMap = true; }
+    });
+    if (f >= DEMO.back[0]) {
+      const q = smooth((f - DEMO.back[0]) / (DEMO.back[1] - DEMO.back[0]));
+      p = { x: pts[2].x + (home.x - pts[2].x) * q, y: pts[2].y + (home.y - pts[2].y) * q };
     }
-    ghost.classList.toggle('is-hold', ghostOn);
-    pad.classList.toggle('is-demo', ghostOn);
+    view.x = p.x;
+    view.y = p.y;
+    const holding = f >= DEMO.hold[0] && f < DEMO.hold[1];
+    demoFill = holding ? Math.min(0.8, (f - DEMO.hold[0]) / (DEMO.hold[1] - DEMO.hold[0]) * 1.1) : -1;
+    if (demoSaid === 0 && onMap) { demoSaid = 1; callout(SCAN_UI.demo, 'good'); }
+    if (demoSaid === 1 && holding) { demoSaid = 2; callout(SCAN_UI.hold, 'good'); }
+    // the ghost thumb rides the map's frame, then sits on Mark him
+    ghost.style.left = `${f1(((p.x / MAP_K + 2) / 58) * 100)}%`;
+    ghost.style.top = `${f1((p.y / MAP_K / 76) * 100)}%`;
+    ghost.classList.toggle('is-hold', onMap);
+    ghostBtn.classList.toggle('is-hold', holding);
+    pad.classList.toggle('is-demo', onMap);
+    pad.classList.toggle('is-demohold', holding);
+    markBtn.classList.toggle('is-down', holding);
+  }
+  function demoOff() {
+    demoFill = -1;
+    ghost.classList.remove('is-hold');
+    ghostBtn.classList.remove('is-hold');
+    pad.classList.remove('is-demo', 'is-demohold');
+    if (!hold.on) markBtn.classList.remove('is-down');
   }
 
   // ── the loop ──
   function frame(t) {
     const dt = clamp(t - lastT, 0, 50);
     lastT = t;
-    if (demo && t < 0 && !drag) demoFrame(t);
-    else if (demo && pad.classList.contains('is-demo')) { pad.classList.remove('is-demo'); ghost.classList.remove('is-hold'); }
+    const tau = t + api.lead;
+    if (demo && t < 0 && tau < demo && !drag) demoFrame(tau);
+    else if (demo && (pad.classList.contains('is-demo') || pad.classList.contains('is-demohold'))) demoOff();
     // a step or a reveal glides to its window; a flick slows to a stop
     if (aim) {
       const q = aim.ms ? smooth((t - aim.t0) / aim.ms) : 1;
@@ -728,6 +911,12 @@ export default function mount(el, params, api) {
         if (pull && pull.t0 === null) pull.t0 = t;
       }
     }
+    // the drift in the hands; a held mark holds the breath
+    breath += ((hold.on ? 0 : 1) - breath) * Math.min(1, dt / 220);
+    const d = over ? { x: 0, y: 0 } : driftAt(t);
+    eye.x = view.x + d.x;
+    eye.y = view.y + d.y;
+    holdStep(t, dt);
     // focus: the glasses come into focus over minMs after GO; a fast look settles with a short pull
     // (before GO the glasses are out of focus: nobody reads the facade on the count)
     let blur = 0;
@@ -748,21 +937,37 @@ export default function mount(el, params, api) {
       else viewEl.removeAttribute('filter');
     }
     // the facade under the glasses
-    const tr = `translate(${f1(CX - view.x * Z)} ${f1(CY - view.y * Z)}) scale(${Z})`;
+    const tr = `translate(${f1(CX - eye.x * Z)} ${f1(CY - eye.y * Z)}) scale(${Z})`;
     if (tr !== shownView) {
       shownView = tr;
       worldEl.setAttribute('transform', tr);
-      frameEl.setAttribute('x', f1((view.x - VW / Z / 2) / 10 + 2));
-      frameEl.setAttribute('y', f1((view.y - VH / Z / 2) / 10));
+      frameEl.setAttribute('x', f1((eye.x - VW / Z / 2) / MAP_K + 2));
+      frameEl.setAttribute('y', f1((eye.y - VH / Z / 2) / MAP_K));
     }
-    // the sights brighten on a window; the quick-read arc burns down to par
+    // the sights box the window they are on (what a hold would mark), and the hold fills the box and the button
     const sights = windowInSights();
-    sightsEl.classList.toggle('is-on', sights >= 0 && !over && t >= minMs);
+    const live = !over && (t >= minMs || demoFill >= 0);
+    const boxed = live && sights >= 0 && !struck.has(sights) ? sights : -1;
+    const target = boxed >= 0 ? `translate(${winRect(boxed, params.cols).x} ${winRect(boxed, params.cols).y})` : '';
+    if (target !== shownTarget) {
+      shownTarget = target;
+      if (target) targetEl.setAttribute('transform', target);
+      targetEl.classList.toggle('is-on', !!target);
+    }
+    sightsEl.classList.toggle('is-on', boxed >= 0);
+    const k = demoFill >= 0 ? demoFill : hold.on && hold.w === boxed ? hold.k : 0;
+    const fill = f1(k * 100);
+    if (fill !== shownFill) {
+      shownFill = fill;
+      fillEl.setAttribute('stroke-dasharray', `${fill} 100`);
+      ringEl.setAttribute('stroke-dasharray', `${fill} 100`);
+    }
+    targetEl.classList.toggle('is-holding', k > 0);
     const parLeft = clamp(1 - Math.max(0, t) / params.par, 0, 1);
     parEl.setAttribute('stroke-dasharray', `${f1(parLeft * 100)} 100`);
     parEl.classList.toggle('is-gone', parLeft <= 0 || wrong > 0);
-    const note = t < minMs ? SCAN_UI.focus : wrong > 0 || parLeft <= 0 ? SCAN_UI.slow : SCAN_UI.quick;
-    if (noteEl.textContent !== note && !over) noteEl.textContent = note;
+    const note = over ? '' : t < minMs ? SCAN_UI.focus : k > 0 ? SCAN_UI.steady : wrong > 0 || parLeft <= 0 ? SCAN_UI.slow : SCAN_UI.quick;
+    if (noteEl.textContent !== note) noteEl.textContent = note;
   }
 
   frame(-api.lead || -1);
@@ -784,6 +989,7 @@ export default function mount(el, params, api) {
       }
       over = true;
       drag = null;
+      settleUp();
     },
     destroy() {
       over = true;
@@ -794,6 +1000,8 @@ export default function mount(el, params, api) {
       surface.removeEventListener('pointerup', onUp);
       surface.removeEventListener('pointercancel', onUp);
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
       el.replaceChildren();
       api.thumb.replaceChildren();
     }

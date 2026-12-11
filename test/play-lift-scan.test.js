@@ -588,6 +588,11 @@ describe('LIFT and SCAN on the page', () => {
     const s = src('public/js/play/engines/scan.js');
     assert.match(s, /from '\/shared\/play\/scan\.js'/);
     assert.match(s, /markOf\(params, /, 'each mark is judged by the grade\'s own rule');
+    assert.match(s, /params\.holdMs \?\? SCAN\.holdMs/, 'a mark is the steadied hold the params name');
+    assert.match(s, /const windowInSights = \(\) => windowAt\(eye\.x, eye\.y, 4\);/, 'the sights mark only the window they are on');
+    assert.match(s, /drag\.on === 'map'/, 'the map has its own mapping: the frame follows the thumb');
+    assert.match(s, /import \{ eventAge, SLOP_PX \} from '\.\.\/\.\.\/gesture\.js'/, 'a tap is the stage\'s own slop');
+    assert.doesNotMatch(s, /'knock'/, 'a mark is taken with the carriage, not a knock');
     const stage = src('public/js/play/stage.js');
     assert.match(stage, /lift: LIFT_LOOKS/);
     assert.match(stage, /scan: SCAN_LOOKS/);
