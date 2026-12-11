@@ -116,6 +116,24 @@ describe('the phone home: apps first, widgets on the second page', () => {
     assert.match(js, /if \(homePage\) pager\.scrollLeft = homePage \* pager\.clientWidth;/, 'a fresh home screen comes back on the page it was on');
   });
 
+  test('closing an app leaves its ghost, which lands on the icon as the icon (its spot, size, corners and colours)', () => {
+    const { v } = view();
+    render(v);
+    phone.default.enter(['market']);
+    render(v, ['market']);
+    phone.default.enter([]); // Back: the market closes into its icon
+    const h = render(v);
+    assert.match(h, /class="phone phone--home ph-in--close"/);
+    assert.match(h, /<div class="ph-ghost" aria-hidden="true" data-key="ph-ghost"><\/div>/, 'aimed by afterRender (ghostAim), kept in the motion for a re-render');
+    const css = src('public/css/phone.css');
+    const ghost = css.slice(css.indexOf('@keyframes ph-ghost {'), css.indexOf('@keyframes ph-ghost-app'));
+    assert.match(ghost, /transform: translate\(var\(--gx, 43%\), var\(--gy, 43%\)\) scale\(var\(--gsx, \.14\), var\(--gsy, \.14\)\);/);
+    assert.match(ghost, /border-radius: calc\(var\(--gr, 16px\) \/ var\(--gsx, \.14\)\) \/ calc\(var\(--gr, 16px\) \/ var\(--gsy, \.14\)\);/, 'the tile\'s corners once scaled down');
+    assert.match(css, /\.ph-ghost::after \{ background-color: var\(--gbc, #1c1a19\); background-image: var\(--gbg, none\);/, 'it turns into the tile');
+    assert.match(css, /@keyframes ph-ghost-app \{ from \{ opacity: \.94; \} 55%, to \{ opacity: 0; \} \}/, 'the home screen shows through early: never a black slab');
+    phone.default.leave();
+  });
+
   test('the Black Market app opens in the phone frame: back to Home, its title, the wallet, the market body', () => {
     const { v } = view();
     const h = render(v, ['market']);

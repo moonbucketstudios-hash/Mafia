@@ -1196,11 +1196,34 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 }
 .phone.ph-in--close .hpager, .phone.ph-in--close .hdots, .phone.ph-in--close .dock { transform-origin: var(--ox, 50%) var(--oy, 50%); animation: ph-settle .34s cubic-bezier(.2, .85, .25, 1) both; }
 @keyframes ph-settle { from { transform: scale(1.1); opacity: .35; } to { transform: none; opacity: 1; } }
+/* The ghost of the app that closed: it starts as the app's screen (the frosted strip and navigation bar over its dark
+   body), turns into the icon's own tile on the way and lands on the icon at its size and corners, so the app goes
+   back into its icon and becomes it (phone.js ghostAim sets --gx/--gy, --gsx/--gsy, the tile's --gr and colours; the
+   fallback lands small in the middle). The home screen shows through from early on. */
 .ph-ghost {
-  position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: 40px; background: #050505;
-  transform-origin: var(--ox, 50%) var(--oy, 50%); animation: ph-ghost .32s cubic-bezier(.3, .7, .25, 1) forwards;
+  position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; border-radius: 44px; transform-origin: 0 0;
+  animation: ph-ghost .36s cubic-bezier(.3, .7, .25, 1) forwards, ph-ghost-out .36s linear forwards;
 }
-@keyframes ph-ghost { from { transform: none; opacity: 1; } 70% { opacity: .9; } to { transform: scale(.14); opacity: 0; border-radius: 60px; } }
+.ph-ghost::before, .ph-ghost::after { content: ''; position: absolute; inset: 0; }
+.ph-ghost::before {
+  background:
+    linear-gradient(180deg, rgba(18, 17, 16, .97), rgba(12, 11, 11, .97)) top / 100% calc(var(--ph-strip-h) + 76px) no-repeat,
+    linear-gradient(180deg, #0b0a0a, #050505);
+  animation: ph-ghost-app .36s linear forwards;
+}
+.ph-ghost::after { background-color: var(--gbc, #1c1a19); background-image: var(--gbg, none); opacity: 0; animation: ph-ghost-tile .36s linear forwards; }
+@keyframes ph-ghost {
+  from { transform: none; border-radius: 44px; }
+  to {
+    transform: translate(var(--gx, 43%), var(--gy, 43%)) scale(var(--gsx, .14), var(--gsy, .14));
+    border-radius: calc(var(--gr, 16px) / var(--gsx, .14)) / calc(var(--gr, 16px) / var(--gsy, .14));
+  }
+}
+@keyframes ph-ghost-app { from { opacity: .94; } 55%, to { opacity: 0; } }
+@keyframes ph-ghost-tile { 0%, 12% { opacity: 0; } 62%, to { opacity: 1; } }
+@keyframes ph-ghost-out { 0%, 80% { opacity: 1; } to { opacity: 0; } }
+/* phone.js measures the landing spot with every animation stopped (the icon is mid-pop otherwise) */
+.phone.is-still, .phone.is-still * { animation: none !important; }
 .app-ic.is-landing .app-ic__tile, .wdg.is-landing { animation: ph-land .38s .12s var(--ease-out) both; }
 @keyframes ph-land { from { transform: scale(1.18); filter: brightness(1.4); } }
 .phone.ph-in--push .app__body { animation: ph-push .28s cubic-bezier(.2, .85, .25, 1) both; }
@@ -1214,7 +1237,7 @@ a.prow__main:active, button.prow__main:active { background: rgba(236, 227, 211, 
 /* ───────────── accessibility ───────────── */
 @media (prefers-reduced-motion: reduce) {
   .phboot { display: none; }
-  .phone[class*="ph-in--"], .phone[class*="ph-in--"] *, .ph-ghost { animation: none !important; }
+  .phone[class*="ph-in--"], .phone[class*="ph-in--"] *, .ph-ghost, .ph-ghost::before, .ph-ghost::after { animation: none !important; }
   .ph-ghost { display: none; }
   .notif, .notif.is-leaving { animation: none; }
 }

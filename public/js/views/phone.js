@@ -151,7 +151,7 @@ const glowUntil = {}; // appId → ms: an app that just unlocked glows once
 // How the page on screen arrived (docs/PHONE.md, motion): 'open' zooms the app out of its icon, 'close' shrinks it back
 // into the icon while the home screen settles, 'push'/'pop' slide a nested page in from the right/left, 'fade' for an
 // app opened from another app. ox/oy: the icon's centre (the zoom's origin). Cleared once the motion has played.
-let motion = { kind: '', from: '', ox: '', oy: '' };
+let motion = { kind: '', from: '', ox: '', oy: '', ghost: '' };
 let motionTimer = 0;
 // The home page on screen (0: apps, 1: widgets). Remembered while the phone stays out; putting it away resets it.
 let homePage = 0;
@@ -697,10 +697,29 @@ function originOf(el) {
   return { ox: `${cx.toFixed(1)}px`, oy: `${cy.toFixed(1)}px` };
 }
 
+/**
+ * Where the closing app's ghost lands: on the icon (or widget) it came from, at its size, with its corners and its
+ * colours, so the app shrinks back into the icon and becomes it (phone.css .ph-ghost). Custom properties, kept in
+ * `motion` so a re-render in the meantime draws the same.
+ */
+function ghostAim(ghost, tile) {
+  const g = ghost.getBoundingClientRect();
+  const t = tile.getBoundingClientRect();
+  if (!g.width || !g.height || !t.width || !t.height) return '';
+  const z = g.width / (ghost.offsetWidth || g.width) || 1; // the handset may be zoomed out to fit a short desk
+  const cs = getComputedStyle(tile);
+  const bg = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage.replace(/"/g, "'") : 'none';
+  return [
+    `--gx:${((t.left - g.left) / z).toFixed(1)}px`, `--gy:${((t.top - g.top) / z).toFixed(1)}px`,
+    `--gsx:${(t.width / g.width).toFixed(4)}`, `--gsy:${(t.height / g.height).toFixed(4)}`,
+    `--gr:${cs.borderTopLeftRadius || '16px'}`, `--gbc:${cs.backgroundColor}`, `--gbg:${bg}`
+  ].join(';');
+}
+
 function setMotion(kind, extra = {}) {
   clearTimeout(motionTimer);
-  motion = { kind, from: '', ox: '', oy: '', ...extra };
-  if (kind) motionTimer = setTimeout(() => { motion = { kind: '', from: '', ox: '', oy: '' }; }, 700);
+  motion = { kind, from: '', ox: '', oy: '', ghost: '', ...extra };
+  if (kind) motionTimer = setTimeout(() => { motion = { kind: '', from: '', ox: '', oy: '', ghost: '' }; }, 700);
 }
 
 /** What the move from one phone page to the next looks like. */
@@ -803,7 +822,7 @@ export default {
             ${strip({ away: !showApp })}
             ${chips(v, now)}
             ${inner}
-            ${!showApp && motion.kind === 'close' ? '<div class="ph-ghost" aria-hidden="true" data-key="ph-ghost"></div>' : ''}
+            ${!showApp && motion.kind === 'close' ? `<div class="ph-ghost" aria-hidden="true" data-key="ph-ghost"${motion.ghost ? ` style="${esc(motion.ghost)}"` : ''}></div>` : ''}
           </div>
           ${showApp ? '<a class="homebar" href="#/phone" aria-label="Home screen" data-key="ph-homebar"><i></i></a>' : '<span class="homebar homebar--home" aria-hidden="true" data-key="ph-homebar-home"><i></i></span>'}
           ${booting ? '' : bannerHtml()}
@@ -818,12 +837,19 @@ export default {
     fitDevice(root);
     wirePager(root);
     if (motion.kind === 'close' && motion.from && !motion.ox) {
-      const o = originOf(launcher(root, motion.from));
       const ph = root.querySelector('.phone--home');
-      if (o && ph) {
-        Object.assign(motion, o);
+      const tile = launcher(root, motion.from);
+      if (ph && tile) {
+        // measured at rest: the settle and the landing pop have already started scaling the icon up
+        ph.classList.add('is-still');
+        const o = originOf(tile);
+        const ghost = ph.querySelector('.ph-ghost');
+        const aim = ghost ? ghostAim(ghost, tile) : '';
+        ph.classList.remove('is-still');
+        Object.assign(motion, o, { ghost: aim });
         ph.style.setProperty('--ox', o.ox);
         ph.style.setProperty('--oy', o.oy);
+        if (aim) ghost.setAttribute('style', aim);
       }
     }
     const { app, sub } = parse(params);
