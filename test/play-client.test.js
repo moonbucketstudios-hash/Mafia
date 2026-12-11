@@ -21,6 +21,7 @@ const ops = (await load('public/js/views/ops.js')).default;
 const hideout = (await load('public/js/views/hideout.js')).default;
 const stage = await load('public/js/play/stage.js');
 const SHARED = await load('shared/play/index.js');
+const { isLive } = await load('shared/play/features.js');
 
 const KIND_FILES = { work: 'work', tip: 'tips', squeeze: 'squeeze', chase: 'chase', yard: 'yard' };
 
@@ -41,6 +42,8 @@ describe('play kinds: the hook slots', () => {
       assert.ok(k, kind);
       assert.match(src(`public/js/play/kinds/${file}.js`), new RegExp(`kind: '${kind}'`));
       for (const hook of ['runExtras', 'railCards', 'blockerExtras', 'pocketPill', 'outcomeExtra', 'stage']) assert.equal(typeof k[hook], 'function', `${kind}.${hook}`);
+      // A shipped kind (its LIVE switch on) has its own stamps and actions; its test file covers them (test/<kind>.test.js).
+      if (isLive(kind)) continue;
       assert.deepEqual(k.stamps, {});
       assert.deepEqual(k.actions, {});
     }
@@ -113,15 +116,23 @@ describe('play kinds: the hook slots', () => {
 
 describe('play kinds: the existing pages are unchanged while every kind is a stub', () => {
   test('Operations, the Hideout and every job row carry no play markup', () => {
-    for (const [name, v] of views()) {
-      store.view = v;
-      const pages = [ops.render({ view: v, now: T0, params: [] }), ops.render({ view: v, now: T0, params: ['street'] }), hideout.render({ view: v, now: T0, params: [] })];
-      for (const run of v.state.active) pages.push(common.runRow(run, v, T0));
-      for (const html of pages) {
-        assert.doesNotMatch(String(html), /nowrail|nowcard|run__extra|banner__extra|banner--play|pocket-pill|data-fuse/, name);
+    // A shipped kind (its LIVE switch on) draws its own markup, and its test file checks where; here every kind is
+    // held to a stub, so the pages must be exactly today's.
+    const muted = kinds.KINDS.filter((k) => isLive(k.kind)).map((k) => [k, { ...k }]);
+    for (const [k] of muted) Object.assign(k, { runExtras: () => '', railCards: () => [], blockerExtras: () => '', pocketPill: () => '', outcomeExtra: () => null });
+    try {
+      for (const [name, v] of views()) {
+        store.view = v;
+        const pages = [ops.render({ view: v, now: T0, params: [] }), ops.render({ view: v, now: T0, params: ['street'] }), hideout.render({ view: v, now: T0, params: [] })];
+        for (const run of v.state.active) pages.push(common.runRow(run, v, T0));
+        for (const html of pages) {
+          assert.doesNotMatch(String(html), /nowrail|nowcard|run__extra|banner__extra|banner--play|pocket-pill|data-fuse/, name);
+        }
       }
+    } finally {
+      for (const [k, keep] of muted) Object.assign(k, keep);
+      store.view = null;
     }
-    store.view = null;
   });
 
   test('a kind\'s run extra takes the ETA\'s place on a running job and sits before Collect on a finished one', () => {

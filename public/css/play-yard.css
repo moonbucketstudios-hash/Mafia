@@ -1,1 +1,197 @@
-/* RED LEDGER — hands-on play, Do your time: the yard rail and the jail banner (PLAN §4.8). Owned by that kind's package; empty until it lands. */
+/* RED LEDGER — hands-on play, Do your time (docs/plays/yard.md): the "Do your time" row in the jail banner, the ROTARY
+   (Call Ferro) and GUARD (Slip the Guard) stage art, and Ferro's line under the stamp. Every rule is scoped to the
+   row, the two engines' own classes or .stage--rotary / .stage--guard: nothing here touches a page without them. */
+
+/* ───────────────────────────── the jail banner row ───────────────────────────── */
+.yard { display: grid; gap: 8px; width: 100%; }
+.yard__kicker { font: 500 10.5px/1 var(--f-ui); font-style: normal; letter-spacing: .22em; text-transform: uppercase; color: var(--ember); }
+.yard__btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.btn.yard__btn {
+  --h: 52px; justify-content: flex-start; gap: 10px; min-height: 52px; padding: 6px 12px 6px 6px; text-align: left;
+  letter-spacing: normal; text-transform: none;
+}
+.yard__btn .yard__ic {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3a080d, #170305 72%);
+  box-shadow: inset 0 0 0 1px rgba(255, 59, 74, .55), 0 0 14px -4px rgba(255, 59, 74, .55);
+}
+.yard__btn .yard__ic .icon { width: 22px; height: 22px; color: var(--white-hot); }
+.yard__btn .yard__txt { display: grid; gap: 3px; min-width: 0; flex: 1; font-style: normal; }
+.yard__btn .yard__txt strong { font: 500 13px/1.1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yard__btn .yard__txt small { font: 400 12px/1.2 var(--f-type); color: var(--parchment); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yard__pips { flex: none; display: inline-flex; gap: 4px; font-style: normal; }
+.yard__pips i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(255, 59, 74, .55); }
+.yard__pips i.is-left { background: radial-gradient(circle at 40% 35%, #fff, var(--white-hot) 40%, var(--ember)); border-color: var(--white-hot); box-shadow: 0 0 6px rgba(255, 59, 74, .8); }
+.btn.yard__btn:disabled .yard__ic { background: #120d0d; box-shadow: inset 0 0 0 1px rgba(92, 85, 82, .45); }
+.btn.yard__btn:disabled .yard__ic .icon, .btn.yard__btn:disabled .yard__txt strong { color: var(--steel); }
+.btn.yard__btn:disabled .yard__txt small { color: rgba(163, 152, 144, .75); }
+.btn.yard__btn:not(:disabled):hover .yard__ic { box-shadow: inset 0 0 0 1px var(--ember), 0 0 20px -2px rgba(255, 59, 74, .8); }
+.banner .yard__note { margin: 0; font: italic 400 13px/1.35 var(--f-display); color: var(--parchment); }
+
+/* ───────────────────────────── ROTARY: the inmate phone ───────────────────────────── */
+.rot__hud, .grd__hud { font: 500 10px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: rgba(236, 227, 211, .62); }
+.rot__hud--r, .grd__hud--r { fill: rgba(255, 59, 74, .85); }
+.rot__hud--k { font-size: 9px; fill: rgba(255, 122, 132, .85); }
+.rot__plate-a { font: 600 7.5px var(--f-ui); letter-spacing: .18em; text-transform: uppercase; fill: #8a0b14; }
+.rot__plate-b { font: 400 5.4px var(--f-type); fill: #3b302a; }
+.rot__tape-d { font: 600 24px var(--f-ui); fill: rgba(255, 217, 210, .25); paint-order: stroke; stroke: #2a0306; stroke-width: 1.2px; }
+.rot__tape-d.is-in { fill: #fbf3e8; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)); animation: tapein .32s var(--ease-out) both; }
+.rot__tape-d.is-wrong { fill: var(--ember); text-decoration: line-through; filter: drop-shadow(0 0 4px rgba(255, 59, 74, .9)); animation: tapein .32s var(--ease-out) both; }
+.rot__tape-dash { fill: rgba(251, 243, 232, .6); }
+@keyframes tapein { 0% { opacity: 0; transform: translateY(-6px) scale(1.4); transform-box: fill-box; transform-origin: center; } 100% { opacity: 1; transform: none; transform-box: fill-box; transform-origin: center; } }
+.rot__tape-flash { opacity: 0; pointer-events: none; }
+.rot__tape.is-hit .rot__tape-flash { animation: whitehot .42s ease-out; }
+.rot__status { font: italic 400 14px var(--f-display); fill: var(--parchment); }
+.rot__status.is-hint { fill: var(--bone); }
+.rot__status.is-bad { font: 600 15px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; fill: var(--ember); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .7)); }
+.rot__status.is-ring { font: 600 15px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: var(--white-hot); animation: ringflick .5s steps(2) infinite; }
+@keyframes ringflick { 50% { opacity: .5; } }
+.rot__status.is-ok { fill: var(--white-hot); }
+.rot__scratch text { fill: none; stroke: rgba(236, 227, 211, .55); stroke-width: .7px; }
+.rot__scratch-name { font: 400 13px var(--f-type); letter-spacing: .2em; text-transform: uppercase; }
+.rot__scratch-num { font: 400 24px var(--f-type); letter-spacing: .08em; }
+.rot__ringwaves path { fill: none; stroke: var(--ember); stroke-width: 2; stroke-linecap: round; opacity: 0; }
+.rot-art.is-ringing .rot__ringwaves path { animation: ringwave .9s ease-out infinite; }
+.rot-art.is-ringing .rot__ringwaves path:nth-child(2) { animation-delay: .12s; }
+.rot-art.is-ringing .rot__ringwaves path:nth-child(3) { animation-delay: .24s; }
+@keyframes ringwave { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+.rot__handset { transform-box: fill-box; transform-origin: 50% 0; }
+.rot-art.is-ring .rot__handset { animation: rattle .5s linear; }
+@keyframes rattle { 0%, 100% { transform: none; } 10%, 50% { transform: translateY(-2px) rotate(-2deg); } 30%, 70% { transform: translateY(-1px) rotate(2deg); } 90% { transform: rotate(-1deg); } }
+.rot-art.is-dead .rot__box { filter: saturate(.4) brightness(.8); transition: filter .4s; }
+
+/* the dial in the thumb zone: as big as the zone allows (a hole is 44 px or more from 290 px up) */
+.rot-pad { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; height: 100%; padding: 10px 8px 8px; }
+.rot-pad__dial { position: relative; flex: 1 1 0; min-height: 0; width: 100%; }
+.rot-dial { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.rot-pad__keys, .grd-pad__keys { font: 500 10px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: rgba(163, 152, 144, .6); }
+@media (hover: none) { .rot-pad__keys, .grd-pad__keys { display: none; } }
+.rot__num { font: 600 18px var(--f-ui); fill: #1c1414; }
+.rot__abc { font: 500 6.5px var(--f-ui); letter-spacing: .14em; fill: #8a0b14; }
+.rot__rim { fill: none; stroke: rgba(236, 227, 211, .45); stroke-width: 1.4; transition: stroke .15s; }
+.rot__rim.is-refused { stroke: var(--ember); stroke-width: 3; animation: refused .45s ease-out; }
+@keyframes refused { 0%, 60% { filter: drop-shadow(0 0 6px #ff3b4a); } 100% { filter: none; } }
+.rot__grip { fill: none; stroke: var(--ember); stroke-width: 3; opacity: 0; filter: drop-shadow(0 0 5px rgba(255, 59, 74, .9)); }
+.rot-dial.is-grabbed .rot__grip { opacity: 1; }
+.rot-dial.is-busy .rot__rim { stroke: rgba(236, 227, 211, .18); }
+.rot__next { fill: none; stroke: var(--white-hot); stroke-width: 2; opacity: 0; pointer-events: none; }
+.rot__next.is-on { animation: nexthole 1.1s ease-in-out infinite; }
+@keyframes nexthole { 0%, 100% { opacity: .25; } 50% { opacity: .95; filter: drop-shadow(0 0 6px rgba(255, 59, 74, .9)); } }
+.rot__stopflash { opacity: 0; pointer-events: none; }
+.rot-dial.is-stop .rot__stopflash { animation: stopflash .38s ease-out; }
+@keyframes stopflash { 0% { opacity: .85; } 100% { opacity: 0; } }
+.rot__ghost { opacity: 0; pointer-events: none; transition: opacity .2s; }
+.rot__ghost.is-on { opacity: .9; }
+.rot__ghost circle { fill: rgba(236, 227, 211, .82); filter: drop-shadow(0 0 8px rgba(255, 59, 74, .8)); }
+.rot__ghost ellipse { fill: rgba(255, 250, 240, .9); }
+.rot__card-a { font: 600 7.5px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; fill: #8a0b14; }
+.rot__card-b { font: italic 700 15px var(--f-display); fill: #1c1414; }
+.rot__card-c { font: 400 8px var(--f-type); fill: #5a4a40; }
+
+/* the slip: folded until GO, open for 1.5 s, then taken away */
+.rot-slip { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.rot-slip__paper {
+  position: relative; display: grid; place-items: center; min-width: 200px; padding: 18px 22px 16px; rotate: -3deg;
+  background: linear-gradient(176deg, #f1e7d4, #ddd0b6 70%, #cbbb9c);
+  clip-path: polygon(0 4%, 8% 0, 22% 3%, 37% 0, 52% 2%, 68% 0, 83% 3%, 100% 1%, 98% 30%, 100% 62%, 97% 100%, 80% 96%, 62% 100%, 44% 97%, 27% 100%, 10% 97%, 0 100%, 2% 64%, 0 33%);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .7));
+  transition: opacity .35s ease, transform .35s var(--ease-out);
+}
+.rot-slip__paper::before { /* a strip of tape */
+  content: ''; position: absolute; top: -2px; left: 50%; width: 54px; height: 14px; margin-left: -27px; rotate: 4deg;
+  background: rgba(236, 227, 211, .55); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06);
+}
+.rot-slip__back { font: italic 700 19px var(--f-display); color: #3b302a; }
+.rot-slip__front { display: none; text-align: center; }
+.rot-slip__front small { display: block; font: 600 10px var(--f-ui); letter-spacing: .3em; text-transform: uppercase; color: #8a0b14; }
+.rot-slip__front strong { display: block; margin: 4px 0 2px; font: 400 38px/1.05 var(--f-type); letter-spacing: .04em; color: #140c0c; }
+.rot-slip__front em { display: block; font: italic 400 12px var(--f-display); color: #5a4a40; }
+.rot-slip.is-open .rot-slip__back { display: none; }
+.rot-slip.is-open .rot-slip__front { display: block; }
+.rot-slip.is-open .rot-slip__paper { animation: slipopen .28s var(--ease-out) both; }
+@keyframes slipopen { from { transform: scaleY(.15); } to { transform: none; } }
+.rot-slip.is-gone .rot-slip__paper { opacity: 0; transform: translateY(-30px) scale(.94); }
+.rot-slip.is-gone .rot-slip__back { display: none; }
+.rot-slip.is-gone .rot-slip__front { display: block; }
+.modal--stage.is-reduced .rot-slip.is-gone .rot-slip__paper { transform: none; }
+
+/* the dial needs room: a desk's thumb zone grows for it */
+@media (min-width: 760px) and (min-height: 700px) { .stage--rotary .stage__thumb { min-height: 300px; } }
+/* tall desks: the wheel at full size (44 px holes, as on a phone) */
+@media (min-width: 760px) and (min-height: 860px) { .stage--rotary .stage__thumb { min-height: 390px; } }
+
+/* ───────────────────────────── GUARD: the visiting room ───────────────────────────── */
+.grd__stencil { font: 600 12px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: rgba(236, 227, 211, .16); }
+.grd__stencil--s { font-size: 7px; letter-spacing: .22em; fill: rgba(255, 59, 74, .3); }
+.grd__tiny { font: 500 7.5px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: rgba(236, 227, 211, .38); }
+.grd__beam { opacity: 0; transition: opacity .2s; }
+.grd__inside { opacity: .12; transition: opacity .18s; }
+.grd__guard { color: #3a3434; transform: translateX(22px) scaleX(.82); transform-box: fill-box; transform-origin: center; transition: transform .22s var(--ease), color .2s; }
+.grd__eyeglow { opacity: 0; transition: opacity .15s; }
+.grd__eye { color: #4a4442; transition: color .15s; }
+.grd__lid { opacity: 1; }
+.grd__keyring { transform-origin: 0 2px; }
+.grd__key { color: #a9a49d; }
+.grd__trail { opacity: .32; filter: drop-shadow(0 0 3px rgba(255, 59, 74, .8)); }
+.grd__handglow { opacity: .18; transition: opacity .3s; }
+.grd__hand { color: var(--bone); opacity: .85; }
+.grd__freeze { font: 700 34px var(--f-ui); letter-spacing: .32em; text-transform: uppercase; fill: var(--ember); opacity: 0; paint-order: stroke; stroke: #1a0204; stroke-width: 3px; filter: drop-shadow(0 0 10px rgba(255, 59, 74, .8)); }
+.grd__flash { opacity: 0; pointer-events: none; }
+.grd__env { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
+
+/* the keys jingle: he is about to look */
+.grd-art[data-mode="tell"] .grd__eye { color: #8a2a30; }
+.grd-art[data-mode="tell"] .grd__guard { transform: translateX(10px) scaleX(.92); color: #6d6262; }
+.grd-art.is-jingle .grd__keyring { animation: jingle .5s ease-in-out; }
+@keyframes jingle { 0%, 100% { transform: none; } 20% { transform: rotate(-24deg); } 45% { transform: rotate(18deg); } 70% { transform: rotate(-10deg); } }
+/* he watches: the window lights, the eye glows, nothing may move */
+.grd-art[data-mode="watch"] .grd__beam { opacity: .9; }
+.grd-art[data-mode="watch"] .grd__inside { opacity: 1; }
+.grd-art[data-mode="watch"] .grd__guard { transform: none; color: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .8)); }
+.grd-art[data-mode="watch"] .grd__eyeglow { opacity: .85; }
+.grd-art[data-mode="watch"] .grd__eye { color: var(--white-hot); }
+.grd-art[data-mode="watch"] .grd__lid { opacity: 0; }
+.grd-art[data-mode="watch"] .grd__freeze { opacity: 1; animation: freezein .3s var(--ease-out); }
+@keyframes freezein { from { opacity: 0; letter-spacing: .6em; } to { opacity: 1; } }
+.grd-art.is-nudge .grd__freeze { animation: freezenudge .45s ease-out; }
+@keyframes freezenudge { 30% { fill: var(--white-hot); transform: translateX(-3px); } 60% { transform: translateX(3px); } }
+.grd-art.is-flash .grd__flash { animation: caughtflash .6s ease-out; }
+@keyframes caughtflash { 0% { opacity: .55; } 100% { opacity: 0; } }
+.grd-art.is-caught .grd__env { filter: drop-shadow(0 0 8px rgba(255, 59, 74, .95)) saturate(2) hue-rotate(-10deg); }
+.grd-art.is-caught .grd__guard { color: var(--ember); transform: scale(1.08); }
+.grd-art.is-caught .grd__eye { color: var(--ember); }
+.grd-art.is-caught .grd__freeze { opacity: 0; }
+.grd-art.is-slipped .grd__env { opacity: 0; transition: opacity .35s .1s; }
+.grd-art.is-slipped .grd__handglow { opacity: .9; }
+.grd-art.is-slipped .grd__hand { color: var(--white-hot); opacity: 1; }
+.modal--stage.is-reduced .grd__guard, .modal--stage.is-reduced .grd__freeze { transition: none; animation: none; }
+
+/* the thumb zone: the guard's state as a lamp, the envelope's progress on a felt rail */
+.grd-pad { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 100%; padding: 14px 14px 12px; pointer-events: none; }
+.grd-lamp { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(236, 227, 211, .22); background: rgba(15, 12, 12, .8); transition: border-color .15s, background .15s; }
+.grd-lamp i { width: 12px; height: 12px; border-radius: 50%; background: #3a3434; box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .25); transition: background .15s, box-shadow .15s; }
+.grd-lamp b { font: 600 14px/1 var(--f-ui); letter-spacing: .26em; text-transform: uppercase; color: var(--bone); }
+.grd-pad[data-mode="tell"] .grd-lamp i { background: #8a2a30; }
+.grd-pad[data-mode="tell"] .grd-lamp b { color: var(--parchment); }
+.grd-pad[data-mode="watch"] .grd-lamp { border-color: var(--ember); background: rgba(110, 9, 16, .55); box-shadow: 0 0 24px -4px rgba(255, 59, 74, .7); }
+.grd-pad[data-mode="watch"] .grd-lamp i { background: radial-gradient(circle at 40% 35%, #fff, var(--white-hot) 35%, var(--ember)); box-shadow: 0 0 10px rgba(255, 59, 74, .95); }
+.grd-pad[data-mode="watch"] .grd-lamp b { color: var(--white-hot); }
+.grd-pad[data-mode="caught"] .grd-lamp b { color: var(--ember); }
+.grd-pad[data-mode="slipped"] .grd-lamp b { color: var(--white-hot); }
+.grd-rail { --p: 0; position: relative; width: 100%; height: 64px; border-radius: 32px; background: linear-gradient(180deg, #0c0606, #1c0a0c 55%, #2a0d10); box-shadow: inset 0 2px 8px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(212, 20, 42, .35), 0 1px 0 rgba(255, 217, 210, .05); }
+.grd-pad[data-mode="watch"] .grd-rail { box-shadow: inset 0 2px 8px rgba(0, 0, 0, .8), inset 0 0 0 1px var(--ember), 0 0 26px -6px rgba(255, 59, 74, .8); }
+.grd-rail__fill { position: absolute; left: 32px; top: 50%; height: 3px; margin-top: -1.5px; width: calc(var(--p) * (100% - 64px)); border-radius: 2px; background: var(--ember); opacity: .55; box-shadow: 0 0 6px rgba(255, 59, 74, .8); }
+.grd-rail__hand { position: absolute; right: 6px; top: 6px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 1px dashed rgba(236, 227, 211, .45); }
+.grd-rail__hand .icon { width: 30px; height: 30px; color: var(--bone); }
+.grd-rail__env { position: absolute; top: 4px; left: calc(4px + var(--p) * (100% - 72px)); width: 64px; height: 56px; display: grid; place-items: center; }
+.grd-rail__env svg { width: 60px; height: 52px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .75)); }
+.grd-pad.is-holding .grd-rail__env svg { filter: drop-shadow(0 0 8px rgba(255, 59, 74, .7)) drop-shadow(0 4px 5px rgba(0, 0, 0, .75)); }
+
+/* ───────────────────────────── after the stamp ───────────────────────────── */
+.stage__stamp .stamp--yard { font-size: 32px; }
+.yard-line { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; max-width: 340px; animation: fxin .4s var(--ease-out) .5s both; }
+.yard-line:not(.yard-line--ferro) { grid-template-columns: 1fr; text-align: center; }
+.yard-line__face { width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 59, 74, .6), 0 0 18px -4px rgba(255, 59, 74, .7); }
+.yard-line__text { margin: 0; min-height: 2.7em; font: 400 15px/1.4 var(--f-type); color: var(--bone); }
+.yard-line--caught .yard-line__text, .yard-line--wrong_number .yard-line__text { color: var(--parchment); }
+.yard-line__done { grid-column: 1 / -1; justify-self: center; min-width: 120px; }
