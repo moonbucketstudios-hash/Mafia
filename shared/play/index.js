@@ -4,6 +4,7 @@
 import { stubEngine } from './core.js';
 import needle from './needle.js';
 import pour from './pour.js';
+import junction from './junction.js';
 
 export const ENGINE_IDS = Object.freeze(['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard']);
 
@@ -15,7 +16,7 @@ export const ENGINES = Object.freeze({
   whack: stubEngine('whack'), // P2: Street Tips, Snitch in the Window
   monte: stubEngine('monte'), // P2: Street Tips, Three-Card Monte
   hold: stubEngine('hold'), // P3: The Squeeze
-  junction: stubEngine('junction'), // P4: The Getaway
+  junction, // P4: The Getaway
   rotary: stubEngine('rotary'), // P5: Do Your Time, the phone call
   guard: stubEngine('guard') // P5: Do Your Time, the envelope
 });
