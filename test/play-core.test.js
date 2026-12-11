@@ -6,7 +6,7 @@
 import { test, describe, beforeEach, afterEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GAME } from '../shared/data.js';
+import { GAME, OPS } from '../shared/data.js';
 import { slotRate, streetMinute, typicalSlots, TYPICAL_SLOTS, rankPayoutMult } from '../shared/formulas.js';
 import * as SHARED_CONTENT from '../shared/content.js';
 import { PHONE_TEXTS, PLAY_TEXTS, phoneTexts } from '../shared/content.js';
@@ -1074,6 +1074,12 @@ describe('copy check', () => {
     assert.equal(copyErrors('m', 'x'.repeat(200), { max: 200 }).length, 0);
     assert.throws(() => copyCheck('bad', 'a welsher'), (e) => /Copy check failed for bad/.test(e.message) && e.errors.length === 1);
     assert.ok(COPY_RULES.length >= 10);
+  });
+
+  test('every job name and description, and the Wire\'s crime headlines, keep the copy rules', () => {
+    const jobs = Object.fromEntries(OPS.map((o) => [o.id, { name: o.name, desc: o.desc }]));
+    assert.deepEqual(copyErrors('OPS', jobs, { max: 400 }), []);
+    assert.deepEqual(copyErrors('CRIME_HEADLINES', E.CRIME_HEADLINES), []);
   });
 });
 

@@ -583,8 +583,8 @@ const HEIST_HEADLINES = {
 };
 
 // Wire headlines for the violent and vice jobs that make the papers (posted on a clean job, like heists).
-const CRIME_HEADLINES = {
-  pimp_war: 'A Southside pimp was found in an alley, jaw wired shut, cash box gone. His corner is quieter now, thanks to {name}.',
+export const CRIME_HEADLINES = {
+  pimp_war: 'A Southside brute who beat the women on his corner was found in an alley, jaw wired shut, cash box gone. Thanks to {name}.',
   cement_shoes: 'A harbor patrol diver says the bottom off Pier Eleven is "getting crowded." Nobody has asked {name}.',
   corner_war: 'Shots on Ferris Street, blood on the curb, a new crew on the corner by morning. It answers to {name}.',
   blackmail_photos: 'A city councilman switched his vote on the harbor contract overnight. His colleagues are baffled. {name} is not.',

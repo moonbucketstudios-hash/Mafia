@@ -66,8 +66,9 @@ Content rating: RED LEDGER is an adults-only (18+) game. Agreed lines for every 
   blackmail photographs of a judge or a councilman); burlesque; drugs and guns; adult language, with restraint.
 - A woman in the trade who works with the player (Delia, Roxie, the women of Pell Avenue) chose the work and sets its
   terms: the player sells protection, rooms and connections, never her. No ownership words (yours, belongs, property,
-  keep her), no "escape": she quits and leaves. The player is never called a pimp: on Pell Avenue they are the new name,
-  the one the women picked (Roxie's word). The villains who do own and beat women (Sonny Galvan) can be pimps.
+  keep her), no "escape": she quits and leaves. Nobody in game text is called a pimp, the player least of all: on Pell
+  Avenue they are the new name, the one the women picked (Roxie's word). The villains who do own and beat women (Sonny
+  Galvan) are brutes and heavies; the job ids keep their old names (pimp_war), the way the racket's id stays 'vice'.
 - OUT: sex acts on screen; nudity of any kind; sexual violence of any kind; anything involving minors (every worker and every
   character is an adult; nobody is ever described as young or girlish in a sexual way); trafficking or forced
   prostitution as something the player does (villains do it; the player can fight it, expose it, or blackmail the

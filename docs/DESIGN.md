@@ -156,7 +156,7 @@ operations are how you rise.
   boss by cash *and* by the people who answer to them, and the hideout's crew capacity keeps it honest.
 - The Ledger ranks every boss in the city by empire value. Click a name to see their public dossier.
 - **The Wire** is a city-wide news ticker: new arrivals, rank promotions, big heists, busts, raids, new #1s, and
-  the louder Nightlife and blood jobs (a pimp in plaster, a crowded harbor floor, a councilman's sudden resignation).
+  the louder Nightlife and blood jobs (a brute in plaster, a crowded harbor floor, a councilman's sudden resignation).
 - Passive income keeps accruing for up to 12 hours after your last action, so the board stays alive.
 
 ## 8. Ranks
@@ -182,8 +182,8 @@ and bad decisions. The agreed lines, for every writer and every future feature:
   rates; exploitation exists only as something villains do, which the player can fight, expose or blackmail);
   slurs; lingering anatomical gore.
 - **Words:** the women of Pell Avenue are nobody's property: no ownership words, no coercion. The player sells
-  protection to adults who pick it, and is never called a pimp in game text ("the new name on Pell Avenue"); a pimp
-  is a villain the player can run off.
+  protection to adults who pick it, and is never called a pimp in game text ("the new name on Pell Avenue"). Nobody
+  else is either: the man who beats the women on his corner is a brute the player can run off.
 - **Agency:** every scene offers a ruthless and a decent way through, and both have a price in heat, respect,
   loyalty or money. Decency is often rewarded (the women on Pell Avenue remember who picked up the phone), and
   cruelty is remembered too.
