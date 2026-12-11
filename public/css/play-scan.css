@@ -1,0 +1,79 @@
+/* SCAN on the stage (public/js/play/engines/scan.js): a tenement at night through binoculars, the facade panning
+   under two eyepieces; in the thumb zone a small map of the facade with a frame for the glasses, and a big Mark him
+   button for the window in the sights. Blood Noir: blood red, black, bone, brass. */
+
+/* ───────────────────────────── the art ───────────────────────────── */
+.scan__sign { font: 600 7px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; fill: #efe6d6; }
+.scan__sights path { transition: stroke-opacity .15s, stroke .15s; }
+.scan__sights.is-on path { stroke: #fff6f2; stroke-opacity: .85; }
+.scan__sights.is-on [data-brackets] { stroke: var(--ember); stroke-opacity: .7; }
+.scan__sights.is-nudge { animation: scannudge .3s ease-out; transform-origin: 179px 115px; }
+@keyframes scannudge { 0%, 100% { transform: none; } 30% { transform: translateX(-3px); } 60% { transform: translateX(3px); } }
+.scan__par { transition: opacity .3s, stroke .3s; filter: drop-shadow(0 0 2px rgba(201, 164, 92, .7)); }
+.scan__par.is-gone { opacity: .18; }
+.scan__note { font: 500 7.5px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: rgba(201, 164, 92, .85); }
+.scan__label { font: 500 7.5px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: rgba(236, 227, 211, .4); }
+.scan__flash { opacity: 0; pointer-events: none; }
+.scan.is-miss .scan__flash { animation: scanred .5s ease-out; }
+.scan.is-hit .scan__flash { fill: #fff6f2; animation: scanwhite .45s ease-out; }
+@keyframes scanred { 0% { opacity: .36; } 100% { opacity: 0; } }
+@keyframes scanwhite { 0% { opacity: .22; } 100% { opacity: 0; } }
+.scan__call {
+  font: 700 17px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; paint-order: stroke; stroke: #070606; stroke-width: 4px;
+  animation: callout 1.05s var(--ease-out) both;
+}
+.scan__call.is-perfect { fill: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); font-size: 20px; }
+.scan__call.is-good { fill: var(--bone); }
+.scan__call.is-miss { fill: var(--ember); }
+/* pencil on the facade: him ringed in ember, a wrong window struck through in red and named, his window told after */
+.scan__ring ellipse { fill: none; stroke: var(--ember); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: scanpencil .42s ease-out forwards; filter: drop-shadow(0 0 4px rgba(255, 59, 74, .9)); }
+.scan__ring.is-told ellipse { stroke: var(--bone); stroke-width: 3; stroke-dasharray: 5 4; stroke-dashoffset: 0; animation: scantold .5s ease-out both; filter: none; }
+@keyframes scanpencil { to { stroke-dashoffset: 0; } }
+@keyframes scantold { from { opacity: 0; } to { opacity: .9; } }
+.scan__strike path { fill: none; stroke: #ff3b4a; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: scanpencil .22s ease-out forwards; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .8)); }
+.scan__caption, .scan__tag {
+  font: 600 13px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; fill: #ffd9d2; paint-order: stroke; stroke: #070606; stroke-width: 4px;
+  animation: scantold .3s ease-out both;
+}
+.scan__tag { fill: var(--bone); font-size: 14px; letter-spacing: .22em; }
+
+/* ───────────────────────────── the thumb zone ───────────────────────────── */
+.scan-pad {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; height: 100%; padding: 12px 14px; pointer-events: none; container-type: size;
+}
+.scan-pad__short { display: none; }
+@container (max-height: 236px) { .scan-pad__hint { display: none; } .scan-pad__short { display: block; font-size: 14px; } }
+.scan-pad__row { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 360px; display: flex; align-items: center; justify-content: center; gap: 18px; }
+.scan-map { position: relative; height: 100%; max-height: 132px; aspect-ratio: 58 / 76; flex: none; }
+.scan-map svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .6)); }
+.scan-map [data-frame] { filter: drop-shadow(0 0 2px rgba(255, 59, 74, .9)); }
+.scan-map .is-struck { fill: #ff3b4a; opacity: .5; }
+.scan-map .ghost-finger { left: 50%; top: 46%; }
+.scan-mark {
+  pointer-events: auto; position: relative; flex: none; width: clamp(104px, 34vw, 136px); aspect-ratio: 1; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer; color: var(--bone);
+  background: radial-gradient(circle at 40% 30%, #6e1018, #3a070c 60%, #1a0306);
+  box-shadow: inset 0 1px 0 rgba(255, 217, 210, .25), inset 0 -6px 14px rgba(0, 0, 0, .5), 0 0 0 2px rgba(201, 164, 92, .55), 0 10px 22px -8px #000;
+  transition: transform .1s, box-shadow .15s;
+}
+.scan-mark__ring { position: absolute; inset: 9px; border-radius: 50%; border: 1px dashed rgba(201, 164, 92, .55); }
+.scan-mark b { position: relative; font: 700 15px/1.05 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; text-align: center; max-width: 76%; }
+.scan-mark.is-down { transform: scale(.94); box-shadow: inset 0 2px 10px rgba(0, 0, 0, .6), 0 0 0 2px var(--ember), 0 0 26px rgba(255, 59, 74, .7); }
+.scan-pad.is-found .scan-mark { box-shadow: 0 0 0 2px var(--white-hot), 0 0 30px rgba(255, 59, 74, .9); }
+.scan-pad__keys { flex: none; font: 500 10px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: rgba(163, 152, 144, .6); }
+@media (hover: none) { .scan-pad__keys { display: none; } }
+.stage.is-practice .scan-pad .ghost-finger { opacity: 0; }
+.stage.is-practice .scan-pad.is-demo .ghost-finger { opacity: .9; animation: scanghost 1.4s ease-in-out infinite; }
+@keyframes scanghost { 0%, 100% { translate: 0 0; } 50% { translate: 10px -14px; } }
+
+@media (max-height: 640px) and (max-width: 759px) { .scan-pad { gap: 4px; padding: 6px 10px 8px; } .scan-mark { width: clamp(92px, 28vw, 116px); } }
+@media (max-height: 520px) and (min-width: 560px) { .scan-pad { gap: 4px; padding: 6px 8px; } .scan-pad__hint { display: none; } .scan-pad__short { display: block; } .scan-pad__row { gap: 10px; } .scan-mark { width: 96px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scan__call { animation: callout-still 1.05s linear both; }
+  .scan__sights.is-nudge, .stage.is-practice .scan-pad.is-demo .ghost-finger { animation: none; }
+  .scan__ring ellipse, .scan__strike path { animation: none; stroke-dashoffset: 0; }
+}
+.modal--stage.is-reduced .scan__sights.is-nudge, .modal--stage.is-reduced .scan-pad.is-demo .ghost-finger { animation: none; }
+.modal--stage.is-reduced .scan__ring ellipse, .modal--stage.is-reduced .scan__strike path { animation: none; stroke-dashoffset: 0; }
