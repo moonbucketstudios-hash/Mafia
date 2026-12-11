@@ -5,7 +5,11 @@
 // mutate() (engine.js wraps them as the /api/play/* actions).
 //
 // State: s.plays = { open, seen, squeeze, chase, choice } is public (the view shows it); s.hidden.plays[id] = { at,
-// seed, secret? } is server-only (buildView strips s.hidden wholesale).
+// seed, secret? } is server-only (buildView strips s.hidden wholesale). The seed only replays the round: anyone can
+// recover it from the public params, so a kind's secret never comes from it (README §5).
+//
+// Hooks that run on their own (a forfeit or an expiry, a choice's default, housekeeping, onCollect) never take a tick,
+// a poll or a collect down with them: an error there is logged with the kind and skipped (guarded()).
 import { GameError } from './errors.js';
 import { engineFor } from '../../shared/play/index.js';
 import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../../shared/play/core.js';
@@ -83,6 +87,21 @@ function withHidden(ctx, hidden, fn) {
   } finally {
     if (had) ctx.hidden = prev;
     else delete ctx.hidden;
+  }
+}
+
+/**
+ * Runs a kind hook that must not take the whole action down with it: the forfeit or expiry of a play already taken
+ * away, a choice's default, housekeeping, onCollect. Any error is logged with the kind and the hook (a GameError only
+ * when `loud`: a kind that is not open any more has nothing to undo) and `fallback` is returned, so one broken kind
+ * never bricks a player's polls, actions and collects.
+ */
+export function guarded(K, hook, fn, { fallback = null, loud = true } = {}) {
+  try {
+    return fn();
+  } catch (e) {
+    if (loud || !(e instanceof GameError)) console.error(`[play] ${K?.kind ?? '?'}.${hook} failed:`, e);
+    return fallback;
   }
 }
 
@@ -183,13 +202,8 @@ function closeOpen(s, now, ctx, how) {
   const hidden = takeHidden(s, play.id);
   const K = kindFor(play.kind);
   if (!K) return null;
-  try {
-    const report = withHidden(ctx, hidden, () => (how === 'expire' ? K.expire(s, play, now, ctx) : K.forfeit(s, play, now, ctx)));
-    return finishReport(report, play);
-  } catch (e) {
-    if (e instanceof GameError) return null; // a kind that is not open (any more) has nothing to undo
-    throw e;
-  }
+  const report = guarded(K, how, () => withHidden(ctx, hidden, () => (how === 'expire' ? K.expire(s, play, now, ctx) : K.forfeit(s, play, now, ctx))), { loud: false });
+  return finishReport(report, play);
 }
 
 /**
@@ -217,13 +231,8 @@ function resolveChoice(s, now, ctx) {
   s.plays.choice = null;
   const K = kindFor(c.kind);
   if (!K || typeof K.next !== 'function') return null;
-  try {
-    const out = K.next(s, c, null, now, null, ctx);
-    return finishReport(out?.report ?? {}, c);
-  } catch (e) {
-    if (e instanceof GameError) return null;
-    throw e;
-  }
+  const out = guarded(K, 'next', () => K.next(s, c, null, now, null, ctx) ?? {}, { loud: false });
+  return out ? finishReport(out.report ?? {}, c) : null;
 }
 
 /**
@@ -242,10 +251,15 @@ export function startPlay(s, now, rng, ctx, { kind, ref, dev, reduced } = {}) {
   return { play: publicPlay(play, now), ...(forfeited ? { forfeited } : {}) };
 }
 
+/** What a finish the kind refused (a GameError from its finish) reports: no grade, no effects, and why. */
+const refusedReport = (e) => ({ grade: null, stamp: null, effects: [], refused: e.message });
+
 /**
  * POST /api/play/finish { id, inputs } → { report }. Generic validation first (gradePlay), then the kind's finish,
  * which applies the effects through the clamps and returns the report. A report with next: { options } leaves a
- * choice open (s.plays.choice) for POST /api/play/next.
+ * choice open (s.plays.choice) for POST /api/play/next. The round is spent either way: a GameError from the kind's
+ * finish (the job it was for is gone) is not a 400 that leaves the play open for another try with other inputs, but
+ * a report with no grade and the kind's message in `refused`.
  */
 export function finishPlay(s, now, rng, ctx, { id, inputs } = {}) {
   const play = validId(id) ? takePlay(s, id, now, 'finish') : null;
@@ -254,7 +268,14 @@ export function finishPlay(s, now, rng, ctx, { id, inputs } = {}) {
   const K = kindFor(play.kind);
   if (!K) throw new GameError('That round is over.', 'play_gone');
   const graded = gradePlay(play, inputs, now);
-  const report = finishReport(withHidden(ctx, hidden, () => K.finish(s, play, graded, now, ctx)) ?? {}, play, graded);
+  let out;
+  try {
+    out = withHidden(ctx, hidden, () => K.finish(s, play, graded, now, ctx)) ?? {};
+  } catch (e) {
+    if (!(e instanceof GameError)) throw e;
+    out = refusedReport(e);
+  }
+  const report = finishReport(out, play, graded);
   const options = isObj(report.next) && Array.isArray(report.next.options) ? report.next.options.filter((o) => typeof o === 'string') : [];
   if (options.length) {
     // One open choice at a time: an older one left unanswered gets its default first, so nothing it held is lost.
@@ -315,10 +336,36 @@ export function forfeitOpenIf(s, now, ctx, test) {
 }
 
 /**
+ * Keeps a side play's hidden record (a squeeze or a chase a kind deals itself, not through start): `{ at: now, seed?,
+ * secret? }` in s.hidden.plays[id], where the finish, forfeit and expire of that play find it on ctx.hidden. Kinds use
+ * this rather than writing the record by hand, so it always carries the `at` housekeeping reads. Mutates s.
+ */
+export function keepHidden(s, id, now, { seed, secret } = {}) {
+  if (!validId(id)) throw new Error(`keepHidden: bad play id ${id}`);
+  const h = { at: now };
+  if (seed !== undefined) h.seed = seed;
+  if (secret !== undefined) h.secret = secret;
+  s.hidden.plays[id] = h;
+  return h;
+}
+
+/**
+ * Whether something still points at the play `id`: the open stage play, the open choice, an open squeeze, the chase,
+ * or a kind's own side play (its optional holds(s, id) hook). Its hidden record stays as long as that is true.
+ */
+function held(s, id) {
+  const p = s.plays;
+  if (p.open?.id === id || p.choice?.id === id || p.chase?.id === id || p.squeeze.some((q) => q?.id === id)) return true;
+  return kinds().some((K) => typeof K.holds === 'function' && guarded(K, 'holds', () => K.holds(s, id) === true, { fallback: true }));
+}
+
+/**
  * Runs at the end of every tick's housekeeping: closes the open play 5 s past its deadline (the kind's expire), gives
- * an unanswered choice its default after 30 s, drops hidden records nothing points at, prunes the 24 h ledger, then
- * each kind's housekeeping(s, now, rng, ctx) in registry order. None of this draws from rng; a kind's housekeeping
- * may only draw when ctx.present (GET /api/state), so scripted-rng tests keep their sequences.
+ * an unanswered choice its default after 30 s, drops hidden records nothing points at any more after 10 min (a
+ * record written without its `at` is stamped now, never dropped on sight), prunes the 24 h ledger, then each kind's
+ * housekeeping(s, now, rng, ctx) in registry order. None of this draws from rng; a kind's housekeeping may only draw
+ * when ctx.present (GET /api/state), so scripted-rng tests keep their sequences. A kind hook that throws is logged
+ * and skipped (guarded): the poll, the sweep and every action of that player go on.
  */
 export function playHousekeeping(s, now, rng, ctx) {
   const open = s.plays.open;
@@ -326,8 +373,15 @@ export function playHousekeeping(s, now, rng, ctx) {
   const c = s.plays.choice;
   if (c && (!kindFor(c.kind) || now > c.until)) resolveChoice(s, now, ctx);
   for (const [id, h] of Object.entries(s.hidden.plays)) {
-    if (id !== s.plays.open?.id && !(h?.at > now - PLAY.hiddenKeepMs)) delete s.hidden.plays[id];
+    if (!isObj(h)) {
+      delete s.hidden.plays[id];
+      continue;
+    }
+    if (!Number.isFinite(h.at)) h.at = now;
+    if (!(h.at > now - PLAY.hiddenKeepMs) && !held(s, id)) delete s.hidden.plays[id];
   }
   dayPrune(s, now);
-  for (const K of kinds()) if (typeof K.housekeeping === 'function') K.housekeeping(s, now, rng, ctx);
+  for (const K of kinds()) {
+    if (typeof K.housekeeping === 'function') guarded(K, 'housekeeping', () => K.housekeeping(s, now, rng, ctx));
+  }
 }

@@ -6,6 +6,8 @@ export const DAY_BUCKETS = 24;
 const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
 
 const hourOf = (now) => Math.floor(now / HOUR);
+/** A bucket's own counter for `key` (0 when none): never a name the bucket inherits, like 'constructor'. */
+const count = (counts, key) => (Object.hasOwn(counts, key) && Number.isFinite(counts[key]) ? counts[key] : 0);
 
 /** A clean ledger from whatever was saved (bad buckets and counters are dropped). */
 export function normalizeDay(d) {
@@ -37,7 +39,7 @@ export function dayAdd(s, now, key, n = 1) {
     s.day.b.push(bucket);
     s.day.b.sort((x, y) => x[0] - y[0]);
   }
-  bucket[1][key] = (bucket[1][key] || 0) + n;
+  bucket[1][key] = count(bucket[1], key) + n;
   dayPrune(s, now);
   return dayTotal(s, now, key);
 }
@@ -49,6 +51,6 @@ export function dayAdd(s, now, key, n = 1) {
 export function dayTotal(s, now, key, windowHours = DAY_BUCKETS) {
   const from = hourOf(now) - Math.max(1, Math.floor(windowHours));
   let sum = 0;
-  for (const [i, counts] of s.day?.b || []) if (i > from) sum += counts[key] || 0;
+  for (const [i, counts] of s.day?.b || []) if (i > from) sum += count(counts, key);
   return sum;
 }

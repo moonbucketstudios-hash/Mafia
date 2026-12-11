@@ -1,7 +1,7 @@
 // Per-run modifiers in one clamp (docs/plays/README.md §12). A run remembers its planned length; plays that
 // move it (Work It's shave today; Crew Calls' pay and risk in Release 2) write run.mods through addRunMod, and
 // applyRunMods is the only function that rewrites endsAt from them:
-//   endsAt = max(now + 1000, startedAt + planned × (1 − shave))
+//   endsAt = max(now + 1000, startedAt + planned × (1 − shave)), and never later than before when the mods shorten it
 // Shave is always recomputed from the planned time, never subtracted twice. The client needs no formula: it re-reads
 // endsAt from the view.
 import { clamp } from '../../shared/formulas.js';
@@ -65,17 +65,24 @@ export function addRunMod(run, key, delta) {
   return run.mods[key] - before;
 }
 
-/** The share of its planned time the run lasts with its mods: 1 − shave, kept inside RUN_TIME_FACTOR. */
+/**
+ * The share of its planned time the run lasts with its mods: 1 − shave, the shave held to its cap (a mod written
+ * without addRunMod cannot go past it either) and the factor kept inside RUN_TIME_FACTOR.
+ */
 export function timeFactor(run) {
-  return clamp(1 - (run.mods?.shave || 0), RUN_TIME_FACTOR[0], RUN_TIME_FACTOR[1]);
+  const shave = clamp(Number(run.mods?.shave) || 0, 0, RUN_MOD_CAPS.shave);
+  return clamp(1 - shave, RUN_TIME_FACTOR[0], RUN_TIME_FACTOR[1]);
 }
 
 /**
  * Rewrites run.endsAt from its mods: max(now + 1000, startedAt + planned × timeFactor). A run that has already
- * finished is left alone (a mod never brings a finished job back on the clock). Returns endsAt. Mutates run.
+ * finished is left alone (a mod never brings a finished job back on the clock), and a clock the mods shorten never
+ * ends later than it did (a shave on a job with under a second left does not wind it back to now + 1000). Returns
+ * endsAt. Mutates run.
  */
 export function applyRunMods(run, now) {
   if (run.endsAt <= now) return run.endsAt;
-  run.endsAt = Math.max(now + 1000, Math.round(run.startedAt + run.planned * timeFactor(run)));
+  const target = Math.round(run.startedAt + run.planned * timeFactor(run));
+  run.endsAt = target >= run.endsAt ? target : Math.min(run.endsAt, Math.max(now + 1000, target));
   return run.endsAt;
 }

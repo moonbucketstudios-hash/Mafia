@@ -15,6 +15,7 @@ import { engineFor } from '../shared/play/index.js';
 import * as STORY from '../server/game/story.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
+import * as P from '../server/game/play.js';
 import { PLAY, prepare, isPractice } from '../server/game/play.js';
 import { KIND_IDS, DEV_KIND_IDS, kindFor, kinds, registerKind, unregisterKind } from '../server/game/kinds/index.js';
 import { buildView } from '../server/game/view.js';
@@ -369,6 +370,146 @@ describe('the play lifecycle (a throwaway drill on NEEDLE and POUR)', () => {
     for (const v of views) assert.equal(v.state.hidden, undefined);
     assertCleanResult(results);
     assertNothingHidden([results, views], numbers);
+  });
+});
+
+describe('a broken or careless kind never takes a player down', () => {
+  /** Runs fn with console.error collected instead of printed. */
+  function quietly(fn) {
+    const logged = [];
+    const keep = console.error;
+    console.error = (...a) => logged.push(a.join(' '));
+    try {
+      fn(logged);
+    } finally {
+      console.error = keep;
+    }
+    return logged;
+  }
+  const deal = (s, now, rng) => prepare(s, now, rng, 'needle', { count: false });
+
+  test('an expire, a forfeit, a choice default or a housekeeping that throws is logged and skipped', () => {
+    registerKind({
+      kind: 'drill', devOnly: true, start: deal, finish: () => ({ next: { options: ['walk', 'again'] } }),
+      // The run the play was for is gone: a TypeError, the way a kind bug would throw it.
+      forfeit: (s, play) => ({ left: s.active.find((r) => r.runId === play.ref).endsAt }),
+      expire: (s, play) => ({ left: s.active.find((r) => r.runId === play.ref).endsAt }),
+      next: (s, c, pick, now, rng) => ({ report: { draw: rng() } }), // the default gets rng null
+      housekeeping: (s, now, rng, ctx) => { if (ctx.present) throw new TypeError('housekeeping bug'); }
+    });
+    try {
+      const logged = quietly(() => {
+        const { state, result } = E.startPlay(newState(), T0, seededRandom(1), { kind: 'drill', ref: 'r404', dev: true });
+        const later = result.play.deadline + PLAY.expireAfterMs + 1;
+        // The poll (present), the sweep and an action all go through, and the play is gone for good.
+        const polled = E.tick(state, later, seededRandom(1), { present: true }).state;
+        assert.equal(polled.plays.open, null);
+        assert.equal(polled.hidden.plays[result.play.id], undefined);
+        assert.doesNotThrow(() => E.tick(polled, later + 10_000, seededRandom(1), { present: true }));
+        const started = E.startOp(polled, later + 20_000, seededRandom(2), { opId: 'pickpocket' });
+        assert.equal(started.state.active.length, 1);
+        // A second start forfeits the first through the broken forfeit: the new play is dealt anyway.
+        const a = E.startPlay(newState(), T0, seededRandom(1), { kind: 'drill', ref: 'r404', dev: true });
+        const b = E.startPlay(a.state, T0 + 100, seededRandom(2), { kind: 'drill', ref: 'r404', dev: true });
+        assert.equal(b.result.forfeited, undefined);
+        assert.notEqual(b.state.plays.open.id, a.result.play.id);
+        // An unanswered choice takes its default through a next that draws from the missing rng.
+        const done = E.finishPlay(b.state, T0 + 5000, seededRandom(3), { id: b.result.play.id, inputs: { taps: [] } }).state;
+        assert.ok(done.plays.choice);
+        const cleared = E.tick(done, done.plays.choice.until + 1, seededRandom(4), { present: true }).state;
+        assert.equal(cleared.plays.choice, null);
+      });
+      assert.ok(logged.some((l) => /\[play\] drill\.expire failed/.test(l)), 'the expiry is logged with its kind');
+      assert.ok(logged.some((l) => /\[play\] drill\.housekeeping failed/.test(l)));
+      assert.ok(logged.some((l) => /\[play\] drill\.forfeit failed/.test(l)));
+      assert.ok(logged.some((l) => /\[play\] drill\.next failed/.test(l)));
+    } finally {
+      unregisterKind('drill');
+    }
+  });
+
+  test('an onCollect that throws is logged, and the collect goes through', () => {
+    registerKind({ kind: 'tcrash', start() {}, finish() {}, forfeit() {}, expire() {}, onCollect: () => { throw new TypeError('onCollect bug'); } });
+    try {
+      let s = E.startOp(newState(), T0, seededRandom(1), { opId: 'pickpocket' }).state;
+      const run = s.active[0];
+      const logged = quietly(() => {
+        s = E.collectOp(s, run.endsAt, seededRandom(2), { runId: run.runId }).state;
+      });
+      assert.equal(s.active.length, 0, 'collected');
+      assert.ok(logged.some((l) => /\[play\] tcrash\.onCollect failed/.test(l)));
+    } finally {
+      unregisterKind('tcrash');
+    }
+  });
+
+  test('a side play keeps its hidden record while something points at it, even one written without `at`', () => {
+    const seen = [];
+    registerKind({
+      kind: 'tside', start() {}, forfeit: () => ({}), expire: () => null,
+      finish: (s, play, graded, now, ctx) => { seen.push(ctx.hidden?.secret ?? 'LOST'); return {}; },
+      take(s, id) {
+        if (s.plays.chase?.id !== id) return null;
+        const play = s.plays.chase;
+        s.plays.chase = null;
+        return play;
+      },
+      holds: (s, id) => s.tside?.id === id,
+      onCollect(s, run, outcome, now) {
+        const id = `p${s.seq++}`;
+        s.plays.chase = { id, engine: 'needle', params: engineFor('needle').gen(1, {}), goAt: now + 1200, deadline: now + 7200, issuedAt: now, meta: null };
+        s.hidden.plays[id] = { seed: 1, secret: 'L=2.4' }; // by hand, without `at`
+      }
+    });
+    try {
+      let s = E.startOp(newState(), T0, seededRandom(1), { opId: 'pickpocket' }).state;
+      const run = s.active[0];
+      s = E.collectOp(s, run.endsAt, seededRandom(2), { runId: run.runId }).state;
+      const id = s.plays.chase.id;
+      // Stamped at the next tick, not dropped; and kept past ten minutes while the chase still points at it.
+      const ticked = E.tick(s, run.endsAt + 1000, seededRandom(3)).state;
+      assert.equal(ticked.hidden.plays[id].at, run.endsAt + 1000);
+      const late = E.tick(ticked, run.endsAt + PLAY.hiddenKeepMs + 5000, seededRandom(3)).state;
+      assert.equal(late.hidden.plays[id].secret, 'L=2.4');
+      E.finishPlay(s, run.endsAt + 3000, seededRandom(3), { id, inputs: { taps: [] } });
+      assert.deepEqual(seen, ['L=2.4'], 'the kind found its secret on ctx.hidden');
+      // keepHidden writes the record with its time; a kind's holds() keeps it while the kind points at it.
+      const k = structuredClone(late);
+      P.keepHidden(k, 'p900', T0, { seed: 5, secret: 'x' });
+      assert.deepEqual(k.hidden.plays.p900, { at: T0, seed: 5, secret: 'x' });
+      k.tside = { id: 'p900' };
+      assert.ok(E.tick(k, T0 + PLAY.hiddenKeepMs + 1, seededRandom(1)).state.hidden.plays.p900, 'held by the kind');
+      k.tside = null;
+      assert.equal(E.tick(k, T0 + PLAY.hiddenKeepMs + 1, seededRandom(1)).state.hidden.plays.p900, undefined, 'let go: dropped');
+      assert.throws(() => P.keepHidden(k, '', T0), /bad play id/);
+    } finally {
+      unregisterKind('tside');
+    }
+  });
+
+  test('a finish the kind refuses still spends the round: no 400, no second try', () => {
+    registerKind({
+      kind: 'drill', devOnly: true, start: deal, forfeit: () => ({}), expire: () => null,
+      finish: (s, play, graded) => {
+        if (graded.grade !== 'PERFECT') throw new GameError('That job is over.');
+        return { ok: 1 };
+      }
+    });
+    try {
+      const { state, result } = E.startPlay(newState(), T0, seededRandom(1), { kind: 'drill', ref: 'x', dev: true });
+      const play = result.play;
+      const out = E.finishPlay(state, play.goAt + 1500, seededRandom(1), { id: play.id, inputs: { taps: [1, 700, 1400] } });
+      const r = out.result.report;
+      assert.equal(r.grade, null);
+      assert.equal(r.stamp, null);
+      assert.equal(r.refused, 'That job is over.');
+      assert.deepEqual(r.effects, []);
+      assert.equal(out.state.plays.open, null);
+      assert.equal(out.state.hidden.plays[play.id], undefined);
+      throwsGame(() => E.finishPlay(out.state, play.goAt + 5000, seededRandom(1), { id: play.id, inputs: engineFor('needle').ideal(play.params) }), /That round is over/, 'play_gone');
+    } finally {
+      unregisterKind('drill');
+    }
   });
 });
 
@@ -775,6 +916,15 @@ describe('the 24 h ledger (state.day)', () => {
     assert.throws(() => dayAdd(s, T0, 'tips', Infinity), /bad counter/);
   });
 
+  test('counter names an object inherits are plain counters', () => {
+    const s = newState();
+    for (const key of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
+      assert.equal(dayTotal(s, T0, key), 0, key);
+      assert.equal(dayAdd(s, T0, key), 1, key);
+      assert.equal(dayAdd(s, T0, key, 2), 3, key);
+    }
+  });
+
   test('keeps at most 24 buckets, pruned by age', () => {
     const s = fresh();
     for (let h = 0; h < 30; h++) dayAdd(s, T0 + h * HOUR, 'tips');
@@ -831,6 +981,24 @@ describe('run modifiers (one clamp)', () => {
     done.endsAt = T0 + 5000;
     addRunMod(done, 'shave', 0.2);
     assert.equal(applyRunMods(done, T0 + 6000), T0 + 5000, 'a finished run is left alone');
+  });
+
+  test('a shave written past its cap still stops at 20%, and a shave never winds a clock back', () => {
+    const r = run();
+    r.mods.shave = 0.5; // written directly, not through addRunMod
+    assert.equal(timeFactor(r), 0.8);
+    assert.equal(applyRunMods(r, T0 + 1000), T0 + 80_000, 'never below 0.8 × planned');
+    // Under a second left: a shave leaves the clock where it was instead of moving it out to now + 1000.
+    const late = run();
+    addRunMod(late, 'shave', 0.1);
+    applyRunMods(late, T0);
+    assert.equal(late.endsAt, T0 + 90_000);
+    addRunMod(late, 'shave', 0.1);
+    assert.equal(applyRunMods(late, T0 + 89_500), T0 + 90_000);
+    // A mod that lengthens the clock still moves it out.
+    const longer = run();
+    longer.endsAt = T0 + 70_000;
+    assert.equal(applyRunMods(longer, T0 + 10_000), T0 + 100_000);
   });
 
   test('normalizeRun repairs a saved run', () => {

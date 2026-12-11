@@ -814,8 +814,11 @@ export function collectOp(state, now, rng = cryptoRandom, { runId } = {}) {
     const outcome = resolveRun(s, run, now, ctx);
     outcome.event = maybeTriggerEvent(s, now, rng);
     // The collect hook (docs/plays/README.md): after maybeTriggerEvent, so every draw a kind makes comes after all the
-    // existing ones. Single collects only: Collect all gets no hook.
-    for (const K of kinds()) if (typeof K.onCollect === 'function') K.onCollect(s, run, outcome, now, ctx);
+    // existing ones. Single collects only: Collect all gets no hook. A kind that throws is logged and skipped: the
+    // collect itself always goes through.
+    for (const K of kinds()) {
+      if (typeof K.onCollect === 'function') P.guarded(K, 'onCollect', () => K.onCollect(s, run, outcome, now, ctx));
+    }
     return { outcome };
   });
 }
