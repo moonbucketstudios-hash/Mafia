@@ -499,7 +499,7 @@ describe('Work It: the shared table and the copy', () => {
     copyCheck('work refusals', messages, { max: 80 });
     const client = src('public/js/play/kinds/work.js');
     // Every line the client puts in front of the player, each checked to be really there.
-    const lines = ['Work it', 'Work it:', 'do the job yourself and it finishes sooner.', 'Worked', 'Work the board', ' ready · ', 'Got it', 'Perfect', 'Round ', ' of ', 'Old business'];
+    const lines = ['Work it', 'Work it:', 'do the job yourself and it finishes sooner.', 'Worked', 'Work the board', ' ready', ' first', 'Got it', 'Perfect', 'Round ', ' of ', 'Old business'];
     for (const line of lines) assert.ok(client.includes(line), line);
     copyCheck('work client', lines, { max: 80 });
   });
@@ -561,7 +561,7 @@ describe('Work It: the client\'s hooks', () => {
     const [card] = K.railCards(v, T0);
     assert.equal(card.key, 'work');
     assert.match(card.html, /Work the board/);
-    assert.match(card.html, /2 rounds ready · /);
+    assert.match(card.html, /2 rounds ready<\/span><span class="wcard__job">(Fence Stolen Pistols|Smash a Jewelry Store) first</);
     assert.match(card.html, /data-act="work-it" data-run="r\d" data-engine="(sort|dial)"/);
     const play = { id: 'p1', kind: 'work', ref: 'r2', engine: 'dial', skin: { title: 'Crack the Dial', icon: 'combination-lock', art: 'dial', kicker: 'Heists' }, meta: { round: 1, of: 2 } };
     const look = K.stage(play, v, T0);

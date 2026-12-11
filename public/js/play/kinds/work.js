@@ -5,7 +5,8 @@
 //     or a gap, a "Round 2 · 0:41" countdown chip instead (data-cd-on="run" redraws the row when it opens); once every
 //     round is spent, a "Worked −0:24" chip;
 //   - a one-time coach mark on the first row that gets the button;
-//   - the "Right now" rail card "Work the board · N rounds ready" when more than one job is on the clock;
+//   - the "Right now" rail card "Work the board · N rounds ready", the soonest-ending job first, when more than one job
+//     is on the clock;
 //   - on the stage: the kicker ("Narcotics · Round 1 of 2") and the mini run bar, with a ghost where a PERFECT cuts to;
 //   - after a round: the bar on the stage cuts back, and once the sheet closes the row's progress bar lunges forward
 //     with a white-hot ghost while its countdown rolls down.
@@ -95,7 +96,7 @@ function railCards(v, now) {
     order: 1,
     html: `<div class="wcard">
       ${medal(w.skin.icon, { size: 'sm', tone: 'ember', extra: 'wcard__medal' })}
-      <span class="wcard__text"><b class="wcard__title">Work the board</b><span class="wcard__sub">${n} round${n > 1 ? 's' : ''} ready · ${esc(opOf(run).name)}</span></span>
+      <span class="wcard__text"><b class="wcard__title">Work the board</b><span class="wcard__sub">${n} round${n > 1 ? 's' : ''} ready</span><span class="wcard__job">${esc(opOf(run).name)} first</span></span>
       <button class="btn btn--primary btn--sm wcard__go" type="button" data-act="work-it" data-run="${esc(run.runId)}" data-engine="${esc(w.skin.engine)}">${icon(w.skin.icon)}<span>Work it</span><span aria-hidden="true">›</span></button>
     </div>`
   }];

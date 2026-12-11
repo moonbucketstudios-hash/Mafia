@@ -34,6 +34,25 @@
 .wchip--done { color: var(--bone); border-color: rgba(236, 227, 211, .28); background: linear-gradient(180deg, rgba(58, 4, 8, .55), rgba(15, 12, 12, .8)); }
 .wchip--done .icon { color: var(--ember); }
 
+/* On a phone the button (or a chip) takes the right of the row, so the job's clock moves over it: the name keeps the
+   width it had before Work It and reads in full (two lines at most). The row's markup is unchanged (morph keys, the
+   lunge and the countdown find the same elements); only the grid places them. */
+@media (max-width: 759px) {
+  .run:has(> .run__extra :is(.wbtn, .wchip)) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'medal name time' 'medal bar extra' 'medal crew extra';
+    column-gap: 12px; row-gap: 7px; align-items: center;
+  }
+  .run:has(> .run__extra :is(.wbtn, .wchip)) > .run__body,
+  .run:has(> .run__extra :is(.wbtn, .wchip)) .run__top { display: contents; }
+  .run:has(> .run__extra :is(.wbtn, .wchip)) > .medal { grid-area: medal; }
+  .run:has(> .run__extra :is(.wbtn, .wchip)) .run__name { grid-area: name; }
+  .run:has(> .run__extra :is(.wbtn, .wchip)) .run__time { grid-area: time; justify-self: center; margin: 0; }
+  .run:has(> .run__extra :is(.wbtn, .wchip)) .bar--run { grid-area: bar; }
+  .run:has(> .run__extra :is(.wbtn, .wchip)) .run__crew { grid-area: crew; align-self: start; }
+  .run:has(> .run__extra :is(.wbtn, .wchip)) > .run__extra { grid-area: extra; align-self: start; }
+}
+
 /* ───────────────────────────── the coach mark: under the first row that gets the button ───────────────────────────── */
 .run:has(.wcoach) { position: relative; margin-bottom: 54px; }
 .wcoach {
@@ -71,6 +90,7 @@
 .wcard__text { display: grid; gap: 3px; min-width: 0; }
 .wcard__title { font: italic 900 17px/1.05 var(--f-display); color: var(--bone); }
 .wcard__sub { font: 500 10.5px/1.2 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--ember); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wcard__job { font: italic 400 13px/1.25 var(--f-display); color: var(--parchment); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wcard__go { grid-column: 1 / -1; justify-self: stretch; }
 .nowrail--one .wcard { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto; }
 .nowrail--one .wcard__go { grid-column: auto; }
