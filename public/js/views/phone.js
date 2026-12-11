@@ -311,7 +311,7 @@ function home(v, now) {
   const dots = PAGES.map((p, i) => `<button class="${cls('hdot', i === homePage && 'is-on')}" type="button" data-act="home-page" data-page="${i}" data-key="hdot-${p.id}" aria-label="${esc(`Page ${i + 1} of ${PAGES.length}: ${p.label}`)}"${i === homePage ? ' aria-current="true"' : ''}><i></i></button>`).join('');
   return `<section class="phome" aria-label="Home screen" data-key="ph-home">
     <div class="phome__top">${putAway()}</div>
-    <div class="hpager" role="group" data-key="ph-pager" aria-label="Home screen: swipe, or use the arrow keys, for the other page">
+    <div class="${cls('hpager', drag?.moved && 'is-dragging')}" role="group" data-key="ph-pager" aria-label="Home screen: swipe, or use the arrow keys, for the other page">
       ${appsPage(v, badges)}${widgetsPage(v, now)}
     </div>
     <div class="hdots" role="group" aria-label="Home screen pages" data-key="ph-dots">${dots}</div>
@@ -421,11 +421,17 @@ function onHomeKey(e) {
 }
 document.addEventListener('keydown', onHomeKey);
 
-/** Wires a freshly drawn pager once, and puts it back on the page that was on screen. */
+/**
+ * Wires a freshly drawn pager once, and puts it back on the page that was on screen. A re-render (the 10-second poll,
+ * a banner's timers) keeps the same node, so it is left alone: no second set of listeners, and no jump back while a
+ * finger or the mouse is moving the pages. Kept in JS, not in an attribute (morph.js drops attributes the markup does
+ * not carry); the drag's class is drawn from `drag` by home().
+ */
+const wiredPagers = new WeakSet();
 function wirePager(root) {
   const pager = pagerOf(root);
-  if (!pager || pager.dataset.wired) return;
-  pager.dataset.wired = '1';
+  if (!pager || wiredPagers.has(pager)) return;
+  wiredPagers.add(pager);
   pager.addEventListener('scroll', onPagerScroll, { passive: true });
   pager.addEventListener('pointerdown', onPagerDown);
   pager.addEventListener('dragstart', (e) => e.preventDefault()); // a dragged link would steal the drag
@@ -534,7 +540,13 @@ function startBoot() {
     setTimeout(() => { bootSoon = false; finishBoot(true); }, 0);
     return;
   }
-  const onKey = (e) => { if (!e.repeat) finishBoot(); };
+  // Any key skips it, and that keystroke does nothing else (an arrow would also turn the new home screen's page).
+  const onKey = (e) => {
+    if (e.repeat) return;
+    e.preventDefault();
+    e.stopPropagation();
+    finishBoot();
+  };
   boot = { timer: setTimeout(() => finishBoot(false, { played: true }), 3200), onKey };
   document.addEventListener('keydown', onKey, true);
 }
@@ -820,7 +832,8 @@ export default {
       title.focus({ preventScroll: true });
     }
     if (focusIcon) {
-      const el = root.querySelector(`[data-key="app-${focusIcon}"]`);
+      // the icon or widget on screen (the one on the page that slid away would hold an invisible focus)
+      const el = launcher(root, focusIcon)?.closest('a[data-app]') || null;
       focusIcon = '';
       const lost = !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
       if (el && lost) el.focus({ preventScroll: true });
