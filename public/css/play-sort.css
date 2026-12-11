@@ -70,10 +70,12 @@
 
 /* the fx layer: sparks and the word for each call */
 .sort-stage > svg.sort-fx { z-index: 35; pointer-events: none; overflow: visible; }
+/* the word sits on the card's head strip and is gone before the next card has been up a beat */
 .sort-fx__call {
   font: 700 17px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; paint-order: stroke; stroke: #070606; stroke-width: 4px;
-  animation: callout .95s var(--ease-out) both;
+  transform-box: fill-box; transform-origin: 50% 50%; animation: sortcall .46s var(--ease-out) both;
 }
+@keyframes sortcall { 0% { opacity: 0; transform: translateY(5px) scale(.86); } 22% { opacity: .92; transform: scale(1.04); } 60% { opacity: .85; transform: none; } 100% { opacity: 0; transform: translateY(-5px); } }
 .sort-fx__call.is-perfect { fill: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); font-size: 20px; }
 .sort-fx__call.is-miss { fill: var(--ember); }
 
@@ -82,7 +84,7 @@
 .sortc__head { font: 500 8.5px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: rgba(201, 187, 165, .62); }
 .sortc__line { font: italic 400 12.5px var(--f-display); fill: var(--bone); }
 .sort-deck[data-deck="door"] .sortc__line { font-size: 12px; }
-.sortc__stencil { font: 600 6.4px var(--f-ui); letter-spacing: .32em; text-transform: uppercase; fill: rgba(22, 12, 6, .72); }
+.sortc__stencil { font: 600 6.4px var(--f-ui); letter-spacing: .32em; text-transform: uppercase; fill: rgba(236, 227, 211, .7); paint-order: stroke; stroke: rgba(22, 12, 6, .55); stroke-width: 1.2px; }
 .sortc__serial { font: 400 5.6px var(--f-type); letter-spacing: .06em; fill: var(--bone); }
 .sortc__tagtext { font: 600 5.6px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; fill: #4d1a12; }
 .sortc__tagnum { font: 400 6.2px var(--f-type); fill: #1f1410; }
@@ -166,6 +168,6 @@
 @media (prefers-reduced-motion: reduce) {
   .sort-card, .sort-card.is-burnt { transition: opacity .2s; }
   .sort-card.is-gone-r, .sort-card.is-gone-l, .sort-card.is-burnt { transform: none; }
-  .sort-fx__call { animation: callout-still .95s linear both; }
+  .sort-fx__call { animation: callout-still .46s linear both; }
   .sort-pad__chev i, .sort-card.is-low .sortc__fuse, .sort-card.is-low .sortc__head-ember { animation: none; }
 }

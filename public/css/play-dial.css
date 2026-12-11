@@ -53,8 +53,9 @@
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px;
   width: 100%; height: 100%; padding: 12px 12px 10px; pointer-events: none; container-type: size;
 }
-/* a short thumb zone gives the dial all of its height: the slip and the practice demo say what to do */
-@container (max-height: 320px) { .dial-pad > .stage__hint { display: none; } }
+/* a short thumb zone gives the dial nearly all of its height: one short line over it says what to do */
+.dial-pad > .dial-pad__short { display: none; font-size: 13px; line-height: 1.2; flex: none; }
+@container (max-height: 320px) { .dial-pad > .stage__hint { display: none; } .dial-pad > .dial-pad__short { display: block; } }
 .dial-pad__dial { position: relative; margin: auto 0; flex: 1 1 auto; min-height: 0; aspect-ratio: 1; height: 100%; max-height: 264px; max-width: 100%; }
 .dial-pad__dial > .dialv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
 .dialv--base { filter: drop-shadow(0 16px 20px rgba(0, 0, 0, .75)); }
@@ -76,13 +77,13 @@
 .dial-pad.is-grip .dialv--base { filter: drop-shadow(0 16px 20px rgba(0, 0, 0, .75)) drop-shadow(0 0 16px rgba(212, 20, 42, .5)); }
 .dial-pad__keys { font: 500 10px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: rgba(163, 152, 144, .6); }
 @media (hover: none) { .dial-pad__keys { display: none; } }
-/* the practice demo's finger rides the dial's rim at three o'clock */
+/* the practice demo's finger rides the dial's rim (dial.js turns its orbit so it stays on the bottom arc) */
 .dial-pad__orbit { position: absolute; inset: 0; pointer-events: none; }
 .dial-pad__orbit .ghost-finger { left: 88%; top: 50%; }
 .stage.is-practice .dial-pad.is-demo .ghost-finger { opacity: .9; }
 .stage.is-practice .dial-pad:not(.is-demo) .ghost-finger { opacity: 0; }
-@media (max-height: 640px) and (max-width: 759px) { .dial-pad .stage__hint { display: none; } .dial-pad { padding: 6px; } }
-@media (max-height: 520px) and (min-width: 560px) { .dial-pad .stage__hint { display: none; } .dial-pad { padding: 6px; } }
+@media (max-height: 640px) and (max-width: 759px) { .dial-pad .stage__hint { display: none; } .dial-pad .dial-pad__short { display: block; } .dial-pad { padding: 6px; gap: 4px; } }
+@media (max-height: 520px) and (min-width: 560px) { .dial-pad .stage__hint { display: none; } .dial-pad .dial-pad__short { display: block; } .dial-pad { padding: 6px; gap: 4px; } }
 @media (prefers-reduced-motion: reduce) {
   .dialv__call { animation: callout-still .95s linear both; }
   .dialv__index.is-on, .dialv__cur.is-on path { animation: none; }

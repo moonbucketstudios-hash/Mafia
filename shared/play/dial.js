@@ -52,6 +52,16 @@ export function setScore(params, k, n) {
   return band < 0 ? [0, 'miss'] : [PART[band], MARK[band]];
 }
 
+/**
+ * Whether lifting the finger with number n up sets the k-th number: only within its last scoring band (two off, three
+ * in practice). A lift further off is the thumb letting go to take a new grip, which sets nothing (a dial turns more
+ * than a thumb can in one go). The keyboard's Enter still sets any number.
+ */
+export function liftSets(params, k, n) {
+  const target = params.targets[k];
+  return target !== undefined && dialDist(n, target, params.numbers) <= params.tol.at(-1);
+}
+
 /** What the dial says with number n up while you look for the k-th: 'on' (two knocks), 'near' (one knock) or null. */
 export function cueAt(params, k, n) {
   const target = params.targets[k];

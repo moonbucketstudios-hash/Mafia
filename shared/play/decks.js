@@ -149,6 +149,7 @@ export const DIAL_LOOK = Object.freeze({
   icon: 'combination-lock',
   kicker: 'Heists',
   hint: 'Turn the dial to each number and lift on it',
+  short: 'Turn, then lift on the number', // the hint where the thumb zone is too short for the whole line
   slip: 'From the inside man',
   plate: 'Carmine Trust & Safe Co.',
   hud: 'Number',

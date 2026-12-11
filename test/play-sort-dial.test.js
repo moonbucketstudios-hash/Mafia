@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { engineFor, engineBuilt, ENGINES } from '../shared/play/index.js';
 import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../shared/play/core.js';
 import sort, { SORT, truthOf, deckOf, nextShow, callScore } from '../shared/play/sort.js';
-import dial, { DIAL, wrapNumber, dialDist, numberAt, angleOf, setScore, cueAt } from '../shared/play/dial.js';
+import dial, { DIAL, wrapNumber, dialDist, numberAt, angleOf, setScore, cueAt, liftSets } from '../shared/play/dial.js';
 import { SORT_DECKS, DECK_IDS, DIAL_LOOK, SORT_CALLS, SORT_LOOKS, DIAL_LOOKS } from '../shared/play/decks.js';
 import { copyCheck, copyErrors } from '../server/game/copycheck.js';
 import * as E from '../server/game/engine.js';
@@ -307,6 +307,22 @@ describe('DIAL', () => {
     assert.equal(wrapNumber(41), 1);
     assert.equal(dialDist(39, 1), 2);
     assert.equal(dialDist(0, 20), 20);
+  });
+
+  test('a lift sets a number only within its last band: further off it is the thumb taking a new grip', () => {
+    const p = { ...dial.gen(1), targets: [12, 30, 5] };
+    assert.deepEqual([10, 11, 12, 13, 14].map((n) => liftSets(p, 0, n)), [true, true, true, true, true]);
+    assert.equal(liftSets(p, 0, 15), false, 'three off: a re-grip, nothing is set');
+    assert.equal(liftSets(p, 0, 30), false);
+    assert.equal(liftSets(p, 2, 3), true);
+    assert.equal(liftSets(p, 2, 39), false, 'the short way round: six off');
+    assert.equal(liftSets(p, 3, 5), false, 'no fourth number');
+    const practice = dial.gen(1, { practice: true });
+    const t = practice.targets[0];
+    assert.equal(liftSets(practice, 0, wrapNumber(t + 3)), true, 'practice: every band a number wider, the lift too');
+    assert.equal(liftSets(practice, 0, wrapNumber(t + 4)), false);
+    // the stage asks the same rule before it sets on a lift
+    assert.match(src('public/js/play/engines/dial.js'), /p\.turned && liftSets\(params, k\(\), reading\)/);
   });
 
   test('the ideal sets are PERFECT; set gaps, counts, bad numbers and the future break the round', () => {

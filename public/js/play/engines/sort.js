@@ -1,6 +1,7 @@
 // SORT on the stage (PLAN §3.1): six cards, one at a time, 300×200 on a 358×230 stage. Swipe a card right to take it
-// in, left to turn it away (40 px is a call; the card tilts with the finger and flies off), or tap one of the two
-// buttons in the thumb zone, or ← → on a keyboard. Every card burns down a fuse round its edge while it is up.
+// in, left to turn it away (40 px is a call; the card tilts with the finger and flies off, wherever the thumb went
+// down, the buttons too), or tap one of the two buttons in the thumb zone, or ← → on a keyboard. Every card burns
+// down a fuse round its edge while it is up.
 // - 'crates' (Check the Crates): an open crate on a dock; good iron goes in, a gun with an armory tag (its serial
 //   still on it), rust or a cracked stock goes back.
 // - 'door' (Work the Door): a guest at the Paradise Lounge, drawn with portraits.js from the card's seed; the cop (a
@@ -56,13 +57,13 @@ function fusePath(x, y, w, h, r) {
   const cx = x + w / 2;
   return `M${cx} ${y} H${x + w - r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + h - r} A${r} ${r} 0 0 1 ${x + w - r} ${y + h} H${x + r} A${r} ${r} 0 0 1 ${x} ${y + h - r} V${y + r} A${r} ${r} 0 0 1 ${x + r} ${y} Z`;
 }
-/** A lumpy closed blob round (cx, cy): the rust bloom. */
-function blob(rng, cx, cy, r, lobes = 9) {
+/** A lumpy closed blob round (cx, cy), `squash` as tall as it is wide: the rust bloom. */
+function blob(rng, cx, cy, r, lobes = 9, squash = 0.8) {
   const pts = [];
   for (let k = 0; k < lobes; k++) {
     const a = (k / lobes) * Math.PI * 2 + rng() * 0.3;
     const rr = r * (0.62 + rng() * 0.5);
-    pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.8]);
+    pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * squash]);
   }
   let d = '';
   for (let k = 0; k < pts.length; k++) {
@@ -131,7 +132,7 @@ function gunArt(kind, g) {
         <circle cx="140" cy="44" r="14" fill="none" stroke="#0d0f12" stroke-width="1.2"/>
         <circle cx="140" cy="44" r="5" fill="#2c3138" stroke="#0d0f12"/><circle cx="138.5" cy="42.5" r="1.6" fill="${hi}"/>
         <path d="M126 34 A19 19 0 0 1 150 27" stroke="${hi}" stroke-width="1.2" fill="none"/>`,
-      tag: [123, 44], rust: [206, 21, 7], crack: [[10, 22], [58, 31]], plate: [86, 18, 26, 9]
+      tag: [123, 44], rust: [206, 21, 7], crack: [[10, 22], [58, 31]], plate: [86, 18, 26, 9], muzzle: [238, 20.5, 3.4]
     };
   }
   if (kind === 'rifle') {
@@ -148,7 +149,7 @@ function gunArt(kind, g) {
         <path d="M81 30 L83 36" stroke="#22262b" stroke-width="1.8" stroke-linecap="round"/>
         <rect x="150" y="19" width="5" height="11" rx="1" fill="${steel}"/><rect x="186" y="19" width="5" height="9" rx="1" fill="${steel}"/>
         <rect x="232" y="11" width="3" height="5" fill="${steel}"/>`,
-      tag: [86, 40], rust: [176, 17.5, 6], crack: [[10, 19], [54, 28]], plate: [66, 15, 24, 6]
+      tag: [86, 40], rust: [176, 17.5, 6], crack: [[10, 19], [54, 28]], plate: [66, 15, 24, 6], muzzle: [240, 17.5, 2.4]
     };
   }
   if (kind === 'pistol') {
@@ -167,7 +168,7 @@ function gunArt(kind, g) {
         <rect x="0" y="3" width="118" height="20" rx="2.5" fill="${steel}" stroke="${edge}" stroke-width=".8"/>${serr}
         <path d="M2 5.5 H116" stroke="${hi}" stroke-width="1"/>
         <rect x="110" y="0" width="4" height="4" fill="${steel}"/><path d="M-4 5 L2 3 L4 12 Z" fill="${steel}"/>`,
-      tag: [53, 46], rust: [86, 12, 6], crack: [[8, 36], [28, 70]], plate: [56, 24.5, 24, 5]
+      tag: [53, 46], rust: [86, 12, 6], crack: [[8, 36], [28, 70]], plate: [56, 24.5, 24, 5], muzzle: [118, 12.5, 3]
     };
   }
   // shotgun (pump)
@@ -187,7 +188,7 @@ function gunArt(kind, g) {
       <path d="M72 29 Q73 38 81 38 Q88 38 89 29" fill="none" stroke="${steel}" stroke-width="2.2"/>
       <path d="M79 29 L81 35" stroke="#22262b" stroke-width="1.8" stroke-linecap="round"/>
       <circle cx="236" cy="11" r="1.6" fill="#d9d2c4"/>`,
-    tag: [84, 38], rust: [212, 15, 6], crack: [[10, 18], [52, 28]], plate: [70, 16, 24, 7]
+    tag: [84, 38], rust: [212, 15, 6], crack: [[10, 18], [52, 28]], plate: [70, 16, 24, 7], muzzle: [240, 15, 2.8]
   };
 }
 
@@ -207,8 +208,8 @@ function gunTell(t, art, rng, serial, g, words) {
   if (t === 'tag') {
     const [ax, ay] = art.tag;
     return `<g class="sortc__tell" transform="translate(${ax} ${ay})">
-      <path d="M0 0 C2 8 8 13 15 14" fill="none" stroke="#d8c9a6" stroke-width=".9"/>
-      <g transform="translate(15 14) rotate(14)">
+      <path d="M0 0 C1 4 4 7 9 8" fill="none" stroke="#d8c9a6" stroke-width=".9"/>
+      <g transform="translate(9 8) rotate(7)">
         <path d="M0 -1.5 L5.5 -9 L40 -9 Q42 -9 42 -7 L42 7 Q42 9 40 9 L5.5 9 L0 1.5 Z" fill="url(#${g}-tag)" stroke="#4d3d26" stroke-width=".7"/>
         <circle cx="5.6" cy="0" r="3.2" fill="#b9a67f" stroke="#4d3d26" stroke-width=".5"/><circle cx="5.6" cy="0" r="1.5" fill="#120c0a"/>
         <text class="sortc__tagtext" x="24.5" y="-1.6" text-anchor="middle">${esc(words.tag)}</text>
@@ -217,14 +218,19 @@ function gunTell(t, art, rng, serial, g, words) {
     </g>`;
   }
   if (t === 'rust') {
-    const [x, y, r] = art.rust;
+    // a bloom about twice the metal's height, long along the barrel, with a run of rust streaking back from it
+    const [x, y, r0] = art.rust;
+    const r = r0 * 2;
     let pits = '';
-    for (let k = 0; k < 6; k++) pits += `<circle cx="${f1(x + (rng() - 0.5) * r * 1.3)}" cy="${f1(y + (rng() - 0.5) * r * 0.9)}" r="${f1(0.5 + rng() * 0.9)}" fill="#2a0d04"/>`;
+    for (let k = 0; k < 10; k++) pits += `<circle cx="${f1(x + (rng() - 0.5) * r * 1.4)}" cy="${f1(y + (rng() - 0.5) * r * 0.5)}" r="${f1(0.6 + rng() * 1.1)}" fill="#2a0d04"/>`;
     let flakes = '';
-    for (let k = 0; k < 5; k++) flakes += `<circle cx="${f1(x + (rng() - 0.5) * r * 2.4)}" cy="${f1(y + (rng() - 0.5) * r * 1.6)}" r="${f1(0.5 + rng() * 0.7)}" fill="#c9622a" opacity=".8"/>`;
+    for (let k = 0; k < 8; k++) flakes += `<circle cx="${f1(x + (rng() - 0.5) * r * 2.6)}" cy="${f1(y + (rng() - 0.5) * r * 0.9)}" r="${f1(0.6 + rng() * 0.9)}" fill="#e07a3a" opacity=".85"/>`;
+    const run = `M${f1(x - r * 0.6)} ${f1(y + 0.6)} Q${f1(x - r * 1.6)} ${f1(y + 1.6)} ${f1(x - r * 2.8)} ${f1(y + 0.4)}`;
     return `<g class="sortc__tell">
-      <path d="${blob(rng, x, y, r * 1.35)}" fill="#5a2009" opacity=".55"/>
-      <path d="${blob(rng, x, y, r)}" fill="url(#${g}-rust)" stroke="#2a0d04" stroke-width=".7"/>${pits}${flakes}
+      <path d="${run}" stroke="#8a3a12" stroke-width="${f1(r0 * 0.7)}" stroke-linecap="round" fill="none" opacity=".75"/>
+      <path d="${run}" stroke="#d0672b" stroke-width="${f1(r0 * 0.25)}" stroke-linecap="round" fill="none" opacity=".7"/>
+      <path d="${blob(rng, x, y, r * 1.3, 11, 0.5)}" fill="#5a2009" opacity=".6"/>
+      <path d="${blob(rng, x, y, r, 11, 0.5)}" fill="url(#${g}-rust)" stroke="#2a0d04" stroke-width=".8"/>${pits}${flakes}
     </g>`;
   }
   if (t === 'crack') {
@@ -242,8 +248,12 @@ function crateFace(card, deck, g) {
   const kind = card.k || 'tommy';
   const art = gunArt(kind, g);
   const serial = `${1000 + (card.s % 8999)}-${'ABCDEFGH'[card.s % 8]}`;
-  const scale = kind === 'pistol' ? 1.45 : 1.02;
-  const rot = ((card.s >> 3) % 2 ? -1 : 1) * (3 + (card.s % 5));
+  const scale = kind === 'pistol' ? 1.05 : 1.02;
+  // tall guns tilt less, so no corner reaches the planks; a tagged gun is centred with its tag hanging under it
+  const tilt = art.h > 60 ? 1 + (card.s % 3) : 3 + (card.s % 5);
+  const rot = ((card.s >> 3) % 2 ? -1 : 1) * tilt;
+  const tall = card.t === 'tag' ? Math.max(art.h, art.tag[1] + 24) : art.h;
+  const [mx, my, mr] = art.muzzle;
   // straw under and over the gun
   let straw = '';
   let over = '';
@@ -269,9 +279,10 @@ function crateFace(card, deck, g) {
     ${boards}
     <rect x="22" y="42" width="256" height="92" fill="url(#${g}-lamp)"/>
     ${straw}
-    <g transform="translate(150 ${kind === 'pistol' ? 86 : 90}) rotate(${rot}) scale(${scale}) translate(${-art.w / 2} ${-art.h / 2})">
-      <g opacity=".55" transform="translate(4 7)" filter="url(#${g}-blur)"><path d="M0 ${art.h * 0.3} H${art.w} V${art.h * 0.75} H0 Z" fill="#000"/></g>
-      ${art.svg}
+    <g transform="translate(150 88) rotate(${rot}) scale(${scale}) translate(${-art.w / 2} ${f1(-tall / 2)})">
+      <use href="#${g}-gun" filter="url(#${g}-cast)"/>
+      <g id="${g}-gun">${art.svg}</g>
+      <ellipse cx="${mx - mr * 0.3}" cy="${my}" rx="${f1(mr * 0.55)}" ry="${mr}" fill="#050506" stroke="#c9ccd1" stroke-opacity=".75" stroke-width=".7"/>
       ${plateArt(art.plate, card.t === 'tag' ? serial : '')}
       ${gunTell(card.t, art, rng, serial, g, deck.words)}
     </g>
@@ -303,13 +314,14 @@ function doorTell(t, g, words) {
     </g>`;
   }
   if (t === 'camera') {
-    // A press camera held up at the chest: the box, the bellows and lens, and the flash dish on its arm.
-    return `<g class="sortc__tell" transform="translate(${PX + 96} ${PY + 104})">
+    // A press camera held at the chest, below the chin: the box, the bellows and lens, and the flash dish low at its
+    // side, so the face stays clear.
+    return `<g class="sortc__tell" transform="translate(${PX + 98} ${PY + 120})">
       <path d="M2 30 L-8 44 M38 30 L48 44" stroke="#0d0b0b" stroke-width="7" stroke-linecap="round"/>
-      <path d="M-4 -2 L-14 -24" stroke="#bdb6ad" stroke-width="2"/>
-      <circle cx="-17" cy="-30" r="14" fill="url(#${g}-dish)" stroke="#d9d2c4" stroke-width="1"/>
-      <circle cx="-17" cy="-30" r="9" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>
-      <circle cx="-17" cy="-30" r="4" fill="#fffaf0"/><circle cx="-17" cy="-30" r="7" fill="#fffaf0" opacity=".25"/>
+      <path d="M-4 8 L-14 4" stroke="#bdb6ad" stroke-width="2"/>
+      <circle cx="-24" cy="4" r="12" fill="url(#${g}-dish)" stroke="#d9d2c4" stroke-width="1"/>
+      <circle cx="-24" cy="4" r="7.5" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>
+      <circle cx="-24" cy="4" r="3.4" fill="#fffaf0"/><circle cx="-24" cy="4" r="6" fill="#fffaf0" opacity=".25"/>
       <rect x="-4" y="0" width="46" height="32" rx="3" fill="url(#${g}-cam)" stroke="#d9d2c4" stroke-width="1"/>
       <rect x="2" y="4" width="34" height="24" rx="2" fill="#141416" stroke="rgba(236,227,211,.25)" stroke-width=".6"/>
       <circle cx="19" cy="16" r="10" fill="#0a0a0c" stroke="#d9d2c4" stroke-width="1.2"/>
@@ -344,6 +356,27 @@ function doorTell(t, g, words) {
   return '';
 }
 
+/** The velvet rope across the empty right half of a door card: two brass stanchions on round bases (drawn as solid
+ * shapes, so their gradients have a box to fill) and a heavy rope sagging between them, with its shadow on the wall. */
+function ropeArt(g) {
+  const post = (x) => `<ellipse cx="${x}" cy="184" rx="13" ry="3.4" fill="#000" opacity=".55"/>
+      <path d="M${x - 11} 183 Q${x - 11} 178 ${x} 177.5 Q${x + 11} 178 ${x + 11} 183 Z" fill="url(#${g}-brass)" stroke="#2a1d06" stroke-width=".7"/>
+      <rect x="${x - 2.8}" y="128" width="5.6" height="50" rx="1.4" fill="url(#${g}-brassv)" stroke="#2a1d06" stroke-width=".6"/>
+      <path d="M${x - 1.2} 130 V176" stroke="#fff0c2" stroke-opacity=".5" stroke-width=".8"/>
+      <rect x="${x - 4.2}" y="127" width="8.4" height="3.4" rx="1" fill="url(#${g}-brass)" stroke="#2a1d06" stroke-width=".5"/>
+      <circle cx="${x}" cy="122.5" r="5.4" fill="url(#${g}-brass)" stroke="#2a1d06" stroke-width=".6"/>
+      <circle cx="${x - 1.8}" cy="120.6" r="1.5" fill="#fff6dc" opacity=".85"/>`;
+  const rope = 'M200 132 Q236 160 272 132';
+  return `<g class="sortc__rope">
+      <path d="${rope}" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" opacity=".55" transform="translate(2 9)" filter="url(#${g}-blur)"/>
+      ${post(196)}${post(276)}
+      <path d="${rope}" fill="none" stroke="#2a0306" stroke-width="9" stroke-linecap="round"/>
+      <path d="${rope}" fill="none" stroke="url(#${g}-velvet)" stroke-width="6.6" stroke-linecap="round"/>
+      <path d="M205 136 Q236 156 267 136" fill="none" stroke="#ff8a92" stroke-opacity=".4" stroke-width="1"/>
+      <path d="M196 129 L201 133 M276 129 L271 133" stroke="#d0a84e" stroke-width="2.4" stroke-linecap="round"/>
+    </g>`;
+}
+
 function doorFace(card, deck, g) {
   const role = DOOR_ROLES[card.s % DOOR_ROLES.length];
   const portrait = portraitSVG({ seed: card.s, gender: 'm', role }, { size: PS }).replace('<svg ', `<svg x="${PX}" y="${PY}" `);
@@ -356,14 +389,7 @@ function doorFace(card, deck, g) {
     </g>
     <rect x="${PX - 1}" y="${PY - 1}" width="${PS + 2}" height="${PS + 2}" rx="3" fill="none" stroke="rgba(236,227,211,.34)" stroke-width="1.2"/>
     ${caption.map((row, k) => `<text class="sortc__line" x="181" y="${54 + k * 17}">${esc(row)}</text>`).join('')}
-    <g transform="translate(0 0)">
-      <line x1="200" x2="200" y1="152" y2="184" stroke="url(#${g}-brassv)" stroke-width="4"/><circle cx="200" cy="150" r="4.2" fill="url(#${g}-brass)"/>
-      <line x1="272" x2="272" y1="152" y2="184" stroke="url(#${g}-brassv)" stroke-width="4"/><circle cx="272" cy="150" r="4.2" fill="url(#${g}-brass)"/>
-      <ellipse cx="200" cy="185" rx="8" ry="2" fill="url(#${g}-brass)"/><ellipse cx="272" cy="185" rx="8" ry="2" fill="url(#${g}-brass)"/>
-      <path d="M201 156 Q236 178 271 156" fill="none" stroke="#3a0408" stroke-width="6" stroke-linecap="round"/>
-      <path d="M201 156 Q236 178 271 156" fill="none" stroke="url(#${g}-velvet)" stroke-width="4.4" stroke-linecap="round"/>
-      <path d="M206 158 Q236 174 266 158" fill="none" stroke="#ff8a92" stroke-opacity=".35" stroke-width=".8"/>
-    </g>`;
+    ${ropeArt(g)}`;
 }
 
 /** One card's face: the frame, the deck's art, the fuse round the edge and the two stamps. */
@@ -391,6 +417,7 @@ function cardSvg(card, i, n, deck, id) {
       <radialGradient id="${g}-lens" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#6a7fa0"/><stop offset=".5" stop-color="#1c2533"/><stop offset="1" stop-color="#05070a"/></radialGradient>
       <radialGradient id="${g}-rose" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#ff5864"/><stop offset=".6" stop-color="#b0101c"/><stop offset="1" stop-color="#5a060c"/></radialGradient>
       <filter id="${g}-blur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+      <filter id="${g}-cast" x="-10%" y="-20%" width="125%" height="160%"><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .75 0"/><feGaussianBlur stdDeviation="2.4"/><feOffset dx="3" dy="7"/></filter>
       <clipPath id="${g}-clip"><rect width="${CW}" height="${CH}" rx="11"/></clipPath>
       <clipPath id="${g}-photo"><rect x="${PX}" y="${PY}" width="${PS}" height="${PS}" rx="2.5"/></clipPath>
       <clipPath id="${g}-grip"><path d="M6 28 L40 28 L33 76 Q32 80 27 80 L4 78 Q-1 77 0 72 Z"/></clipPath>
@@ -573,15 +600,18 @@ export default function mount(el, params, api) {
     fx.appendChild(g);
     later(() => g.remove(), 700);
   }
+  /** The word for a call, on the card's head strip (clear of the face, so it never covers the next card's tell),
+   * gone in under half a second; a new one replaces the last. */
   function callout(word, tone) {
+    fx.querySelectorAll('.sort-fx__call').forEach((o) => o.remove());
     const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     t.setAttribute('class', `sort-fx__call is-${tone}`);
     t.setAttribute('x', String(W / 2));
-    t.setAttribute('y', '124');
+    t.setAttribute('y', '38');
     t.setAttribute('text-anchor', 'middle');
     t.textContent = word;
     fx.appendChild(t);
-    later(() => t.remove(), 950);
+    later(() => t.remove(), 480);
   }
   function flash(cls) {
     deckEl.classList.remove('is-hit', 'is-miss');
@@ -646,6 +676,7 @@ export default function mount(el, params, api) {
   /** Every card whose window ran out before `t` with no call burns out (the grade calls them 'slow'). */
   function sync(t, grace = 0) {
     while (!over && cur < n && up && t > shownAt + params.windowMs + grace) {
+      if (settle()) continue;
       const i = cur;
       api.pip(i, 'miss');
       api.sfx('deny');
@@ -695,14 +726,25 @@ export default function mount(el, params, api) {
     return true;
   }
 
-  // ── input: a finger on the stage moves the card (the stage's own capture keeps the pointer on the surface); the
-  // two buttons and the arrow keys call at once ──
+  // ── input: a finger on the stage moves the card (the stage's own capture keeps the pointer on the surface), even
+  // one that lands on a button; a button press with no swipe calls as the thumb lifts, timed when it went down; the
+  // arrow keys call at once ──
   const surface = api.area.closest('.stage__play') || api.area.parentElement;
   const timeOf = (e) => api.now() - eventAge(e);
   const inside = (b, e) => {
     const r = b.getBoundingClientRect();
     return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   };
+  /** Far enough sideways, and more sideways than up or down, to be a call. */
+  const swiped = (d) => Math.abs(d.dx) >= SWIPE_PX && Math.abs(d.dx) >= Math.abs(d.dy) * 0.5;
+  /** A thumb still resting on a button when its card's window closes: its press is the call. */
+  function settle() {
+    const b = drag?.btn;
+    if (!b || drag.card !== cur || swiped(drag)) return false;
+    drag.btn = null;
+    b.el.classList.remove('is-down');
+    return call(b.t, b.d);
+  }
   function dragTo(e) {
     if (!drag || drag.card !== cur || !up) return;
     drag.dx = e.clientX - drag.x0;
@@ -716,7 +758,7 @@ export default function mount(el, params, api) {
     const sOut = c.querySelector('[data-stamp="out"]');
     sIn.style.opacity = drag.dx > 0 ? k.toFixed(2) : '0';
     sOut.style.opacity = drag.dx < 0 ? k.toFixed(2) : '0';
-    lit(Math.abs(drag.dx) >= SWIPE_PX ? (drag.dx > 0 ? 'in' : 'out') : null);
+    lit(Math.abs(drag.dx) >= SWIPE_PX ? (drag.dx > 0 ? 'in' : 'out') : drag.btn?.d ?? null);
   }
   function snapBack() {
     const c = cardEls[drag?.card];
@@ -731,17 +773,21 @@ export default function mount(el, params, api) {
     if (over || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const t = timeOf(e);
     if (t < 0) return; // before GO the stage says "Too early"; nothing moves
-    for (const [b, d] of [[btnYes, 'in'], [btnNo, 'out']]) {
-      if (inside(b, e)) {
-        b.classList.add('is-down');
-        later(() => b.classList.remove('is-down'), 140);
-        call(t, d);
-        return;
-      }
+    let btn = null;
+    for (const [b, d] of [[btnYes, 'in'], [btnNo, 'out']]) if (inside(b, e)) btn = { el: b, d, t };
+    if (btn && drag) {
+      // a second finger on a button while the first holds the card: a plain tap
+      btn.el.classList.add('is-down');
+      later(() => btn.el.classList.remove('is-down'), 140);
+      call(t, btn.d);
+      return;
     }
     if (drag) return; // one card, one finger
     sync(t);
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, card: up ? cur : -1, dx: 0, dy: 0 };
+    // A thumb that lands on a button may still swipe the card from there: the button's call (timed when it went
+    // down) is made when the thumb lifts without a swipe, or when the card's window closes under a still thumb.
+    if (btn) { btn.el.classList.add('is-down'); lit(btn.d); }
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, card: up ? cur : -1, dx: 0, dy: 0, btn };
   };
   const onMove = (e) => {
     if (!drag || e.pointerId !== drag.id || over) return;
@@ -757,10 +803,14 @@ export default function mount(el, params, api) {
     const t = timeOf(e);
     const d = drag;
     drag = null;
-    if (d.card === cur && up && !over) {
-      d.dx = e.clientX - d.x0;
-      d.dy = e.clientY - d.y0;
-      if (Math.abs(d.dx) >= SWIPE_PX && Math.abs(d.dx) >= Math.abs(d.dy) * 0.5 && call(t, d.dx > 0 ? 'in' : 'out')) return;
+    d.btn?.el.classList.remove('is-down');
+    if (!over) {
+      if (d.card === cur && up) {
+        d.dx = e.clientX - d.x0;
+        d.dy = e.clientY - d.y0;
+        if (swiped(d) && call(t, d.dx > 0 ? 'in' : 'out')) return;
+      }
+      if (d.btn && !swiped(d) && call(d.btn.t, d.btn.d)) return;
     }
     drag = d;
     snapBack();
@@ -768,6 +818,7 @@ export default function mount(el, params, api) {
   };
   const onCancel = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    drag.btn?.el.classList.remove('is-down');
     snapBack();
     drag = null;
   };
@@ -831,6 +882,7 @@ export default function mount(el, params, api) {
   return {
     slots: n,
     inputs() {
+      settle(); // a thumb still on a button: its press counts
       over = true; // time is up: nothing more counts
       return { calls: calls.map((c) => ({ ...c })) };
     },

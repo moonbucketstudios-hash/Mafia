@@ -1,6 +1,7 @@
 // DIAL on the stage (PLAN §3.1): Crack the Dial. A chrome-and-blood safe dial sits in the thumb zone: bone numerals
 // every five, a tick at every number and an ember index notch at the top. Drag it round (it turns with the finger
-// about its centre) to each number on the inside man's slip and lift on it to set it; ← → on a keyboard turn it a
+// about its centre) to each number on the inside man's slip and lift on it to set it (a lift far from the number is
+// only the thumb taking a new grip, and sets nothing: liftSets); ← → on a keyboard turn it a
 // number at a time and Enter (or Space) sets it. It clicks at every number, knocks within one of the number you want
 // and clicks twice, hard, on it; the notch burns brighter as you close in. Over the stage, the safe door: the slip on
 // the left (the number you are on circled, the ones set struck through), and on the right a cut through the lock,
@@ -10,7 +11,7 @@
 //
 // params (shared/play/dial.js gen): { numbers, step, start, targets, limitMs, setGapMs, tol, near, practice, reduced }.
 // mount(el, params, api) → { slots, inputs(), frame(t), press(t), destroy() }; api is the stage's (play/stage.js).
-import { numberAt, angleOf, setScore, cueAt, wrapNumber } from '/shared/play/dial.js';
+import { numberAt, angleOf, setScore, cueAt, wrapNumber, liftSets } from '/shared/play/dial.js';
 import { DIAL_LOOK } from '/shared/play/decks.js';
 import { eventAge } from '../../gesture.js';
 import { esc } from '../../util.js';
@@ -237,6 +238,7 @@ export default function mount(el, params, api) {
   el.innerHTML = `<div class="dial-stage">${doorSvg(id, params)}</div>`;
   api.thumb.innerHTML = `<div class="dial-pad">
       <span class="stage__hint">${esc(api.hint || DIAL_LOOK.hint)}</span>
+      <span class="stage__hint dial-pad__short">${esc(DIAL_LOOK.short)}</span>
       <span class="dial-pad__dial">${dialSvg(id, numbers)}<span class="dial-pad__orbit" aria-hidden="true"><span class="ghost-finger"></span></span></span>
       <span class="dial-pad__keys">${esc(DIAL_LOOK.keys)}</span>
     </div>`;
@@ -295,11 +297,16 @@ export default function mount(el, params, api) {
     return (targets[j] - (targets[j - 1] ?? params.start)) * step * 0.5 + 40 * j;
   }
 
+  // The practice demo's finger rides the rim along the bottom of the dial, its turn centred on six o'clock, so it
+  // never passes over the index notch at the top (it sits at three o'clock in the CSS, a quarter turn on from twelve).
+  const demoTurn = wrap180(angleOf(targets[0] ?? params.start, numbers) - theta);
+  const fingerOff = 90 - demoTurn / 2 - theta;
+
   function draw(th) {
     if (shown === th) return;
     shown = th;
     rot.style.transform = `rotate(${th.toFixed(2)}deg)`;
-    orbit.style.transform = `rotate(${th.toFixed(2)}deg)`;
+    orbit.style.transform = `rotate(${(th + fingerOff).toFixed(2)}deg)`;
     wheels.forEach((w, j) => { if (j < targets.length) w.setAttribute('transform', `rotate(${gateOf(j, th).toFixed(2)})`); });
   }
   draw(theta);
@@ -451,7 +458,7 @@ export default function mount(el, params, api) {
     const target = Math.round(theta / step) * step;
     snapTo = reduced ? null : { from: theta, to: target, t0: performance.now() };
     theta = reduced ? target : theta;
-    if (p.turned) set(t);
+    if (p.turned && liftSets(params, k(), reading)) set(t);
   };
   const onCancel = (e) => {
     if (!ptr || e.pointerId !== ptr.id) return;
