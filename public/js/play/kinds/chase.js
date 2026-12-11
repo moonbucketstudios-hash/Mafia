@@ -28,11 +28,13 @@ import { sfx } from '../../sfx.js';
 import { stampHtml } from '../../outcome.js';
 import { fuseRing } from '../rail.js';
 import { startPlay } from '../start.js';
-import { reportRow, fitReport } from './yard.js';
+import { reportRow, fitReport, sentenceCard } from './yard.js';
 
 const PULSE_MS = 1100; // the buzz while SIRENS waits (the sound itself will not repeat inside a second)…
 const PULSES = 4; // … four times, then the bars carry on in silence (30 s of buzzing wears on a phone speaker)
 const CHECK_FOR = 20_000; // ms the page keeps asking the server how a chase ended before it says it has no word
+const CLOCK_AT = 450; // ms after the stamp's result: County's clock starts rolling on the stage (kinds/yard.js sentenceCard)…
+const BEAT_MS = 2300; // … and the stage closes on the report once it has landed and been read
 
 /** Every word the kind shows (test/chase.test.js runs them through the copy check). */
 export const COPY = Object.freeze({
@@ -55,6 +57,9 @@ export const COPY = Object.freeze({
   bail: 'Post bail {cost}',
   walked: 'Walked free',
   froze: 'You froze at every corner. In a real chase, that is Boxed in.', // the tutorial, run with no swipe at all
+  route: 'The corners',
+  // What happened at each corner, as the stage called it there (engines/junction.js COPY.marks says the same words)
+  marks: Object.freeze({ clean: 'Clean', early: 'Too soon', late: 'Too slow', blocked: 'Into the lights', hesitated: 'Froze' }),
   checking: 'Asking around',
   noword: 'No word from the street. Check your sheet.',
   refresh: 'Refresh'
@@ -132,6 +137,17 @@ export function resultHtml(rep, { free = false } = {}) {
   const fx = (rep?.effects || []).map((e) => chip(e.k, e.v, { free: free && grade === 'GOT_AWAY' })).join('');
   const freed = Array.isArray(rep?.freed) && rep.freed.length ? `<p class="sirens__freed">${icon('shaking-hands')}<span>${esc(fill(COPY.freed, { names: rep.freed.map((f) => f.name).join(', ') }))}</span></p>` : '';
   return `<div class="sirens__done">${stampHtml(grade)}${fx ? `<div class="chase-fxs">${fx}</div>` : ''}${freed}</div>`;
+}
+
+/**
+ * The corners as this chase ran them, for the stage's beat after the last one: each street sign and what happened
+ * there ("Clean", "Into the lights"), so a run that ended boxed in shows where it went wrong. '' without marks.
+ */
+export function routeHtml(play, marks) {
+  if (!Array.isArray(marks) || !marks.length) return '';
+  const corners = Array.isArray(play?.params?.junctions) ? play.params.junctions : [];
+  return `<ol class="chase-route" aria-label="${esc(COPY.route)}">${marks.map((m, i) => `<li class="${cls('chase-route__c', m === 'clean' ? 'is-clean' : 'is-crash')}">
+      <i>${i + 1}</i><span>${esc(corners[i]?.sign || '')}</span><b>${esc(COPY.marks[m] || m)}</b></li>`).join('')}</ol>`;
 }
 
 /** The chase is over: its result stands where SIRENS was, the report's own lines are marked as the bust's, buttons back. */
@@ -403,9 +419,25 @@ export default {
     // The tutorial is never worse than WINGED: when it was run without a single swipe, the report says what that
     // would have cost for real.
     const froze = !!play.meta?.tutorial && Array.isArray(ctl?.inputs?.turns) && !ctl.inputs.turns.length;
-    if (report?.grade) land(play.ref, froze ? { ...report, line: COPY.froze } : report);
-    else if (p && p.state === 'running') settleRun(play.ref, p);
-    return false;
+    let keep = false;
+    if (report?.grade) {
+      // The beat on the stage before it closes: under the stamp's chips, County's clock rolls to where the chase left
+      // it (up after a BOXED IN, down or out the door after a getaway), then the corners as they went; the stage
+      // holds until the clock has landed and been read.
+      const after = document.querySelector('.modal--stage .stage__result:not([hidden]) .stage__after');
+      const card = after && sentenceCard({ ms: (report.effects || []).find((e) => e.k === 'jail')?.v || 0, delay: CLOCK_AT });
+      const route = after ? routeHtml(play, report.marks) : '';
+      if (card) after.append(card);
+      if (route) after.insertAdjacentHTML('beforeend', route);
+      if (card || route) {
+        const reduced = !!after.closest('.modal--stage.is-reduced');
+        const t = setTimeout(() => ctl.close('done'), reduced ? BEAT_MS - CLOCK_AT : BEAT_MS);
+        ctl.closed.then(() => clearTimeout(t));
+        keep = true;
+      }
+      land(play.ref, froze ? { ...report, line: COPY.froze } : report);
+    } else if (p && p.state === 'running') settleRun(play.ref, p);
+    return keep;
   },
 
   stamps: {

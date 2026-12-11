@@ -191,10 +191,21 @@ A practice guard freezes the envelope while he looks and says "He would have see
 - `stamps`: CONNECTED (rotary phone, 'text'), WRONG_NUMBER (candlestick phone, 'deny'), SLIPPED (envelope, 'coins'),
   CAUGHT (handcuffs, the BUSTED look, 'busted'). MISS uses the stage's own stamp with the report's word.
 - `onReport` puts the report's line over the effect chips: CONNECTED with Ferro's portrait, typed; the rest plain.
-  A Done button after the chips (line, chips, then Done in thumb reach) closes the stage; it closes by itself once the
-  line has been read. The three follow right under the stamped art (the veil darkens the art alone and the thumb
-  zone's frame goes with the dial), not adrift in the middle of the tall zone the dial needed; side by side on a
-  short landscape screen they stay centred beside it.
+  Under the chips the **sentence card** (`sentenceCard`; markup `sentenceHtml`, arithmetic `sentenceClock`):
+  "Carmine County · Time left", the clock as it would read without the move struck through, an arrow, and the big
+  figure, which rolls from that time to the time left now (700 ms, from 650 ms after the result), lands with a flash
+  and from then on ticks down like the jail clock (`data-cd`); the bail at its price now (`data-bail`), and a bar
+  toward the 50% stop with the note on the cut so far ("This sentence is 20% shorter…" / "Half this sentence is
+  gone…"). The two figures are always the chip's figure apart (whole seconds rounded up, read at one instant). A cut
+  that took the last seconds ends on "Walked free"; a move that changed nothing shows the clock alone; out of County
+  with nothing moved there is no card. Reduced motion: no roll, it lands at once.
+  A Done button after the card (line, chips, card, then Done in thumb reach) closes the stage; it closes by itself
+  once the line has been read. They follow right under the stamped art (the veil darkens the art alone and the thumb
+  zone's frame goes with the dial), not adrift in the middle of the tall zone the dial needed, and on a 390 px phone
+  they fill the zone instead of leaving half the screen as plain sheet; side by side on a short landscape screen they
+  stay centred beside it (compact card, no bar). The stamps on the yard's stages are 32 px, so "Visiting over" fits
+  the art at 390 px. On a desk (760 px wide and tall or more) the thumb zone is 350 px tall from the start (390 px from
+  860 px tall), so the sheet does not grow when the result lands.
 - Esc or the X before the round is over forfeits it, and the attempt was spent when it started: once the stage has
   gone a toast says so ("You hung up. That call is spent." / "You kept the envelope. That try is spent.").
 - **Where to find it.** On the Hideout the jail banner (with the row) is the first thing in the column while the boss

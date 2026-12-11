@@ -1236,4 +1236,31 @@ describe('The Getaway on the client', () => {
     assert.equal(typeof KINDS.reportHook('chase'), 'function');
     assert.equal(typeof JX.default, 'function');
   });
+  test('after the last corner the stage holds a beat: County\'s clock where the chase left it, then the corners as they went', () => {
+    // The corners, each with its sign and the word the stage called there (the renderer's own words).
+    assert.deepEqual(KC.COPY.marks, JX.COPY.marks);
+    const params = J.gen(7, {});
+    const route = KC.routeHtml({ params }, ['clean', 'blocked', 'hesitated']);
+    assert.equal((route.match(/<li /g) || []).length, 3);
+    assert.match(route, /^<ol class="chase-route" aria-label="The corners">/);
+    for (const [i, c] of params.junctions.entries()) assert.ok(route.includes(`<i>${i + 1}</i><span>${c.sign.replace(/&/g, '&amp;')}</span>`), c.sign);
+    assert.match(route, /chase-route__c is-clean">\s*<i>1<\/i>.*<b>Clean<\/b>/s);
+    assert.match(route, /chase-route__c is-crash">\s*<i>2<\/i>.*<b>Into the lights<\/b>/s);
+    assert.match(route, /<b>Froze<\/b><\/li><\/ol>$/);
+    assert.equal(KC.routeHtml({ params }, []), '');
+    assert.equal(KC.routeHtml({ params }, undefined), '');
+    copyCheck('chase route', [route.replace(/<[^>]+>/g, ' ')]);
+    // The stage keeps itself open for the beat and closes on the report when it is over (sooner with reduced motion,
+    // where nothing rolls); a stage the player closed first clears the timer.
+    const js = src('public/js/play/kinds/chase.js');
+    assert.match(js, /const card = after && sentenceCard\(\{ ms: \(report\.effects \|\| \[\]\)\.find\(\(e\) => e\.k === 'jail'\)\?\.v \|\| 0, delay: CLOCK_AT \}\);/);
+    assert.match(js, /const t = setTimeout\(\(\) => ctl\.close\('done'\), reduced \? BEAT_MS - CLOCK_AT : BEAT_MS\);\s*ctl\.closed\.then\(\(\) => clearTimeout\(t\)\);\s*keep = true;/);
+    assert.match(js, /return keep;\s*\},\s*stamps:/);
+    const beat = Number(js.match(/^const BEAT_MS = (\d+);/m)[1]);
+    assert.ok(beat >= Number(js.match(/^const CLOCK_AT = (\d+);/m)[1]) + 700 + 1000, 'the clock lands with a second to read it');
+    const css = src('public/css/play-chase.css');
+    assert.match(css, /\.modal--stage\.is-reduced \.chase-route__c \{ animation: none; \}/);
+    // On a desk the zone is as tall as the result from the start: the sheet does not jump when the stamp lands.
+    assert.match(css, /@media \(min-width: 760px\) and \(min-height: 760px\) \{ \.stage--junction \.stage__thumb \{ min-height: 350px; \} \}/);
+  });
 });

@@ -138,7 +138,15 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   a jolt, a cracked windshield, a 40 ms buzz. Reduced motion: no slide, no jolt, no strobe; the light is a still
   dashed outline with a word ("Lights on the tunnel"), also said to screen readers.
 - **The stage's stamp**: GOT AWAY, WINGED or BOXED IN lands on the map, its chips right under it (the veil darkens the
-  map alone and the zone's frame goes with the cards), for a beat before the stage closes.
+  map alone and the zone's frame goes with the cards), for a beat before the stage closes. Under the chips, County's
+  clock (Do Your Time's sentence card, `kinds/yard.js sentenceCard`, without the 50% bar) rolls from the time the boss
+  had to where the chase left it, 450 ms after the result: up after a BOXED IN, down after a getaway, "Walked free"
+  when it covered the rest; then the corners as they went (`routeHtml`: each sign and what the stage called there,
+  "Clean", "Too soon", "Too slow", "Into the lights", "Froze"), so a run that ended boxed in shows where it went wrong
+  and the phone's zone is not left as plain sheet. The stage holds itself open for that beat (`onReport` returns
+  true) and closes on the report 2.3 s after the result (1.85 s with reduced motion, where nothing rolls), or at once
+  on Esc or the X. On a desk (760 px wide and tall or more) the thumb zone is 350 px tall from the start (390 px from
+  860 px tall), so the sheet does not grow when the result lands.
 - **The result** (`onReport`): the report shows GOT AWAY, WINGED or BOXED IN where SIRENS was, the chips of what it
   changed, who walked, the result's line in place of the bust's ("Before the chase" over the bust's numbers), Post
   bail repriced or gone, and its buttons back ("Back to work" when the run put the boss back on the street; a boss

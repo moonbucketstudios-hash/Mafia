@@ -14,6 +14,7 @@ import ROT, { ROTARY, steps, travelDeg, returnMs, earliestAt, dialled } from '..
 import GRD, { GUARD, watchAt, nextWatch, pathFault, xAt, reachedAt, caughtAt } from '../shared/play/guard.js';
 import { YARD, YARD_REFS, freshYard, yardOf, yardOptions, cappedFrac, addCut, envMax, hasLawyer } from '../shared/play/yard.js';
 import { bailCost } from '../shared/formulas.js';
+import { formatMoney } from '../shared/format.js';
 import { PLAY_TEXTS } from '../shared/content.js';
 import * as E from '../server/game/engine.js';
 import { imposeJail, shortenJail, lengthenJail, shortenJailBy, lengthenJailBy, jailLeft } from '../server/game/jail.js';
@@ -883,6 +884,64 @@ describe('Do Your Time on the page', () => {
     const css = src('public/css/play-yard.css');
     for (const gone of ['.grd-lamp', '.grd-rail', '.grd__hud']) assert.ok(!css.includes(gone), gone);
     assert.match(css, /\.grd-slide::after \{[^}]*width: calc\(var\(--p\) \* \(100% - 56px\)\)/);
+  });
+
+  test("the sentence card: County's clock before and after the move, always apart by the chip's figure", () => {
+    const { sentenceClock, sentenceHtml, YARD_UI } = yardClient;
+    const secs = (x) => 60 * Number(x.split(':')[0]) + Number(x.split(':')[1]);
+    // The chip counts whole seconds rounded up (util.js clock); the two figures stay exactly that far apart at any
+    // instant, however the clock's milliseconds fall.
+    for (const [until, ms] of [[T0 + 90_000, -18_400], [T0 + 125_000, 59_245], [T0 + 61_000, 59_245], [T0 + 200_123, -5137], [T0 + 30_999, -1]]) {
+      const c = sentenceClock(until, ms, T0);
+      assert.equal(c.step, Math.sign(ms) * secs(clock(Math.abs(ms) / 1000)) * 1000, 'the step is the chip');
+      assert.equal(c.free, false);
+      for (let t = T0; t < T0 + 30_000; t += 777) {
+        const was = clock(Math.max(0, c.at(0, t)) / 1000);
+        const now = clock(Math.max(0, c.at(1, t)) / 1000);
+        // (until one of them reaches 0:00: a catch on a clock about to run out strikes through a 0:00)
+        if (c.at(0, t) > 0 && c.at(1, t) > 0) assert.equal(secs(now) - secs(was), c.step / 1000, `${was} → ${now}`);
+      }
+      assert.equal(c.at(1, T0), until - T0);
+      assert.equal(c.wasUntil, until - c.step, "the struck figure is a countdown to the term's old end");
+    }
+    // A call that cut the last seconds: the boss walked, and the card counts the cut down to nothing.
+    const out = sentenceClock(T0 - 1, -4_200, T0);
+    assert.deepEqual([out.free, out.step, out.at(0, T0), out.at(1, T0)], [true, -5000, 5000, 0]);
+
+    const jail = { since: T0 - 60_000, until: T0 + 90_000, bail: 1000, yard: { ...freshYard(), cut: 0.2 } };
+    const cut = sentenceHtml({ jail, now: T0, ms: -18_400, meter: true });
+    assert.match(cut, /<s class="yard-clock__was" data-cd="\d+" data-cd-fmt="clock" data-cd-done="0:00">1:49<\/s>/);
+    assert.ok(cut.includes(`data-cd="${T0 + 90_000 + 19_000}"`), 'the struck figure ticks toward the old end');
+    assert.match(cut, /<b class="yard-clock__now" data-yard-now>1:49<\/b>/, 'the big figure starts at the old time and rolls');
+    assert.ok(cut.includes(`<b data-bail>${formatMoney(bailCost(jail, T0))}</b>`), "the bail at today's price, live");
+    assert.match(cut, /class="yard-clock__meter" style="--cut:0\.400"/);
+    assert.ok(cut.includes(YARD_UI.cut(20)));
+    assert.ok(cut.includes(YARD_UI.clockKicker));
+    // At the 50% stop the note says so; a chase has no meter; nothing moved: just the clock, no struck figure.
+    assert.ok(sentenceHtml({ jail: { ...jail, yard: { ...freshYard(), cut: 0.5 } }, now: T0, ms: -1000, meter: true }).includes(YARD_UI.cappedNote));
+    const chase = sentenceHtml({ jail, now: T0, ms: 16_000 });
+    assert.ok(!chase.includes('yard-clock__meter') && !chase.includes('yard-clock__note'));
+    assert.match(chase, /yard-clock__was[^>]*>1:14</);
+    const still = sentenceHtml({ jail, now: T0, ms: 0, meter: true });
+    assert.ok(!still.includes('yard-clock__was'));
+    assert.match(still, /data-yard-now>1:30</);
+    // Walked free on the call: no ticking, no bail; out of County with nothing moved: no card at all.
+    const walked = sentenceHtml({ jail: { ...jail, until: T0 - 1 }, now: T0, ms: -4_200, meter: true });
+    assert.ok(!walked.includes('data-cd') && !walked.includes('data-bail'));
+    assert.equal(sentenceHtml({ jail: null, now: T0, ms: 0 }), '');
+    assert.equal(sentenceHtml({ jail: { ...jail, until: T0 - 1 }, now: T0, ms: 0 }), '');
+    assert.equal(copyCheck('sentence card', [cut, walked].map((h) => h.replace(/<[^>]+>/g, ' '))), true);
+
+    // On the stage it comes after the chips, before Done; the yard's stamps fit the art at 390 px.
+    const js = src('public/js/play/kinds/yard.js');
+    assert.match(js, /const card = sentenceCard\(\{ ms: \(rep\.effects \|\| \[\]\)\.find\(\(e\) => e\.k === 'jail'\)\?\.v \|\| 0, meter: true \}\);\s*if \(card\) done\.before\(card\);/);
+    // It lands whether or not it rolls (a cut of nothing, reduced motion), before the stage puts it on the page.
+    assert.match(js, /if \(!c\.step \|\| reduced\) land\(\);/);
+    assert.doesNotMatch(js.slice(js.indexOf('const land = () => {'), js.indexOf('const reduced')), /isConnected/);
+    const css = src('public/css/play-yard.css');
+    assert.match(css, /:is\(\.stage--rotary, \.stage--guard\) \.stage__stamp \.stamp \{ font-size: 32px; \}/);
+    // A desk keeps the zone as tall as the result needs, so the sheet does not jump when the card lands.
+    assert.match(css, /@media \(min-width: 760px\) and \(min-height: 760px\) \{ :is\(\.stage--rotary, \.stage--guard\) \.stage__thumb \{ min-height: 350px; \} \}/);
   });
 });
 

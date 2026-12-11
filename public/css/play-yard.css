@@ -123,8 +123,11 @@
 
 /* the dial needs room: a desk's thumb zone grows for it */
 @media (min-width: 760px) and (min-height: 700px) { .stage--rotary .stage__thumb { min-height: 300px; } }
+/* … and on a desk the sheet keeps, from the start, the room the result needs under the art (Ferro's line, the chips,
+   County's clock and Done), so it does not grow when the stamp lands: the call's zone and the envelope's alike */
+@media (min-width: 760px) and (min-height: 760px) { :is(.stage--rotary, .stage--guard) .stage__thumb { min-height: 350px; } }
 /* tall desks: the wheel at full size (44 px holes, as on a phone) */
-@media (min-width: 760px) and (min-height: 860px) { .stage--rotary .stage__thumb { min-height: 390px; } }
+@media (min-width: 760px) and (min-height: 860px) { :is(.stage--rotary, .stage--guard) .stage__thumb { min-height: 390px; } }
 
 /* ───────────────────────────── GUARD: the visiting room ───────────────────────────── */
 .grd__stencil { font: 600 12px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: rgba(236, 227, 211, .16); }
@@ -224,7 +227,8 @@
 }
 
 /* ───────────────────────────── after the stamp ───────────────────────────── */
-.stage__stamp .stamp--yard { font-size: 32px; }
+/* every stamp on the call and the envelope at the yard's size, the stage's own MISS too: "Visiting over" fits the art */
+.stage__stamp .stamp--yard, :is(.stage--rotary, .stage--guard) .stage__stamp .stamp { font-size: 32px; }
 /* The stamp lands on the art, and Ferro's line, the chips and Done follow right under it, not adrift in the middle
    of the tall thumb zone the dial and the slide needed. The veil darkens the art alone, and the zone's frame goes
    with the dial, so what is left under them is the sheet, not an empty box. Side by side (a short landscape screen)
@@ -242,6 +246,46 @@
 .yard-line__done { grid-column: 1 / -1; justify-self: center; min-width: 120px; }
 /* Done comes after the line and the stage's chips, in thumb reach */
 .stage__after > .yard-line__done { min-width: 150px; --h: 46px; animation: fxin .4s var(--ease-out) .6s both; }
+/* The sentence card (kinds/yard.js sentenceCard) under the chips: County's clock, the old time struck through, the new
+   one rolling down to it (up, in ember, when time was added) and then ticking; the bail at that price; on the call and
+   the envelope, how much of the 50% the sentence has given. The Getaway's stage shows one under its stamp too. */
+.yard-clock {
+  width: min(100%, 340px); display: grid; justify-items: center; gap: 7px; padding: 12px 16px 14px; border-radius: 10px;
+  border: 1px solid rgba(255, 59, 74, .38);
+  background: radial-gradient(120% 140% at 50% 0%, rgba(138, 11, 20, .3), rgba(7, 6, 6, .72) 70%);
+  box-shadow: inset 0 1px 0 rgba(255, 217, 210, .06), 0 0 30px -14px rgba(255, 59, 74, .6);
+  animation: fxin .4s var(--ease-out) .55s both;
+}
+.yard-clock__k { display: inline-flex; align-items: center; gap: 7px; font: 500 10.5px/1 var(--f-ui); letter-spacing: .24em; text-transform: uppercase; color: var(--ember); }
+.yard-clock__k .icon { width: 14px; height: 14px; }
+.yard-clock__row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.yard-clock__was { font: 500 20px/1 var(--f-ui); color: var(--steel); text-decoration: line-through 2px var(--ember); font-variant-numeric: tabular-nums; }
+.yard-clock__to { width: 22px; height: 12px; fill: none; stroke: var(--ember); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.yard-clock__now {
+  font: 600 46px/1 var(--f-ui); letter-spacing: .03em; color: var(--bone); font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #000, 0 0 18px rgba(255, 59, 74, .3); transition: color .25s;
+}
+.yard-clock.is-rolling:not(.is-landed) .yard-clock__now { color: var(--white-hot); }
+.yard-clock.is-up .yard-clock__now { color: var(--ember); }
+.yard-clock.is-landed .yard-clock__now { animation: clockland .55s var(--ease-out); }
+.yard-clock.is-free.is-landed .yard-clock__now { font-size: 27px; letter-spacing: .12em; white-space: nowrap; text-transform: uppercase; color: var(--white-hot); }
+@keyframes clockland { 0% { transform: scale(1.14); text-shadow: 0 0 28px rgba(255, 59, 74, .95), 0 0 2px #fff; } 100% { transform: none; } }
+.yard-clock__bail { display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dust); }
+.yard-clock__bail .icon { width: 14px; height: 14px; color: var(--crimson); }
+.yard-clock__bail b { font-weight: 600; letter-spacing: .06em; color: var(--bone); font-variant-numeric: tabular-nums; }
+.yard-clock__meter { position: relative; width: 100%; height: 6px; margin-top: 3px; border-radius: 3px; background: rgba(7, 6, 6, .92); box-shadow: inset 0 0 0 1px rgba(212, 20, 42, .32); }
+.yard-clock__meter i { position: absolute; inset: 0 auto 0 0; width: calc(var(--cut) * 100%); border-radius: 3px; background: linear-gradient(90deg, var(--blood-700), var(--ember)); box-shadow: 0 0 8px rgba(255, 59, 74, .7); animation: clockmeter .7s var(--ease-out) .9s both; }
+@keyframes clockmeter { from { width: 0; } }
+.yard-clock__note { font: italic 400 13px/1.3 var(--f-display); color: var(--parchment); text-align: center; }
+.modal--stage.is-reduced .yard-clock, .modal--stage.is-reduced .yard-clock__now, .modal--stage.is-reduced .yard-clock__meter i { animation: none; }
+/* a short landscape screen: the card beside the art keeps the clock and the bail, smaller, and gives up the meter */
+@media (max-height: 520px) and (min-width: 560px) {
+  :is(.stage--rotary, .stage--guard, .stage--junction) .stage__after { gap: 10px; }
+  .yard-clock { gap: 4px; padding: 8px 12px 10px; }
+  .yard-clock__row { min-height: 0; }
+  .yard-clock__now { font-size: 34px; }
+  .yard-clock__meter, .yard-clock__note { display: none; }
+}
 
 /* ───────────────────────────── the row in an operation report ─────────────────────────────
    A bust or a raid that put the boss in County (and a chase that ended there) gets the same two buttons above the

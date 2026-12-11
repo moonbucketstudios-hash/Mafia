@@ -4,7 +4,8 @@
 // across the visiting table (the GUARD: cuts 30%, or adds 15% when the guard catches it). Each button shows its
 // attempts as pips and, when it is spent or not worth it, says why in the server's own words (shared/play/yard.js
 // yardOptions). The stage shows the call as "Call Ferro" and the envelope as "Slip the Guard"; when a call connects,
-// Ferro's line types out under the stamp.
+// Ferro's line types out under the stamp, and the sentence card under the chips shows County's clock rolling from the
+// time the boss had to the time he has now (sentenceCard; The Getaway's stage puts one under its stamp too).
 //
 // The same row also sits in the operation report of a bust or a raid that put the boss in County, when there is
 // something it can do right now (outcomeExtra; after a chase, The Getaway's report adds it once the chase has landed,
@@ -13,8 +14,10 @@
 //
 // With LIVE.yard off every hook here is empty, and the pages look exactly as before.
 import { isLive } from '/shared/play/features.js';
-import { yardOptions, YARD, YARD_REFS } from '/shared/play/yard.js';
-import { esc, cls } from '../../util.js';
+import { yardOptions, yardOf, YARD, YARD_REFS } from '/shared/play/yard.js';
+import { bailCost } from '/shared/formulas.js';
+import { formatMoney } from '/shared/format.js';
+import { esc, cls, clock } from '../../util.js';
 import { icon, npcPortrait, closeModalsIn, onModalClosed, toast } from '../../ui.js';
 import { typewriter } from '../../dialogue.js';
 import { store, serverNow, subscribe } from '../../store.js';
@@ -43,6 +46,9 @@ export const YARD_UI = Object.freeze({
     envelopePractice: { kicker: 'Do your time · Visiting room', title: 'Slip the Guard', icon: 'envelope', hint: 'Hold to slide it to your visitor. When his keys jingle, let go' }
   },
   ferro: 'Matteo Ferro',
+  clockKicker: 'Carmine County · Time left',
+  bail: 'Bail',
+  walked: 'Walked free',
   done: 'Done',
   hungUp: 'You hung up. That call is spent.', // Esc or the X before the round was over
   pulledBack: 'You kept the envelope. That try is spent.'
@@ -191,6 +197,99 @@ function watchHangUp(ref, root) {
   });
 }
 
+const ROLL_MS = 700; // the clock rolling from the old time to the new
+const ease = (k) => 1 - (1 - k) ** 3;
+
+/**
+ * County's clock around a move: `step`, the move as its chip shows it (whole seconds rounded up, signed, in ms), and
+ * `at(k, t)`, the time left at `t` `k` of the way from the clock without the move (0) to the clock with it (1). The two
+ * always read exactly `step` apart (util.js clock rounds both up the same way), whenever they are read. A boss who
+ * walked (`until` at or before `now`) counts from the step down to nothing.
+ */
+export function sentenceClock(until, ms, now) {
+  const d = Number(ms) || 0;
+  const step = Math.sign(d) * Math.ceil(Math.abs(d) / 1000 - 1e-9) * 1000;
+  const free = !(until > now);
+  return { step, free, wasUntil: until - step, at: (k, t) => (free ? -step * (1 - k) : until - t - step * (1 - k)) };
+}
+
+/**
+ * The sentence card's markup (sentenceCard): the kicker, the clock without the move struck through (ticking, live.js
+ * data-cd) beside the big figure, the bail at that price (data-bail), and on the call and the envelope (`meter`) how
+ * much of the 50% this sentence has given. '' when the boss is out of County and nothing moved.
+ */
+export function sentenceHtml({ jail, now, ms = 0, meter = false }) {
+  const until = Number(jail?.until) || 0;
+  const c = sentenceClock(until, ms, now);
+  if (c.free && !c.step) return '';
+  const cut = meter && jail ? yardOf(jail).cut : 0;
+  const note = cut >= YARD.cap - 1e-9 ? YARD_UI.cappedNote : cut > 0.005 ? YARD_UI.cut(pct(cut)) : '';
+  const was = clock(Math.max(0, c.at(0, now)) / 1000);
+  return `<span class="yard-clock__k">${icon('handcuffs')}<span>${esc(YARD_UI.clockKicker)}</span></span>
+    <span class="yard-clock__row">
+      ${c.step ? `<s class="yard-clock__was"${c.free ? '' : ` data-cd="${c.wasUntil}" data-cd-fmt="clock" data-cd-done="0:00"`}>${was}</s><svg class="yard-clock__to" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 6h18M14 1l5 5-5 5"/></svg>` : ''}
+      <b class="yard-clock__now" data-yard-now>${c.step ? was : clock(Math.max(0, c.at(1, now)) / 1000)}</b>
+    </span>
+    ${c.free ? '' : `<span class="yard-clock__bail">${icon('padlock-open')}<span>${esc(YARD_UI.bail)}</span><b data-bail>${esc(formatMoney(bailCost(jail, now)))}</b></span>`}
+    ${note ? `<span class="yard-clock__meter" style="--cut:${(cut / YARD.cap).toFixed(3)}" aria-hidden="true"><i></i></span><small class="yard-clock__note">${esc(note)}</small>` : ''}`;
+}
+
+/**
+ * The sentence after a move on the stage (the call, the envelope, a chase), for the stage's result under the chips:
+ * Carmine County's clock as it stands now, with the clock as it would read without the move struck through beside it
+ * (sentenceHtml). The big figure rolls from the one to the other, lands with a flash, and from then on both tick down
+ * like the jail clock, always apart by exactly the chip's figure. `ms`: what the move did to the time left (the
+ * report's jail effect: < 0 a cut, > 0 time added, 0 nothing). `meter`: the yard's cut so far as a bar toward its 50%
+ * stop (the call and the envelope; not a chase). `delay`: when the roll starts (ms). → the element, or null when the
+ * boss is out of County and nothing moved.
+ */
+export function sentenceCard({ ms = 0, meter = false, delay = 650 } = {}) {
+  const jail = store.view?.state?.jail;
+  const now = serverNow();
+  const html = sentenceHtml({ jail, now, ms, meter });
+  if (!html) return null;
+  const c = sentenceClock(Number(jail?.until) || 0, ms, now);
+  const box = document.createElement('div');
+  box.className = cls('yard-clock', c.step < 0 && 'is-down', c.step > 0 && 'is-up', c.free && 'is-free');
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', `${YARD_UI.clockKicker}: ${c.free ? YARD_UI.walked : clock(Math.max(0, c.at(1, now)) / 1000)}`);
+  box.innerHTML = html;
+  const big = box.querySelector('[data-yard-now]');
+  const was = box.querySelector('.yard-clock__was');
+  /** Both figures at one instant: the struck one as it reads now, the big one `k` of the way over. */
+  const show = (k) => {
+    const t = serverNow();
+    if (was && !c.free) was.textContent = clock(Math.max(0, c.at(0, t)) / 1000);
+    big.textContent = clock(Math.max(0, c.at(k, t)) / 1000);
+  };
+  // The roll: from the old time to the new, then the live countdown takes the figure over (or "Walked free").
+  const land = () => {
+    box.classList.add('is-landed');
+    if (c.free) { big.textContent = YARD_UI.walked; return; }
+    big.setAttribute('data-cd', String(Number(jail.until)));
+    big.setAttribute('data-cd-fmt', 'clock');
+    big.setAttribute('data-cd-done', '0:00');
+    show(1);
+  };
+  const reduced = !!document.querySelector('.modal--stage.is-reduced');
+  if (!c.step || reduced) land();
+  else {
+    setTimeout(() => {
+      const t0 = performance.now();
+      const roll = (t) => {
+        if (!big.isConnected) return;
+        const k = Math.min(1, (t - t0) / ROLL_MS);
+        show(ease(k));
+        if (k < 1) requestAnimationFrame(roll);
+        else land();
+      };
+      box.classList.add('is-rolling');
+      requestAnimationFrame(roll);
+    }, delay);
+  }
+  return box;
+}
+
 /** How a yard play looks on the stage. */
 function stageLook(play) {
   if (play?.kind !== 'yard') return null;
@@ -214,12 +313,15 @@ function onReport(rep, ctl) {
   box.innerHTML = `${ferro ? npcPortrait('consigliere', { size: 56, extra: 'yard-line__face', label: YARD_UI.ferro }) : ''}
     <p class="yard-line__text" data-yard-line></p>
     <button class="btn btn--ghost btn--sm yard-line__done" type="button">${esc(YARD_UI.done)}</button>`;
-  // Ferro's line first, then what it changed (the stage's chips), then Done in thumb reach.
+  // Ferro's line first, then what it changed (the stage's chips), the sentence as it stands now, then Done in thumb
+  // reach.
   after.prepend(box);
   const fxs = after.querySelector('.stage__fxs');
   const done = box.querySelector('.yard-line__done');
   if (fxs) fxs.after(done);
   else box.after(done);
+  const card = sentenceCard({ ms: (rep.effects || []).find((e) => e.k === 'jail')?.v || 0, meter: true });
+  if (card) done.before(card);
   const text = box.querySelector('[data-yard-line]');
   let closeTimer = 0;
   const close = () => { clearTimeout(closeTimer); ctl.close('done'); };
