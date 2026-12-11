@@ -3,7 +3,7 @@
 // Until then everything that talks about the feature stays silent: its phone text (PLAY_TEXTS in shared/content.js)
 // is left out of PHONE_TEXTS, and the client can use the same switch to keep its hooks quiet.
 export const LIVE = Object.freeze({
-  work: false, // Work It (P1a)
+  work: true, // Work It (P1a): live
   tip: false, // Street Tips (P2)
   squeeze: false, // The Squeeze (P3): sends nico.squeeze
   chase: false, // The Getaway (P4): sends nico.wheel

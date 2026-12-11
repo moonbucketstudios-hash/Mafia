@@ -1,14 +1,253 @@
-// Work It (PLAN §3.1): hands-on rounds that shove a running job's clock. Package P1a fills these in; until
-// then every hook is empty and the game looks exactly as it did. The hooks are described in ./index.js.
+// Work It (PLAN §3.1, docs/plays/work.md): hands-on rounds that shove a running job's clock. Through the foundation's
+// hooks (./index.js) this module draws:
+//   - on each job row in On the clock (Ops and the Hideout): a red Work it button with the racket's medal icon and a
+//     pip per round (red when spent, ember when ready now, dim when not yet); while the next round waits for its mark
+//     or a gap, a "Round 2 · 0:41" countdown chip instead (data-cd-on="run" redraws the row when it opens); once every
+//     round is spent, a "Worked −0:24" chip;
+//   - a one-time coach mark on the first row that gets the button;
+//   - the "Right now" rail card "Work the board · N rounds ready" when more than one job is on the clock;
+//   - on the stage: the kicker ("Narcotics · Round 1 of 2") and the mini run bar, with a ghost where a PERFECT cuts to;
+//   - after a round: the bar on the stage cuts back, and once the sheet closes the row's progress bar lunges forward
+//     with a white-hot ghost while its countdown rolls down.
+// The rules (marks, gaps, rounds) come from shared/play/skins.js, the very functions the server deals rounds with.
+import { OPS_BY_ID } from '/shared/formulas.js';
+import { workSkin, workRound, lastWorkAt, roundShare, spanClock, WORK } from '/shared/play/skins.js';
+import { isLive } from '/shared/play/features.js';
+import { esc, cls, clock, prefersReducedMotion } from '../../util.js';
+import { icon, medal } from '../../ui.js';
+import { serverNow, store } from '../../store.js';
+import { startPlay } from '../start.js';
+import { onStageClosed } from '../stage.js';
+
+const COACH_KEY = 'rl.coach.work';
+const opOf = (run) => (Object.hasOwn(OPS_BY_ID, run?.opId) ? OPS_BY_ID[run.opId] : { id: run?.opId, cat: 'street', name: 'Old business', icon: 'briefcase' });
+const jailed = (v, now) => !!(v?.state?.jail && v.state.jail.until > now);
+const storage = () => { try { return window.localStorage; } catch { return null; } };
+const coachGone = () => storage()?.getItem(COACH_KEY) === '1';
+
+/**
+ * Where a job on the clock stands with its rounds, for this boss right now: the shared workRound plus the job's skin,
+ * or null when Work It has nothing to say about it (not live, a finished job, a racket not open yet, no rounds).
+ */
+export function workInfo(run, v, now = serverNow()) {
+  if (!isLive('work') || !run || run.endsAt <= now + 500) return null;
+  const skin = workSkin(opOf(run));
+  if (!skin.on) return null;
+  const w = workRound(run, now, lastWorkAt(v?.state?.active));
+  if (w.state === 'none') return null;
+  return { ...w, skin };
+}
+
+/** True when this job has a round ready to play right now (the phone's On the clock widget shows a chip for it). */
+export function roundReady(run, v, now = serverNow()) {
+  return workInfo(run, v, now)?.state === 'ready' && !jailed(v, now);
+}
+
+/** Time the rounds have taken off a job so far (ms, ≥ 0): its planned length minus the one it has now. */
+const worked = (run) => Math.max(0, (Number(run.planned) || 0) - (run.endsAt - run.startedAt));
+
+/** A pip per round: spent (with how it went), ready now, or not yet. */
+function pips(run, w) {
+  const done = run.work?.done || [];
+  let html = '';
+  for (let i = 0; i < w.n; i++) {
+    const tone = i < w.done ? `is-${{ P: 'perfect', G: 'good', M: 'miss', F: 'miss' }[done[i]] || 'spent'}` : i === w.done && w.state === 'ready' ? 'is-ready' : '';
+    html += `<i class="${cls('wpip', tone)}"></i>`;
+  }
+  return `<span class="wpips" aria-label="${esc(`Round ${Math.min(w.done + 1, w.n)} of ${w.n}`)}">${html}</span>`;
+}
+
+/** The ready job to open first: the one that finishes soonest (its round lapses first). */
+function readyRuns(v, now) {
+  if (jailed(v, now)) return [];
+  return (v?.state?.active || []).map((run) => ({ run, w: workInfo(run, v, now) }))
+    .filter((x) => x.w?.state === 'ready')
+    .sort((a, b) => a.run.endsAt - b.run.endsAt);
+}
+
+function runExtras(run, v, now) {
+  const w = workInfo(run, v, now);
+  if (!w) return '';
+  const spent = worked(run);
+  if (w.state === 'done' || w.state === 'lapsed') {
+    if (!w.done) return '';
+    return `<span class="chip wchip wchip--done">${icon('checked-shield')}<span>${spent >= 1000 ? `Worked −${esc(spanClock(spent))}` : 'Worked'}</span></span>`;
+  }
+  if (jailed(v, now)) return '';
+  if (w.state === 'wait') {
+    return `<span class="chip wchip">${icon('stopwatch')}<span>Round ${w.round} · <b data-cd="${w.at}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">${esc(clock((w.at - now) / 1000))}</b></span></span>${pips(run, w)}`;
+  }
+  // Ready: the button, and on the first row that gets one (until the first round), the coach mark.
+  const first = readyRuns(v, now)[0]?.run.runId === run.runId;
+  const coach = first && !(v.state.stats?.rounds > 0) && !coachGone();
+  return `<button class="${cls('btn btn--primary btn--sm wbtn', coach && 'is-coached')}" type="button" data-act="work-it" data-run="${esc(run.runId)}" data-engine="${esc(w.skin.engine)}" aria-label="${esc(`Work it: ${w.skin.title}, round ${w.round} of ${w.n}`)}">${icon(w.skin.icon)}<span>Work it</span></button>${pips(run, w)}${coach
+    ? `<button class="wcoach" type="button" data-act="work-coach" aria-label="Got it"><b>Work it:</b> do the job yourself and it finishes sooner.<i aria-hidden="true">✕</i></button>` : ''}`;
+}
+
+function railCards(v, now) {
+  if (!isLive('work') || (v?.state?.active || []).length < 2) return [];
+  const ready = readyRuns(v, now);
+  if (!ready.length) return [];
+  const { run, w } = ready[0];
+  const n = ready.length;
+  return [{
+    key: 'work',
+    ready: true,
+    order: 1,
+    html: `<div class="wcard">
+      ${medal(w.skin.icon, { size: 'sm', tone: 'ember', extra: 'wcard__medal' })}
+      <span class="wcard__text"><b class="wcard__title">Work the board</b><span class="wcard__sub">${n} round${n > 1 ? 's' : ''} ready · ${esc(opOf(run).name)}</span></span>
+      <button class="btn btn--primary btn--sm wcard__go" type="button" data-act="work-it" data-run="${esc(run.runId)}" data-engine="${esc(w.skin.engine)}">${icon(w.skin.icon)}<span>Work it</span><span aria-hidden="true">›</span></button>
+    </div>`
+  }];
+}
+
+// ───────────────────────────── the stage ─────────────────────────────
+const opened = new Map(); // play id → the job's endsAt when its stage opened (for the cut on the bar and the row)
+
+/**
+ * The mini run bar: the job from its start to where it ends now, the fill where it is, and a white-hot ghost over the
+ * stretch a PERFECT round would cut ("PERFECT −0:04").
+ */
+function runBar(run, op, play, now) {
+  const span = Math.max(1, run.endsAt - run.startedAt);
+  const p = Math.max(0, Math.min(1, (now - run.startedAt) / span));
+  const n = run.work?.n || 1;
+  const shave = Math.min(WORK.shave, (Number(run.mods?.shave) || 0) + roundShare(n, 'PERFECT'));
+  const perfectEnd = Math.min(run.endsAt, Math.max(now + 1000, Math.round(run.startedAt + run.planned * (1 - shave))));
+  const g = Math.max(p, Math.min(1, (perfectEnd - run.startedAt) / span));
+  const cut = run.endsAt - perfectEnd;
+  return `<div class="wbar" data-wbar data-start="${run.startedAt}" data-end="${run.endsAt}" style="--g:${(g * 100).toFixed(2)}%">
+    <div class="wbar__top">
+      <span class="wbar__name">${medal(opOf(run).icon || 'stopwatch', { size: 'xs', extra: 'wbar__medal' })}<span>${esc(op.name)}</span></span>
+      <span class="wbar__left">${icon('stopwatch')}<span data-cd="${run.endsAt}" data-cd-fmt="clock" data-cd-done="0:00" data-wbar-cd>${esc(clock((run.endsAt - now) / 1000))}</span></span>
+    </div>
+    <span class="wbar__track" data-prog="${run.startedAt}:${run.endsAt}"><i class="wbar__fill" style="width:${(p * 100).toFixed(2)}%"></i>${cut >= 500 ? `<i class="wbar__ghost"></i>` : ''}<i class="wbar__cut"></i></span>
+    ${cut >= 500 ? `<span class="wbar__mark"><b>Perfect</b> −${esc(spanClock(cut))}</span>` : ''}
+  </div>`;
+}
+
+function stage(play, v, now) {
+  const run = (v?.state?.active || []).find((r) => r.runId === play.ref);
+  const skin = play.skin && typeof play.skin === 'object' ? play.skin : {};
+  const of = Number(play.meta?.of) || 0;
+  const kicker = [skin.kicker, of > 1 ? `Round ${play.meta.round} of ${of}` : skin.kicker && 'Work it'].filter(Boolean).join(' · ') || 'Work it';
+  if (!run) return { kicker };
+  opened.set(play.id, { runId: run.runId, startedAt: run.startedAt, endsAt: run.endsAt });
+  return { kicker, bar: runBar(run, opOf(run), play, now) };
+}
+
+// ───────────────────────────── the cut: on the stage, then on the row ─────────────────────────────
+const lunges = new Map(); // runId → { startedAt, from, to }: rows to lunge once the stage is gone
+
+/** After the stamp: the stage's bar cuts back to the job's new end, and the row is told to lunge later. */
+let listening = false;
+function onReport(report) {
+  // The rows lunge once the last stage is gone and the page behind it has been drawn again (main.js draws on the same
+  // signal). Registered on the first report, not at load: this module loads inside the stage's own import graph.
+  if (!listening) {
+    listening = true;
+    onStageClosed(() => setTimeout(lungeRows, 40));
+  }
+  const was = opened.get(report.id);
+  opened.delete(report.id);
+  const to = Number(report.run?.endsAt);
+  if (!was || !Number.isFinite(to) || to >= was.endsAt) return false;
+  const prev = lunges.get(was.runId);
+  lunges.set(was.runId, { startedAt: was.startedAt, from: prev ? prev.from : was.endsAt, to });
+  const bar = document.querySelector('.modal--stage [data-wbar]');
+  if (bar) {
+    const span = Math.max(1, was.endsAt - was.startedAt);
+    bar.style.setProperty('--cut', `${(Math.max(0, Math.min(1, (to - was.startedAt) / span)) * 100).toFixed(2)}%`);
+    bar.classList.add('is-cut');
+    const cd = bar.querySelector('[data-wbar-cd]');
+    if (cd) {
+      cd.setAttribute('data-cd', String(to));
+      roll(cd, was.endsAt, to);
+    }
+  }
+  return false;
+}
+
+/** Rolls a countdown's digits from one end time down to another (400 ms), unless motion is reduced. */
+function roll(el, from, to) {
+  const now = serverNow();
+  const a = Math.max(0, from - now);
+  const b = Math.max(0, to - now);
+  el.classList.remove('is-rolling');
+  void el.offsetWidth;
+  el.classList.add('is-rolling');
+  setTimeout(() => el.classList.remove('is-rolling'), 700);
+  if (prefersReducedMotion()) {
+    el.textContent = clock(b / 1000);
+    return;
+  }
+  const t0 = performance.now();
+  const step = () => {
+    const k = Math.min(1, (performance.now() - t0) / 420);
+    const e = 1 - (1 - k) ** 3;
+    el.textContent = clock((a + (b - a) * e - (serverNow() - now)) / 1000);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** The rows of the jobs a round just cut: the bar lunges to where the job is now, with a white-hot ghost (400 ms). */
+function lungeRows() {
+  if (!lunges.size) return;
+  const now = serverNow();
+  for (const [runId, l] of lunges) {
+    for (const row of document.querySelectorAll(`[data-key="run-${CSS.escape(runId)}"]`)) {
+      const bar = row.querySelector('.bar--run');
+      const fill = bar?.firstElementChild;
+      if (bar && fill) {
+        const pFrom = Math.max(0, Math.min(1, (now - l.startedAt) / Math.max(1, l.from - l.startedAt)));
+        const pTo = Math.max(0, Math.min(1, (now - l.startedAt) / Math.max(1, l.to - l.startedAt)));
+        const ghost = document.createElement('b');
+        ghost.className = 'wlunge';
+        ghost.style.left = `${(pFrom * 100).toFixed(2)}%`;
+        ghost.style.width = `${(Math.max(0, pTo - pFrom) * 100).toFixed(2)}%`;
+        bar.appendChild(ghost);
+        setTimeout(() => ghost.remove(), 900);
+        if (!prefersReducedMotion()) {
+          fill.style.transition = 'none';
+          fill.style.width = `${(pFrom * 100).toFixed(2)}%`;
+          void fill.offsetWidth;
+          fill.style.transition = 'width .4s cubic-bezier(.16, 1, .3, 1)';
+          fill.style.width = `${(pTo * 100).toFixed(2)}%`;
+          setTimeout(() => { fill.style.transition = ''; }, 450);
+        }
+        row.classList.remove('is-worked');
+        void row.offsetWidth;
+        row.classList.add('is-worked');
+        setTimeout(() => row.classList.remove('is-worked'), 1200);
+      }
+      const cd = row.querySelector('.run__time [data-cd]');
+      if (cd) roll(cd, l.from, l.to);
+    }
+  }
+  lunges.clear();
+}
+
 export default {
   kind: 'work',
-  runExtras: () => '',
-  railCards: () => [],
+  runExtras,
+  railCards,
   blockerExtras: () => '',
   pocketPill: () => '',
   outcomeExtra: () => null,
-  stage: () => null,
-  onReport: null,
+  stage,
+  onReport,
   stamps: {},
-  actions: {}
+  actions: {
+    'work-it': (el) => {
+      storage()?.setItem(COACH_KEY, '1');
+      return startPlay('work', el.dataset.run, { btn: el, engine: el.dataset.engine });
+    },
+    'work-coach': (el) => {
+      storage()?.setItem(COACH_KEY, '1');
+      el.closest('.run')?.querySelector('.wbtn')?.classList.remove('is-coached');
+      el.remove();
+    }
+  }
 };

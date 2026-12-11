@@ -557,8 +557,8 @@ describe('play routes (docs/plays/README.md)', () => {
       assert.equal(r.status, 400);
       assert.equal(r.body.error, 'No such play.');
       assert.equal(r.body.view, undefined);
-      const stub = await c.post('/api/play/start', { kind: 'work', ref: 'r1' });
-      assert.equal(stub.body.error, 'Not open yet.', 'the real kinds are there, just not open');
+      const real = await c.post('/api/play/start', { kind: 'work', ref: 'r1' });
+      assert.equal(real.body.error, 'That job is not on your books.', 'the real kinds are there');
     } finally {
       await live.close();
     }

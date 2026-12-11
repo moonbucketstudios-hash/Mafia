@@ -31,6 +31,7 @@ import { phoneWireView } from './ledger.js';
 import { messagesApp, contactOf, threadIds, onMessagesChange } from './messages.js';
 import { WIRE_KIND_LABEL, wireHot } from './common.js';
 import { row, group, glyph, face, pill } from './phone-kit.js';
+import { roundReady } from '../play/kinds/work.js';
 
 // ───────────────────────────── the apps ─────────────────────────────
 /** Every app: label (`short` where the full name is too long under an icon), glyph, and for apps that open later a line for the locked preview. */
@@ -246,7 +247,7 @@ function clockWidget(v, now) {
     const op = OPS_BY_ID[r.opId] || { name: 'Old business', icon: 'briefcase' };
     return `<li class="${cls('wjob', done && 'is-ready')}" data-key="wj-${esc(r.runId)}">${glyph(op.icon, done ? 'ember' : '')}
       <span class="wjob__name">${esc(op.name)}</span>
-      <span class="wjob__time">${done ? 'Ready' : `<span data-cd="${r.endsAt}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">…</span>`}</span></li>`;
+      <span class="wjob__time">${done ? 'Ready' : `<span data-cd="${r.endsAt}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">…</span>`}${!done && roundReady(r, v, now) ? '<span class="wjob__work">Work it ›</span>' : ''}</span></li>`;
   }).join('');
   const more = runs.length > 2 ? `<li class="wjob__more">+${runs.length - 2} more</li>` : '';
   const foot = ready ? `<span class="wclock__go is-ready">${icon('receive-money')}${ready > 1 ? `${ready} ready to collect` : 'Ready to collect'}</span>`

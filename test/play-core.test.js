@@ -514,10 +514,12 @@ describe('a broken or careless kind never takes a player down', () => {
 });
 
 describe('kinds that are not open, unknown kinds and refs', () => {
-  test('the five Release 1 kinds refuse with "Not open yet." and change nothing', () => {
+  test('the Release 1 kinds still to ship refuse with "Not open yet." and change nothing', () => {
     assert.deepEqual(KIND_IDS, ['work', 'tip', 'squeeze', 'chase', 'yard']);
     const s = newState();
-    for (const kind of KIND_IDS) {
+    // A shipped kind (its LIVE switch on) has replaced its stub; its own test file covers it.
+    for (const kind of KIND_IDS.filter(isLive)) assert.notEqual(kindFor(kind).stub, true, kind);
+    for (const kind of KIND_IDS.filter((k) => !isLive(k))) {
       assert.equal(kindFor(kind).stub, true, kind);
       for (const hook of ['housekeeping', 'onCollect', 'take']) assert.equal(kindFor(kind)[hook], undefined, `${kind}.${hook}`);
       throwsGame(() => E.startPlay(s, T0, seededRandom(1), { kind, ref: 'r1' }), /^Not open yet\.$/, 'not_open');
@@ -1038,7 +1040,7 @@ describe('money units: street minutes', () => {
 describe('the play texts wait for their features', () => {
   const ids = ['nico.squeeze', 'nico.wheel', 'jail.call'];
   test('not in the phone, and not accepted, until the feature ships', () => {
-    assert.deepEqual(Object.values(LIVE), [false, false, false, false, false]);
+    assert.deepEqual(Object.values(LIVE), [true, false, false, false, false]); // Work It is live; it sends no text
     assert.equal(isLive('squeeze'), false);
     for (const id of ids) {
       assert.ok(!PHONE_TEXTS.some((t) => t.id === id), id);
@@ -1115,7 +1117,8 @@ describe('the play routes', () => {
     for (const kind of KIND_IDS) {
       const r = await c.post('/api/play/start', { kind, ref: 'r1' });
       assert.equal(r.status, 400, kind);
-      assert.equal(r.body.error, 'Not open yet.');
+      // A shipped kind checks the ref itself (Work It: no job r1 on the books); the rest are not open yet.
+      if (!isLive(kind)) assert.equal(r.body.error, 'Not open yet.');
     }
     const bogus = await c.post('/api/play/start', { kind: 'bogus' });
     assert.equal(bogus.status, 400);
