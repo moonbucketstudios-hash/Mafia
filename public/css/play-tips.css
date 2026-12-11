@@ -63,7 +63,7 @@
   .tipcard { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: 'fuse text' 'acts acts'; column-gap: 8px; row-gap: 6px; min-height: 0; }
   .tipcard__fuse { --fuse-s: 40px !important; }
   .tipcard__sub { font-size: 9px; letter-spacing: .12em; }
-  .tipcard__title { font-size: 13px; -webkit-line-clamp: 1; line-clamp: 1; }
+  .tipcard__title { font-size: 13px; }
   .tipcard__chips .tipchip:not(.tipchip--hot), .tipcard__odds, .tipcard__line, .tipcard__coach { display: none; }
   .tipchip { padding: 1px 5px; font-size: 10px; }
   .tipchip i { font-size: 8.5px; letter-spacing: .1em; }

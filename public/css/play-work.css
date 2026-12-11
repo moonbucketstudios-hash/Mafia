@@ -102,6 +102,15 @@
 .wcard__go { grid-column: 1 / -1; justify-self: stretch; }
 .nowrail--one .wcard { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto; }
 .nowrail--one .wcard__go { grid-column: auto; }
+/* beside other cards (160 px): the medal and the title share the top line, and the rounds ready and the job get the
+   card's full width under them (the job on two lines if it needs them), so neither is cut off */
+.nowrail:not(.nowrail--one) .wcard { grid-template-rows: none; grid-template-areas: 'medal title' 'sub sub' 'job job' 'go go'; row-gap: 3px; }
+.nowrail:not(.nowrail--one) .wcard__text { display: contents; }
+.nowrail:not(.nowrail--one) .wcard__medal { grid-area: medal; }
+.nowrail:not(.nowrail--one) .wcard__title { grid-area: title; }
+.nowrail:not(.nowrail--one) .wcard__sub { grid-area: sub; margin-top: 3px; }
+.nowrail:not(.nowrail--one) .wcard__job { grid-area: job; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.nowrail:not(.nowrail--one) .wcard__go { grid-area: go; margin-top: 5px; }
 
 /* ───────────────────────────── the mini run bar on the stage ───────────────────────────── */
 .wbar { --g: 100%; --cut: 100%; position: relative; display: grid; gap: 6px; padding: 8px 10px 9px; border-radius: 10px;

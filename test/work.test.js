@@ -822,6 +822,17 @@ describe('Work It: the client\'s hooks', () => {
     assert.deepEqual(K.railCards(jailed, T0 + 5000), []);
   });
 
+  test('beside other cards (160 px) the rail cards keep the words that make them clear: no "3 ROUNDS REA…"', () => {
+    const css = src('public/css/play-work.css');
+    assert.match(css, /\.nowrail:not\(\.nowrail--one\) \.wcard \{[^}]*grid-template-areas: 'medal title' 'sub sub' 'job job' 'go go';/, 'the count and the job get the card\'s width');
+    assert.match(css, /\.nowrail:not\(\.nowrail--one\) \.wcard__text \{ display: contents; \}/);
+    assert.match(css, /\.nowrail:not\(\.nowrail--one\) \.wcard__job \{[^}]*white-space: normal;[^}]*-webkit-line-clamp: 2;/, 'a long job name takes two lines');
+    const tips = src('public/css/play-tips.css');
+    const narrow = tips.match(/@container tipcard \(max-width: 300px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+    assert.match(narrow, /\.tipcard__title \{ font-size: 13px; \}/, 'the tip\'s name keeps the two lines the card gives it');
+    assert.doesNotMatch(narrow, /tipcard__title[^}]*line-clamp: 1/);
+  });
+
   test('the rail card works the board; the stage reads the racket and the round', async () => {
     const { default: K } = await load('public/js/play/kinds/work.js');
     assert.deepEqual(K.railCards(viewOf(['jewelry']), T0), [], 'one job: its own row has the button');

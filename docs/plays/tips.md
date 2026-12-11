@@ -149,8 +149,8 @@ Client hooks (`public/js/play/kinds/tips.js`, through `kinds/index.js` only):
   ring round the kind's medal (Rosa's portrait for the scripted one), the move and the heat, the title, the stakes
   (Clean and Perfect, Heat −6 and −10, or Stake and Win with a `?`), **Take it** (`data-act="tip-take"`) and **Let it
   go** (`data-act="tip-pass"`, a 250 ms crumple first). The fuse trembles in its last 10 s; a burnt card crumples
-  and leaves without waiting for the next poll. Narrow rails (under 300 px) get a compact card; on phones both
-  buttons are 44 px high with 8 px between them. On a desk's rail (640 px and up) the card is one row with the two
+  and leaves without waiting for the next poll. Narrow rails (under 300 px) get a compact card (the tip's name on two
+  lines if it needs them); on phones both buttons are 44 px high with 8 px between them. On a desk's rail (640 px and up) the card is one row with the two
   buttons side by side on its right edge, like every other card in the rail; on the full-width rail of Operations
   (900 px and up) the tip's own line (Rosa's, or the street's) fills the middle, set off by a hairline, so the card
   reads as one ticket. Off a desk an ordinary tip's line stays hidden. The `?` keeps a 12 px halo of tap area around it.

@@ -257,7 +257,9 @@ Hooks (README §17):
   and it finishes sooner."
 - **railCards**: with two or more jobs on the clock and a round ready, one "Right now" card: "Work the board", "2 rounds
   ready" and "<job> first", with a Work it › button for the round the server would offer as Next job › (`nextRound`:
-  the most time off; with one job the row's button says it all).
+  the most time off; with one job the row's button says it all). Beside other cards (160 px) the medal and the title
+  share the top line and the rounds ready and the job take the card's width under them (the job on two lines if it
+  needs them), so neither is cut off.
 - **The row on a phone** (under 760 px): the button or chip takes the right of the row, so the job's clock moves over
   it and the name keeps the room it had before Work It, two lines at most (CSS only, `play-work.css`; the row's
   markup is unchanged).
