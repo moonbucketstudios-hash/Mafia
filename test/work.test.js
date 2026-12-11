@@ -10,7 +10,7 @@ import { OPS } from '../shared/data.js';
 import { OPS_BY_ID } from '../shared/formulas.js';
 import { engineFor, engineBuilt } from '../shared/play/index.js';
 import { isLive } from '../shared/play/features.js';
-import { WORK, WORK_SKINS, workSkin, workRound, lastWorkAt, roundShare, spanClock, minLeftMs, perfectCut, nextRound, runEngine } from '../shared/play/skins.js';
+import { WORK, WORK_SKINS, workSkin, workRound, lastWorkAt, roundShare, spanClock, minLeftMs, roundMsOf, perfectCut, nextRound, runEngine } from '../shared/play/skins.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
 import { PLAY } from '../server/game/play.js';
@@ -22,6 +22,10 @@ import { buildView } from '../server/game/view.js';
 import { seededRandom } from '../server/game/rng.js';
 import { newState, member, T0 } from './helpers.js';
 import { boot, client } from './http-helpers.js';
+import { inputsFor as gradeInputs } from './play-inputs.js';
+import { COUNT_LABELS, countHint } from '../shared/play/count.js';
+import { LIFT_LOOKS } from '../shared/play/lift.js';
+import { POUR_LOOKS } from '../shared/play/pour.js';
 
 const throwsGame = (fn, re, code) => assert.throws(
   fn,
@@ -45,7 +49,7 @@ function withRun(planned, { opId = 'dime_bags', crew = [], startedAt = T0, extra
   return s;
 }
 /** Past the practice rounds of every engine and deck Work It deals (so a round can grade MISS). */
-const seasoned = (s) => Object.assign(s.plays.seen, { needle: 5, pour: 5, sort: 5, dial: 5, 'sort:crates': 5, 'sort:door': 5 }) && s;
+const seasoned = (s) => Object.assign(s.plays.seen, { count: 5, lift: 5, pour: 5, sort: 5, dial: 5, 'sort:crates': 5, 'sort:door': 5 }) && s;
 /** Roxie has given her word: the Nightlife racket (and its door) is open. */
 const ROXIE = { storyFlags: ['vice_open'] };
 
@@ -54,22 +58,8 @@ const start = (s, now, ref = 'r50', rng = seededRandom(9)) => {
   return { state: out.state, play: out.result.play, result: out.result };
 };
 
-/** Inputs for a grade on the play's engine: PERFECT (the ideal), GOOD (part of it) or MISS (nothing). */
-function inputsFor(play, grade) {
-  const eng = engineFor(play.engine);
-  const best = eng.ideal(play.params);
-  if (grade === 'PERFECT') return best;
-  if (grade === 'MISS') return undefined;
-  switch (play.engine) {
-    case 'needle': return { taps: best.taps.slice(0, 2) };
-    case 'pour': return { holds: best.holds.slice(0, 1) };
-    // Five cards right, the last one called the wrong way.
-    case 'sort': return { calls: best.calls.map((c, i, all) => (i === all.length - 1 ? { ...c, d: c.d === 'in' ? 'out' : 'in' } : c)) };
-    // Two numbers dead on and the third two off: 1 + 1 + 0.3.
-    case 'dial': return { stops: best.stops.map((st, i) => (i === 2 ? { ...st, n: (st.n + 2) % play.params.numbers } : st)) };
-    default: throw new Error(`no GOOD inputs for ${play.engine}`);
-  }
-}
+/** Inputs for a grade on the play's engine: PERFECT (the ideal), GOOD (a little off it) or MISS (nothing). */
+const inputsFor = (play, grade) => gradeInputs(play.engine, play.params, grade);
 /** When a finish with these inputs is honest: after the engine's floor and the last input, plus a beat. */
 function honestAt(play, inputs) {
   const eng = engineFor(play.engine);
@@ -160,17 +150,21 @@ describe('Work It: marks, gaps and the clock', () => {
 
   test('a round needs time for its cut to land; a finished job and County refuse it, laying low does not', () => {
     // The round's own time on its engine, the clamp's last second, and 4 s for the cut itself.
-    assert.deepEqual(['needle', 'pour', 'sort', 'dial'].map(minLeftMs), [10_000, 11_000, 13_000, 14_000]);
+    const engines = ['needle', 'pour', 'sort', 'dial', 'count', 'lift', 'scan'];
+    assert.deepEqual(engines.map((e) => minLeftMs(e)), [10_000, 11_000, 13_000, 14_000, 13_000, 12_000, 11_000]);
+    assert.equal(minLeftMs('pour', 'rpm'), 9000, 'the running engine is one key: it plays shorter than two bags');
+    assert.equal(minLeftMs('pour', 'scale'), 11_000, 'a look with no figure of its own gets its engine\'s');
     assert.equal(minLeftMs('nope'), 14_000, 'an engine with no figure gets the longest');
+    // Dime Bags counts his money on the COUNT: 13 s.
     const s = withRun(20_000);
-    throwsGame(() => start(s, T0 + 10_001), /Too late to work this one/, 'no_round');
+    throwsGame(() => start(s, T0 + 7001), /Too late to work this one/, 'no_round');
     throwsGame(() => start(s, T0 + 20_000), /That job is done\. Collect it\./);
-    assert.ok(start(s, T0 + 10_000).play, 'exactly 10 s left on a NEEDLE job is enough');
-    for (const [opId, engine] of [['package', 'pour'], ['fence_pistols', 'sort'], ['jewelry', 'dial']]) {
+    assert.ok(start(s, T0 + 7000).play, 'exactly 13 s left on a COUNT job is enough');
+    for (const [opId, engine, art] of [['package', 'pour'], ['boost_car', 'pour', 'rpm'], ['liquor_store', 'count'], ['protection', 'count'], ['fence_pistols', 'sort'], ['jewelry', 'dial']]) {
       const planned = OPS_BY_ID[opId].time * 1000;
-      const late = withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine) - 1 });
+      const late = withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine, art) - 1 });
       throwsGame(() => start(late, T0), /Too late to work this one/, 'no_round');
-      assert.ok(start(withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine) }), T0).play, opId);
+      assert.ok(start(withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine, art) }), T0).play, opId);
     }
     const jailed = withRun(20_000, { extra: { jail: { since: T0, until: T0 + 600_000, bail: 500, reason: 'x' } } });
     throwsGame(() => start(jailed, T0 + 1000), /^You can't work a job from County\.$/, 'jailed');
@@ -249,9 +243,10 @@ describe('Work It: the shave, the heat and the loyalty', () => {
   });
 
   test('a shave never ends the job sooner than a second from now', () => {
-    // A 50 s job worked 12 s before its end: PERFECT would end it at 40 s, which is already past by the finish.
+    // A 50 s job worked 13 s before its end (the last moment a COUNT round opens): PERFECT would end it at 40 s, which
+    // is already past by the finish.
     const s = seasoned(withRun(50_000));
-    const st = start(s, T0 + 38_000);
+    const st = start(s, T0 + 37_000);
     const now = honestAt(st.play, inputsFor(st.play, 'PERFECT'));
     assert.ok(now + 1000 < T0 + 50_000 && now + 1000 > T0 + 40_000, 'the clamp is what holds it');
     const fin = finish(st.state, st.play, 'PERFECT', now);
@@ -335,7 +330,7 @@ describe('Work It: the lifecycle', () => {
 
   test('collecting the job forfeits its open round; Collect all too', () => {
     const s = withRun(20_000);
-    const a = start(s, T0 + 10_000);
+    const a = start(s, T0 + 7000);
     const done = E.collectOp(a.state, T0 + 20_000, seededRandom(2), { runId: 'r50' }).state;
     assert.equal(done.plays.open, null);
     assert.equal(done.active.length, 0);
@@ -383,7 +378,7 @@ describe('Work It: the lifecycle', () => {
     withRun(100_000, { opId: 'club_pills', runId: 'r51', state: s });
     withRun(100_000, { opId: 'corner', runId: 'r52', state: s });
     const a = start(s, T0 + 1000);
-    assert.equal(a.play.engine, 'needle');
+    assert.equal(a.play.engine, 'count');
     assert.equal(a.play.params.practice, true);
     assert.equal(a.play.goAt, T0 + 1000 + PLAY.countdownMs + PLAY.demoMs);
     s = finish(a.state, a.play, 'PERFECT').state;
@@ -491,14 +486,16 @@ describe('Work It: every round can cut, Next job ›, County and the switch', ()
     for (const op of OPS.filter((o) => o.time >= 20)) {
       const planned = op.time * 1000;
       const s = withRun(planned, { opId: op.id, extra: ROXIE });
-      const engine = runEngine(runOf(s));
-      // The last moment round 1 opens, then a typical round on its engine: the cut still lands, whole or at least 4 s.
-      const at = T0 + planned - minLeftMs(engine);
+      const { engine, art } = workSkin(op, s);
+      assert.equal(engine, runEngine(runOf(s)), op.id);
+      // The last moment round 1 opens, then a typical round on its engine (in its look): the cut still lands, whole or
+      // at least 4 s.
+      const at = T0 + planned - minLeftMs(engine, art);
       assert.equal(workRound(runOf(s), at).state, 'ready', op.id);
       assert.equal(workRound(runOf(s), at + 1).state, 'lapsed', op.id);
       const cut = perfectCut(runOf(s), at);
       assert.ok(cut >= WORK.minCutMs, `${op.id}: ${cut}`);
-      assert.equal(cut, Math.min(Math.round(planned * roundShare(runOf(s).work.n, 'PERFECT')), minLeftMs(engine) - WORK.roundMs[engine] - WORK.floorMs));
+      assert.equal(cut, Math.min(Math.round(planned * roundShare(runOf(s).work.n, 'PERFECT')), minLeftMs(engine, art) - roundMsOf(engine, art) - WORK.floorMs));
     }
   });
 
@@ -518,8 +515,8 @@ describe('Work It: every round can cut, Next job ›, County and the switch', ()
   });
 
   test('Next job ›: the job about to lapse first when the other can wait, the bigger cut when only one can be had', () => {
-    // A: a Dime Bags round that closes in 1 s (4 s to cut). B: a long job with a 20 s cut and a wide window.
-    const s = seasoned(withRun(20_000, { runId: 'rA', startedAt: T0 - 9000 }));
+    // A: a Dime Bags round (COUNT) that closes in 1 s (4 s to cut). B: a long job with a 20 s cut and a wide window.
+    const s = seasoned(withRun(20_000, { runId: 'rA', startedAt: T0 - 6000 }));
     withRun(300_000, { opId: 'cook_batch', runId: 'rB', startedAt: T0 - 1000, state: s });
     assert.equal(nextRound(s.active, T0).run.runId, 'rA', 'A first: B still has its whole cut after it');
     // Now B's window closes in 1 s too: only one of them can be had, and B takes more off.
@@ -649,25 +646,31 @@ describe('Work It: the shared table and the copy', () => {
     const cats = new Set(OPS.map((o) => o.cat));
     for (const cat of cats) assert.ok(WORK_SKINS[cat], cat);
     assert.deepEqual(Object.fromEntries(Object.entries(WORK_SKINS).map(([c, k]) => [c, [k.engine, k.art]])), {
-      street: ['needle', 'sweep'], rackets: ['needle', 'gauge'], drugs: ['pour', 'scale'],
+      street: ['count', 'roll'], rackets: ['count', 'envelope'], drugs: ['pour', 'scale'],
       arms: ['sort', 'crates'], vice: ['sort', 'door'], heists: ['dial', 'dial']
     });
     for (const cat of ['street', 'rackets', 'drugs', 'arms', 'heists']) assert.equal(workSkin({ cat }).on, true, cat);
     assert.equal(workSkin({ cat: 'vice' }).on, false, 'no boss, no word from Roxie');
     assert.equal(workSkin({ cat: 'vice' }, newState(ROXIE)).on, true);
-    for (const k of Object.values(WORK_SKINS)) assert.equal(engineBuilt(k.engine), true, k.engine);
+    for (const k of Object.values(WORK_SKINS)) {
+      assert.equal(engineBuilt(k.engine), true, k.engine);
+      for (const j of Object.values(k.jobs)) if (j.engine) assert.equal(engineBuilt(j.engine), true, j.engine);
+    }
     assert.deepEqual([workSkin({ cat: 'arms' }).deck, workSkin({ cat: 'vice' }).deck, workSkin({ cat: 'heists' }).deck], ['crates', 'door', undefined]);
     // The per-job titles name real jobs of their racket.
     for (const [cat, k] of Object.entries(WORK_SKINS)) {
       for (const id of Object.keys(k.jobs)) assert.equal(OPS_BY_ID[id]?.cat, cat, id);
     }
-    assert.equal(workSkin(OPS_BY_ID.dime_bags).title, 'Make the Handoff');
+    assert.equal(workSkin(OPS_BY_ID.dime_bags).title, 'Count His Money');
     assert.equal(workSkin(OPS_BY_ID.boost_car).title, 'Spark the Wires');
-    assert.equal(workSkin(OPS_BY_ID.liquor_store).title, 'Case the Register');
+    assert.equal(workSkin(OPS_BY_ID.liquor_store).title, 'Empty the Drawer');
+    assert.equal(workSkin(OPS_BY_ID.kneecap).title, 'Count What He Owes');
     assert.equal(workSkin(OPS_BY_ID.package).title, 'Weigh the Package');
     assert.equal(workSkin(OPS_BY_ID.cook_batch).title, 'Cut the Batch');
     assert.equal(workSkin(OPS_BY_ID.corner).title, 'Bag It');
-    assert.equal(workSkin(OPS_BY_ID.protection).title, 'Lean on Him');
+    assert.equal(workSkin(OPS_BY_ID.protection).title, 'Count the Envelope');
+    assert.equal(workSkin(OPS_BY_ID.card_game).title, 'Count the Pot');
+    assert.equal(workSkin(OPS_BY_ID.loan_shark).title, 'Count the Vig');
     assert.equal(workSkin(OPS_BY_ID.burlesque_door).racket, 'Nightlife');
     assert.equal(workSkin({ id: 'gone', cat: 'nope' }).cat, 'street', 'an unknown racket counts as Street');
   });
@@ -675,7 +678,7 @@ describe('Work It: the shared table and the copy', () => {
   test('workRound reads a run the way the server deals it', () => {
     const run = planRun({ opId: 'club_pills', startedAt: T0, endsAt: T0 + 100_000 }, 100_000);
     assert.equal(runEngine(run), 'pour');
-    assert.equal(runEngine({ opId: 'gone' }), 'needle', 'an unknown job counts as Street');
+    assert.equal(runEngine({ opId: 'gone' }), 'count', 'an unknown job counts as Street');
     assert.deepEqual(workRound(run, T0), { n: 2, done: 0, round: 1, state: 'ready', at: T0, until: T0 + 89_000 });
     run.work.done.push('P');
     run.work.lastAt = T0;
@@ -694,7 +697,13 @@ describe('Work It: the shared table and the copy', () => {
 
   test('every string Work It shows passes the copy check, the Door under the Nightlife rules', () => {
     const { vice, ...rest } = WORK_SKINS;
-    copyCheck('work skins', Object.values(rest).map((k) => [k.title, k.hint, Object.values(k.jobs)]), { max: 60 });
+    // A job's own round is a title, or a look of its own with a title and a hint.
+    const titles = Object.values(rest).flatMap((k) => [k.title, ...Object.values(k.jobs).map((j) => (typeof j === 'string' ? j : j.title))]);
+    const hints = Object.values(rest).flatMap((k) => [k.hint, ...Object.values(k.jobs).map((j) => j.hint).filter(Boolean)]);
+    // The COUNT's, the LIFT's and the running engine's hints are their engines' own, held to the length those allow.
+    const theirs = new Set([...Object.keys(COUNT_LABELS).map(countHint), LIFT_LOOKS.coat.hint, POUR_LOOKS.rpm.hint]);
+    copyCheck('work skins', [titles, hints.filter((h) => !theirs.has(h))], { max: 60 });
+    copyCheck('work engine hints', hints.filter((h) => theirs.has(h)), { max: 80 });
     copyCheck('work door', [vice.title, vice.hint, Object.values(vice.jobs)], { max: 60, nightlife: true });
     const server = src('server/game/kinds/work.js');
     const messages = [...server.matchAll(/'([A-Z](?:[^'\\]|\\.)* (?:[^'\\]|\\.)*\.)'/g), ...server.matchAll(/`((?:Round|Catch)[^`]+)`/g)].map((m) => m[1].replace(/\\'/g, '\''));
@@ -717,8 +726,11 @@ describe('Work It: the client\'s hooks', () => {
 
   test('every racket\'s row gets its Work it button and racket medal; the door only after Roxie\'s word', async () => {
     const { default: K, roundReady } = await load('public/js/play/kinds/work.js');
-    const v = viewOf(['dime_bags', 'protection', 'corner', 'fence_pistols', 'avenue', 'jewelry']);
-    const want = { dime_bags: ['needle', 'robber-hand'], protection: ['needle', 'brass-knuckles'], corner: ['pour', 'powder-bag'], fence_pistols: ['sort', 'wooden-crate'], jewelry: ['dial', 'combination-lock'] };
+    const v = viewOf(['dime_bags', 'protection', 'corner', 'fence_pistols', 'avenue', 'jewelry', 'boost_car', 'liquor_store']);
+    const want = {
+      dime_bags: ['count', 'money-stack'], protection: ['count', 'envelope'], corner: ['pour', 'powder-bag'], fence_pistols: ['sort', 'wooden-crate'],
+      jewelry: ['dial', 'combination-lock'], boost_car: ['pour', 'car-key', 'rpm'], liquor_store: ['count', 'banknote']
+    };
     for (const run of v.state.active) {
       const html = K.runExtras(run, v, T0);
       if (run.opId === 'avenue') {
@@ -726,10 +738,10 @@ describe('Work It: the client\'s hooks', () => {
         assert.equal(roundReady(run, v, T0), false);
         continue;
       }
-      const [engine, medalIcon] = want[run.opId];
+      const [engine, medalIcon, art] = want[run.opId];
       assert.match(html, new RegExp(`data-act="work-it" data-run="${run.runId}" data-engine="${engine}"`), run.opId);
       // a hidden countdown redraws the row the moment the round's window closes, so the button never outlives it
-      assert.ok(html.includes(`<i class="wbtn__cd" data-cd="${run.endsAt - minLeftMs(engine) + 1}" data-cd-on="run" hidden></i>`), `${run.opId} window`);
+      assert.ok(html.includes(`<i class="wbtn__cd" data-cd="${run.endsAt - minLeftMs(engine, art) + 1}" data-cd-on="run" hidden></i>`), `${run.opId} window`);
       assert.ok(html.includes(`#gi-${medalIcon}`), `${run.opId} medal`);
       assert.equal((html.match(/class="wpip[ "]/g) || []).length, 2, `${run.opId}: a pip a round`);
       assert.equal(roundReady(run, v, T0), true, run.opId);
@@ -809,7 +821,9 @@ describe('Work It over HTTP', () => {
       const st = await c.post('/api/play/start', { kind: 'work', ref: runId });
       assert.equal(st.status, 200, JSON.stringify(st.body));
       const { play } = st.body.result;
-      assert.equal(play.skin.title, 'Make the Handoff');
+      assert.equal(play.skin.title, 'Count His Money');
+      assert.equal(play.engine, 'count');
+      assert.deepEqual([play.skin.art, play.params.art, play.params.label, play.params.scale], ['roll', 'roll', 'price', 1], 'a street deal, in street money');
       const inputs = engineFor(play.engine).ideal(play.params);
       ctx.clock.now = honestAt(play, inputs);
       const fin = await c.post('/api/play/finish', { id: play.id, inputs });
@@ -822,12 +836,14 @@ describe('Work It over HTTP', () => {
       const again = await c.post('/api/play/start', { kind: 'work', ref: runId });
       assert.equal(again.status, 400);
       assert.match(again.body.error, /every round/);
-      // Everything a SORT or DIAL round needs in the browser is served, and the page links both sheets.
+      // Everything a COUNT, running engine, SORT or DIAL round needs in the browser is served, and the page links the
+      // sheets.
       const html = await (await fetch(ctx.base + '/')).text();
-      for (const sheet of ['play-work', 'play-sort', 'play-dial']) assert.ok(html.includes(`<link rel="stylesheet" href="/css/${sheet}.css">`), sheet);
-      const files = [...['play-work', 'play-sort', 'play-dial'].map((n) => [`/css/${n}.css`, /text\/css/]),
-        ...['play/engines/sort', 'play/engines/dial', 'play/kinds/work'].map((m) => [`/js/${m}.js`, /javascript/]),
-        ...['sort', 'dial', 'decks', 'skins'].map((m) => [`/shared/play/${m}.js`, /javascript/])];
+      const sheets = ['play-work', 'play-sort', 'play-dial', 'play-count'];
+      for (const sheet of sheets) assert.ok(html.includes(`<link rel="stylesheet" href="/css/${sheet}.css">`), sheet);
+      const files = [...sheets.map((n) => [`/css/${n}.css`, /text\/css/]),
+        ...['play/engines/sort', 'play/engines/dial', 'play/engines/count', 'play/engines/pour-rpm', 'play/kinds/work'].map((m) => [`/js/${m}.js`, /javascript/]),
+        ...['sort', 'dial', 'count', 'pour', 'decks', 'skins'].map((m) => [`/shared/play/${m}.js`, /javascript/])];
       for (const [path, type] of files) {
         const res = await fetch(ctx.base + path);
         assert.equal(res.status, 200, path);
