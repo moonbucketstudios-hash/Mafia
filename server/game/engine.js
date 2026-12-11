@@ -1187,6 +1187,19 @@ export function devJail(state, now, rng = cryptoRandom, { seconds } = {}) {
   });
 }
 
+/** Dev only (RL_DEV=1): every job on the clock is ready and goes wrong on collect (a bust), so QA can reach The Getaway. */
+export function devBust(state, now, rng = cryptoRandom) {
+  return mutate(state, now, rng, (s) => {
+    if (!s.active.length) throw new GameError('No job on the clock to bust.');
+    for (const r of s.active) {
+      r.endsAt = Math.min(r.endsAt, now);
+      r.risk = 1;
+      r.botch = 0;
+    }
+    return null;
+  });
+}
+
 export function devEvent(state, now, rng = cryptoRandom, { eventId } = {}) {
   return mutate(state, now, rng, (s) => {
     const prev = s.event;
@@ -1205,5 +1218,6 @@ export function devEvent(state, now, rng = cryptoRandom, { eventId } = {}) {
 export const ACTIONS = {
   startOp, collectOp, collectAll, hireCrew, rerollRecruits, fireCrew, trainCrew, bonusCrew,
   buyFront, upgradeFront, upgradeHideout, buyUpgrade, hirePayroll, dropPayroll, layLow, bribe, postBail,
-  tutorialDone, chooseEvent, visitRoxie, startPlay, finishPlay, forfeitPlay, nextPlay, passPlay, devGrant, devFinish, devEvent, devJail
+  tutorialDone, chooseEvent, visitRoxie, startPlay, finishPlay, forfeitPlay, nextPlay, passPlay, devGrant, devFinish, devEvent, devJail,
+  devBust
 };

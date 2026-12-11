@@ -1,19 +1,138 @@
 # RED LEDGER · The Getaway
 
-**Not open yet.** The Getaway package fills this page in with the feature's spec, and replaces the stub in
-`server/game/kinds/chase.js` in the same change. Until then the kind refuses every call with "Not open yet." and
-none of its hooks run.
+A bust on a single collect can turn into a chase. The operation report shows **SIRENS** where the BUSTED stamp would
+be: 30 seconds to **Floor it** or put your **Hands up**. Floor it and three street corners come at you on a police
+dispatch map. At each one a cruiser pulls across the blocked street with its light bar going; swipe down an open one.
+Three clean corners and the bust mostly goes away (**GOT AWAY**), two and it half goes away (**WINGED**), fewer and
+running cost you more (**BOXED IN**). Hands up, closing the report, or letting the fuse burn out is today's bust,
+exactly.
 
-What the foundation already has for it ([README.md](README.md)):
-- the kind id `chase`. A bust on a single collect calls the kind's `onCollect` with the bust record on `ctx.bust`
-  (`runId, seized, jailBefore, jailUntil, jailAdded, arrested, respectDelta, heatDelta, avgPay`), everything needed to
-  give the bust back (§10);
-- the open chase lives in `s.plays.chase` and reaches finish and forfeit through the kind's `take` hook (§3, §6);
-- the engine JUNCTION (stub) (§7);
-- a hidden bag for the refund: `s.hidden.chase` (§5);
-- the stats `getaways`, `closeCalls` (§4);
-- the phone text `nico.wheel` (Two-Tone, `rank:2`, button: Find recruits) behind the feature switch `LIVE.chase` in
-  `shared/play/features.js` (§14).
+The bust is applied first, as today, and the chase gives some of it back: nothing about an ignored chase differs from
+the game without the feature. Spec: PLAN §3.4; the play framework it runs on: [README.md](README.md).
 
-To ship: replace `kinds/chase.js`, flip `LIVE.chase` to `true` (the text goes out with it), write this page, and add
-`test/chase.test.js` with a `copyCheck` over every string the kind shows (§15).
+| file | what |
+|---|---|
+| `shared/play/junction.js` | the JUNCTION engine (pure, public; the server grades with it, the stage pre-grades with it) |
+| `server/game/kinds/chase.js` | the kind: the offer on a bust, the penalty on Floor it, the refunds, Hands up, the fuse |
+| `server/game/story.js` | `OUTCOME_LINES.escaped`, `.winged`, `.boxed`: the report lines |
+| `public/js/play/engines/junction.js` | the stage renderer (the dispatch map, the exit cards, swipes/taps/arrow keys) |
+| `public/js/play/kinds/chase.js` | the client hooks: SIRENS in the report, the rail card, the stage look, the result |
+| `public/css/play-chase.css` | both of the above |
+| `test/chase.test.js` | engine, kind, HTTP, and client copy/sounds/markup |
+
+The feature switch is `LIVE.chase` in `shared/play/features.js` (on). With it off the kind refuses every call with
+"Not open yet." and `onCollect` never offers a chase.
+
+## 1. When a chase is offered
+
+`onCollect` (the framework's hook after `resolveRun`, README §10) offers a chase when all of these hold:
+
+- the collect was a single collect (`POST /api/ops/collect`): **Collect all never chases**, and a raid is not a
+  collect at all;
+- the outcome is `busted` and `ctx.bust.runId` is this run;
+- no chase is already on the books (`s.plays.chase` is null): one at a time;
+- it is the tutorial (`isPractice(s, 'junction')`: the boss has never started a chase), which is always offered and
+  draws nothing; or else `ctx.rng() < chaseChance(s, run)`, drawn after every existing draw of the collect.
+
+`chaseChance = min(0.85, 0.40 + 0.15 × crewQuality(m) per Wheelman on the job + 0.04 × Armored Cars level)`.
+
+The offer: `s.plays.chase = { id: 'c-<runId>', runId, opId, at, until: at + 30 000, tutorial, started: false }`
+(public), the refund bag `s.hidden.chase = { id, at, wheel, pen: null, refund }` (hidden: the bust record from
+`ctx.bust` plus each arrested member's `jailUntilAfter` / `loyaltyAfter`), and `outcome.chase = { id, until, tutorial }`
+on the collect's result for the SIRENS panel. The id comes from the run, not `s.seq`, so an ignored chase leaves the
+state exactly as today's bust left it.
+
+## 2. Floor it: the penalty, then the round
+
+`POST /api/play/start { kind: 'chase', ref: <chase id>, reduced? }` (allowed in jail).
+
+- Refused with "The sirens have moved on." (`play_gone`) when the chase is gone, already started, or not this one;
+  "Too late to run. They have you." (`play_gone`) past the fuse.
+- **The committed penalty lands now**: the running term grows by 25% of the time the bust added
+  (`lengthenJail(s, now, frac)`: `until' = now + (until − now)(1 + frac)`, bail scaled to the longer term,
+  `stats.jailSeconds` grows), and heat +4. Bag: `pen = { jailMs, heat, until, intact }` (`intact`: the term is
+  still exactly the bust's).
+- The JUNCTION round is prepared with `opts: { wheel, scanner }` (the best Wheelman on the job, the Police Scanner
+  level); `practice` is the tutorial. `meta: { tutorial, op }`. The stage opens on top of the report.
+
+## 3. JUNCTION, the engine
+
+Input `{ turns: [{ j, d: 'L' | 'U' | 'R', at }] }`, offsets from GO, at most one turn per corner (`maxInputs` 3).
+
+| | value |
+|---|---|
+| corners | 3; corner `j` starts at `j × legMs` (2 600 ms; 3 600 in the tutorial) |
+| the light | seeded 500–1 200 ms into the corner, shows 350 ms (+100 ms per Police Scanner level, ×1.8 in the tutorial) |
+| blocked exits | 1, 1, 2 (corner by corner), out of three (left, straight, right) |
+| window | 1 000, 850, 700 ms after the light (×1.8 in the tutorial, +200 ms with a Wheelman) |
+| too soon | a turn less than 150 ms after the light is a guess, and crashes |
+| Wheelman | calls a turn 300 ms into each corner; right 50% + skill/2 of the time (otherwise a blocked street) |
+| grade | one point per clean corner: 3 PERFECT, 2 GOOD, else MISS (the tutorial never grades below GOOD) |
+| limit | `limitMs = 3 × legMs`; `floorMs` = the last corner's start |
+
+A corner's mark is `clean`, `early`, `late`, `blocked` (into the lights) or `hesitated` (no turn). `gen` returns
+`{ v, legMs, earlyMs, lightMs, limitMs, practice, reduced, wheel: { name, face, gender } | null, junctions: [{ at,
+reveal, window, sign, exits: [{ d, kind, street }], blocked: [d], hint: { d, at } | null }] }`. Exit kinds: Alley,
+Bridge, Market, Tunnel, Docks, Overpass, each with Port Carmine street names. The board is public (the light has to be
+drawn), so what a chase is worth is bounded by the kind, never by the engine.
+
+## 4. Results
+
+`POST /api/play/finish { id, inputs }`. The report merges the kind's fields over the engine's grade (README §3):
+
+| engine grade | report `grade` | `stamp` | what changes |
+|---|---|---|---|
+| PERFECT | `GOT_AWAY` | GOT AWAY | half the seizure back, plus 25% of the job's average pay; the term goes back to what it was before the bust (or free) while it is still exactly that term, otherwise it is cut by the bust's time and the penalty; arrested crew walk (jail and the 10 loyalty undone); the bust's respect back; the bust leaves 6 heat instead of its own (`heatDelta`), and the penalty's 4 come off; `stats.getaways`; a Wire line at Associate and up, once per clock hour |
+| GOOD | `WINGED` | WINGED | the penalty and half the bust's jail time come off; arrested crew walk; the penalty heat back; `stats.closeCalls` |
+| MISS, late | `BOXED_IN` | BOXED IN | nothing back: the bust stands and so does the penalty |
+
+Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 'respect', v }]` (jail in ms, signed),
+`clean` (clean corners), `marks`; GOT AWAY adds `refund, take, freed [{ id, name }], rankUp?`; WINGED adds `freed`.
+`line` is one of `OUTCOME_LINES.escaped / winged / boxed`, picked by the chase's id (no rng). A log line goes with each
+("Got away after …", "Winged after …", "Boxed in after … Running cost you …").
+
+- **Hands up** (the SIRENS button, closing the report): `POST /api/play/forfeit { id: <chase id> }`, reached through
+  the kind's `take()` while the chase is not started: `{ grade: 'HANDS_UP', stamp: 'BUSTED', effects: [] }`, and the
+  state is today's bust exactly.
+- **The fuse**: an unstarted chase past `until` is dropped by `housekeeping` (no rng): today's bust. The client lands
+  BUSTED on its own clock and sends nothing.
+- **Forfeiting the started round** (closing the stage) or **expiry** (never finished): BOXED IN.
+- Every chase is settled within 60 s of the bust (fuse 30 s, at most 3.2 s to GO, 10.8 s of round, then housekeeping).
+- `stash` never goes negative: a getaway only adds.
+
+## 5. On the client
+
+- **SIRENS** (`outcomeExtra`, `replacesStamp`): red and cold-white light bars sweeping the top edge, the job, a 62 px
+  fuse ring with a police car, Floor it (danger) and Hands up (ghost). The report's own buttons hide while it waits. A
+  'sting' when it opens and a 'buzz' pulse every 1.1 s. Floor it starts the play (`startPlay('chase', id, { engine:
+  'junction' })`), and the director opens the stage over the report.
+- **The stage** (`engines/junction.js`): a dispatch map of the junction (rooftops, crossings, the exit art at the end of
+  each street, your black sedan in a siren-red medal) and, in the thumb zone, the radio (Dispatch, or the Wheelman's
+  face and calls) and three exit cards. Swipe (recognised at 40 px of travel, timed then), tap a card (timed from the
+  touch), or press ← ↑ →. The light: a cruiser pulls across the blocked street with its light bar strobing, the beam
+  sweeps down the street and across its card. A clean turn: 'tap', skid sparks, the map slides away; a crash: 'shot',
+  a jolt, a cracked windshield, a 40 ms buzz. Reduced motion: no slide, no jolt, no strobe; the light is a still
+  dashed outline with a word ("Lights on the tunnel"), also said to screen readers.
+- **The result** (`onReport`): the report shows GOT AWAY, WINGED or BOXED IN where SIRENS was, the chips of what it
+  changed, who walked, the result's line in place of the bust's ("Before the chase" over the bust's numbers), Post
+  bail repriced or gone, and its buttons back ("Back to work" after a getaway).
+- **The rail**: a chase still on offer after a reload has a ready card on "Right now" with the fuse ring, Floor it and
+  Hands up (`data-act="chase-run"` / `"chase-up"`).
+- Stamps: `GOT_AWAY` (race car, `stamp--gotaway`, 'cash'), `WINGED` (bleeding wound, `stamp--winged`, 'coins'),
+  `BOXED_IN` (handcuffs, `stamp--busted`, 'busted'). Sounds are the existing ones only.
+- The dev sandbox (`/dev/play.html`) has a "Junction · map" option.
+
+## 6. Dev and QA
+
+`POST /api/dev/bust` (dev mode only, like the other `/api/dev/*`; 404 in production): every job on the clock ends now
+with risk 1 and no botch, so the next collect is a bust. Refused with "No job on the clock to bust." when there is
+none.
+
+## 7. Where this differs from the plan
+
+- The buzz pulse while SIRENS waits is every 1.1 s, not 0.8 s: the 'buzz' sound itself will not repeat inside a second.
+- The tutorial chase grades through the practice floor like every practice round, so it never lands below WINGED.
+- The chase id is `c-<runId>` instead of a `nextId()`: an ignored chase must leave `s.seq` as today's bust left it.
+- The Wire line for a getaway is limited to one per clock hour (the `getawayWire` day counter), with Wire kind 'event'.
+- The corner clock is a ring in the corner of the map (the stage head is the stage's).
+- The fuse running out is settled by the server on its own; the client does not send a late Hands up.

@@ -15,6 +15,8 @@ const MIN = 60_000;
 
 export const EVENT_TOKENS = ['player', 'crew', 'city', 'amount'];
 export const OUTCOME_TOKENS = ['op', 'payout', 'crew'];
+// OUTCOME_LINES types: the four collect results, and the three ends of a getaway (server/game/kinds/chase.js).
+const OUTCOME_TYPES = ['success', 'botched', 'busted', 'raid', 'escaped', 'winged', 'boxed'];
 const WHEN_KEYS = ['heatMin', 'heatMax', 'respectMin', 'role', 'minCrew', 'lowLoyalty', 'cashMin', 'front', 'flag', 'noFlag'];
 const EFFECT_KEYS = ['cash', 'heat', 'respect', 'loyalty', 'crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew', 'jail', 'layLow', 'buff', 'news', 'flag', 'joinCrew'];
 const CREW_TARGET_EFFECTS = ['crewLoyalty', 'crewWageMult', 'removeCrew', 'hurtCrew'];
@@ -219,7 +221,7 @@ export function listContentErrors(content = CONTENT) {
   // Outcome flavor lines used by the engine (keys: 'all', a category id, or an op id for lines of its own).
   if (!OUTCOME_LINES || typeof OUTCOME_LINES !== 'object') err('OUTCOME_LINES', 'missing');
   else {
-    for (const type of ['success', 'botched', 'busted', 'raid']) {
+    for (const type of OUTCOME_TYPES) {
       const table = OUTCOME_LINES[type];
       if (!table || typeof table !== 'object') { err('OUTCOME_LINES', `missing "${type}"`); continue; }
       for (const [key, lines] of Object.entries(table)) {
@@ -230,7 +232,7 @@ export function listContentErrors(content = CONTENT) {
       const covered = table.all || CATEGORIES.every((c) => table[c.id]);
       if (!covered) err(`OUTCOME_LINES.${type}`, 'needs an "all" list or one list per category');
     }
-    for (const k of Object.keys(OUTCOME_LINES)) if (!['success', 'botched', 'busted', 'raid'].includes(k)) err('OUTCOME_LINES', `unknown type "${k}"`);
+    for (const k of Object.keys(OUTCOME_LINES)) if (!OUTCOME_TYPES.includes(k)) err('OUTCOME_LINES', `unknown type "${k}"`);
   }
   if (TUTORIAL !== undefined) {
     if (!Array.isArray(TUTORIAL)) err('TUTORIAL', 'must be an array');
