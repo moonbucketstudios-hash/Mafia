@@ -685,8 +685,11 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
   `main.js` holds back page redraws (the view poll) and draws once when it closes (`onStageClosed`).
 - Looks: kicker from the kind (`Work it`, `Street tip`, …, plus " · Round X of Y" from `meta.round`/`meta.of`), title,
   icon and hint from the engine's default art, then the play's `skin` (a string names an art; an object may set
-  `{ title, icon, art, kicker, hint }`), then the kind's `stage()` hook. Practice is `params.practice`; the reduced
-  look is the device's preference or `params.reduced`.
+  `{ title, icon, art, kicker, hint }`), then the kind's `stage()` hook. Practice is `params.practice` (a look may
+  carry a `practice` part laid over it then); the reduced look is the device's preference or `params.reduced`. Every
+  engine has a default look: the junction, the rotary and the guard wear their kinds' words (The Getaway, Call
+  Ferro, Slip the Guard, with the practice hints), so a drill of them never says "On the job" or "Tap". On an
+  upright phone the HOLD drill's face and ring take the art's width.
 - Finish: when the renderer says it is done or time is up, the stage posts `/api/play/finish { id, inputs }` and shows
   the server's report as a stamp (`outcome.js` `STAMPS[report.grade]`, text `report.stamp` or the stamp's label) with
   effect chips (`time`, `jail` in ms; `cash`, `bail` in dollars; `heat`, `respect`, `loyalty`). It also grades the same

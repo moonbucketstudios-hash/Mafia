@@ -230,6 +230,13 @@
 .holdstage__meter { width: 150px; height: 150px; cursor: default; }
 .holdstage__pct { position: relative; font: italic 900 30px/1 var(--f-display); color: var(--cash); text-shadow: 0 0 16px var(--cash-glow); font-variant-numeric: tabular-nums; }
 .holdstage.is-held .holdstage__face { animation: tremble .14s linear infinite; }
+/* an upright phone: his face and the ring take the art's width, as every other engine's art does */
+@media (max-width: 759px) and (min-height: 521px) {
+  .holdstage { gap: 4cqw; padding: 10px 0; }
+  .holdstage__face { width: 52cqw; height: auto; aspect-ratio: 150 / 176; }
+  .holdstage__meter { width: 44cqw; height: auto; aspect-ratio: 1; }
+  .holdstage__pct { font-size: 36px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .sqz, .sqz *, .holdstage, .holdstage * { animation: none !important; transition: none !important; }

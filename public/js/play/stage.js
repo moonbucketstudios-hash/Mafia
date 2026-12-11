@@ -33,6 +33,8 @@ import { sfx, sfxPrefs } from '../sfx.js';
 import { capture, eventAge } from '../gesture.js';
 import { stampOf, stampHtml } from '../outcome.js';
 import { stageLook, reportHook } from './kinds/index.js';
+import { COPY as CHASE_COPY } from './kinds/chase.js';
+import { YARD_UI } from './kinds/yard.js';
 import { loadRenderer, startPlay, DRILL_ONLY } from './start.js';
 import { SORT_LOOKS, DIAL_LOOKS } from '/shared/play/decks.js';
 import { COUNT_LOOKS } from '/shared/play/count.js';
@@ -45,7 +47,10 @@ export { preloadEngine, preloadEngines, startBody, startPlay } from './start.js'
 
 /** The kicker's first words per play kind (a kind's stage() hook can say more: "Narcotics · Round 1 of 2"). */
 const KICKER = { work: 'Work it', tip: 'Street tip', squeeze: 'The squeeze', chase: 'The getaway', yard: 'Do your time', drill: 'Drill' };
-/** How each engine looks by default, per art (a skin can pick another art: the POUR's rpm reading). */
+/** A Do Your Time look for the drill: the kind's words (kinds/yard.js YARD_UI.stage), with its practice hint. */
+const yardLook = (l, p) => ({ title: l.title, icon: l.icon, hint: l.hint, practice: { hint: p.hint } });
+/** How each engine looks by default, per art (a skin can pick another art: the POUR's rpm reading). A look's
+ *  practice part is laid over it on a practice round. */
 const LOOKS = {
   needle: { // the drill's only (start.js DRILL_ONLY)
     sweep: { title: 'Needle Drill', icon: 'stopwatch', hint: 'Tap when the hand crosses the red' },
@@ -59,9 +64,14 @@ const LOOKS = {
   hold: { face: { title: 'The Squeeze', icon: 'fist', hint: 'Hold to squeeze. Let go before he snaps' } },
   count: COUNT_LOOKS, // roll, envelope, register (Count the Roll, Count the Envelope, Empty the Drawer)
   lift: LIFT_LOOKS, // coat (The Lift): draw the wallet out of his coat
-  scan: SCAN_LOOKS // tenement (Find the Rat): binoculars on a tenement
+  scan: SCAN_LOOKS, // tenement (Find the Rat): binoculars on a tenement
+  // The Getaway's and Do Your Time's engines: a real round wears its kind's look (kinds/chase.js and kinds/yard.js
+  // stage()); a drill wears the same words.
+  junction: { map: { title: 'The Getaway', icon: 'police-car', hint: CHASE_COPY.stageHint } },
+  rotary: { phone: yardLook(YARD_UI.stage.call, YARD_UI.stage.callPractice) },
+  guard: { visit: yardLook(YARD_UI.stage.envelope, YARD_UI.stage.envelopePractice) }
 };
-const FIRST_ART = { needle: 'sweep', pour: 'scale', sort: 'crates', dial: 'dial', whack: 'windows', monte: 'crate', hold: 'face', count: 'roll', lift: 'coat', scan: 'tenement' };
+const FIRST_ART = { needle: 'sweep', pour: 'scale', sort: 'crates', dial: 'dial', whack: 'windows', monte: 'crate', hold: 'face', count: 'roll', lift: 'coat', scan: 'tenement', junction: 'map', rotary: 'phone', guard: 'visit' };
 /** A result's sound when its stamp type has none. */
 const RESULT_SOUND = { PERFECT: 'cash', GOOD: 'coins', MISS: 'deny' };
 const STAMP_AT = 230; // ms: the stamp lands (outcome.js thud, sfx-rules STAMP_AT)
@@ -150,10 +160,11 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
   const skin = play.skin && typeof play.skin === 'object' ? play.skin : {};
   const skinArt = typeof play.skin === 'string' ? play.skin : skin.art;
   const art = [hook.art, skinArt, params.art].find((a) => a && looks[a]) || FIRST_ART[play.engine] || 'default';
-  const look = { ...(looks[art] || { title: 'On the job', icon: 'stopwatch', hint: 'Tap' }), ...skin, ...hook };
+  const practice = !!params.practice;
+  const { practice: practiceLook, ...base } = looks[art] || { title: 'On the job', icon: 'stopwatch', hint: 'Tap' };
+  const look = { ...base, ...(practice && practiceLook), ...skin, ...hook };
   const round = meta.round && meta.of > 1 ? ` · Round ${meta.round} of ${meta.of}` : '';
   const kicker = hook.kicker || `${skin.kicker || KICKER[play.kind] || 'On the job'}${round}`;
-  const practice = !!params.practice;
 
   // The time base: GO is goAt on the server's clock; locally it is now + (goAt − the server's now).
   const lead = Math.max(0, (Number(play.goAt) || 0) - (Number.isFinite(play.now) ? play.now : serverNow()));

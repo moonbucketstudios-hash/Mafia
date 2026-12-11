@@ -204,6 +204,35 @@ describe('play stamps and the stage', () => {
     }
   });
 
+  test('every engine has a look of its own, so a drill never falls back to "On the job" and "Tap"', async () => {
+    const js = src('public/js/play/stage.js');
+    const first = js.slice(js.indexOf('const FIRST_ART = {'), js.indexOf('};', js.indexOf('const FIRST_ART = {')));
+    const looks = js.slice(js.indexOf('const LOOKS = {'), js.indexOf('const FIRST_ART'));
+    for (const id of SHARED.ENGINE_IDS) {
+      assert.match(first, new RegExp(`\\b${id}: '`), `${id} has a first art`);
+      assert.match(looks, new RegExp(`^  ${id}: `, 'm'), `${id} has looks`);
+    }
+    // The Getaway's and Do Your Time's engines wear their kinds' words in the drill (and their practice hint).
+    assert.match(js, /import \{ COPY as CHASE_COPY \} from '\.\/kinds\/chase\.js';\nimport \{ YARD_UI \} from '\.\/kinds\/yard\.js';/);
+    assert.match(looks, /junction: \{ map: \{ title: 'The Getaway', icon: 'police-car', hint: CHASE_COPY\.stageHint \} \}/);
+    assert.match(looks, /rotary: \{ phone: yardLook\(YARD_UI\.stage\.call, YARD_UI\.stage\.callPractice\) \}/);
+    assert.match(looks, /guard: \{ visit: yardLook\(YARD_UI\.stage\.envelope, YARD_UI\.stage\.envelopePractice\) \}/);
+    assert.match(js, /const \{ practice: practiceLook, \.\.\.base \} = looks\[art\] \|\|[^\n]*\n\s*const look = \{ \.\.\.base, \.\.\.\(practice && practiceLook\), \.\.\.skin, \.\.\.hook \};/);
+    const { YARD_UI } = await load('public/js/play/kinds/yard.js');
+    const { COPY } = await load('public/js/play/kinds/chase.js');
+    for (const l of [YARD_UI.stage.call, YARD_UI.stage.callPractice, YARD_UI.stage.envelope, YARD_UI.stage.envelopePractice]) {
+      assert.ok(l.title && l.icon && l.hint, 'a whole look');
+      assert.doesNotMatch(l.hint, /tap when|needle|whack/i);
+    }
+    assert.equal(COPY.stageHint, 'Swipe away from the lights');
+  });
+
+  test('on an upright phone the HOLD drill\'s face and ring take the art\'s width', () => {
+    const css = src('public/css/play-squeeze.css');
+    const upright = css.slice(css.indexOf('the HOLD on the stage'), css.indexOf('@media (prefers-reduced-motion'));
+    assert.match(upright, /@media \(max-width: 759px\) and \(min-height: 521px\) \{\n\s*\.holdstage \{ gap: 4cqw;[^}]*\}\n\s*\.holdstage__face \{ width: 52cqw; height: auto; aspect-ratio: 150 \/ 176; \}\n\s*\.holdstage__meter \{ width: 44cqw; height: auto; aspect-ratio: 1; \}/);
+  });
+
   test('the time chip rounds a cut down to the second, the same as the stamp over it', async () => {
     const { spanClock } = await load('shared/play/skins.js');
     const js = src('public/js/play/stage.js');
