@@ -11,7 +11,7 @@ import { engineFor, engineBuilt, ENGINES, ENGINE_IDS } from '../shared/play/inde
 import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../shared/play/core.js';
 import count, {
   COUNT, COUNT_SCALES, COUNT_TELLS, TELL_IDS, COUNT_LABELS, COUNT_ARTS, ART_IDS, COUNT_LOOKS, COUNT_WORDS, NOTE_WORDS,
-  artOf, squareAt, parFor, countWalk
+  COUNT_ON, COUNT_FLICK, artOf, squareAt, parFor, countWalk, countHint, flickOf, countHands
 } from '../shared/play/count.js';
 import { copyCheck } from '../server/game/copycheck.js';
 import * as E from '../server/game/engine.js';
@@ -51,7 +51,7 @@ describe('COUNT: the deal', () => {
     assert.deepEqual([...ART_IDS], [...count.decks]);
     assert.deepEqual(count.bands, { perfect: 3, good: 2.5 });
     assert.equal(count.minGapMs, 120);
-    assert.equal(count.maxInputs, 15, 'fourteen bills at most, and the slap');
+    assert.equal(count.maxInputs, 13, 'twelve bills at most (nine to the target, three past it), and the slap');
     for (const fn of ['gen', 'grade', 'sanitize', 'floorMs', 'limitMs', 'times', 'count', 'ideal']) assert.equal(typeof count[fn], 'function', fn);
   });
 
@@ -73,6 +73,7 @@ describe('COUNT: the deal', () => {
         assert.equal(sum(good), p.target, 'the target is the good bills of the count');
         assert.ok(good.length >= COUNT.good[0] && good.length <= COUNT.good[1], `${good.length} good bills`);
         assert.ok(fakes.length <= 2);
+        assert.ok(need <= COUNT.need, `${need} bills to the target`);
         assert.ok(!inCount[need - 1].f, 'the bill that makes the target is a good one');
         assert.equal(new Set(fakes.map((b) => b.f)).size, fakes.length, 'two fakes never share a tell');
         assert.ok(fakes.every((b) => TELL_IDS.includes(b.f) && S.notes.slice(-2).includes(b.d)), 'a fake is one of the two biggest notes');
@@ -83,8 +84,10 @@ describe('COUNT: the deal', () => {
         assert.ok(p.bills.length <= count.maxInputs - 1);
         assert.ok(p.beat >= COUNT.beatMs[0] && p.beat <= COUNT.beatMs[1]);
         assert.equal(p.par, COUNT.leadMs + need * p.beat + fakes.length * COUNT.fakeMs);
-        assert.deepEqual([p.gapMs, p.limitMs, p.practice, p.reduced], [120, 8000, false, false]);
-        assert.ok(p.par < p.limitMs - 600, 'the par leaves room under the limit');
+        assert.deepEqual([p.gapMs, p.practice, p.reduced], [120, false, false]);
+        assert.equal(p.limitMs, Math.min(10000, Math.max(8000, Math.round(p.par * 1.4))), 'the limit is 1.4× the par, 8-10 s');
+        assert.ok(p.limitMs - p.par >= 1500, `the par leaves room under the limit: ${p.par} of ${p.limitMs}`);
+        assert.ok(p.par >= 3000 && p.par <= 7000, `the par is 3-7 s: ${p.par}`);
       }
     }
   });
@@ -135,6 +138,40 @@ describe('COUNT: the deal', () => {
       assert.deepEqual({ ...r, reduced: false }, n, 'the same stack, the same par and limit');
       assert.equal(r.reduced, true);
     }
+  });
+});
+
+describe('COUNT: the pace is fair to a careful eye', () => {
+  /** A player who looks at every bill for `I` ms (the first flick at `first`), slaps a beat after the last, and is clean. */
+  function careful(I, first, n = 3000) {
+    const tally = { PERFECT: 0, GOOD: 0, MISS: 0 };
+    for (let seed = 1; seed <= n; seed++) {
+      const p = count.gen(seed, { art: ART_IDS[seed % 3] });
+      const need = squareAt(p);
+      const calls = p.bills.slice(0, need).map((b, j) => [first + j * I, b.f ? 'L' : 'U']);
+      tally[count.grade(p, { calls, at: first + need * I }).grade] += 1;
+    }
+    return Object.fromEntries(Object.entries(tally).map(([k, v]) => [k, v / n]));
+  }
+
+  test('a brisk, clean count (about 0.6 s a bill) is PERFECT in most rounds', () => {
+    const r = careful(600, 500);
+    assert.ok(r.PERFECT >= 0.9, JSON.stringify(r));
+    assert.ok(careful(600, 800).PERFECT >= 0.6, 'even with a slow first look');
+  });
+
+  test('a careful, clean count (0.8 s a bill) is never out of time: slow is GOOD, as the grade says', () => {
+    for (const first of [500, 800]) {
+      const r = careful(800, first);
+      assert.equal(r.MISS, 0, `first flick ${first}: ${JSON.stringify(r)}`);
+      assert.equal(r.PERFECT, 0, 'and it is not PERFECT: the par asks for a brisk hand');
+    }
+  });
+
+  test('nobody squares a stack in the par at a reflex pace only: 0.7 s a bill still makes the par sometimes', () => {
+    const r = careful(700, 500);
+    assert.ok(r.PERFECT > 0.05 && r.PERFECT < 0.5, JSON.stringify(r));
+    assert.equal(r.MISS, 0);
   });
 });
 
@@ -287,6 +324,121 @@ describe('COUNT: the grade', () => {
   });
 });
 
+describe('COUNT: what a finger does (the stage\'s gesture rule, pure)', () => {
+  const S = COUNT_FLICK.swipe;
+
+  test('flickOf: off the buttons a finger flicks up to count and left to toss; short of the swipe it does nothing', () => {
+    assert.equal(flickOf({ dx: 0, dy: -S }), 'U');
+    assert.equal(flickOf({ dx: -S, dy: 0 }), 'L');
+    assert.equal(flickOf({ dx: 8, dy: -S - 2 }), 'U', 'up wins when it is the longer way');
+    assert.equal(flickOf({ dx: -S - 4, dy: -S }), 'L');
+    for (const [dx, dy] of [[0, -S + 1], [-S + 1, 0], [S, 0], [0, S], [S + 20, -S]]) assert.equal(flickOf({ dx, dy }), null, `${dx},${dy}`);
+  });
+
+  test('flickOf: SQUARE never counts or tosses, TOSS never counts, COUNT counts up or tosses on a clear flick left', () => {
+    for (const [dx, dy] of [[0, -40], [-40, 0], [0, -120], [-120, -10], [30, -60]]) {
+      assert.equal(flickOf({ dx, dy, btn: 'square' }), null, `square ${dx},${dy}`);
+      assert.notEqual(flickOf({ dx, dy, btn: 'toss' }), 'U', `toss ${dx},${dy}`);
+    }
+    assert.equal(flickOf({ dx: 4, dy: -34, btn: 'toss' }), null, 'a TOSS press that drifts up stays a toss');
+    assert.equal(flickOf({ dx: -36, dy: 4, btn: 'toss' }), 'L');
+    assert.equal(flickOf({ dx: 0, dy: -36, btn: 'count' }), 'U');
+    assert.equal(flickOf({ dx: -40, dy: 2, btn: 'count' }), 'L', 'a flick from rest that lands on COUNT: the safe call');
+  });
+
+  test('a SQUARE or TOSS press that drifts 30 px or more acts as its own button when it lifts, timed when it went down', () => {
+    const h = countHands();
+    h.down(1, { x: 300, y: 700, t: 2000, btn: 'square' });
+    assert.equal(h.move(1, { x: 300, y: 680, t: 2030 }), null);
+    assert.equal(h.move(1, { x: 302, y: 658, t: 2060 }), null, 'a slap that rolls up 42 px never counts');
+    assert.equal(h.owner, null, 'and never lifts the bill');
+    assert.deepEqual(h.up(1, { x: 302, y: 658, t: 2090 }), { act: 'square', t: 2000 });
+    h.down(2, { x: 80, y: 700, t: 2500, btn: 'toss' });
+    assert.equal(h.move(2, { x: 86, y: 666, t: 2540 }), null, 'a toss that drifts up 34 px never counts');
+    assert.deepEqual(h.up(2, { x: 86, y: 666, t: 2580 }), { act: 'toss', t: 2500 });
+    h.down(3, { x: 200, y: 700, t: 3000, btn: 'count' });
+    assert.deepEqual(h.move(3, { x: 200, y: 660, t: 3040 }), { flick: 'U', t: 3040 }, 'COUNT flicked up counts as it crosses');
+    assert.equal(h.up(3, { x: 200, y: 640, t: 3080 }), null, 'and its lift does nothing more');
+  });
+
+  test('a thumb resting on the stage never blocks the other thumb, and alternating thumbs lose no flick', () => {
+    const h = countHands();
+    h.down(1, { x: 190, y: 560, t: 900 }); // resting on the pad's words
+    const flicks = [];
+    for (let k = 0; k < 3; k++) {
+      const t = 1000 + k * 500;
+      h.down(2, { x: 160, y: 300, t });
+      flicks.push(h.move(2, { x: 160, y: 285, t: t + 30 }), h.move(2, { x: 160, y: 262, t: t + 60 }));
+      h.up(2, { x: 160, y: 262, t: t + 90 });
+    }
+    assert.deepEqual(flicks.filter(Boolean), [{ flick: 'U', t: 1060 }, { flick: 'U', t: 1560 }, { flick: 'U', t: 2060 }]);
+    assert.equal(h.up(1, { x: 190, y: 560, t: 2400 }), null, 'the resting thumb lifts on words, not the bill: nothing');
+    // two thumbs in turn: B lands while A is still down after its flick, A lifts, then B flicks
+    const g = countHands();
+    g.down('A', { x: 120, y: 300, t: 500 });
+    assert.deepEqual(g.move('A', { x: 120, y: 260, t: 560 }), { flick: 'U', t: 560 });
+    g.down('B', { x: 220, y: 300, t: 900 });
+    assert.equal(g.up('A', { x: 120, y: 260, t: 960 }), null);
+    assert.deepEqual(g.move('B', { x: 214, y: 262, t: 1050 }), { flick: 'U', t: 1050 }, 'the second thumb takes over from a spent one');
+  });
+
+  test('a thumb set on the bill before GO flicks when it moves after GO; one that crosses before GO is too early', () => {
+    const h = countHands();
+    h.down(1, { x: 160, y: 300, t: -300 });
+    assert.equal(h.move(1, { x: 160, y: 290, t: -100 }), null, 'resting, a hair of travel');
+    assert.deepEqual(h.move(1, { x: 160, y: 255, t: 120 }), { flick: 'U', t: 120 }, 'timed as it crosses, after GO');
+    h.down(2, { x: 160, y: 300, t: -400 });
+    assert.deepEqual(h.move(2, { x: 160, y: 250, t: -50 }), { early: true });
+    assert.equal(h.move(2, { x: 160, y: 200, t: 50 }), null, 'a spent finger flicks no more');
+    // a button held across GO acts as it lifts; one let go before GO is too early
+    h.down(3, { x: 200, y: 700, t: -200, btn: 'count' });
+    assert.deepEqual(h.up(3, { x: 200, y: 700, t: 150 }), { act: 'count', t: 150 });
+    h.down(4, { x: 200, y: 700, t: -300, btn: 'count' });
+    assert.deepEqual(h.up(4, { x: 200, y: 700, t: -20 }), { early: true });
+  });
+
+  test('taps: on the pile a slap, timed when it went down; on the bill a nudge; a wander past the slop is nothing', () => {
+    const h = countHands();
+    h.down(1, { x: 150, y: 120, t: 4000, pile: true });
+    assert.deepEqual(h.up(1, { x: 154, y: 124, t: 4080 }), { act: 'square', t: 4000 });
+    h.down(2, { x: 150, y: 300, t: 500 });
+    assert.deepEqual(h.up(2, { x: 152, y: 302, t: 560 }), { tap: true });
+    h.down(3, { x: 150, y: 300, t: 700 });
+    h.move(3, { x: 150 + COUNT_FLICK.slop + 2, y: 300, t: 740 });
+    assert.equal(h.up(3, { x: 150 + COUNT_FLICK.slop + 2, y: 300, t: 760 }), null);
+    h.down(4, { x: 150, y: 300, t: -100 });
+    assert.equal(h.up(4, { x: 150, y: 300, t: -40 }), null, 'a tap on the bill before GO: nothing to say');
+  });
+
+  test('the finger that moves owns the bill; after any call every finger still down starts afresh', () => {
+    const h = countHands();
+    h.down(1, { x: 100, y: 300, t: 100 });
+    h.down(2, { x: 200, y: 300, t: 120 });
+    h.move(1, { x: 100, y: 285, t: 150 });
+    assert.equal(h.owner, 1);
+    h.move(2, { x: 200, y: 284, t: 170 });
+    assert.equal(h.owner, 2, 'the last to move past the slop rides the bill');
+    h.down(3, { x: 300, y: 700, t: 200, btn: 'square' });
+    h.move(3, { x: 300, y: 660, t: 230 });
+    assert.equal(h.owner, 2, 'SQUARE never takes the bill');
+    // a key counts the bill: finger 1, 15 px into a slow drift, does not carry it over to the next bill
+    h.rebase();
+    assert.equal(h.owner, null);
+    assert.equal(h.move(1, { x: 100, y: 270, t: 400 }), null, '15 px more is not a flick from the new start');
+    assert.deepEqual(h.move(1, { x: 100, y: 254, t: 450 }), { flick: 'U', t: 450 });
+  });
+
+  test('at the limit the buttons still held act in the order they went down', () => {
+    const h = countHands();
+    h.down(1, { x: 300, y: 700, t: 7000, btn: 'square' });
+    h.down(2, { x: 200, y: 700, t: 6800, btn: 'count' });
+    h.down(3, { x: 150, y: 300, t: 6900 });
+    h.down(4, { x: 80, y: 700, t: -100, btn: 'toss' });
+    assert.deepEqual(h.held(8000), [{ act: 'toss', t: 8000 }, { act: 'count', t: 6800 }, { act: 'square', t: 7000 }]);
+    assert.equal(h.size, 0);
+  });
+});
+
 describe('the dev drill plays COUNT', () => {
   const start = (ref, extra = {}) => E.startPlay(newState(), T0, seededRandom(3), { kind: 'drill', ref, dev: true, ...extra });
   const finish = (out, inputs, at) => E.finishPlay(out.state, at, seededRandom(1), { id: out.result.play.id, inputs }).result.report;
@@ -314,7 +466,7 @@ describe('the dev drill plays COUNT', () => {
     assert.equal(finish(out, { calls }, out.result.play.goAt + best.at + 200).marks[0], 'time', 'never slapped');
     const slow = start('count:register', { reduced: true }).result.play;
     assert.equal(slow.params.reduced, true);
-    assert.equal(slow.params.limitMs, 8000, 'reduced motion never changes the time');
+    assert.equal(slow.params.limitMs, Math.min(10000, Math.max(8000, Math.round(slow.params.par * 1.4))), 'reduced motion never changes the time');
   });
 
   test('a bad ref is refused with the list of built engines, the COUNT\'s arts named', () => {
@@ -329,8 +481,10 @@ describe('COUNT copy', () => {
     assert.ok(copyCheck('count.arts', Object.fromEntries(ART_IDS.map((id) => [id, { title: COUNT_ARTS[id].title, hint: COUNT_ARTS[id].hint }])), { max: 80 }));
     assert.ok(copyCheck('count.looks', COUNT_LOOKS, { max: 80 }));
     assert.ok(copyCheck('count.labels', COUNT_LABELS, { max: 20 }));
+    assert.ok(copyCheck('count.on', COUNT_ON, { max: 20 }));
+    assert.ok(copyCheck('count.hints', Object.fromEntries(Object.keys(COUNT_LABELS).map((l) => [l, countHint(l)])), { max: 80 }));
     assert.ok(copyCheck('count.tells', COUNT_TELLS, { max: 20 }));
-    assert.ok(copyCheck('count.words', COUNT_WORDS, { max: 40 }));
+    assert.ok(copyCheck('count.words', COUNT_WORDS, { max: 60 }));
     assert.ok(copyCheck('count.notes', NOTE_WORDS, { max: 14 }));
     assert.ok(copyCheck('count.scales', Object.fromEntries(Object.entries(COUNT_SCALES).map(([k, S]) => [k, S.name])), { max: 10 }));
     for (const file of ['shared/play/count.js', 'public/js/play/engines/count.js', 'public/css/play-count.css']) {
@@ -370,5 +524,26 @@ describe('COUNT on the page', () => {
     assert.match(src('public/dev/play.html'), /href="\/css\/play-count\.css"/);
     for (const opt of ['count:roll', 'count:envelope', 'count:register']) assert.match(src('public/dev/play.html'), new RegExp(`value="${opt}"`));
     for (const [id, look] of Object.entries(COUNT_LOOKS)) assert.deepEqual(look, { title: COUNT_ARTS[id].title, icon: COUNT_ARTS[id].icon, hint: COUNT_ARTS[id].hint });
+  });
+
+  test('the hint names the round\'s own label: a feature that picks one needs no skin hint to match it', () => {
+    for (const [art, a] of Object.entries(COUNT_ARTS)) assert.equal(a.hint, countHint(a.label), art);
+    assert.equal(countHint('take'), 'Flick up to count, left to toss a fake. Slap it square on the take');
+    assert.equal(countHint('cut'), 'Flick up to count, left to toss a fake. Slap it square on your cut');
+    assert.equal(countHint('nope'), countHint('price'));
+    const r = src('public/js/play/engines/count.js');
+    assert.match(r, /api\.hint && api\.hint !== COUNT_ARTS\[art\]\.hint \? api\.hint : countHint\(label\)/, 'a skin\'s own hint wins; the art\'s default gives way to the label\'s');
+  });
+
+  test('the renderer\'s hands are the shared tracker: every finger its own, a thumb may rest across GO, the limit ends with a word', () => {
+    const r = src('public/js/play/engines/count.js');
+    assert.match(r, /const hands = countHands\(\)/, 'fingers tracked by the pure, tested tracker');
+    assert.match(r, /flickOf\(\{ dx, dy, btn: f\.btn \}/, 'the bill previews the same rule it flicks by');
+    assert.doesNotMatch(r, /let drag = null/, 'no single held drag that blocks the other thumb');
+    assert.match(r, /holdAcrossGo: true/, 'a thumb resting on the bill at GO is no early tap');
+    assert.match(r, /callout\(COUNT_WORDS\.early, 'miss'\)/, 'a flick, button or key before GO says so here');
+    assert.match(r, /for \(const h of hands\.held\(t\)\) if \(!over\) act\(h\.act, h\.t\);\n\s+if \(over\) return;\n\s+const w = countWalk/, 'a press that acts at the limit falls through to the end cue');
+    assert.match(r, /parFor\(params, used\)/, 'the par mark on the fuse is the grade\'s own par');
+    assert.match(r, /COUNT_FLICK\.swipe \* 0\.6/);
   });
 });
