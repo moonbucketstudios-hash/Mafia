@@ -661,6 +661,12 @@ describe('Do Your Time on the page', () => {
     }
     assert.equal(kinds.blockerExtras('laylow', v, T0), '');
     assert.equal(kinds.blockerExtras('jail', freeView(), T0), '');
+    // A first sentence offers the call alone; on a wide banner it keeps a button's width (half the row, as beside
+    // the envelope), never one button stretched across the desk.
+    const first = kinds.blockerExtras('jail', view(jailed({ yard: freshYard({ first: true }) })), T0);
+    assert.match(first, /<div class="yard__btns">\s*<button[^>]*data-act="yard-call"[\s\S]*?<\/button>\s*<\/div>/);
+    assert.doesNotMatch(first, /yard-envelope/);
+    assert.match(src('public/css/play-yard.css'), /\.banner \.yard__btns > \.yard__btn:only-child \{ max-width: max\(280px, calc\(50% - 4px\)\); \}/);
   });
 
   test('the HUD jail chip and Ferro\'s text lead to the row', () => {

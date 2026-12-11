@@ -29,7 +29,7 @@ YARD = {
 - **One envelope per sentence, two when the sentence is long** (it runs 5 min or more, since → until; a cut that takes
   it under 5 min does not take the second envelope away: `yard.long` remembers it). At least 45 s left.
 - **The envelope comes with the second sentence.** On the boss's very first term (`yard.first`) the row shows the
-  call only.
+  call only (on a wide banner it keeps the width it has beside the envelope, half the row).
 - **Spent the moment it starts.** `start` counts the attempt on the term before it deals the play; a forfeit, an
   expiry or a late finish does not give it back.
 - **Cuts compound and stop at half.** 20% then 30% is 44% in all; the cut that would pass 50% is trimmed to land on
