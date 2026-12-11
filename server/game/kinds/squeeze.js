@@ -4,9 +4,9 @@
 // job's respect again).
 //
 // There is no start: onCollect deals a squeeze on a single collect of a clean or sideways job of 20 s or more, from
-// Runner once the boss has 3 clean jobs (Collect all never squeezes). It is a side play: the public record sits in
-// s.plays.squeeze (at most 3, one per job, 60 s each) and the secret (L, where he snaps) in s.hidden.squeeze, which the
-// view strips. POST /api/play/finish { id, inputs: { holdMs } } grades it (the HOLD engine, shared/play/hold.js) and
+// Runner once the boss has 3 clean jobs, never in County (Collect all never squeezes). It is a side play: the public
+// record sits in s.plays.squeeze (at most 3, one per job, 60 s each) and the secret (L, where he snaps) in
+// s.hidden.squeeze, which the view strips. POST /api/play/finish { id, inputs: { holdMs } } grades it (the HOLD engine, shared/play/hold.js) and
 // /forfeit lets it go; both reach it through take(). Every draw comes from the injected rng after maybeTriggerEvent,
 // and the secret never comes from a seed: the flares are public, where he snaps is not.
 import { GameError } from '../errors.js';
@@ -162,9 +162,13 @@ function publicSqueeze(q, s) {
   };
 }
 
-/** Whether this collect can be squeezed (checked before anything is drawn). */
-function qualifies(s, run, outcome) {
+/**
+ * Whether this collect can be squeezed (checked before anything is drawn). Not from County: the crew may bring a
+ * finished job in while the boss sits a term, but nobody haggles through the glass.
+ */
+function qualifies(s, run, outcome, now) {
   if (!isLive('squeeze')) return false;
+  if (s.jail && s.jail.until > now) return false;
   if (outcome?.type !== 'success' && outcome?.type !== 'botched') return false;
   if (!(outcome.payout > 0)) return false;
   if (rankForRespect(s.respect).index < SQUEEZE.minRank) return false;
@@ -181,7 +185,7 @@ export default {
 
   /** After a single collect (engine.collectOp, after maybeTriggerEvent): deals a squeeze when the job qualifies. */
   onCollect(s, run, outcome, now, ctx) {
-    if (!qualifies(s, run, outcome)) return;
+    if (!qualifies(s, run, outcome, now)) return;
     const { rng } = ctx;
     const as = WHO_BY_CAT[OPS_BY_ID[run.opId]?.cat] || 'fence';
     const C = counterpartOf(as);
