@@ -49,8 +49,8 @@ export function roundReady(run, v, now = serverNow()) {
 const worked = (run) => Math.max(0, (Number(run.planned) || 0) - (run.endsAt - run.startedAt));
 /** Rounds of a job played to their end (PERFECT, GOOD or MISS); a round given up ('F') does not count. */
 const played = (run) => (run.work?.done || []).filter((g) => g === 'P' || g === 'G' || g === 'M').length;
-/** "−0:04": time taken off, to the nearest second (never more than was taken). */
-const cutClock = (ms) => spanClock(ms, { nearest: true });
+/** "−0:04": time taken off, rounded down to the second (never more than was taken). */
+const cutClock = (ms) => spanClock(ms, { down: true });
 
 /** A pip per round: spent (with how it went), ready now, or not yet. */
 function pips(run, w) {

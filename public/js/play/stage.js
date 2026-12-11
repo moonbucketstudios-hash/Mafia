@@ -75,15 +75,15 @@ function engineFor(id) {
 }
 
 /**
- * One effect of a play as a chip: "−0:12 on the clock", "+$1,050", "+2 heat". Time taken off a job rounds to the
- * nearest second, the same as the stamp over it ("PERFECT −0:16" and "−0:16 on the clock"); time added rounds up.
+ * One effect of a play as a chip: "−0:12 on the clock", "+$1,050", "+2 heat". Time taken off a job rounds down to the
+ * second, the same as the stamp over it ("PERFECT −0:16" and "−0:16 on the clock"); time added rounds up.
  */
 function effectChip({ k, v }) {
   const n = Number(v) || 0;
   if (!n) return '';
   const span = (ms) => clock(Math.abs(ms) / 1000);
   const map = {
-    time: ['stopwatch', `${n < 0 ? '−' : '+'}${spanClock(n, { nearest: n < 0 })} on the clock`, n < 0],
+    time: ['stopwatch', `${n < 0 ? '−' : '+'}${spanClock(n, { down: n < 0 })} on the clock`, n < 0],
     cash: ['money-stack', formatMoney(n, { sign: true }), n > 0],
     heat: ['flame', `${n > 0 ? '+' : '−'}${formatNumber(Math.abs(Math.round(n)))} heat`, n < 0],
     respect: ['star-medal', `${n > 0 ? '+' : '−'}${formatNumber(Math.abs(Math.round(n)))} respect`, n > 0],

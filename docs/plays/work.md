@@ -90,8 +90,8 @@ sooner than now + 1 s, a finished job untouched):
 | expired, or a late finish | nothing | nothing: a MISS |
 
 No cash moves: the job pays at Collect as it always did. A 20 s job: PERFECT 4 s off, GOOD 2.4 s (stamped "GOOD
-−0:02": the stamp rounds the cut to the nearest second, so it never claims more than was taken off; the chips carry
-the exact ms). A 60 s job: PERFECT 6 s a round, 12 s for both. The chips report what really changed: no loyalty chip
+−0:02": the stamp rounds the cut down to the second, so it never claims more than was taken off: a 7.5 s cut on Break
+a Deadbeat's Legs says "−0:07"; the chips and the run bar round the same way, and the report carries the exact ms). A 60 s job: PERFECT 6 s a round, 12 s for both. The chips report what really changed: no loyalty chip
 when nobody on the crew could gain.
 
 **No heat for a MISS.** PLAN §3.1 had +1 heat on a MISS. Walking away (Esc, the X) is neutral on the stage, and a
@@ -223,7 +223,7 @@ Hooks (README §17):
   not yet). A hidden countdown in the button (`data-cd` at the round's `until`, `data-cd-on="run"`) redraws the row
   the moment its window closes, so the button never outlives the round. While the next round waits, a chip "Round 2
   · 0:41" counting down (`data-cd-on="run"` redraws the row when it opens). Once every round is spent (or the rest
-  lapsed), a "Worked −0:24" chip with the checked shield (the cut to the nearest second), but only when a round was
+  lapsed), a "Worked −0:24" chip with the checked shield (the cut rounded down to the second), but only when a round was
   played to its end: a job whose rounds were all given up says nothing. Nothing in jail, nothing on a finished row
   (Collect has the row), nothing on jobs with no rounds. While one round is being dealt, the other Work it buttons
   hold still (`is-held`): one start at a time.

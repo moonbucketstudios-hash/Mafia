@@ -202,7 +202,7 @@ describe('Work It: marks, gaps and the clock', () => {
         const r = round(seasoned(withRun(planned, { opId, extra })), T0 + 1000, grade);
         const cut = Math.round(planned * roundShare(n, grade));
         assert.equal(runOf(r.state).endsAt, T0 + planned - cut, `${opId} ${grade}`);
-        assert.equal(r.report.stamp, cut ? `${grade} −${spanClock(cut, { nearest: true })}` : grade, `${opId} ${grade}`);
+        assert.equal(r.report.stamp, cut ? `${grade} −${spanClock(cut, { down: true })}` : grade, `${opId} ${grade}`);
       }
     }
   });
@@ -263,13 +263,17 @@ describe('Work It: the shave, the heat and the loyalty', () => {
     assert.equal(runOf(a.state).endsAt, T0 + 300_000);
   });
 
-  test('a GOOD on a 20 s job stamps the cut to the nearest second, never more than was taken off', () => {
+  test('a GOOD on a 20 s job stamps the cut rounded down to the second, never more than was taken off', () => {
     const r = round(withRun(20_000), T0 + 1000, 'GOOD');
     assert.deepEqual(r.report.effects, [{ k: 'time', v: -2400 }]);
     assert.equal(r.report.stamp, 'GOOD −0:02');
-    assert.equal(spanClock(2400, { nearest: true }), '0:02');
-    assert.equal(spanClock(2600, { nearest: true }), '0:03');
+    assert.equal(spanClock(2400, { down: true }), '0:02');
+    assert.equal(spanClock(2600, { down: true }), '0:02');
     assert.equal(spanClock(2400), '0:03', 'a wait still rounds up');
+    // Break a Deadbeat's Legs (75 s, 2 rounds): a PERFECT takes 7.5 s off and says 7, not 8.
+    const k = round(withRun(75_000, { opId: 'kneecap' }), T0 + 1000, 'PERFECT');
+    assert.deepEqual(k.report.effects.filter((e) => e.k === 'time'), [{ k: 'time', v: -7500 }]);
+    assert.equal(k.report.stamp, 'PERFECT −0:07');
   });
 
   test('a PERFECT with crew gives the crew +1 loyalty, at most 3 per job; without crew, none', () => {

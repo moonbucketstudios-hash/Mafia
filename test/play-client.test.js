@@ -204,16 +204,17 @@ describe('play stamps and the stage', () => {
     }
   });
 
-  test('the time chip rounds a cut to the nearest second, the same as the stamp over it', async () => {
+  test('the time chip rounds a cut down to the second, the same as the stamp over it', async () => {
     const { spanClock } = await load('shared/play/skins.js');
     const js = src('public/js/play/stage.js');
     assert.match(js, /import \{ spanClock \} from '\/shared\/play\/skins\.js';/);
-    assert.match(js, /time: \['stopwatch', `\$\{n < 0 \? '−' : '\+'\}\$\{spanClock\(n, \{ nearest: n < 0 \}\)\} on the clock`, n < 0\]/);
+    assert.match(js, /time: \['stopwatch', `\$\{n < 0 \? '−' : '\+'\}\$\{spanClock\(n, \{ down: n < 0 \}\)\} on the clock`, n < 0\]/);
     // A Heists PERFECT that takes 16.1 s off stamps "PERFECT −0:16" (server/game/kinds/work.js), and the chip agrees.
-    assert.equal(spanClock(-16100, { nearest: n0(-16100) }), '0:16');
-    assert.equal(spanClock(-2400, { nearest: true }), '0:02');
-    assert.equal(spanClock(12000, { nearest: n0(12000) }), '0:12');
-    assert.equal(spanClock(1200, { nearest: n0(1200) }), '0:02', 'time added still rounds up');
+    assert.equal(spanClock(-16100, { down: n0(-16100) }), '0:16');
+    assert.equal(spanClock(-2400, { down: true }), '0:02');
+    assert.equal(spanClock(-7500, { down: true }), '0:07', 'never more than was taken off');
+    assert.equal(spanClock(12000, { down: n0(12000) }), '0:12');
+    assert.equal(spanClock(1200, { down: n0(1200) }), '0:02', 'time added still rounds up');
     function n0(n) { return n < 0; }
   });
 

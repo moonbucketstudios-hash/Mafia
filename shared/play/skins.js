@@ -236,12 +236,12 @@ export const roundShare = (n, grade) => (n > 0 ? (WORK.shave / n) * (grade === '
 
 /**
  * A span of ms the way the game writes it: "0:12", "1:05", "1:02:03". Whole seconds, rounded up for a wait ("opens in
- * 0:01" until it has opened); `nearest` rounds to the nearest second instead, for time taken off (a 2.4 s cut is
- * "−0:02", never more than was taken).
+ * 0:01" until it has opened); `down` rounds down instead, for time taken off, so it never says more than was taken (a
+ * 2.4 s cut is "−0:02", a 7.5 s one "−0:07").
  */
-export function spanClock(ms, { nearest = false } = {}) {
+export function spanClock(ms, { down = false } = {}) {
   const v = Math.abs(Number(ms) || 0) / 1000;
-  const sec = Math.max(0, nearest ? Math.round(v) : Math.ceil(v));
+  const sec = Math.max(0, down ? Math.floor(v) : Math.ceil(v));
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;

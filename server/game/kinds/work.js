@@ -183,8 +183,8 @@ export const makeWorkKind = ({ live = () => isLive('work') } = {}) => ({
       if (loyalty > 0) effects.push({ k: 'loyalty', v: loyalty });
     }
     countRound(s, grade);
-    // The stamp rounds the cut to the nearest second: it never claims more than was taken off.
-    const said = spanClock(cut, { nearest: true });
+    // The stamp rounds the cut down to the second: it never claims more than was taken off.
+    const said = spanClock(cut, { down: true });
     const word = stampWord(play, graded, grade);
     return {
       grade,
