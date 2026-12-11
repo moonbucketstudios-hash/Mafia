@@ -7,7 +7,7 @@ export const LIVE = Object.freeze({
   tip: false, // Street Tips (P2)
   squeeze: false, // The Squeeze (P3): sends nico.squeeze
   chase: false, // The Getaway (P4): sends nico.wheel
-  yard: false // Do Your Time (P5): sends jail.call
+  yard: true // Do Your Time (P5): sends jail.call
 });
 
 /** True once a play feature has shipped. */

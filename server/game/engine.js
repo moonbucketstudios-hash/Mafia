@@ -1178,6 +1178,15 @@ export function devFinish(state, now, rng = cryptoRandom) {
   });
 }
 
+/** Dev only: puts the boss in County for `seconds` (as a bust would: a term that merges into a running one). */
+export function devJail(state, now, rng = cryptoRandom, { seconds } = {}) {
+  return mutate(state, now, rng, (s) => {
+    const secs = Number.isFinite(seconds) ? Math.min(3600, Math.max(10, Math.round(seconds))) : 120;
+    imposeJail(s, now, secs, 100 + 2 * secs, 'Dev');
+    return null;
+  });
+}
+
 export function devEvent(state, now, rng = cryptoRandom, { eventId } = {}) {
   return mutate(state, now, rng, (s) => {
     const prev = s.event;
@@ -1196,5 +1205,5 @@ export function devEvent(state, now, rng = cryptoRandom, { eventId } = {}) {
 export const ACTIONS = {
   startOp, collectOp, collectAll, hireCrew, rerollRecruits, fireCrew, trainCrew, bonusCrew,
   buyFront, upgradeFront, upgradeHideout, buyUpgrade, hirePayroll, dropPayroll, layLow, bribe, postBail,
-  tutorialDone, chooseEvent, visitRoxie, startPlay, finishPlay, forfeitPlay, nextPlay, passPlay, devGrant, devFinish, devEvent
+  tutorialDone, chooseEvent, visitRoxie, startPlay, finishPlay, forfeitPlay, nextPlay, passPlay, devGrant, devFinish, devEvent, devJail
 };

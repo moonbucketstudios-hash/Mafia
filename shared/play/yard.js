@@ -25,16 +25,17 @@ export const YARD_REFS = Object.freeze({
 const count = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
 
 /** Do Your Time's count for a fresh sentence: nothing used, nothing cut. `first`: the boss's very first term. */
-export const freshYard = ({ first = false } = {}) => ({ call: 0, env: 0, cut: 0, caught: false, first: first === true });
+export const freshYard = ({ first = false } = {}) => ({ call: 0, env: 0, cut: 0, caught: false, first: first === true, long: false });
 
 /**
- * The count of a term as the rules read it: { call, env, cut (0..cap), caught, first }. A term that began before Do
+ * The count of a term as the rules read it: { call, env, cut (0..cap), caught, first, long }. `long`: the sentence ran
+ * 5 min or more before a cut shortened it (a cut never takes the second envelope away). A term that began before Do
  * Your Time (no `yard`), or a malformed one, reads as a fresh sentence that is not the boss's first.
  */
 export function yardOf(jail) {
   const y = jail && typeof jail.yard === 'object' && jail.yard ? jail.yard : {};
   const cut = Number.isFinite(y.cut) ? Math.min(YARD.cap, Math.max(0, y.cut)) : 0;
-  return { call: count(y.call), env: count(y.env), cut, caught: y.caught === true, first: y.first === true };
+  return { call: count(y.call), env: count(y.env), cut, caught: y.caught === true, first: y.first === true, long: y.long === true };
 }
 
 /** Whether a Lawyer is on the crew (the call then cuts 35%). */
@@ -52,8 +53,11 @@ export function cappedFrac(frac, cut) {
 /** The sentence's total cut after a further cut of `frac` of the time left. */
 export const addCut = (cut, frac) => Math.min(YARD.cap, 1 - (1 - cut) * (1 - Math.max(0, frac)));
 
-/** How many envelopes a term allows: two when it runs 5 min or more (since → until), else one. */
-export const envMax = (jail) => (jail && jail.until - jail.since >= YARD.env.longMs ? YARD.env.longMax : YARD.env.max);
+/** Whether a term counts as long: it runs 5 min or more (since → until), or did before a cut shortened it. */
+export const isLong = (jail) => !!jail && (jail.until - jail.since >= YARD.env.longMs || yardOf(jail).long);
+
+/** How many envelopes a term allows: two when it is long (isLong), else one. */
+export const envMax = (jail) => (isLong(jail) ? YARD.env.longMax : YARD.env.max);
 
 /**
  * What the boss can do about the term at `now`. → null when free, else

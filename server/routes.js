@@ -575,6 +575,7 @@ export function createApp({
     action('/dev/grant', engine.devGrant, (b) => ({ cash: num(b.cash), clean: num(b.clean), respect: num(b.respect), heat: num(b.heat) }));
     action('/dev/finish', engine.devFinish);
     action('/dev/event', engine.devEvent, (b) => ({ eventId: str(b.eventId) }));
+    action('/dev/jail', engine.devJail, (b) => ({ seconds: num(b.seconds) }));
   }
 
   api.get('/leaderboard', async (req, res) => {
