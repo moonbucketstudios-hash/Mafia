@@ -312,8 +312,8 @@ as many ms as in the normal round (`test/play-engines.test.js` checks it).
 |---|---|---|---|
 | needle | foundation | `{ taps: [ms] }` | built |
 | pour | foundation | `{ holds: [[downMs, upMs]] }` | built |
-| sort | Work It (Arms, Nightlife) | `{ calls: [{ i, d: 'in'\|'out', at }] }` | stub |
-| dial | Work It (Heists) | `{ stops: [{ n: 0..39, at }] }` | stub |
+| sort | Work It (Arms, Nightlife) | `{ calls: [{ i, d: 'in'\|'out', at }] }` | built ([work.md](work.md) §4) |
+| dial | Work It (Heists) | `{ stops: [{ n: 0..39, at }] }` | built ([work.md](work.md) §4) |
 | whack | Street Tips | `{ hits: [{ w: 0..5, at }] }` | stub |
 | monte | Street Tips | `{ pick: 0..2, at }` | stub |
 | hold | The Squeeze | `{ holdMs }` | stub |
@@ -353,7 +353,7 @@ An engine package adds its file, replaces its stub line in `shared/play/index.js
 ## 8. The drill (dev only)
 
 A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
-`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`; add `:practice` for practice params, and
+`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`, `sort`, `sort:door`, `dial`; add `:practice` for practice params, and
 `reduced: true` for the reduced-motion pace), then
 `POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
 `marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
@@ -361,7 +361,7 @@ the open play.
 
 It exists only with `RL_DEV=1` (the same gate as `/api/dev/*`, see CONTRACT §2): outside dev mode the route's enum
 leaves `drill` out and the engine refuses it too (`devOnly`), both as "No such play.". Any other ref is refused with
-"Drill on a built engine: needle or pour (add :practice for a practice round)."
+"Drill on a built engine: needle, pour, sort (add :door for the Door) or dial (add :practice for a practice round)."
 
 ## 9. Presence
 

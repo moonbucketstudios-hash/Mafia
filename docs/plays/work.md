@@ -5,8 +5,9 @@ themselves: a few seconds on the stage, and a good round takes time off the job'
 job pays, risks and resolves through the normal Collect, and a boss who never presses Work it plays exactly the game
 from before.
 
-Built on the plays foundation ([README.md](README.md)): kind `work`, engines NEEDLE and POUR (SORT and DIAL come in
-a package of their own), run modifiers (§12), the stage and the kind hooks (§17).
+Built on the plays foundation ([README.md](README.md)): kind `work`, engines NEEDLE, POUR, SORT and DIAL (README §7;
+SORT and DIAL in §4 below), run modifiers (§12), the stage and the kind hooks (§17). Every racket's jobs of 20 s or
+more get rounds; Nightlife's only once Roxie has given her word.
 
 | File | What it is |
 |---|---|
@@ -15,7 +16,10 @@ a package of their own), run modifiers (§12), the stage and the kind hooks (§1
 | `public/js/play/kinds/work.js` | the client hooks: the row's button, pips and chips, the coach mark, the rail card, the stage's kicker and run bar, the cut and the row's lunge |
 | `public/css/play-work.css` | their looks |
 | `public/js/views/phone.js` | one line: the On the clock widget's "Work it ›" chip |
-| `test/work.test.js` | the rules, the math, the lifecycle, the report, the copy, and one round over HTTP |
+| `shared/play/{sort,dial}.js`, `shared/play/decks.js` | the SORT and DIAL engines, and the words and looks of their decks (crates, door) and the dial |
+| `public/js/play/engines/{sort,dial}.js`, `public/css/play-{sort,dial}.css` | their renderers and looks |
+| `test/work.test.js` | the rules, the math, the lifecycle, the report, every racket's round, the client hooks, the copy, and one round over HTTP |
+| `test/play-sort-dial.test.js` | the SORT and DIAL engines, decks and drills |
 
 ## 1. Rounds
 
@@ -67,7 +71,7 @@ nothing:
 |---|---|---|
 | no such run | That job is not on your books. | `bad_ref` |
 | in jail | You can't work a job from County. | `jailed` |
-| the racket's engine is not built | Not open yet. | `not_open` |
+| the racket's engine is not built, or a Nightlife job without Roxie's word | Not open yet. | `not_open` |
 | no rounds | This job runs itself. Nothing to work. | `no_round` |
 | every round spent | You have worked every round of this job. | `no_round` |
 | the job has ended | That job is done. Collect it. | `no_round` |
@@ -75,7 +79,8 @@ nothing:
 | before the round's mark | Round 2 opens in 0:41. | `wait` |
 | inside a gap | Catch your breath. Next round in 0:06. | `wait` |
 
-Then it deals the play on the racket's engine (`prepare`, practice per engine), and **spends the round**:
+Then it deals the play on the racket's engine (`prepare`, practice per engine; a SORT round from its racket's deck,
+`opts: { deck }`), and **spends the round**:
 `run.work.done` gets `'O'` (open) and `run.work.lastAt = now`. The spec carries
 `skin: { title, icon, art, kicker: racket name, hint }` and `meta: { round, of }`.
 
@@ -115,17 +120,25 @@ itself after the stamp.
 | Street | NEEDLE · sweep | Lift a Wallet | robber-hand | Sell Dime Bags: Make the Handoff · Boost a Car: Spark the Wires · Stick Up a Liquor Store: Case the Register · Break a Deadbeat's Legs: Lift His Wallet |
 | Rackets | NEEDLE · gauge | Lean on Him | brass-knuckles | |
 | Narcotics | POUR · scale | Bag It | powder-bag | Carry a Package: Weigh the Package · Cook a Batch: Cut the Batch |
-| Arms | SORT · crates | Check the Crates | wooden-crate | (off until SORT is built) |
-| Nightlife | SORT · door | Work the Door | door-watcher | (off until SORT is built) |
-| Heists | DIAL · dial | Crack the Dial | combination-lock | (off until DIAL is built) |
+| Arms | SORT · crates | Check the Crates | wooden-crate | |
+| Nightlife | SORT · door | Work the Door | door-watcher | (only once Roxie has given her word) |
+| Heists | DIAL · dial | Crack the Dial | combination-lock | |
 
 The stage's kicker is the racket's name and the round: "Narcotics · Round 1 of 2" (a one-round job: "Street ·
 Work it").
 
-**Turning on SORT and DIAL.** `workSkin(op).on` is `engineBuilt(engine)` from `shared/play/index.js`. The package that
-builds SORT and DIAL swaps their stub lines there for the real engines and ships their renderers with the arts named
-above (`crates`, `door`, `dial`); Arms, Nightlife and Heists jobs then get their Work it button and rounds with no
-change here. Its tests should flip the "Not open yet." case in `test/work.test.js` to a dealt round.
+**On or off.** `workSkin(op, state).on` is `engineBuilt(engine)` from `shared/play/index.js` and the racket's gate:
+Nightlife has `gate: 'roxie'`, open when `viceOpen(state)` holds (the story flag `vice_open` on the server, the view's
+`flags.viceOpen` in the browser: the same function reads both). A Nightlife job can only start once she has given her
+word, but an old save may hold one from before that rule: it runs itself, as it always did. `workSkin` also names the
+SORT deck (`deck: 'crates' | 'door'`, the art), which the server passes to `prepare`; the SORT and DIAL skins take
+their title, medal and hint from `shared/play/decks.js`, so the row, the stage and the renderer say the same words.
+
+| Engine | The move | One round |
+|---|---|---|
+| SORT · crates | six crates, one at a time: swipe right (or LOAD, or →) on good iron, left (KICK BACK, ←) on a gun with its serial still on it, rust or a cracked stock | each card up 1.3 s (1.95 s in practice); 6 right PERFECT, 4-5 GOOD; about 9 s |
+| SORT · door | six guests at the Paradise Lounge: let in, or turn away the Morals Squad, the Herald's camera, the Vescari rose and the man on Roxie's list. Only men come to the door: the women who work at the Lounge are never on a card | as the crates |
+| DIAL | the inside man's slip gives three numbers; turn the dial (drag, or ← →) to each and lift (or Enter) on it: a click every number, a knock one off, a double click on it | dead on 1.0, one off 0.7, two off 0.3; PERFECT 2.7, GOOD 1.5; 10 s (13 s in practice) |
 
 ## 5. The client (`public/js/play/kinds/work.js`)
 
@@ -138,8 +151,12 @@ Hooks (README §17):
   jobs with no rounds.
 - **The coach mark**: on the first row that gets the button, until the boss's first round or a tap on it (stored in
   `localStorage['rl.coach.work']`): "Work it: do the job yourself and it finishes sooner."
-- **railCards**: with two or more jobs on the clock and a round ready, one "Right now" card: "Work the board · 2 rounds
-  ready · <job>" with a Work it › button for the job that ends first (with one job the row's button says it all).
+- **railCards**: with two or more jobs on the clock and a round ready, one "Right now" card: "Work the board", "2 rounds
+  ready" and "<job> first", with a Work it › button for the job that ends first (with one job the row's button says
+  it all).
+- **The row on a phone** (under 760 px): the button or chip takes the right of the row, so the job's clock moves over
+  it and the name keeps the room it had before Work It, two lines at most (CSS only, `play-work.css`; the row's
+  markup is unchanged).
 - **stage**: the kicker, and the mini run bar over the play: the job, its countdown, its progress, a hatched white-hot
   ghost over the stretch a PERFECT would cut and the mark "Perfect −0:04".
 - **onReport**: the bar's cut flashes and goes dark, its countdown rolls down to the new end; once the sheet is gone
