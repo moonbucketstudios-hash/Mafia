@@ -49,8 +49,8 @@ state exactly as today's bust left it.
 - Refused with "The sirens have moved on." (`play_gone`) when the chase is gone, already started, or not this one;
   "Too late to run. They have you." (`play_gone`) past the fuse.
 - **The committed penalty lands now**: the running term grows by 25% of the time the bust added
-  (`lengthenJail(s, now, frac)`: `until' = now + (until − now)(1 + frac)`, bail scaled to the longer term,
-  `stats.jailSeconds` grows), and heat +4. Bag: `pen = { jailMs, heat, until, intact }` (`intact`: the term is
+  (`lengthenJailBy(s, now, ms)` from `server/game/jail.js`, shared with Do Your Time: `until' = until + ms`, bail
+  scaled to the longer term, `stats.jailSeconds` grows), and heat +4. Bag: `pen = { jailMs, heat, until, intact }` (`intact`: the term is
   still exactly the bust's).
 - The JUNCTION round is prepared with `opts: { wheel, scanner }` (the best Wheelman on the job, the Police Scanner
   level); `practice` is the tutorial. `meta: { tutorial, op }`. The stage opens on top of the report.
@@ -83,7 +83,7 @@ drawn), so what a chase is worth is bounded by the kind, never by the engine.
 | engine grade | report `grade` | `stamp` | what changes |
 |---|---|---|---|
 | PERFECT | `GOT_AWAY` | GOT AWAY | half the seizure back, plus 25% of the job's average pay; the term goes back to what it was before the bust (or free) while it is still exactly that term, otherwise it is cut by the bust's time and the penalty; arrested crew walk (jail and the 10 loyalty undone); the bust's respect back; the bust leaves 6 heat instead of its own (`heatDelta`), and the penalty's 4 come off; `stats.getaways`; a Wire line at Associate and up, once per clock hour |
-| GOOD | `WINGED` | WINGED | the penalty and half the bust's jail time come off; arrested crew walk; the penalty heat back; `stats.closeCalls` |
+| GOOD | `WINGED` | WINGED | the penalty and half the bust's jail time come off (the boss walks if that covers the rest); arrested crew walk; the penalty heat back; `stats.closeCalls` |
 | MISS, late | `BOXED_IN` | BOXED IN | nothing back: the bust stands and so does the penalty |
 
 Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 'respect', v }]` (jail in ms, signed),
@@ -98,6 +98,12 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   BUSTED on its own clock and sends nothing.
 - **Forfeiting the started round** (closing the stage) or **expiry** (never finished): BOXED IN.
 - Every chase is settled within 60 s of the bust (fuse 30 s, at most 3.2 s to GO, 10.8 s of round, then housekeeping).
+- **The sentence moves only through `server/game/jail.js`** (shared with Do Your Time): `lengthenJailBy` for the
+  penalty, `releaseJailBy` for what a good run gives back (time that is no longer owed comes back in full, with no
+  5 s floor, and the boss walks when it covers the rest). A GOT AWAY that puts back the term from before the bust
+  keeps what was used of Do Your Time on it.
+- **One stage play at a time, with Do Your Time too.** Floor it while a call or an envelope is open hangs it up (the
+  attempt is spent, nothing else); a call started over a running chase boxes the chase in (running was committed).
 - `stash` never goes negative: a getaway only adds.
 
 ## 5. On the client
@@ -115,12 +121,18 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   dashed outline with a word ("Lights on the tunnel"), also said to screen readers.
 - **The result** (`onReport`): the report shows GOT AWAY, WINGED or BOXED IN where SIRENS was, the chips of what it
   changed, who walked, the result's line in place of the bust's ("Before the chase" over the bust's numbers), Post
-  bail repriced or gone, and its buttons back ("Back to work" after a getaway).
+  bail repriced or gone, and its buttons back ("Back to work" after a getaway). Closing the stage mid-chase lands
+  BOXED IN with the penalty's chips (worked out from the views before and after Floor it: the forfeit's own report
+  comes back after the sheet has gone).
+- **Still in County** after the chase (boxed in, winged short of the door, or hands up): Do Your Time's row comes into
+  the report above its buttons (`kinds/yard.js` `reportRow`) when the call or the envelope can start, so the call is
+  one tap away; the jail banner on Operations and the Hideout has it too. Ferro's jail texts wait until the chase is
+  settled (`public/js/phonebook.js`), so a boss who gets away is never told about the call.
 - **The rail**: a chase still on offer after a reload has a ready card on "Right now" with the fuse ring, Floor it and
   Hands up (`data-act="chase-run"` / `"chase-up"`).
 - Stamps: `GOT_AWAY` (race car, `stamp--gotaway`, 'cash'), `WINGED` (bleeding wound, `stamp--winged`, 'coins'),
   `BOXED_IN` (handcuffs, `stamp--busted`, 'busted'). Sounds are the existing ones only.
-- The dev sandbox (`/dev/play.html`) has a "Junction · map" option.
+- The dev sandbox (`/dev/play.html`) has a "Junction · map" option (and the drill takes `junction`).
 
 ## 6. Dev and QA
 

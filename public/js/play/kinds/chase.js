@@ -8,6 +8,9 @@
 // how it went (GOT AWAY, WINGED or BOXED IN, with what it changed), and its buttons come back.
 //
 // A chase still on offer after a reload has a card on the "Right now" rail with the same two buttons.
+//
+// Once the chase has landed and the boss is still in County (boxed in, winged, or hands up), Do Your Time's row comes
+// into the report (kinds/yard.js reportRow), so the call is one tap away.
 import { OPS_BY_ID, bailCost } from '/shared/formulas.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, clock } from '../../util.js';
@@ -19,6 +22,7 @@ import { sfx } from '../../sfx.js';
 import { stampHtml } from '../../outcome.js';
 import { fuseRing } from '../rail.js';
 import { startPlay } from '../start.js';
+import { reportRow } from './yard.js';
 
 const PULSE_MS = 1100; // the buzz while SIRENS waits (the sound itself will not repeat inside a second)
 
@@ -126,6 +130,8 @@ function land(id, rep, { sound = '' } = {}) {
   if (!(v?.state?.jail && v.state.jail.until > serverNow())) bail?.remove();
   else if (bail) bail.innerHTML = `${icon('handcuffed')}${esc(fill(COPY.bail, { cost: formatMoney(bailCost(v.state.jail, serverNow())) }))}`;
   if (sound) sfx(sound);
+  // Still in County: what the boss can do about it, right here (it only shows when the call or the envelope can start).
+  reportRow(p.panel, p.modal);
   p.panel.querySelector('[data-outcome-next]')?.focus({ preventScroll: true });
 }
 
@@ -152,7 +158,8 @@ function watchStage() {
   watching = true;
   onModalClosed(() => setTimeout(() => {
     if (document.querySelector('.modal--stage')) return;
-    for (const [id, p] of panels) if (p.state === 'running' && p.started) land(id, { grade: 'BOXED_IN', effects: [], line: COPY.gone });
+    // The forfeit's own report comes back after the sheet has gone; what running cost is already known (p.pen).
+    for (const [id, p] of panels) if (p.state === 'running' && p.started) land(id, { grade: 'BOXED_IN', effects: p.pen || [], line: COPY.gone });
   }, 0));
 }
 
@@ -165,10 +172,16 @@ async function floorIt(id, btn) {
     clearTimeout(p.fuse);
     p.box.classList.replace('is-waiting', 'is-running');
   }
+  const before = store.view?.state;
   const d = await startPlay('chase', id, { btn, engine: 'junction' });
   if (!p) return;
   if (d?.result?.play) {
     p.started = true;
+    // The committed penalty, as the two views show it: what a BOXED IN costs if the sheet is closed mid-chase.
+    const after = d.view?.state;
+    const jail = before?.jail && after?.jail ? Math.max(0, after.jail.until - before.jail.until) : 0;
+    const heat = before && after ? Math.max(0, Math.round(after.heat - before.heat)) : 0;
+    p.pen = [{ k: 'jail', v: jail }, { k: 'heat', v: heat }].filter((e) => e.v > 0);
     return;
   }
   // Refused (the fuse ran out on the server's clock, or the line dropped): today's bust stands.

@@ -635,6 +635,63 @@ describe('Do Your Time on the page', () => {
     assert.match(src('public/css/play-yard.css'), /\.btn\.yard__btn \{\s*--h: 52px;[^}]*min-height: 52px/);
   });
 
+  test('a bust or a raid that put the boss in County carries the row in its report, once any chase from it is settled', () => {
+    const keep = store.offset;
+    store.offset = T0 - Date.now(); // the report reads the server's clock
+    try {
+      const v = view(jailed());
+      const busted = { type: 'busted', opId: 'package' };
+      const [x, ...more] = kinds.outcomeExtra(busted, v);
+      assert.equal(more.length, 0);
+      assert.ok(!x.replacesStamp, 'beside the stamp, not in its place');
+      assert.equal(typeof x.wire, 'function');
+      assert.match(x.html, /^<div class="outcome__yard"><div class="yard yard--report" data-yard>/);
+      assert.match(x.html, /data-act="yard-call"[\s\S]*Make your call/);
+      assert.equal(kinds.outcomeExtra({ ...busted, type: 'raid' }, v).length, 1, 'a raid too');
+      for (const type of ['success', 'botched']) assert.deepEqual(kinds.outcomeExtra({ ...busted, type }, v), [], type);
+      assert.deepEqual(kinds.outcomeExtra(busted, freeView()), [], 'free: nothing');
+      // Nothing to start right now (spent, or not worth it): no row in the report (the banner still says why).
+      assert.deepEqual(kinds.outcomeExtra(busted, view(jailed({ yard: { ...freshYard({ first: true }), call: 1 } }))), []);
+      assert.deepEqual(kinds.outcomeExtra(busted, view(jailed({ left: 20_000 }))), []);
+      // SIRENS for this bust: not yet (the boss may still get away). A chase that is over, or another one: the row.
+      const sirens = jailed();
+      sirens.plays.chase = { id: 'c-r1', runId: 'r1', opId: 'package', at: T0, until: T0 + 30_000, tutorial: false, started: false };
+      const chased = { ...busted, chase: { id: 'c-r1', until: T0 + 30_000, tutorial: false } };
+      assert.deepEqual(kinds.outcomeExtra(chased, view(sirens)).filter((e) => /outcome__yard/.test(e.html)), []);
+      assert.equal(kinds.outcomeExtra(chased, v).length, 1, 'the chase is settled');
+      assert.match(src('public/js/play/kinds/chase.js'), /reportRow\(p\.panel, p\.modal\)/, 'The Getaway adds it when the chase lands');
+      assert.match(src('public/css/play-yard.css'), /\.outcome__yard \{/);
+    } finally {
+      store.offset = keep;
+    }
+  });
+
+  test('Ferro\'s texts from County wait until any chase from the bust is settled', async () => {
+    const { deliverTexts } = await load('public/js/phonebook.js');
+    const { storage } = await load('test/client-env.js');
+    const phoned = (s) => {
+      s.upgrades.burners = 1;
+      s.phone = { booted: T0 - 60_000, got: {}, read: {} };
+      return s;
+    };
+    const keep = store.view;
+    try {
+      const sirens = phoned(jailed());
+      sirens.plays.chase = { id: 'c-r1', runId: 'r1', opId: 'package', at: T0, until: T0 + 30_000, tutorial: false, started: false };
+      store.view = view(sirens);
+      storage.clear();
+      assert.deepEqual(deliverTexts(store.view).map((t) => t.id).filter((id) => id.startsWith('jail.')), [], 'not while the sirens wait');
+      const boxed = phoned(jailed());
+      store.view = view(boxed);
+      storage.clear();
+      const ids = deliverTexts(store.view).map((t) => t.id);
+      assert.ok(ids.includes('jail.call') && ids.includes('jail.1'), ids.join(' '));
+    } finally {
+      store.view = keep;
+      storage.clear();
+    }
+  });
+
   test('the stage looks, the stamps (CAUGHT looks BUSTED), the actions and the sounds', () => {
     assert.equal(kinds.stageLook({ kind: 'yard', engine: 'rotary', params: {} }, null, T0).title, 'Call Ferro');
     assert.equal(kinds.stageLook({ kind: 'yard', engine: 'guard', params: { practice: true } }, null, T0).title, 'Slip the Guard');

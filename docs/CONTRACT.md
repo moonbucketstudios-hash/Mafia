@@ -325,8 +325,9 @@ max(10, ceil(bail × clamp((until − now) / (until − since), 0, 1)))`, 0 once
 A term carries Do Your Time's count, `yard = { call, env, cut, caught, first, long }`: kept when a term merges into a
 running one, fresh otherwise (`first` on the boss's very first term); a term without it reads as fresh
 (`shared/play/yard.js` `yardOf`). `shortenJail(s, now, frac)` / `lengthenJail(s, now, frac)` move the release by a
-share of the time left (never sooner than now + 5 s), scale `bail` with the stay so `bailCost` moves by the same
-share, and keep `stats.jailSeconds` honest ([docs/plays/yard.md](plays/yard.md) §2).
+share of the time left (a cut never sooner than now + 5 s), scale `bail` with the stay so `bailCost` moves by the same
+share, and keep `stats.jailSeconds` honest ([docs/plays/yard.md](plays/yard.md) §2); `releaseJailBy(s, now, ms)` gives
+time back with no floor and frees the boss when it covers the rest (The Getaway, [docs/plays/chase.md](plays/chase.md)).
 
 **Other actions** (all tick first, validate, spend with "stash first, then clean", log a line, return the view):
 hire (`bedsUsed(state) < crewCap`, price `hireCost(c, bedsUsed(state))`, `invested = price`), fire (not busy; others −2

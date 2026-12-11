@@ -155,7 +155,8 @@ function triggered(t, view, rec) {
     case 'rank': return (view.derived?.rank?.index || 0) >= n;
     case 'crew': return (s.crew?.length || 0) >= n;
     case 'heat': return (s.heat || 0) >= n;
-    case 'jail': return !!(s.jail && s.jail.until > view.now);
+    // In County, once any chase from the bust is settled: a boss who may still get away is not texted about his time.
+    case 'jail': return !!(s.jail && s.jail.until > view.now) && !s.plays?.chase;
     case 'legend': return legendTier(view) >= n;
     case 'roxie': return roxieReady(s);
     default: return false;

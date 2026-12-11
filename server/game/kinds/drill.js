@@ -12,7 +12,7 @@ export default {
   start(s, now, rng, ctx, { ref, reduced } = {}) {
     const [engine, mode, extra] = String(ref ?? '').split(':');
     if (!engineBuilt(engine) || extra !== undefined || (mode !== undefined && mode !== 'practice')) {
-      throw new GameError('Drill on a built engine: needle or pour (add :practice for a practice round).', 'bad_ref');
+      throw new GameError('Drill on a built engine, by its id (add :practice for a practice round).', 'bad_ref');
     }
     return { ...prepare(s, now, rng, engine, { practice: mode === 'practice', reduced, count: false }), skin: 'drill', meta: { drill: true } };
   },

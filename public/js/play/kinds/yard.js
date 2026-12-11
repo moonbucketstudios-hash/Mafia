@@ -6,12 +6,18 @@
 // yardOptions). The stage shows the call as "Call Ferro" and the envelope as "Slip the Guard"; when a call connects,
 // Ferro's line types out under the stamp.
 //
+// The same row also sits in the operation report of a bust or a raid that put the boss in County, when there is
+// something it can do right now (outcomeExtra; after a chase, The Getaway's report adds it once the chase has landed,
+// so a boss who got boxed in can make the call at once). A start from the report closes the report under the stage,
+// so the round ends back on the page with the banner.
+//
 // With LIVE.yard off every hook here is empty, and the pages look exactly as before.
 import { isLive } from '/shared/play/features.js';
-import { yardOptions, YARD } from '/shared/play/yard.js';
+import { yardOptions, YARD, YARD_REFS } from '/shared/play/yard.js';
 import { esc, cls } from '../../util.js';
-import { icon, npcPortrait } from '../../ui.js';
+import { icon, npcPortrait, closeModalsIn } from '../../ui.js';
 import { typewriter } from '../../dialogue.js';
+import { store, serverNow, subscribe } from '../../store.js';
 import { startPlay } from '../start.js';
 
 /** Every word the page shows for Do Your Time (test/yard.test.js runs them through copyCheck). */
@@ -60,11 +66,15 @@ function optionButton(o, { act, ic, label, used, gain, mins }) {
     </button>`;
 }
 
-/** The "Do your time" row in the jail banner, or '' (free, or the feature is off). */
-export function yardRow(v, now) {
+/**
+ * The "Do your time" row in the jail banner, or '' (free, or the feature is off). `report`: the row for an operation
+ * report, only when the call or the envelope can start right now.
+ */
+export function yardRow(v, now, { report = false } = {}) {
   if (!isLive('yard')) return '';
   const o = yardOptions(v?.state, now);
   if (!o) return '';
+  if (report && !o.call.ok && !(o.env.show !== false && o.env.ok)) return '';
   const call = optionButton(o.call, {
     act: 'yard-call', ic: 'rotary-phone', label: YARD_UI.call, used: YARD_UI.callUsed,
     gain: YARD_UI.callGain(pct(o.call.frac), o.lawyer), mins: YARD.call.minLeftMs
@@ -74,11 +84,58 @@ export function yardRow(v, now) {
     gain: YARD_UI.envGain(pct(o.env.frac)), mins: YARD.env.minLeftMs
   });
   const note = o.capped ? YARD_UI.cappedNote : o.cut > 0.005 ? YARD_UI.cut(pct(o.cut)) : '';
-  return `<div class="yard" data-yard>
+  return `<div class="${cls('yard', report && 'yard--report')}" data-yard>
       <i class="yard__kicker">${esc(YARD_UI.kicker)}</i>
       <div class="yard__btns">${call}${env}</div>
       ${note ? `<p class="yard__note">${esc(note)}</p>` : ''}
     </div>`;
+}
+
+/** Busts and raids put the boss in County: their reports can carry the row. */
+const JAIL_OUTCOMES = new Set(['busted', 'raid']);
+
+/**
+ * Puts the row in an open operation report (before its buttons) and keeps it in step with the view while the report
+ * is open: posting bail or the clock running down takes it away. The Getaway calls it when a chase lands.
+ */
+export function reportRow(panel, modal) {
+  if (!isLive('yard') || !panel || !modal) return;
+  let last = null;
+  const draw = (v) => {
+    if (!modal.open || !panel.isConnected) return;
+    const html = yardRow(v, serverNow(), { report: true });
+    if (html === last) return;
+    last = html;
+    let box = panel.querySelector('.outcome__yard');
+    if (!html) { box?.remove(); return; }
+    if (!box) {
+      panel.querySelector('.outcome__actions')?.insertAdjacentHTML('beforebegin', '<div class="outcome__yard"></div>');
+      box = panel.querySelector('.outcome__yard');
+    }
+    if (box) box.innerHTML = html;
+  };
+  draw(store.view);
+  const off = subscribe(draw);
+  const tick = setInterval(() => draw(store.view), 1000);
+  modal.closed.then(() => { off(); clearInterval(tick); });
+}
+
+/** The operation report's row: a bust or a raid that left the boss in County, once any chase from it is settled. */
+function outcomeRow(o, v) {
+  if (!JAIL_OUTCOMES.has(o?.type)) return null;
+  // SIRENS is up for this bust (or its chase is running): the boss may still get away. The Getaway adds the row when
+  // the chase lands.
+  const c = v?.state?.plays?.chase;
+  if (o.chase?.id && c && c.id === o.chase.id) return null;
+  const html = yardRow(v, serverNow(), { report: true });
+  return html ? { html: `<div class="outcome__yard">${html}</div>`, wire: (panel, modal) => reportRow(panel, modal) } : null;
+}
+
+/** A start from a button: the banner's, or the report's (the report then goes, under the stage that opened over it). */
+async function start(ref, el) {
+  const inReport = !!el?.closest?.('.modal--outcome');
+  const d = await startPlay('yard', ref, { btn: el, engine: YARD_REFS[ref].engine });
+  if (inReport && d?.result?.play) closeModalsIn(null, '.modal--outcome');
 }
 
 /** How a yard play looks on the stage. */
@@ -132,7 +189,7 @@ export default {
   railCards: () => [],
   blockerExtras: (which, v, now) => (which === 'jail' ? yardRow(v, now) : ''),
   pocketPill: () => '',
-  outcomeExtra: () => null,
+  outcomeExtra: (o, v) => (isLive('yard') ? outcomeRow(o, v) : null),
   stage: (play) => (isLive('yard') ? stageLook(play) : null),
   onReport: (rep, ctl, play) => (isLive('yard') && play?.kind === 'yard' ? onReport(rep, ctl) : false),
   stamps: isLive('yard') ? {
@@ -142,7 +199,7 @@ export default {
     CAUGHT: { icon: 'handcuffs', cls: 'stamp--busted stamp--yard', label: 'Caught', sound: 'busted' }
   } : {},
   actions: isLive('yard') ? {
-    'yard-call': (el) => startPlay('yard', 'call', { btn: el, engine: 'rotary' }),
-    'yard-envelope': (el) => startPlay('yard', 'envelope', { btn: el, engine: 'guard' })
+    'yard-call': (el) => start('call', el),
+    'yard-envelope': (el) => start('envelope', el)
   } : {}
 };

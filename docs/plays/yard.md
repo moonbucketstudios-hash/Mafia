@@ -63,9 +63,14 @@ The kind also refuses `bad_ref` ("Pick the call or the envelope.") and `not_jail
 - `shortenJail(s, now, frac)`: `newUntil = max(now + 5 s, now + left × (1 − frac))`, never later than it was;
   `bail × (newUntil − since) / (until − since)`, so `bailCost` at `now` drops by the same share;
   `stats.jailSeconds` drops by the seconds cut. → `{ until, ms (≤ 0), bail (≤ 0) }`.
-- `lengthenJail(s, now, frac)`: the mirror image, `newUntil = now + left × (1 + frac)`, never sooner.
-  → `{ until, ms (≥ 0), bail (≥ 0) }`. The Getaway imports it.
+- `lengthenJail(s, now, frac)`: the mirror image, `newUntil = now + left × (1 + frac)` exactly (the 5 s floor is
+  for cuts only), never sooner. → `{ until, ms (≥ 0), bail (≥ 0) }`.
 - `shortenJailBy(s, now, ms)` / `lengthenJailBy(s, now, ms)`: the same by a length of time; `jailLeft(s, now)`.
+- `releaseJailBy(s, now, ms)`: gives `ms` back in full with no floor; when that covers the rest of the stay the boss
+  walks (`s.jail = null`). → `{ until (0 once free), ms (≤ 0), bail (≤ 0) }`.
+- The Getaway moves the sentence only through these: `lengthenJailBy` for the penalty of running, `releaseJailBy`
+  for what WINGED and GOT AWAY give back. A GOT AWAY that puts back the term from before the bust keeps what was
+  used of this count on it (a wrong number during the sirens stays made).
 - All of them do nothing (and return zeros) when the boss is not in jail.
 
 ## 3. The API
@@ -147,6 +152,12 @@ A practice guard freezes the envelope while he looks and says "He would have see
   risky", a pip per attempt left), and a note on the cut so far or the cap. A button that cannot start is disabled,
   says why in short ("Call made", "Envelope spent", "Under 30 s left", "Half the sentence is gone") and carries the
   server's own words as its title and label. Nothing for laying low.
+- `outcomeExtra(o, v)` → the same row (`yardRow(v, now, { report: true })`, class `yard--report`) in the operation
+  report of a bust or a raid that left the boss in County, before the report's buttons, when the call or the envelope
+  can start right now (nothing otherwise). While SIRENS is up for that bust there is no row: the boss may still get
+  away; The Getaway adds it (`reportRow(panel, modal)`) once the chase lands, so a boss who got boxed in can make the
+  call at once. `reportRow` keeps the row in step with the view while the report is open (bail posted, time running
+  out). A start from the report closes the report under the stage, so the round ends on the page.
 - `stage(play)` → kicker "Do your time · One call" / "Do your time · Visiting room", titles "Call Ferro" / "Slip the
   Guard".
 - `stamps`: CONNECTED (rotary phone, 'text'), WRONG_NUMBER (candlestick phone, 'deny'), SLIPPED (envelope, 'coins'),
@@ -158,7 +169,9 @@ A practice guard freezes the envelope while he looks and says "He would have see
 ## 7. The phone text
 
 `jail.call` (Ferro, `when: 'jail'`, feature `yard`): "They give you one call. Make it to me. Dial from memory; the
-guards do not lend paper." It goes out with `LIVE.yard`, once, the first time a boss with a burner is in jail.
+guards do not lend paper." It goes out with `LIVE.yard`, once, the first time a boss with a burner is in jail. While
+a chase from the bust is on offer or running (`s.plays.chase`), the jail texts wait (`public/js/phonebook.js`): a boss
+who gets away is never told about the call; one who is boxed in gets it as the chase lands.
 
 ## 8. Dev
 
