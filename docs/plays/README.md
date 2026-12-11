@@ -716,8 +716,9 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
   hint; the flick cue only stands in for a skin with no hint), and as the console gets shorter it drops its par, then
   its hint, and keeps its fakes list at every height an upright phone gives it (`@container deck`). Desktop and
   landscape are unchanged. After a round with a next step (Next job, Walk away / Double it, Close) the console stays
-  lit round its chips and buttons; after one with none (the sheet closes itself a moment after the stamp) it goes
-  dark under the chips, so no lit, empty panel is left.
+  lit round its chips and buttons, and the kind fills it with what the round changed (Work It: the job's clock; Do
+  Your Time: the sentence); after one with none (the sheet closes itself a moment after the stamp) it goes dark under
+  the chips, so no lit, empty panel is left.
 
 **Renderers** (`public/js/play/engines/<engine>.js`): default export `mount(el, params, api)` →
 `{ slots?, inputs(t), frame?(t), press?(t), release?(t), end?(t), destroy(), holdAcrossGo? }`. `api = { area, thumb, art, params,

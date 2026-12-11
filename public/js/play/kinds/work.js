@@ -165,10 +165,114 @@ function stage(play, v, now) {
   return { kicker, given, bar: runBar(run, opOf(run), play, now) };
 }
 
+// ───────────────────────────── the result: the job's clock in the console ─────────────────────────────
+/** Every word the job's clock shows after a round (test/work.test.js runs them through copyCheck). */
+export const RESULT_UI = Object.freeze({
+  left: 'Time left',
+  cut: (pct) => `This job is ${pct}% shorter. It stops at ${Math.round(WORK.shave * 100)}%.`,
+  capped: (pct) => `This job is ${pct}% shorter. That is as short as it gets.`,
+  none: 'Nothing came off the clock this round.'
+});
+
+/** A pip per round of the job, as the row shows them: PERFECT, GOOD, MISS (or given up), or not yet. */
+function roundPips(run) {
+  const done = run.work?.done || [];
+  const n = Math.max(done.length, Number(run.work?.n) || 0);
+  const tone = (g) => ({ P: 'is-perfect', G: 'is-good', M: 'is-miss', F: 'is-miss' })[g] || '';
+  return `<span class="wpips" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${cls('wpip', tone(done[i]))}"></i>`).join('')}</span>`;
+}
+
+/**
+ * The job's clock after a round, for the stage's result console (under what the round did, over the next step): the
+ * job and "Time left", the time it had struck through beside the time it has now (the big figure rolls from the one to
+ * the other once the stamp has landed, then ticks), how much of its planned time working it has taken off so far as a
+ * bar toward the 20% stop, and a pip per round. `run`: the job as the view has it now; `from`/`to`: its end before and
+ * after the round. → HTML, or '' for a job that is off the books.
+ */
+export function resultCardHtml(run, { from, to, now }) {
+  if (!run || !Number.isFinite(from) || !Number.isFinite(to)) return '';
+  const op = opOf(run);
+  const cut = to < from - 499;
+  const share = Math.max(0, Math.min(WORK.shave, worked(run) / Math.max(1, Number(run.planned) || 0)));
+  const pct = Math.round(share * 100);
+  const capped = share >= WORK.shave - 0.005;
+  const note = capped ? RESULT_UI.capped(pct) : pct > 0 ? RESULT_UI.cut(pct) : RESULT_UI.none;
+  const was = clock((from - now) / 1000);
+  return `<div class="${cls('wclock', cut && 'is-down')}" role="group" aria-label="${esc(`${op.name}: ${RESULT_UI.left} ${clock((to - now) / 1000)}`)}">
+    <span class="wclock__k">${icon(op.icon || 'stopwatch')}<span class="wclock__job">${esc(op.name)}</span><span aria-hidden="true">·</span><span>${esc(RESULT_UI.left)}</span></span>
+    <span class="wclock__row">
+      ${cut ? `<s class="wclock__was" data-cd="${from}" data-cd-fmt="clock" data-cd-done="0:00">${was}</s><svg class="wclock__to" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 6h18M14 1l5 5-5 5"/></svg>` : ''}
+      <b class="wclock__now" data-wclock-now${cut ? '' : ` data-cd="${to}" data-cd-fmt="clock" data-cd-done="0:00"`}>${cut ? was : clock((to - now) / 1000)}</b>
+    </span>
+    ${pct > 0 ? `<span class="wclock__meter" style="--cut:${(share / WORK.shave).toFixed(3)}" aria-hidden="true"><i></i></span>` : ''}
+    <span class="wclock__foot">${roundPips(run)}<small class="wclock__note">${esc(note)}</small></span>
+  </div>`;
+}
+
+/**
+ * Sizes the job's clock to the console it went into: whole when everything in the console fits the height it had
+ * before the card (`room`), else tight (no bar, no note), then tighter (the clock alone, on one line), else not at all.
+ * The card never grows the sheet (a desk's console is as tall as its pad) nor pushes the buttons out of an upright
+ * phone's. → whether the card stayed.
+ */
+export function fitClock(after, card, room) {
+  if (!after || !card) return false;
+  const cs = getComputedStyle(after);
+  const gap = parseFloat(cs.rowGap) || 0;
+  const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const need = () => {
+    const kids = [...after.children].filter((el) => el.offsetHeight > 0);
+    return kids.reduce((h, el) => h + el.offsetHeight, 0) + gap * Math.max(0, kids.length - 1) + pad;
+  };
+  for (const step of ['', 'is-tight', 'is-tighter']) {
+    if (step) card.classList.add(step);
+    if (need() <= room + 1) return true;
+  }
+  card.remove();
+  return false;
+}
+
+/**
+ * Puts the job's clock into the result's console, when the stage stays open with a next step (Next job ›, Done): a
+ * round with none closes the sheet a moment after the stamp, and its console goes dark under the chips. The big
+ * figure rolls down once the stamp has landed, then ticks with the job.
+ */
+function showClock(report, was) {
+  const after = document.querySelector('.modal--stage .stage__result:not([hidden]) .stage__after');
+  const actions = after?.querySelector('.stage__actions');
+  if (!actions || report.refused) return;
+  const to = Number(report.run?.endsAt);
+  const run = (store.view?.state?.active || []).find((r) => r.runId === was.runId);
+  const now = serverNow();
+  const html = resultCardHtml(run, { from: was.endsAt, to, now });
+  if (!html) return;
+  const room = after.clientHeight; // the console as it stands: the card takes no more than that
+  actions.insertAdjacentHTML('beforebegin', html);
+  if (!fitClock(after, after.querySelector('.wclock'), room)) return;
+  const big = after.querySelector('[data-wclock-now]');
+  if (!big || big.hasAttribute('data-cd')) return;
+  const land = () => {
+    if (!big.isConnected) return;
+    big.setAttribute('data-cd', String(to));
+    big.setAttribute('data-cd-fmt', 'clock');
+    big.setAttribute('data-cd-done', '0:00');
+    big.textContent = clock((to - serverNow()) / 1000);
+    big.closest('.wclock')?.classList.add('is-landed');
+  };
+  if (prefersReducedMotion() || document.querySelector('.modal--stage.is-reduced')) land();
+  else {
+    setTimeout(() => {
+      if (!big.isConnected) return;
+      roll(big, was.endsAt, to);
+      setTimeout(land, 440);
+    }, 650);
+  }
+}
+
 // ───────────────────────────── the cut: on the stage, then on the row ─────────────────────────────
 const lunges = new Map(); // runId → { startedAt, from, to }: rows to lunge once the stage is gone
 
-/** After the stamp: the stage's bar cuts back to the job's new end, and the row is told to lunge later. */
+/** After the stamp: the stage's bar cuts back to the job's new end, the console shows the job's clock, and the row is told to lunge later. */
 let listening = false;
 function onReport(report) {
   // The rows lunge once the last stage is gone and the page behind it has been drawn again (main.js draws on the same
@@ -181,6 +285,7 @@ function onReport(report) {
   const was = opened.get(report.id);
   opened.delete(report.id);
   const to = Number(report.run?.endsAt);
+  if (was && Number.isFinite(to)) showClock(report, was);
   if (!was || !Number.isFinite(to) || to >= was.endsAt) return false;
   const prev = lunges.get(was.runId);
   lunges.set(was.runId, { startedAt: was.startedAt, from: prev ? prev.from : was.endsAt, to });

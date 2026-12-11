@@ -869,6 +869,85 @@ describe('Work It: the client\'s hooks', () => {
   });
 });
 
+describe('Work It: the job\'s clock in the result\'s console', () => {
+  /** A job 100 s long, started 10 s ago, with two rounds; `done` its rounds' letters, `cut` the time worked off. */
+  function jobOf({ done = [], cut = 0, opId = 'protection' } = {}) {
+    const run = planRun({ runId: 'r1', opId, startedAt: T0 - 10_000, endsAt: T0 + 90_000, crew: [] }, 100_000);
+    run.work.done.push(...done);
+    run.endsAt -= cut;
+    return run;
+  }
+
+  test('after a PERFECT: the job, the time it had struck through, the time it has, the bar toward the stop, a pip a round', async () => {
+    const { resultCardHtml } = await load('public/js/play/kinds/work.js');
+    const run = jobOf({ done: ['P'], cut: 10_000 });
+    const html = resultCardHtml(run, { from: run.endsAt + 10_000, to: run.endsAt, now: T0 });
+    assert.match(html, /class="wclock is-down"/);
+    assert.match(html, /<span class="wclock__job">Shake Down a Shop<\/span><span aria-hidden="true">·<\/span><span>Time left<\/span>/);
+    // the old end ticks on, struck through; the big figure starts there and rolls down once the stamp has landed
+    assert.ok(html.includes(`<s class="wclock__was" data-cd="${run.endsAt + 10_000}" data-cd-fmt="clock" data-cd-done="0:00">1:30</s>`));
+    assert.match(html, /<b class="wclock__now" data-wclock-now>1:30<\/b>/);
+    assert.match(html, /aria-label="Shake Down a Shop: Time left 1:20"/);
+    assert.match(html, /class="wclock__meter" style="--cut:0\.500"/, '10% of the job off: half way to the 20% stop');
+    assert.match(html, /<small class="wclock__note">This job is 10% shorter\. It stops at 20%\.<\/small>/);
+    assert.equal((html.match(/class="wpip[ "]/g) || []).length, 2, 'a pip a round');
+    assert.match(html, /<i class="wpip is-perfect"><\/i><i class="wpip"><\/i>/);
+  });
+
+  test('a MISS takes nothing off: no strike, the clock ticks from the start; at the stop it says so; a job gone, no card', async () => {
+    const { resultCardHtml } = await load('public/js/play/kinds/work.js');
+    const miss = jobOf({ done: ['M'] });
+    const html = resultCardHtml(miss, { from: miss.endsAt, to: miss.endsAt, now: T0 });
+    assert.doesNotMatch(html, /wclock__was|is-down|wclock__meter/);
+    assert.ok(html.includes(`<b class="wclock__now" data-wclock-now data-cd="${miss.endsAt}" data-cd-fmt="clock" data-cd-done="0:00">1:30</b>`));
+    assert.match(html, /Nothing came off the clock this round\./);
+    assert.match(html, /<i class="wpip is-miss"><\/i>/);
+    const capped = jobOf({ done: ['P', 'P'], cut: 20_000 });
+    assert.match(resultCardHtml(capped, { from: capped.endsAt + 10_000, to: capped.endsAt, now: T0 }), /This job is 20% shorter\. That is as short as it gets\./);
+    assert.equal(resultCardHtml(undefined, { from: T0, to: T0, now: T0 }), '');
+  });
+
+  test('the card takes only the room the console has: whole, tight, tighter, or left out', async () => {
+    const { fitClock } = await load('public/js/play/kinds/work.js');
+    const had = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = () => ({ rowGap: '16px', paddingTop: '14px', paddingBottom: '14px' });
+    try {
+      // the chips (33), the card (133 whole, 99 tight, 44 on one line), the buttons (50)
+      const fit = (room) => {
+        const classes = new Set();
+        let removed = false;
+        const card = {
+          classList: { add: (c) => classes.add(c) },
+          get offsetHeight() { return removed ? 0 : classes.has('is-tighter') ? 44 : classes.has('is-tight') ? 99 : 133; },
+          remove() { removed = true; }
+        };
+        const after = { children: [{ offsetHeight: 33 }, card, { offsetHeight: 50 }] };
+        const kept = fitClock(after, card, room);
+        return kept ? ([...classes].pop() || 'whole') : 'gone';
+      };
+      assert.equal(fit(374), 'whole', 'a 390×844 phone');
+      assert.equal(fit(291), 'whole', 'a 360×740 phone');
+      assert.equal(fit(254), 'is-tight', 'a desk: the console is as tall as its pad');
+      assert.equal(fit(207), 'is-tighter', 'a 375×667 phone');
+      assert.equal(fit(150), 'gone');
+    } finally {
+      globalThis.getComputedStyle = had;
+    }
+    const client = src('public/js/play/kinds/work.js');
+    assert.match(client, /if \(was && Number\.isFinite\(to\)\) showClock\(report, was\);/, 'every report of a round puts it up');
+    assert.match(client, /const actions = after\?\.querySelector\('\.stage__actions'\);\s+if \(!actions \|\| report\.refused\) return;/,
+      'only with a next step: a round with none closes the sheet a moment after the stamp');
+    const css = src('public/css/play-work.css');
+    assert.match(css, /\.wclock\.is-tight \.wclock__meter, \.wclock\.is-tight \.wclock__note \{ display: none; \}/);
+    assert.match(css, /\.wclock\.is-tighter \.wclock__k > span, \.wclock\.is-tighter \.wclock__foot \{ display: none; \}/);
+  });
+
+  test('every word of it passes the copy check', async () => {
+    const { RESULT_UI } = await load('public/js/play/kinds/work.js');
+    copyCheck('work clock', [RESULT_UI.left, RESULT_UI.cut(10), RESULT_UI.capped(20), RESULT_UI.none], { max: 80 });
+  });
+});
+
 describe('Work It over HTTP', () => {
   test('start, finish, and the job\'s clock in the view', async () => {
     const ctx = await boot();

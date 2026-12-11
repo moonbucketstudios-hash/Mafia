@@ -15,7 +15,7 @@ owner's decision).
 |---|---|
 | `shared/play/skins.js` | the rules of the rounds (`WORK`), the racket table (`WORK_SKINS`), `workSkin`, `runEngine`, `roundMsOf`, `minLeftMs`, `workRound`, `perfectCut`, `nextRound`, `lastWorkAt`, `roundShare`, `spanClock`; shared by server and client |
 | `server/game/kinds/work.js` | the kind: start, finish, forfeit, expire |
-| `public/js/play/kinds/work.js` | the client hooks: the row's button, pips and chips, the coach mark, the rail card, the stage's kicker and run bar, the cut and the row's lunge |
+| `public/js/play/kinds/work.js` | the client hooks: the row's button, pips and chips, the coach mark, the rail card, the stage's kicker and run bar, the cut, the job's clock in the result and the row's lunge |
 | `public/css/play-work.css` | their looks |
 | `public/js/views/phone.js` | the On the clock widget's "Work it" mark (and its count in the widget's label) |
 | `shared/play/{sort,dial}.js`, `shared/play/decks.js` | the SORT and DIAL engines, and the words and looks of their decks (crates, door) and the dial |
@@ -269,6 +269,14 @@ Hooks (README §17):
   "Round given up. The job runs on." in a toast once the sheet is gone (the stage's `shut`, README §17).
 - **onReport**: the bar's cut flashes and goes dark, its countdown rolls down to the new end; once the sheet is gone
   the row's progress bar lunges forward with a white-hot ghost (400 ms) and its digits roll.
+- **The job's clock** (`resultCardHtml`, `fitClock`): after a round with a next step (Next job ›, Done) the result's
+  console holds, between the chips and the buttons, the job and "Time left", the time it had struck through beside the
+  time it has now (the big figure rolls down once the stamp has landed, then ticks with the job), the share of the job
+  worked off so far as a bar toward the 20% stop with "This job is 10% shorter. It stops at 20%." ("That is as short as
+  it gets." at the stop, "Nothing came off the clock this round." after a MISS), and a pip per round. It takes only the
+  room the console already has, so it never grows the sheet on a desk: a shorter console gets it without the bar and
+  the note, then as the clock alone on one line (a 375×667 phone), and a console too short for even that goes without.
+  A round with no next step closes the sheet a moment after the stamp, so it gets none.
 - **The phone**: the On the clock widget marks each job with a round ready with a lit ember and "Work it" beside its
   clock: a status on the clock's own line, not a button (the whole widget links to Operations), and the widget's
   label counts the rounds to work. A widget too short for two jobs and "+N more" drops that line whole.
