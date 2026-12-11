@@ -514,10 +514,12 @@ describe('a broken or careless kind never takes a player down', () => {
 });
 
 describe('kinds that are not open, unknown kinds and refs', () => {
-  test('the five Release 1 kinds refuse with "Not open yet." and change nothing', () => {
+  test('the five Release 1 kinds refuse with "Not open yet." and change nothing until they ship', () => {
     assert.deepEqual(KIND_IDS, ['work', 'tip', 'squeeze', 'chase', 'yard']);
     const s = newState();
-    for (const kind of KIND_IDS) {
+    // A kind ships with its LIVE line (shared/play/features.js): from then on it is the real kind, not the stub.
+    for (const kind of KIND_IDS.filter((k) => isLive(k))) assert.notEqual(kindFor(kind).stub, true, kind);
+    for (const kind of KIND_IDS.filter((k) => !isLive(k))) {
       assert.equal(kindFor(kind).stub, true, kind);
       for (const hook of ['housekeeping', 'onCollect', 'take']) assert.equal(kindFor(kind)[hook], undefined, `${kind}.${hook}`);
       throwsGame(() => E.startPlay(s, T0, seededRandom(1), { kind, ref: 'r1' }), /^Not open yet\.$/, 'not_open');
@@ -1038,11 +1040,14 @@ describe('money units: street minutes', () => {
 describe('the play texts wait for their features', () => {
   const ids = ['nico.squeeze', 'nico.wheel', 'jail.call'];
   test('not in the phone, and not accepted, until the feature ships', () => {
-    assert.deepEqual(Object.values(LIVE), [false, false, false, false, false]);
-    assert.equal(isLive('squeeze'), false);
-    for (const id of ids) {
-      assert.ok(!PHONE_TEXTS.some((t) => t.id === id), id);
-      assert.equal(E.isPhoneTextId(id), false, id);
+    assert.deepEqual(Object.keys(LIVE), ['work', 'tip', 'squeeze', 'chase', 'yard']);
+    for (const [feature, on] of Object.entries(LIVE)) assert.equal(isLive(feature), on === true, feature);
+    assert.equal(isLive('bogus'), false);
+    // Each text is in the phone, and accepted, exactly when its feature is live.
+    for (const t of PLAY_TEXTS) {
+      assert.ok(ids.includes(t.id), t.id);
+      assert.equal(PHONE_TEXTS.some((p) => p.id === t.id), isLive(t.feature), t.id);
+      assert.equal(E.isPhoneTextId(t.id), isLive(t.feature), t.id);
     }
     assert.deepEqual(PLAY_TEXTS.map((t) => [t.id, t.feature, t.when]), [
       ['nico.squeeze', 'squeeze', 'rank:1'], ['nico.wheel', 'chase', 'rank:2'], ['jail.call', 'yard', 'jail']
@@ -1115,7 +1120,7 @@ describe('the play routes', () => {
     for (const kind of KIND_IDS) {
       const r = await c.post('/api/play/start', { kind, ref: 'r1' });
       assert.equal(r.status, 400, kind);
-      assert.equal(r.body.error, 'Not open yet.');
+      if (!isLive(kind)) assert.equal(r.body.error, 'Not open yet.', kind);
     }
     const bogus = await c.post('/api/play/start', { kind: 'bogus' });
     assert.equal(bogus.status, 400);

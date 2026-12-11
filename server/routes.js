@@ -575,6 +575,7 @@ export function createApp({
     action('/dev/grant', engine.devGrant, (b) => ({ cash: num(b.cash), clean: num(b.clean), respect: num(b.respect), heat: num(b.heat) }));
     action('/dev/finish', engine.devFinish);
     action('/dev/event', engine.devEvent, (b) => ({ eventId: str(b.eventId) }));
+    action('/dev/bust', engine.devBust); // The Getaway's QA (docs/plays/chase.md): the next collect is a bust
   }
 
   api.get('/leaderboard', async (req, res) => {

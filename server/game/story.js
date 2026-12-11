@@ -1200,5 +1200,34 @@ export const OUTCOME_LINES = {
       'The Feds carry out the guest books with the ledgers. Three congressmen will not sleep tonight.',
       'The Feds kick in every door on Saltmarket Street at dawn. They are mostly interested in yours.'
     ]
+  },
+  // The Getaway (docs/plays/chase.md): what the report says after a chase. escaped = GOT AWAY (three clean corners),
+  // winged = a close call (two), boxed = caught running. {payout} is what you kept in your coat, {op} the job.
+  escaped: {
+    all: [
+      'Three corners, three cruisers in the mirror, and not one of them made the last turn.',
+      'You took the bridge with the lights off. Somewhere behind you a cruiser found the canal wall.',
+      'Lost them under the overpass. Your coat pocket still holds {payout}.',
+      'Black sedan, no plates, gone. Dispatch is still asking which way it turned.',
+      'The sirens went left. You went right, and {payout} went with you.',
+      'Through the market at fifty, out the far side clean. The cops are writing it up as "lost visual."'
+    ]
+  },
+  winged: {
+    all: [
+      'Clear, but not clean. The crew walks; the money stays in the evidence room.',
+      'A cruiser clipped your bumper on the last corner. Close enough to hear the radio, not to cuff you.',
+      'You shook most of them. The one that stuck had your plate, so the judge still gets a word in.',
+      'Out the far side with a cracked windshield and half a sentence. Call it a close one.'
+    ]
+  },
+  boxed: {
+    all: [
+      'Two cruisers across the bridge, one behind. Hands on the wheel where they can see them.',
+      'Dead end at the docks. They put you face down on the wet planks for running.',
+      'Boxed in under the overpass. Running cost you more than "{op}" ever did.',
+      'The desk sergeant does not like a man who runs. Neither does the judge.',
+      'You ran out of street before they ran out of cruisers. Extra paperwork, extra time.'
+    ]
   }
 };
