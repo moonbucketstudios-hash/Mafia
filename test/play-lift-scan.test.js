@@ -1,0 +1,459 @@
+// LIFT and SCAN (shared/play/lift.js, scan.js; docs/plays/README.md, LIFT and SCAN): the same seed gives the same round;
+// the graders are deterministic and walk the very meter and rules the stage shows (liftMeter, markOf); steady, eased,
+// brisk, yanked, stalled and still lifts; quick, slow, wrong-then-right, burned and lost reads; practice and reduced
+// motion; malformed inputs and the generic timing rules; the dev drill plays both; and every string either shows passes
+// the copy check.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { engineFor, engineBuilt, ENGINES } from '../shared/play/index.js';
+import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../shared/play/core.js';
+import lift, { LIFT, LIFT_UI, LIFT_LOOKS, liftMeter, joltOf, stirAt, stirTellAt } from '../shared/play/lift.js';
+import scan, { SCAN, SCAN_UI, SCAN_LOOKS, SCAN_SCENES, cellOf, windowDist, markOf } from '../shared/play/scan.js';
+import { copyCheck } from '../server/game/copycheck.js';
+import * as E from '../server/game/engine.js';
+import { GameError } from '../server/game/engine.js';
+import { seededRandom } from '../server/game/rng.js';
+import { newState, T0 } from './helpers.js';
+
+const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+const throwsGame = (fn, re, code) => assert.throws(fn, (e) => e instanceof GameError && (!re || re.test(e.message)) && (!code || e.code === code));
+const lastT = (inputs) => (inputs.path ?? inputs.taps).reduce((m, x) => Math.max(m, x[0]), 0);
+
+/**
+ * A lift drawn by a hand at `speed(t, params)` units/ms (0 = holding still), sampled every `dt` ms until the wallet is
+ * clear or the round runs out: the vertices a stage would send.
+ */
+function drawn(params, speed, dt = 40) {
+  const path = [];
+  let t = 0;
+  let p = 0;
+  let still = true;
+  while (p < params.track && t + dt <= params.limitMs) {
+    const v = speed(t, params);
+    const q = Math.min(params.track, p + v * dt);
+    if (q !== p || !still) path.push([t + dt, Math.round(q * 100) / 100]);
+    still = q === p;
+    p = q;
+    t += dt;
+  }
+  return { path };
+}
+/** Steady at `k` × his pace, holding still through each stir from `react` ms in (null: never eases off). */
+const steady = (k, react = 0) => (t, P) => (react !== null && P.stirs.some((s) => t >= s.a + react - 40 && t < s.b) ? 0 : k * P.ease);
+
+describe('LIFT: the round', () => {
+  test('is built and keeps the engine interface', () => {
+    assert.equal(engineFor('lift'), lift);
+    assert.ok(engineBuilt('lift') && !lift.stub);
+    assert.equal(ENGINES.lift, lift);
+    assert.deepEqual(lift.bands, { perfect: 1, good: 0.7 });
+    assert.equal(lift.minGapMs, 30);
+    assert.equal(lift.maxInputs, 300);
+    assert.deepEqual([...lift.arts], ['coat']);
+  });
+
+  test('the same seed gives the same mark: his pace, two stirs inside the round, the art seed', () => {
+    const paces = new Set();
+    for (let seed = 1; seed < 400; seed++) {
+      const p = lift.gen(seed);
+      assert.deepEqual(p, lift.gen(seed));
+      assert.equal(p.art, 'coat');
+      assert.equal(p.coat, 'camel');
+      assert.equal(p.label, 'Wallet');
+      assert.equal(p.track, 1000);
+      assert.ok(p.ease >= 0.36 && p.ease <= 0.46, `pace ${p.ease}`);
+      paces.add(p.ease);
+      assert.equal(p.stirs.length, 2);
+      const [s1, s2] = p.stirs;
+      assert.ok(s1.a >= 800 && s1.a <= 1500);
+      for (const s of p.stirs) assert.ok(s.b - s.a >= 400 && s.b - s.a <= 700);
+      assert.ok(s2.a - s1.b >= 700 && s2.a - s1.b <= 1300);
+      assert.ok(s2.b < p.limitMs);
+      assert.equal(p.limitMs, 6000);
+      assert.equal(p.floorMs, 1200);
+      assert.equal(p.perfect, 0.5);
+      assert.ok(Number.isInteger(p.s) && p.s > 0);
+    }
+    assert.ok(paces.size > 40, 'the pace is seeded');
+    assert.notDeepEqual(lift.gen(1).stirs, lift.gen(2).stirs);
+  });
+
+  test('a feature picks the coat and the wallet\'s word; anything else falls back', () => {
+    assert.equal(lift.gen(5, { coat: 'navy' }).coat, 'navy');
+    assert.equal(lift.gen(5, { coat: 'tweed' }).coat, 'tweed');
+    assert.equal(lift.gen(5, { coat: 'mink' }).coat, 'camel');
+    assert.equal(lift.gen(5, { label: '  Billfold  ' }).label, 'Billfold');
+    assert.equal(lift.gen(5, { label: 'A very long word for a wallet' }).label.length, 16);
+    assert.equal(lift.gen(5, { label: ' ' }).label, 'Wallet');
+    const { coat, label, ...rest } = lift.gen(5, { coat: 'navy', label: 'Billfold' });
+    const { coat: c2, label: l2, ...base } = lift.gen(5);
+    assert.deepEqual(rest, base, 'the look never changes the round');
+  });
+
+  test('practice is a patient mark: less heat, one stir told sooner, 1.3× the time; reduced motion is the same round', () => {
+    const p = lift.gen(77);
+    const pr = lift.gen(77, { practice: true });
+    assert.equal(pr.practice, true);
+    assert.equal(pr.stirs.length, 1);
+    assert.equal(pr.tellMs, 400);
+    assert.equal(pr.limitMs, 7800);
+    assert.ok(pr.heat < p.heat && pr.stirHeat < p.stirHeat && pr.jerk < p.jerk);
+    const rd = lift.gen(77, { reduced: true });
+    assert.equal(rd.reduced, true);
+    assert.deepEqual({ ...rd, reduced: false }, p, 'reduced motion never changes the mark');
+  });
+
+  test('stirs and their tells come from the params the grade uses', () => {
+    const p = lift.gen(9);
+    const [s] = p.stirs;
+    assert.equal(stirAt(p, s.a - 1), null);
+    assert.equal(stirAt(p, s.a), s);
+    assert.equal(stirAt(p, s.b), null);
+    assert.equal(stirTellAt(p, s.a - p.tellMs), s);
+    assert.equal(stirTellAt(p, s.a - p.tellMs - 1), null);
+  });
+});
+
+describe('LIFT: the meter and the grade', () => {
+  const seeds = Array.from({ length: 60 }, (_, k) => 101 + k * 7);
+
+  test('the ideal lift is PERFECT, clears inside the round and never wakes him', () => {
+    for (const seed of seeds) {
+      const p = lift.gen(seed);
+      const best = lift.ideal(p);
+      const g = lift.grade(p, best);
+      assert.deepEqual([g.grade, g.score, g.marks[0], g.peak], ['PERFECT', 1, 'perfect', 0], `seed ${seed}`);
+      assert.ok(g.clearAt > p.floorMs && g.clearAt < p.limitMs);
+      assert.equal(gradeRound(lift, p, best, lastT(best) + 100).grade, 'PERFECT');
+      // samples at least the gap apart, in order, inside the track
+      best.path.forEach(([t, q], i) => {
+        assert.ok(q >= 0 && q <= p.track);
+        if (i) assert.ok(t - best.path[i - 1][0] >= LIFT.minGapMs);
+      });
+    }
+  });
+
+  test('steady and easing off for each stir is PERFECT; brisk is GOOD; a rush or a yank turns him', () => {
+    for (const seed of seeds) {
+      const p = lift.gen(seed);
+      const calm = lift.grade(p, drawn(p, steady(0.95, 100)));
+      assert.equal(calm.grade, 'PERFECT', `seed ${seed} calm ${calm.peak}`);
+      const rush = lift.grade(p, drawn(p, steady(1.9, null)));
+      assert.deepEqual([rush.grade, rush.marks[0]], ['MISS', 'fumbled'], `seed ${seed} rush`);
+      assert.ok(rush.turnedAt > 0 && rush.clearAt === null);
+      const yank = lift.grade(p, { path: [[40, 0], [80, 160]] });
+      assert.deepEqual([yank.grade, yank.marks[0], yank.turnedAt], ['MISS', 'fumbled', 40], 'a yank from rest turns him at once');
+    }
+    // a fifth over his pace, still easing off for the stirs: he feels it (GOOD), but it comes out
+    const brisk = seeds.map((seed) => lift.grade(lift.gen(seed), drawn(lift.gen(seed), steady(1.2, 60))));
+    assert.ok(brisk.filter((g) => g.grade === 'GOOD').length >= seeds.length * 0.8, brisk.map((g) => g.grade).join(','));
+    assert.ok(brisk.every((g) => g.marks[0] !== 'perfect'), 'brisk is never clean');
+  });
+
+  test('moving while he stirs is what wakes him: the same slow hand that cools outside a stir heats inside one', () => {
+    const p = lift.gen(321);
+    const [s] = p.stirs;
+    const outside = liftMeter(p).to(s.a - 100, 0.5 * p.ease * (s.a - 100));
+    assert.equal(outside.state.a, 0, 'half his pace outside a stir: nothing');
+    const m = liftMeter(p);
+    m.to(s.a, 0.5 * p.ease * s.a);
+    m.to(s.b, m.state.p + 0.5 * p.ease * (s.b - s.a));
+    assert.ok(m.state.a > 0.25, `half his pace through a stir: ${m.state.a}`);
+    // ignoring the stirs at his own pace wakes him far more than easing off does
+    let worse = 0;
+    for (const seed of seeds) {
+      const q = lift.gen(seed);
+      const eased = lift.grade(q, drawn(q, steady(1, 100)));
+      const pushed = lift.grade(q, drawn(q, steady(1, null)));
+      assert.ok(pushed.peak > eased.peak, `seed ${seed}`);
+      if (pushed.grade === 'MISS') worse += 1;
+    }
+    assert.ok(worse >= seeds.length * 0.4, `pushing through his stirs fumbles often (${worse}/${seeds.length})`);
+  });
+
+  test('a jolt costs: a sudden speed-up, a reversal (in full) and a hard stop (in part), double inside a stir', () => {
+    const p = { ...lift.gen(12), ease: 0.4 };
+    assert.equal(joltOf(p, 0, 0.3), 0, 'a gentle start is free');
+    assert.ok(joltOf(p, 0, 0.6) > 0, 'a hard start is not');
+    assert.ok(Math.abs(joltOf(p, 0, 0.6) - p.jerk * (0.6 / 0.4 - p.jerkFree)) < 1e-12);
+    assert.ok(joltOf(p, 0.4, -0.4) > joltOf(p, 0.4, 1.2) - 1e-12, 'pulling back counts its whole change');
+    assert.equal(joltOf(p, 0.4, 0), 0, 'easing to a stop from his pace is free');
+    assert.ok(joltOf(p, 1.2, 0) > 0 && joltOf(p, 1.2, 0) < joltOf(p, 0, 1.2), 'a hard stop costs, less than a yank');
+    const [s] = p.stirs;
+    const calm = liftMeter(p).to(s.a - 200, 0).to(s.a - 160, 0.3 * 40);
+    const stirred = liftMeter(p).to(s.a, 0).to(s.a + 40, 0.3 * 40);
+    assert.equal(calm.state.a, 0);
+    assert.ok(stirred.state.a > 0, 'any start inside a stir is felt');
+    const j1 = liftMeter(p).to(s.a - 400, 0).to(s.a - 360, 30);
+    const j2 = liftMeter(p).to(s.a, 0).to(s.a + 40, 30);
+    assert.ok(j2.state.peak > j1.state.peak * 2 - 1e-9, 'double in a stir, and the stir heats on top');
+  });
+
+  test('too slow and he walks; never moving is still; a practice round never grades below GOOD', () => {
+    for (const seed of seeds.slice(0, 20)) {
+      const p = lift.gen(seed);
+      const slow = lift.grade(p, drawn(p, steady(0.25, 100)));
+      assert.deepEqual([slow.grade, slow.marks[0]], ['MISS', 'walked'], `seed ${seed}`);
+      assert.ok(slow.drawn > 0 && slow.drawn < 1000);
+      assert.deepEqual([lift.grade(p, { path: [] }).marks[0], lift.grade(p, undefined).grade], ['still', 'MISS']);
+    }
+    const pr = lift.gen(8, { practice: true });
+    assert.equal(lift.grade(pr, { path: [] }).grade, 'GOOD');
+    assert.equal(lift.grade(pr, { path: [[40, 0], [80, 200]] }).marks[0], 'fumbled');
+    assert.equal(lift.grade(pr, { path: [[40, 0], [80, 200]] }).grade, 'GOOD');
+    assert.equal(lift.grade(pr, lift.ideal(pr)).grade, 'PERFECT');
+  });
+
+  test('samples past the limit do not count; the walk ends at the turn or the clear', () => {
+    const p = lift.gen(44);
+    const best = lift.ideal(p);
+    const g = lift.grade(p, best);
+    const after = { path: [...best.path, [best.path.at(-1)[0] + 40, 1000]] };
+    assert.deepEqual(lift.grade(p, after), g, 'nothing after the clear changes it');
+    const late = { path: [[40, 0], [p.limitMs + 40, 1000]] };
+    assert.equal(lift.grade(p, late).marks[0], 'still', 'a sample after the limit is not taken');
+  });
+
+  test('the grader is deterministic and agrees with the meter the stage walks', () => {
+    for (const seed of seeds.slice(0, 20)) {
+      const p = lift.gen(seed);
+      for (const k of [0.8, 1.1, 1.4]) {
+        const inputs = drawn(p, steady(k, 120), 37);
+        const a = lift.grade(p, inputs);
+        assert.deepEqual(a, lift.grade(JSON.parse(JSON.stringify(p)), JSON.parse(JSON.stringify(inputs))));
+        const m = liftMeter(p);
+        for (const [t, q] of inputs.path) { m.to(t, q); if (m.done) break; }
+        if (!m.done) m.to(p.limitMs, m.state.p);
+        assert.equal(a.peak, Math.round(m.state.peak * 1000) / 1000);
+        assert.equal(a.clearAt === null, m.state.clearAt === null);
+      }
+    }
+  });
+
+  test('malformed inputs, impossible timing and samples from the future get the worst grade', () => {
+    const p = lift.gen(2024);
+    for (const bad of [null, [], 'x', 5, { path: 'x' }, { path: [[40, 'a']] }, { path: [[40]] }, { path: [[40, 1, 2]] }, { path: [{ t: 40, p: 1 }] },
+      { path: [[40, -1]] }, { path: [[40, 1001]] }, { path: [[0, 5]] }, { path: [[40, NaN]] }, { path: Array.from({ length: 301 }, (_, k) => [40 + k * 30, 0]) }]) {
+      assert.deepEqual(lift.grade(p, bad), worstGrade('malformed'), JSON.stringify(bad)?.slice(0, 60));
+      assert.deepEqual(gradeRound(lift, p, bad, 6000), worstGrade('malformed'));
+    }
+    // times that run backwards are malformed to the grader, and the round's timing rules catch them first
+    for (const [bad, fault] of [[{ path: [[-40, 0]] }, 'time'], [{ path: [[40, 10], [40, 20]] }, 'gap'], [{ path: [[80, 10], [40, 20]] }, 'gap']]) {
+      assert.deepEqual(lift.grade(p, bad), worstGrade('malformed'), JSON.stringify(bad));
+      assert.equal(gradeRound(lift, p, bad, 6000).fault, fault, JSON.stringify(bad));
+    }
+    assert.deepEqual(lift.sanitize(undefined), { path: [] });
+    const best = lift.ideal(p);
+    assert.equal(lift.floorMs(p), 1200);
+    assert.equal(lift.limitMs(p), 6000);
+    assert.deepEqual(gradeRound(lift, p, best, lift.floorMs(p) - 1), worstGrade('early'));
+    assert.deepEqual(gradeRound(lift, p, { path: [[40, 10], [60, 20]] }, 3000), worstGrade('gap'));
+    assert.deepEqual(gradeRound(lift, p, best, lastT(best) - FUTURE_SLACK_MS - 1), worstGrade('future'));
+    assert.equal(gradeRound(lift, p, best, lastT(best) - FUTURE_SLACK_MS).grade, 'PERFECT');
+    assert.deepEqual(lift.times(lift.sanitize(best)), best.path.map((s) => s[0]));
+    assert.equal(lift.count(lift.sanitize(best)), best.path.length);
+  });
+});
+
+describe('SCAN: the facade', () => {
+  test('is built and keeps the engine interface', () => {
+    assert.equal(engineFor('scan'), scan);
+    assert.ok(engineBuilt('scan') && !scan.stub);
+    assert.equal(ENGINES.scan, scan);
+    assert.deepEqual(scan.bands, { perfect: 1, good: 0.7 });
+    assert.equal(scan.minGapMs, 100);
+    assert.equal(scan.maxInputs, 2);
+    assert.deepEqual([...scan.arts], ['tenement']);
+  });
+
+  test('the same seed lays out the same twelve windows: one rat, two lookalikes, ordinary lives, at most one dark', () => {
+    const seen = new Set();
+    for (let seed = 1; seed < 500; seed++) {
+      const p = scan.gen(seed);
+      assert.deepEqual(p, scan.gen(seed));
+      assert.equal(p.art, 'tenement');
+      assert.equal(p.windows.length, 12);
+      const kinds = p.windows.map((w) => w.k);
+      assert.ok(kinds.every((k) => SCAN_SCENES.includes(k)));
+      assert.equal(kinds.filter((k) => k === 'rat').length, 1);
+      assert.equal(kinds.indexOf('rat'), p.rat);
+      assert.equal(kinds.filter((k) => k === 'phone').length, 1, 'one man on the phone to his bookie');
+      assert.equal(kinds.filter((k) => k === 'notes').length, 1, 'one man at his crossword');
+      assert.ok(kinds.filter((k) => k === 'dark').length <= 1);
+      for (const w of p.windows) {
+        assert.equal(w.l === 'd', w.k === 'dark', 'only an empty window is dark');
+        assert.ok(['w', 'c', 'd'].includes(w.l) && Number.isInteger(w.c) && w.c >= 0 && w.c <= 3);
+      }
+      const dist = windowDist(p, p.start, p.rat);
+      assert.ok(dist >= 2, 'the glasses never open on or next to him');
+      assert.equal(p.par, 2000 + 450 * dist);
+      assert.equal(p.minMs, 500);
+      assert.equal(p.limitMs, 6000);
+      assert.equal(p.label, 'The rat');
+      assert.equal(p.street, 'Delancey St.');
+      seen.add(p.rat);
+    }
+    assert.equal(seen.size, 12, 'he can be at any window');
+    assert.deepEqual(cellOf(scan.gen(1), 7), { r: 2, c: 1 });
+    assert.equal(windowDist({ cols: 3 }, 0, 11), 5);
+  });
+
+  test('practice has no lookalikes, a longer par and limit; reduced motion is the same layout; a feature words him', () => {
+    const p = scan.gen(31);
+    const pr = scan.gen(31, { practice: true });
+    assert.ok(!pr.windows.some((w) => w.k === 'phone' || w.k === 'notes'));
+    assert.equal(pr.par, Math.round((2000 + 450 * windowDist(pr, pr.start, pr.rat)) * 1.4));
+    assert.equal(pr.limitMs, 8100);
+    assert.deepEqual({ ...scan.gen(31, { reduced: true }), reduced: false }, p);
+    assert.equal(scan.gen(31, { label: '  The snitch ' }).label, 'The snitch');
+    assert.equal(scan.gen(31, { street: 'Mulberry St.' }).street, 'Mulberry St.');
+    const { label, street, ...rest } = scan.gen(31, { label: 'The snitch', street: 'Mulberry St.' });
+    const { label: l2, street: s2, ...base } = p;
+    assert.deepEqual(rest, base, 'the words never change the read');
+  });
+});
+
+describe('SCAN: the grade', () => {
+  const p = scan.gen(4242);
+  const other = (k = 0) => [...Array(12).keys()].filter((w) => w !== p.rat)[k];
+
+  test('him within par with no wrong window is PERFECT; after par, or after one wrong window, GOOD', () => {
+    assert.deepEqual(scan.grade(p, scan.ideal(p)).marks, ['perfect']);
+    const at = (t) => scan.grade(p, { taps: [[t, p.rat]] });
+    assert.deepEqual([at(p.par).grade, at(p.par).foundAt, at(p.par).wrong], ['PERFECT', p.par, 0]);
+    assert.deepEqual([at(p.par + 1).grade, at(p.par + 1).marks[0]], ['GOOD', 'good']);
+    const once = scan.grade(p, { taps: [[700, other()], [1200, p.rat]] });
+    assert.deepEqual([once.grade, once.score, once.wrong, once.wild], ['GOOD', 0.7, 1, [other()]]);
+    assert.equal(gradeRound(scan, p, scan.ideal(p), p.minMs + 50).grade, 'PERFECT');
+  });
+
+  test('two wrong windows burn the read; no mark on him is lost; marks after the end do not count', () => {
+    const burned = scan.grade(p, { taps: [[700, other(0)], [900, other(1)], [1000, p.rat]] });
+    assert.deepEqual([burned.grade, burned.marks[0], burned.wrong, burned.taps], ['MISS', 'burned', 2, 2]);
+    assert.deepEqual(scan.grade(p, { taps: [] }).marks, ['missed']);
+    assert.deepEqual(scan.grade(p, undefined).marks, ['missed']);
+    assert.deepEqual(scan.grade(p, { taps: [[700, other()]] }).marks, ['missed']);
+    assert.equal(scan.grade(p, { taps: [[p.limitMs + 1, p.rat]] }).marks[0], 'missed', 'after the limit');
+    const after = scan.grade(p, { taps: [[700, p.rat], [900, other()]] });
+    assert.deepEqual([after.grade, after.wrong, after.taps], ['PERFECT', 0, 1], 'nothing after him counts');
+  });
+
+  test('a mark before the glasses focus is a guess: it counts as a wrong window, even on him', () => {
+    assert.equal(markOf(p, p.minMs - 1, p.rat), 'early');
+    assert.equal(markOf(p, p.minMs, p.rat), 'found');
+    assert.equal(markOf(p, p.minMs, other()), 'wrong');
+    const guess = scan.grade(p, { taps: [[200, p.rat], [700, p.rat]] });
+    assert.deepEqual([guess.grade, guess.wrong, guess.foundAt], ['GOOD', 1, 700]);
+    assert.deepEqual(scan.grade(p, { taps: [[200, p.rat]] }).marks, ['missed']);
+  });
+
+  test('practice never grades below GOOD and gives the longer par', () => {
+    const pr = scan.gen(4242, { practice: true });
+    assert.equal(scan.grade(pr, { taps: [] }).grade, 'GOOD');
+    assert.equal(scan.grade(pr, { taps: [[pr.par, pr.rat]] }).grade, 'PERFECT');
+    assert.ok(pr.par > p.par);
+  });
+
+  test('the grader is deterministic', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const q = scan.gen(seed);
+      const taps = { taps: [[600 + seed * 13, (q.rat + 1) % 12], [1500 + seed * 17, q.rat]] };
+      assert.deepEqual(scan.grade(q, taps), scan.grade(JSON.parse(JSON.stringify(q)), JSON.parse(JSON.stringify(taps))));
+    }
+  });
+
+  test('malformed inputs, too many marks, impossible timing and marks from the future get the worst grade', () => {
+    for (const bad of [null, [], 'x', 5, { taps: 'x' }, { taps: [[700, 12]] }, { taps: [[700, -1]] }, { taps: [[700, 1.5]] }, { taps: [[700, '3']] },
+      { taps: [[700]] }, { taps: [{ t: 700, w: 3 }] }, { taps: [[NaN, 3]] }, { taps: Array(301).fill([700, 1]) }]) {
+      assert.deepEqual(scan.grade(p, bad), worstGrade('malformed'), JSON.stringify(bad)?.slice(0, 60));
+      assert.deepEqual(gradeRound(scan, p, bad, 6000), worstGrade('malformed'));
+    }
+    assert.deepEqual(scan.sanitize(undefined), { taps: [] });
+    assert.equal(scan.floorMs(p), 500);
+    assert.equal(scan.limitMs(p), 6000);
+    assert.deepEqual(gradeRound(scan, p, { taps: [[600, other(0)], [700, other(1)], [800, p.rat]] }, 3000), worstGrade('count'));
+    assert.deepEqual(gradeRound(scan, p, { taps: [[600, other(0)], [650, p.rat]] }, 3000), worstGrade('gap'));
+    assert.deepEqual(gradeRound(scan, p, scan.ideal(p), 499), worstGrade('early'));
+    assert.deepEqual(gradeRound(scan, p, { taps: [[2000, p.rat]] }, 2000 - FUTURE_SLACK_MS - 1), worstGrade('future'));
+    assert.deepEqual(scan.times(scan.sanitize({ taps: [[600, 1], [900, 2]] })), [600, 900]);
+    assert.equal(scan.count(scan.sanitize({ taps: [[600, 1]] })), 1);
+  });
+});
+
+describe('the dev drill plays LIFT and SCAN', () => {
+  const start = (ref, extra = {}) => E.startPlay(newState(), T0, seededRandom(3), { kind: 'drill', ref, dev: true, ...extra });
+  const finish = (out, inputs, at) => E.finishPlay(out.state, at, seededRandom(1), { id: out.result.play.id, inputs }).result.report;
+
+  test('a round and a practice round of each; the ideal finish is PERFECT and changes nothing else', () => {
+    for (const [ref, engine, practice] of [['lift', lift, false], ['lift:practice', lift, true], ['scan', scan, false], ['scan:practice', scan, true]]) {
+      const out = start(ref);
+      const { play } = out.result;
+      assert.equal(play.engine, engine.id, ref);
+      assert.equal(play.params.practice, practice, ref);
+      assert.equal(play.deadline - play.goAt, play.params.limitMs, ref);
+      assert.equal(out.state.plays.seen[engine.id], undefined);
+      const best = engine.ideal(play.params);
+      const report = finish(out, best, play.goAt + Math.max(lastT(best), engine.floorMs(play.params)) + 200);
+      assert.deepEqual([report.grade, report.score], ['PERFECT', 1], ref);
+      assert.equal(start(ref, { reduced: true }).result.play.params.reduced, true);
+    }
+    // a lift graded on the server exactly as the stage pre-grades it
+    const out = start('lift');
+    const { params } = out.result.play;
+    const pushed = drawn(params, steady(1.05, null));
+    const report = finish(out, pushed, out.result.play.goAt + lastT(pushed) + 200);
+    const local = lift.grade(params, pushed);
+    assert.deepEqual([report.grade, report.score, report.marks], [local.grade, local.score, local.marks]);
+  });
+
+  test('a bad ref is refused with the list of built engines, LIFT and SCAN among them', () => {
+    for (const ref of ['lift:coat', 'lift:practice:practice', 'scan:door', 'scan:tenement', 'lift:']) {
+      throwsGame(() => start(ref), /Drill on a built engine: needle, pour, sort .*lift, scan or dial/, 'bad_ref');
+    }
+  });
+});
+
+describe('LIFT and SCAN copy', () => {
+  test('every string either shows passes the copy check, and the decoys are all grown-ups', () => {
+    assert.ok(copyCheck('lift', { ...LIFT_UI }, { max: 80 }));
+    const { captions, ...rest } = SCAN_UI;
+    assert.ok(copyCheck('scan', rest, { max: 80 }));
+    assert.ok(copyCheck('scan.captions', { ...captions }, { max: 40 }));
+    assert.ok(copyCheck('looks', { LIFT_LOOKS, SCAN_LOOKS }, { max: 80 }));
+    assert.deepEqual(Object.keys(captions).sort(), SCAN_SCENES.filter((k) => k !== 'rat').sort(), 'every wrong window is named');
+    for (const line of [...Object.values(LIFT_UI), ...Object.values(rest), ...Object.values(captions)]) {
+      assert.doesNotMatch(line, /\b(kid|kids|child|children|boy|boys|girl|girls|baby|teen)\b/i, line);
+    }
+    assert.equal(LIFT_LOOKS.coat.title, 'The Lift');
+    assert.equal(SCAN_LOOKS.tenement.title, 'Find the Rat');
+    for (const file of ['shared/play/lift.js', 'shared/play/scan.js', 'public/js/play/engines/lift.js', 'public/js/play/engines/scan.js',
+      'public/css/play-lift.css', 'public/css/play-scan.css']) {
+      const text = src(file);
+      assert.doesNotMatch(text, /\bvice\b/i, file);
+      assert.doesNotMatch(text, /\bpimp/i, file);
+    }
+  });
+});
+
+describe('LIFT and SCAN on the page', () => {
+  test('the renderers draw from the shared engines, and the stage knows their looks', () => {
+    const l = src('public/js/play/engines/lift.js');
+    assert.match(l, /from '\/shared\/play\/lift\.js'/);
+    assert.match(l, /liftMeter\(params\)/, 'the stage walks the grade\'s own meter');
+    assert.match(l, /getCoalescedEvents/, 'every move at its own time');
+    const s = src('public/js/play/engines/scan.js');
+    assert.match(s, /from '\/shared\/play\/scan\.js'/);
+    assert.match(s, /markOf\(params, /, 'each mark is judged by the grade\'s own rule');
+    const stage = src('public/js/play/stage.js');
+    assert.match(stage, /lift: LIFT_LOOKS/);
+    assert.match(stage, /scan: SCAN_LOOKS/);
+    assert.match(stage, /lift: 'coat', scan: 'tenement'/);
+    for (const sheet of ['play-lift', 'play-scan']) {
+      assert.match(src('public/index.html'), new RegExp(`<link rel="stylesheet" href="/css/${sheet}\\.css">`));
+      assert.match(src('public/dev/play.html'), new RegExp(`href="/css/${sheet}\\.css"`));
+    }
+    for (const opt of ['lift:coat', 'scan:tenement']) assert.match(src('public/dev/play.html'), new RegExp(`value="${opt}"`));
+  });
+});

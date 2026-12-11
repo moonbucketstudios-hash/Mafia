@@ -1,7 +1,8 @@
 // The drill (dev only: RL_DEV=1, docs/plays/README.md): a round on any built engine with no game effect, so the stage
 // sandbox and QA can play a real start → finish over HTTP. POST /api/play/start { kind: 'drill', ref: 'needle' }
-// (or 'pour', 'sort', 'dial', 'lift', 'scan'; add ':practice' for practice params, and reduced: true for the reduced-motion pace). It never counts towards an engine's practice round or countdown,
-// and changes nothing but the open play. Outside dev mode the route's enum and the engine both refuse it.
+// (or 'pour', 'sort', 'dial', 'lift', 'scan'; add ':practice' for practice params, and reduced: true for the
+// reduced-motion pace). It never counts towards an engine's practice round or countdown, and changes nothing but the
+// open play. Outside dev mode the route's enum and the engine both refuse it.
 // An engine with decks (the SORT: crates, door) takes the deck as a part of the ref too: 'sort:door', 'sort:door:practice'.
 import { GameError } from '../errors.js';
 import { prepare } from '../play.js';
