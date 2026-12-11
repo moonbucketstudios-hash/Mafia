@@ -367,7 +367,7 @@ export function slotRate(rankIndex) {
 
 /**
  * A "street minute": what a street tip pays per minute of its worth. slotRate × (1 + 0.25 × (typicalSlots − 1)).
- * Street Rat $420, Runner $784, Hustler $1,595, Capo $27,377.
+ * Street Rat $420, Runner $784, Hustler $1,594, Capo $27,378 (from the unrounded slotRate).
  */
 export function streetMinute(rankIndex) {
   return slotRate(rankIndex) * (1 + 0.25 * (typicalSlots(rankIndex) - 1));
