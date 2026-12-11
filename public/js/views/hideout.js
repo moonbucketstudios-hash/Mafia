@@ -12,6 +12,8 @@ import { liveMoney, isZeroMoney } from '../live.js';
 import { act, registerActions } from '../actions.js';
 import { runRow, logItem, wireItem, sceneMood } from './common.js';
 import { workRoute } from './ops.js';
+import { nowRail } from '../play/rail.js';
+import { blockerExtras } from '../play/kinds/index.js';
 
 function pickTip(v, now) {
   const s = v.state;
@@ -297,6 +299,14 @@ export default {
           : empty('pistol-gun', 'Nothing on the clock', 'Idle hands make no money. Pick a job and put it in motion.', `<a class="btn btn--primary" href="${work}">${icon('pistol-gun')}Find work</a>`)}
       </section>`;
 
+    // Jail and laying low have no banner here; when a play kind has something to do about them (a call from County),
+    // it gets a slim one over the rail.
+    const blocked = [
+      s.jail && s.jail.until > now && { which: 'jail', ic: 'handcuffs', title: 'You are sitting in County.', bad: true },
+      s.layLowUntil && s.layLowUntil > now && { which: 'laylow', ic: 'shadow-follower', title: 'Laying low.' }
+    ].filter(Boolean).map((b) => ({ ...b, extra: blockerExtras(b.which, v, now) })).filter((b) => b.extra);
+    const blockHtml = blocked.map((b) => `<div class="${cls('banner banner--play', b.bad && 'banner--bad')}" data-key="hb-${b.which}">${medal(b.ic, { size: 'md', tone: b.bad ? 'ember' : '' })}<div><b>${esc(b.title)}</b><div class="banner__extra">${b.extra}</div></div></div>`).join('');
+
     const tipCard = `
       <section class="panel tip">
         ${npcPortrait('consigliere', { size: 112, extra: 'tip__face' })}
@@ -343,7 +353,7 @@ export default {
       ${hero}
       ${hideoutPanel(v, now)}
       <div class="grid-2 dash">
-        <div class="col">${ops}${books('books--solo')}${logs}</div>
+        <div class="col">${ops}${blockHtml}${nowRail(v, now)}${books('books--solo')}${logs}</div>
         <div class="col">${unlocksPanel(v)}${tipCard}${crew}${wireHtml}</div>
       </div>
     </div>`;

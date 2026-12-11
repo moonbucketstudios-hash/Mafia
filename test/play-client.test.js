@@ -1,0 +1,175 @@
+// The play core on the client (PLAN §4.8): the kind hooks, the "Right now" rail, the fuse ring, the play stamps, and the
+// promise that with every kind still a stub nothing on the existing pages changes. Rendered from real views.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { load, src } from './client-env.js';
+
+const { newState, T0 } = await load('test/helpers.js');
+const { buildView } = await load('server/game/view.js');
+const E = await load('server/game/engine.js');
+const { store } = await load('public/js/store.js');
+const kinds = await load('public/js/play/kinds/index.js');
+const rail = await load('public/js/play/rail.js');
+const outcome = await load('public/js/outcome.js');
+const common = await load('public/js/views/common.js');
+const ops = (await load('public/js/views/ops.js')).default;
+const hideout = (await load('public/js/views/hideout.js')).default;
+const stage = await load('public/js/play/stage.js');
+const SHARED = await load('shared/play/index.js');
+
+const KIND_FILES = { work: 'work', tip: 'tips', squeeze: 'squeeze', chase: 'chase', yard: 'yard' };
+
+/** Views worth rendering: a fresh boss, a job on the clock, one ready to collect, County, laying low. */
+function views() {
+  const out = { fresh: newState() };
+  out.running = E.startOp(newState(), T0 - 2000, () => 0.5, { opId: 'pickpocket', crewIds: [] }).state;
+  out.done = E.startOp(newState(), T0 - 3_600_000, () => 0.5, { opId: 'pickpocket', crewIds: [] }).state;
+  out.jail = Object.assign(newState(), { jail: { until: T0 + 600_000, since: T0 - 1000 } });
+  out.laylow = Object.assign(newState(), { layLowUntil: T0 + 600_000, layLowLockedUntil: T0 + 300_000 });
+  return Object.entries(out).map(([name, s]) => [name, buildView(s, T0)]);
+}
+
+describe('play kinds: the hook slots', () => {
+  test('every Release 1 kind has a stub with the full hook set, and the stubs say nothing', () => {
+    for (const [kind, file] of Object.entries(KIND_FILES)) {
+      const k = kinds.kindOf(kind);
+      assert.ok(k, kind);
+      assert.match(src(`public/js/play/kinds/${file}.js`), new RegExp(`kind: '${kind}'`));
+      for (const hook of ['runExtras', 'railCards', 'blockerExtras', 'pocketPill', 'outcomeExtra', 'stage']) assert.equal(typeof k[hook], 'function', `${kind}.${hook}`);
+      assert.deepEqual(k.stamps, {});
+      assert.deepEqual(k.actions, {});
+    }
+    const [[, v]] = views();
+    assert.equal(kinds.runExtras({ id: 'r1', opId: 'pickpocket' }, v, T0), '');
+    assert.equal(kinds.blockerExtras('jail', v, T0), '');
+    assert.equal(kinds.pocketPill(v, T0, { route: 'hideout' }), '');
+    assert.deepEqual(kinds.railCards(v, T0), []);
+    assert.deepEqual(kinds.outcomeExtra({ type: 'success' }, v), []);
+    assert.equal(kinds.stageLook({ kind: 'work', engine: 'needle' }, v, T0), null);
+    assert.equal(kinds.reportHook('work'), null);
+    assert.equal(kinds.kindOf('nope'), null);
+  });
+
+  test('a hook that throws is skipped, not fatal', () => {
+    const k = kinds.kindOf('work');
+    const keep = k.runExtras;
+    k.runExtras = () => { throw new Error('boom'); };
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      assert.equal(kinds.runExtras({ id: 'r1' }, null, T0), '');
+    } finally {
+      console.warn = warn;
+      k.runExtras = keep;
+    }
+  });
+
+  test('the rail sorts the kinds\' cards, ready ones first, and is gone when there are none', () => {
+    const [[, v]] = views();
+    assert.equal(rail.nowRail(v, T0), '');
+    const tip = kinds.kindOf('tip');
+    const yard = kinds.kindOf('yard');
+    const keep = [tip.railCards, yard.railCards];
+    tip.railCards = () => [{ key: 'tip-1', order: 2, html: '<b>Tip</b>' }, { key: 'bad' }];
+    yard.railCards = () => [{ key: 'yard', order: 1, ready: true, html: '<b>Yard</b>' }];
+    try {
+      const html = rail.nowRail(v, T0);
+      assert.match(html, /^<section class="nowrail" data-key="nowrail" aria-label="Right now">/);
+      assert.ok(html.indexOf('now-yard') < html.indexOf('now-tip-1'), 'the ready card leads');
+      assert.match(html, /class="nowcard is-ready" data-key="now-yard"/);
+      assert.doesNotMatch(html, /now-bad/, 'a card without html is dropped');
+      yard.railCards = () => [];
+      assert.match(rail.nowRail(v, T0), /class="nowrail nowrail--one"/);
+    } finally {
+      [tip.railCards, yard.railCards] = keep;
+    }
+  });
+
+  test('the fuse ring burns from its start to its end through live.js data-fuse', () => {
+    const html = rail.fuseRing(T0, T0 + 60_000, '<b>1:00</b>', { size: 48, now: T0 + 15_000 });
+    assert.match(html, new RegExp(`class="fuse" data-fuse="${T0}:${T0 + 60_000}"`));
+    assert.match(html, /--fuse:0\.75/);
+    assert.match(html, /--fuse-s:48px/);
+    const live = src('public/js/live.js');
+    assert.match(live, /querySelectorAll\('\[data-fuse\]'\)/);
+    assert.match(live, /setProperty\('--fuse'/);
+    assert.match(src('public/css/play.css'), /@property --fuse/);
+  });
+});
+
+describe('play kinds: the existing pages are unchanged while every kind is a stub', () => {
+  test('Operations, the Hideout and every job row carry no play markup', () => {
+    for (const [name, v] of views()) {
+      store.view = v;
+      const pages = [ops.render({ view: v, now: T0, params: [] }), ops.render({ view: v, now: T0, params: ['street'] }), hideout.render({ view: v, now: T0, params: [] })];
+      for (const run of v.state.active) pages.push(common.runRow(run, v, T0));
+      for (const html of pages) {
+        assert.doesNotMatch(String(html), /nowrail|nowcard|run__extra|banner__extra|banner--play|pocket-pill|data-fuse/, name);
+      }
+    }
+    store.view = null;
+  });
+
+  test('a kind\'s run extra takes the ETA\'s place on a running job and sits before Collect on a finished one', () => {
+    const [, running] = views().find(([n]) => n === 'running');
+    const [, done] = views().find(([n]) => n === 'done');
+    const work = kinds.kindOf('work');
+    const keep = work.runExtras;
+    work.runExtras = () => '<button data-act="play-work">Work it</button>';
+    try {
+      const a = common.runRow(running.state.active[0], running, T0);
+      assert.match(a, /<div class="run__extra"><button data-act="play-work">Work it<\/button><\/div>/);
+      assert.doesNotMatch(a, /run__eta/);
+      const b = common.runRow(done.state.active[0], done, T0);
+      assert.ok(b.indexOf('run__extra') > 0 && b.indexOf('run__extra') < b.indexOf('Collect'), 'before Collect');
+    } finally {
+      work.runExtras = keep;
+    }
+  });
+});
+
+describe('play stamps and the stage', () => {
+  test('the outcome stamps keep their looks and gain PERFECT, GOOD and MISS', () => {
+    for (const type of ['success', 'botched', 'busted', 'raid', 'PERFECT', 'GOOD', 'MISS']) {
+      assert.ok(outcome.STAMPS[type], type);
+      assert.match(outcome.STAMPS[type].cls, /^stamp--/);
+    }
+    assert.equal(outcome.STAMPS.PERFECT.sound, 'cash');
+    assert.equal(outcome.STAMPS.GOOD.sound, 'coins');
+    assert.equal(outcome.STAMPS.MISS.sound, 'deny');
+    const html = outcome.stampHtml('PERFECT', 'Perfect');
+    assert.match(html, /^<div class="stamp stamp--perfect"><svg class="icon"[^>]*><use href="[^"]*#gi-checked-shield"><\/use><\/svg><span>Perfect<\/span><\/div>$/);
+    assert.match(outcome.stampHtml('success', 'Clean job'), /^<div class="stamp stamp--success">.*#gi-[a-z-]+".*<span>Clean job<\/span><\/div>$/, 'the old stamps, as before');
+    for (const cls of ['stamp--perfect', 'stamp--good', 'stamp--miss']) assert.match(src('public/css/play.css'), new RegExp(`\\.${cls} \\{`));
+  });
+
+  test('the stage opens on a modal kind of its own and only for a built engine', () => {
+    assert.equal(typeof stage.openStage, 'function');
+    assert.equal(stage.stageOpen(), false);
+    const js = src('public/js/play/stage.js');
+    assert.match(js, /kind: 'stage'/);
+    assert.match(js, /e && !e\.stub && typeof e\.grade === 'function'/);
+    assert.match(js, /post\('\/play\/finish', \{ id: play\.id, inputs \}/);
+    assert.match(js, /post\('\/play\/forfeit', \{ id: play\.id \}/);
+    assert.match(js, /act\('\/play\/start', \{ kind: rep\.kind \|\| play\.kind, ref: next\.runId \}/);
+    assert.match(js, /act\('\/play\/next', \{ id: rep\.id \|\| play\.id, choice:/);
+    assert.match(js, /performance\.now\(\) \+ lead/, 'the time base runs from the server\'s goAt');
+    assert.match(src('public/js/ui.js'), /dismissible && kind !== 'stage' \? ' data-modal-close'/, 'a stray click beside the stage never closes it');
+    assert.ok(SHARED.engineFor('needle') && SHARED.engineFor('pour'));
+  });
+
+  test('the renderers draw with the engines\' own curves', () => {
+    assert.match(src('public/js/play/engines/needle.js'), /import \{ needleAt, stopScore, NEEDLE \} from '\/shared\/play\/needle\.js';/);
+    assert.match(src('public/js/play/engines/pour.js'), /import \{ fillAt, POUR \} from '\/shared\/play\/pour\.js';/);
+  });
+
+  test('only the stage surface turns off touch scrolling, and sounds are the existing ones', () => {
+    const css = src('public/css/play.css');
+    for (const m of css.matchAll(/([^{}]+)\{[^}]*touch-action:\s*none/g)) assert.match(m[1], /stage/, m[1].trim());
+    const SOUNDS = new Set(['tap', 'press', 'deny', 'open', 'close', 'key', 'carriage', 'text', 'buzz', 'knock', 'coins', 'cash', 'sting', 'rankup', 'shot', 'busted']);
+    for (const file of ['public/js/play/stage.js', 'public/js/play/engines/needle.js', 'public/js/play/engines/pour.js']) {
+      for (const [, name] of src(file).matchAll(/sfx\('([a-z]+)'/g)) assert.ok(SOUNDS.has(name), `${file}: ${name}`);
+      for (const [, name] of src(file).matchAll(/\[\s*'[A-Za-z ]+',\s*'([a-z]+)'\s*\]/g)) assert.ok(SOUNDS.has(name), `${file}: ${name}`);
+    }
+  });
+});

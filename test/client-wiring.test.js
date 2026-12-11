@@ -29,4 +29,32 @@ describe('client wiring', () => {
     assert.match(ops, /Your hands are full/);
     assert.match(ops, /data-cd="\$\{next\}"/);
   });
+
+  test('a result with a play opens the stage at once, before any report, and pump lets the result land first', () => {
+    const dir = src('director.js');
+    assert.match(dir, /import \{ openStage \} from '\.\/play\/stage\.js';/);
+    const handler = dir.slice(dir.indexOf('onResult((result) =>'));
+    assert.ok(handler.indexOf('if (result.play) openStage(result.play);') > 0, 'the director opens the stage');
+    assert.ok(handler.indexOf('openStage(result.play)') < handler.indexOf('outcomes.push'), 'before the operation reports queue');
+    const pump = dir.slice(dir.indexOf('export async function pump()'));
+    assert.ok(pump.indexOf('await null;') > 0 && pump.indexOf('await null;') < pump.indexOf('for (let guard'), 'the view and its result land together');
+  });
+
+  test('the play kinds plug into the pages, the pocket, the reports and the actions through their hook slots', () => {
+    const main = src('main.js');
+    assert.match(main, /import \{ actions as playActions \} from '\.\/play\/kinds\/index\.js';/);
+    assert.match(main, /registerActions\(playActions\);/);
+    assert.match(src('views/common.js'), /const extra = runExtras\(run, view, now\);/);
+    const ops = src('views/ops.js');
+    assert.match(ops, /\$\{nowRail\(v, now\)\}/);
+    assert.match(ops, /extra: blockerExtras\('jail', v, now\)/);
+    assert.match(ops, /extra: blockerExtras\('laylow', v, now\)/);
+    assert.match(src('views/hideout.js'), /\$\{nowRail\(v, now\)\}/);
+    const shell = src('shell.js');
+    assert.match(shell, /const html = pocketPill\(store\.view, serverNow\(\), \{ route: current \}\);/);
+    assert.match(shell, /renderPocketPill\(el\);/);
+    const out = src('outcome.js');
+    assert.match(out, /outcomeExtra\(o, v\)|outcomeExtra\(o, store\.view\)/);
+    assert.match(out, /\.\.\.kindStamps/);
+  });
 });

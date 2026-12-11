@@ -15,6 +15,8 @@ import { act, registerActions } from '../actions.js';
 import { morph } from '../morph.js';
 import { runRow, nameHtml } from './common.js';
 import { phoneHost } from './phone-kit.js';
+import { nowRail } from '../play/rail.js';
+import { blockerExtras } from '../play/kinds/index.js';
 
 let lastCat = 'street';
 let centerTab = false; // a racket was just chosen or deep-linked: bring its tile into view on a narrow strip
@@ -217,7 +219,7 @@ function blockList(v, state, now) {
   if (state.jail && state.jail.until > now) {
     out.push({ key: 'b-jail', ic: 'handcuffs', tone: 'bad', title: 'You are sitting in County.',
       text: `No new jobs until you walk out in <span data-cd="${state.jail.until}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>. Finished jobs can still be collected.`,
-      act: { label: 'Post bail', ic: 'padlock-open', act: 'bail-prompt', primary: true } });
+      act: { label: 'Post bail', ic: 'padlock-open', act: 'bail-prompt', primary: true }, extra: blockerExtras('jail', v, now) });
   }
   if (state.layLowUntil && state.layLowUntil > now) {
     const times = GAME.layLowDecayMult === 3 ? 'three' : GAME.layLowDecayMult;
@@ -226,11 +228,11 @@ function blockList(v, state, now) {
     const back = `Back on the street in <span data-cd="${state.layLowUntil}" data-cd-fmt="clock" data-cd-on="refresh" data-cd-done="a moment">…</span>.`;
     if (state.layLowLockedUntil > now) {
       // A lay-low promised in a dialogue cannot be ended early (the server answers 'laylow_locked').
-      out.push({ key: 'b-low', ic: 'shadow-follower', title: 'You promised to stay dark.', text: `${cools} ${back}` });
+      out.push({ key: 'b-low', ic: 'shadow-follower', title: 'You promised to stay dark.', text: `${cools} ${back}`, extra: blockerExtras('laylow', v, now) });
     } else {
       const giveBack = Math.round(state.layLowBonus || 0);
       const note = giveBack >= 1 ? ` Ending early puts back the ${giveBack} heat you have shed so far.` : ' Ending early gives back the extra heat you shed.';
-      out.push({ key: 'b-low', ic: 'shadow-follower', title: 'Laying low.', text: `${cools} ${back}${note}`, act: { label: 'End it early', act: 'laylow-off' } });
+      out.push({ key: 'b-low', ic: 'shadow-follower', title: 'Laying low.', text: `${cools} ${back}${note}`, act: { label: 'End it early', act: 'laylow-off' }, extra: blockerExtras('laylow', v, now) });
     }
   }
   const heat = state.heat || 0;
@@ -252,7 +254,9 @@ function blockers(v, state, now) {
     const btn = !a ? '' : a.href ? `<a class="btn btn--ghost btn--sm" href="${a.href}">${icon(a.ic)}${esc(a.label)}</a>`
       : `<button class="${cls('btn btn--sm', a.primary ? 'btn--primary' : 'btn--ghost')}" type="button" data-act="${a.act}">${a.ic ? icon(a.ic) : ''}${esc(a.label)}</button>`;
     const md = medal(b.ic, { size: 'md', tone: b.tone ? 'ember' : '' });
-    return `<div class="${cls('banner', b.tone === 'bad' && 'banner--bad', b.pulse && 'banner--pulse')}">${md}<div><b>${esc(b.title)}</b><span>${b.text}</span></div>${btn}</div>`;
+    // A play kind's row (Do Your Time in County) sits under the banner's text.
+    const extra = b.extra ? `<div class="banner__extra">${b.extra}</div>` : '';
+    return `<div class="${cls('banner', b.tone === 'bad' && 'banner--bad', b.pulse && 'banner--pulse')}">${md}<div><b>${esc(b.title)}</b><span>${b.text}</span>${extra}</div>${btn}</div>`;
   }).join('');
 }
 
@@ -379,6 +383,7 @@ export default {
         right: slotsPill(state, slots)
       })}
       ${clockCard}
+      ${nowRail(v, now)}
       ${blockers(v, state, now)}
       ${!phone ? burnerBanner() : ''}
       <nav class="cats" aria-label="Rackets" data-focus="operations">${tabs}</nav>

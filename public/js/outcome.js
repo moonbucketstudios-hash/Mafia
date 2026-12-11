@@ -1,4 +1,6 @@
-// Operation report: the outcome modal with a rubber-stamp landing (CLEAN JOB / SIDEWAYS / BUSTED / RAIDED).
+// Operation report: the outcome modal with a rubber-stamp landing (CLEAN JOB / SIDEWAYS / BUSTED / RAIDED). The stamp
+// registry (STAMPS) is shared with the play stage (play/stage.js), and the play kinds can add a row to the report or
+// take the stamp's place (play/kinds/index.js outcomeExtra).
 import { OPS_BY_ID, CATEGORIES_BY_ID, bailCost } from '/shared/formulas.js';
 import { formatMoney, formatDuration, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion, hashStr } from './util.js';
@@ -7,8 +9,28 @@ import { bloodSVG } from './blood.js';
 import { store, serverNow, economyAt } from './store.js';
 import { act } from './actions.js';
 import { sfxOutcome } from './sfx.js';
+import { outcomeExtra, stamps as kindStamps } from './play/kinds/index.js';
 
-const STAMP_ICON = { success: 'checked-shield', botched: 'broken-skull', busted: 'handcuffs', raid: 'siren' };
+/**
+ * Every rubber stamp by type: { icon, cls, label, sound }. The four operation results, the three play grades every
+ * engine reports (PERFECT / GOOD / MISS: the stage's sound for each is `sound`), and whatever the play kinds add.
+ */
+export const STAMPS = {
+  success: { icon: 'checked-shield', cls: 'stamp--success' },
+  botched: { icon: 'broken-skull', cls: 'stamp--botched' },
+  busted: { icon: 'handcuffs', cls: 'stamp--busted' },
+  raid: { icon: 'siren', cls: 'stamp--raid' },
+  PERFECT: { icon: 'checked-shield', cls: 'stamp--perfect', label: 'Perfect', sound: 'cash' },
+  GOOD: { icon: 'hand-ok', cls: 'stamp--good', label: 'Good', sound: 'coins' },
+  MISS: { icon: 'broken-skull', cls: 'stamp--miss', label: 'Miss', sound: 'deny' },
+  ...kindStamps
+};
+
+/** A rubber stamp of `type` reading `text` (the type's label when empty). */
+export function stampHtml(type, text = '', { extra = '' } = {}) {
+  const s = Object.hasOwn(STAMPS, type) ? STAMPS[type] : null;
+  return `<div class="${cls('stamp', s?.cls || `stamp--${type}`, extra)}">${icon(s?.icon || 'wax-seal')}<span>${esc(text || s?.label || type)}</span></div>`;
+}
 
 function countUp(el, to, ms = 700) {
   if (prefersReducedMotion() || !to) { el.textContent = formatMoney(to, { sign: to > 0 }); return; }
@@ -52,6 +74,16 @@ export function showOutcome(o, { index = 0, total = 1 } = {}) {
   }
   const rankUp = o.rankUp ? `<div class="rankup">${medal('laurel-crown', { size: 'lg', tone: 'gold' })}<div><span class="kicker">Promotion</span><b>${esc(o.rankUp.to.title)}</b><span>The street says your name a little quieter now.</span></div></div>` : '';
 
+  // The play kinds' rows (the Squeeze) go before the buttons; one with replacesStamp (SIRENS) stands where the stamp was.
+  const extras = outcomeExtra(o, store.view);
+  const instead = extras.filter((x) => x.replacesStamp);
+  const after = extras.filter((x) => !x.replacesStamp).map((x) => x.html).join('');
+  const stamp = instead.length ? instead.map((x) => x.html).join('') : `<div class="${cls('stamp-wrap', bloody && 'stamp-wrap--blood')}" aria-hidden="true">
+          ${stampHtml(type, o.title)}
+          ${bloody ? `<span class="blood">${bloodSVG(hashStr(String(o.runId || o.opId)))}</span>` : ''}
+        </div>
+        <p class="sr-only">${esc(o.title)}</p>`;
+
   const jailed = store.view?.state.jail && store.view.state.jail.until > serverNow();
   const bail = jailed ? bailCost(store.view.state.jail, serverNow()) : 0;
   const canBail = jailed && bail <= economyAt().cash;
@@ -72,22 +104,19 @@ export function showOutcome(o, { index = 0, total = 1 } = {}) {
             <h2>${esc(op.name)}</h2>
           </div>
         </header>
-        <div class="${cls('stamp-wrap', bloody && 'stamp-wrap--blood')}" aria-hidden="true">
-          <div class="${cls('stamp', `stamp--${type}`)}">${icon(STAMP_ICON[type] || 'wax-seal')}<span>${esc(o.title)}</span></div>
-          ${bloody ? `<span class="blood">${bloodSVG(hashStr(String(o.runId || o.opId)))}</span>` : ''}
-        </div>
-        <p class="sr-only">${esc(o.title)}</p>
+        ${stamp}
         ${o.line ? `<p class="outcome__line">${esc(o.line)}</p>` : ''}
         ${rows.length ? `<div class="outcome__stats">${rows.join('')}</div>` : ''}
         ${lists.join('')}
-        ${rankUp}
+        ${rankUp}${after}
         <footer class="outcome__actions">
           ${jailed ? `<button class="btn btn--ghost" type="button" data-outcome-bail${canBail ? '' : ' disabled'}>${icon('handcuffed')}Post bail ${esc(formatMoney(bail))}</button>` : ''}
           <button class="btn btn--primary" type="button" data-outcome-next>${last ? (bad ? 'Lick your wounds' : 'Back to work') : `Next report (${index + 2}/${total})`}</button>
         </footer>
       </article>`
   });
-  sfxOutcome(o, { violent: !!op.violent });
+  // A kind that stands in for the stamp (SIRENS) plays its own sound and has no thud.
+  if (!instead.length) sfxOutcome(o, { violent: !!op.violent });
   m.panel.querySelector('[data-outcome-next]').addEventListener('click', () => m.close());
   m.panel.querySelector('[data-outcome-bail]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget;
@@ -96,6 +125,9 @@ export function showOutcome(o, { index = 0, total = 1 } = {}) {
   });
   const pay = m.panel.querySelector('[data-count]');
   if (pay) setTimeout(() => countUp(pay, Number(pay.dataset.count)), prefersReducedMotion() ? 0 : 380);
-  if (!prefersReducedMotion()) setTimeout(() => m.panel.classList.add('is-thud'), 230);
+  if (!prefersReducedMotion() && !instead.length) setTimeout(() => m.panel.classList.add('is-thud'), 230);
+  for (const x of extras) {
+    try { x.wire?.(m.panel, m); } catch (e) { console.warn('[outcome] a play kind could not wire its row', e); }
+  }
   return m.closed;
 }

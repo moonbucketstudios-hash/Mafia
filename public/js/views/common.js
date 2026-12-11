@@ -5,6 +5,7 @@ import { OPS_BY_ID, crewStatus, crewDisplayName } from '/shared/formulas.js';
 import { formatDuration, timeAgo } from '/shared/format.js';
 import { esc, cls, clock } from '../util.js';
 import { icon, medal, portrait, bar } from '../ui.js';
+import { runExtras } from '../play/kinds/index.js';
 
 /**
  * Mood of a hideout scene (hideoutSceneSVG): police lights while you are inside or the heat is Blazing or worse,
@@ -54,10 +55,15 @@ export function nameHtml(m) {
   return m.nick ? `${first} <q>${esc(m.nick)}</q> ${last}` : esc(m.name);
 }
 
-/** A running operation row (hideout + ops page). */
+/**
+ * A running operation row (hideout + ops page). The play kinds can put something on its right (Work It's button and
+ * round pips): it takes the place of the "2 min job" text, or sits before Collect on a finished job.
+ */
 export function runRow(run, view, now, { compact = false } = {}) {
   const op = OPS_BY_ID[run.opId] || { name: 'Old business', icon: 'briefcase', cat: 'street' };
   const done = run.endsAt <= now + 500;
+  const extra = runExtras(run, view, now);
+  const extraHtml = extra ? `<div class="run__extra">${extra}</div>` : '';
   const crew = run.crew.map((id) => view.state.crew.find((m) => m.id === id)).filter(Boolean);
   const faces = crew.slice(0, 4).map((m) => portrait(m, { size: 40, slot: 'run', extra: 'run__face', label: crewDisplayName(m) })).join('');
   const more = crew.length > 4 ? `<span class="run__more">+${crew.length - 4}</span>` : '';
@@ -71,8 +77,8 @@ export function runRow(run, view, now, { compact = false } = {}) {
       ${crew.length && !compact ? `<div class="run__crew">${faces}${more}</div>` : ''}
     </div>
     ${done
-      ? `<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect" data-run="${esc(run.runId)}">${icon('receive-money')}Collect</button>`
-      : `<span class="run__eta">${esc(formatDuration(run.time || (run.endsAt - run.startedAt) / 1000))} job</span>`}
+      ? `${extraHtml}<button class="btn btn--primary btn--sm btn--glow" type="button" data-act="collect" data-run="${esc(run.runId)}">${icon('receive-money')}Collect</button>`
+      : extraHtml || `<span class="run__eta">${esc(formatDuration(run.time || (run.endsAt - run.startedAt) / 1000))} job</span>`}
   </div>`;
 }
 

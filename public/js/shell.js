@@ -14,6 +14,7 @@ import { liveMoney, isZeroMoney } from './live.js';
 import { musicToggle } from './music.js';
 import { unreadCount } from './phonebook.js';
 import { pocketHtml, pocketRing, pocketQuiet, onPocketChange, isBuzzing } from './pocket.js';
+import { pocketPill } from './play/kinds/index.js';
 
 /**
  * The five sections, identical on the desktop rail and the phone tab bar. `routes` are the views a section covers
@@ -340,6 +341,21 @@ function renderPocket() {
   const el = document.getElementById('pocket');
   if (!el || !store.view) return;
   morph(el, pocketHtml(store.view, { onPhone: current === 'phone', back: phoneReturn() }));
+  renderPocketPill(el);
+}
+
+/** A play kind's pill (a street tip's fuse): a slot of its own beside the handset, never on it, only while there is one. */
+function renderPocketPill(pocket) {
+  const html = pocketPill(store.view, serverNow(), { route: current });
+  let el = document.getElementById('pocket-pill');
+  if (!html) { el?.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'pocket-pill';
+    el.className = 'pocket-pill';
+    pocket.after(el);
+  }
+  morph(el, html);
 }
 
 export function renderShell() {

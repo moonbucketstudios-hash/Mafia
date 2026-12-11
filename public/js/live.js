@@ -8,6 +8,8 @@
 //   data-cd="<server ms>"                       countdown text; data-cd-done="Ready"; data-cd-on="run|refresh"
 //                                               data-cd-fmt="clock" for 4:05 style
 //   data-prog="<startMs>:<endMs>"               progress bar (.bar) fill
+//   data-fuse="<startMs>:<endMs>"               burning fuse ring (play/rail.js fuseRing): --fuse goes 1 → 0, a
+//                                               conic-gradient in play.css; .is-low for the last 10 s, .is-out when spent
 //   data-cost="<dollars>"                       button disabled while live cash < cost (data-block="1" = keep disabled);
 //                                               any other element gets .is-short while cash < cost
 //   data-goal="<dollars>"                       progress bar of live cash toward a price (fill + aria-valuenow)
@@ -233,6 +235,13 @@ function second() {
     const i = el.firstElementChild;
     if (i) i.style.width = `${(p * 100).toFixed(2)}%`;
     el.classList.toggle('is-done', p >= 1);
+  }
+  for (const el of document.querySelectorAll('[data-fuse]')) {
+    const [s, e] = el.getAttribute('data-fuse').split(':').map(Number);
+    const left = e > s ? Math.max(0, Math.min(1, (e - now) / (e - s))) : 0;
+    el.style.setProperty('--fuse', left.toFixed(4));
+    el.classList.toggle('is-low', left > 0 && e - now <= 10_000);
+    el.classList.toggle('is-out', left <= 0);
   }
   for (const el of document.querySelectorAll('[data-cost]')) {
     // Same comparison as the server (cost > stash + clean); no tolerance, or the server refuses a "fine" click.

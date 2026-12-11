@@ -273,9 +273,11 @@ function restoreFocus(prev) {
 
 /**
  * Opens a modal (a bottom sheet on phones). Returns a controller { root, panel, close(value), closed: Promise }.
- * opts: html, label, extra (class), dismissible, kind: 'modal' | 'sheet' (sheet = bottom sheet on mobile),
- *       onClose(value), focus (selector to focus first), host (where it lives: the page by default; the phone's
- *       handset screen on a desk, so a sheet rises from the bottom of the phone and an alert sits on its glass)
+ * opts: html, label, extra (class), dismissible, kind: 'modal' | 'sheet' (sheet = bottom sheet on mobile) | 'stage'
+ *       (the play stage, play/stage.js: full height on phones, a centred card on a desk; a stray click beside it never
+ *       closes it, only Esc and its X do), onClose(value), focus (selector to focus first), host (where it lives: the
+ *       page by default; the phone's handset screen on a desk, so a sheet rises from the bottom of the phone and an
+ *       alert sits on its glass)
  */
 export function openModal({ html, label = '', extra = '', dismissible = true, kind = 'sheet', onClose, focus, host = null } = {}) {
   const root = document.createElement('div');
@@ -283,7 +285,7 @@ export function openModal({ html, label = '', extra = '', dismissible = true, ki
   root.style.zIndex = String(400 + stack.length * 10);
   // Hosted in a view (the handset's screen): the view's re-render must leave it alone.
   if (host) root.setAttribute('data-morph-skip', '');
-  root.innerHTML = `<div class="modal__scrim"${dismissible ? ' data-modal-close' : ''}></div>
+  root.innerHTML = `<div class="modal__scrim"${dismissible && kind !== 'stage' ? ' data-modal-close' : ''}></div>
     <div class="modal__panel" role="dialog" aria-modal="true"${label ? ` aria-label="${esc(label)}"` : ''} tabindex="-1">
       ${kind === 'sheet' ? '<span class="modal__grip" aria-hidden="true"></span>' : ''}
       ${dismissible ? `<button class="modal__x" type="button" data-modal-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>` : ''}
