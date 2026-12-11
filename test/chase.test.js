@@ -12,12 +12,14 @@ import { seededRandom } from '../server/game/rng.js';
 import { copyCheck } from '../server/game/copycheck.js';
 import * as E from '../server/game/engine.js';
 import { buildView } from '../server/game/view.js';
-import { imposeJail } from '../server/game/jail.js';
+import { imposeJail, lengthenJail, lengthenJailBy, releaseJailBy } from '../server/game/jail.js';
 import { OUTCOME_LINES } from '../server/game/story.js';
 import { PLAY } from '../server/game/play.js';
 import { registerKind, unregisterKind, kindFor } from '../server/game/kinds/index.js';
-import { CHASE, CHASE_GRADES, GETAWAY_WIRE, chaseChance, lengthenJail } from '../server/game/kinds/chase.js';
+import * as CHASE_KIND from '../server/game/kinds/chase.js';
+import { CHASE, CHASE_GRADES, GETAWAY_WIRE, chaseChance } from '../server/game/kinds/chase.js';
 import { isLive } from '../shared/play/features.js';
+import { yardOptions } from '../shared/play/yard.js';
 import { crewQuality, bailCost } from '../shared/formulas.js';
 import { GAME } from '../shared/data.js';
 import { newState, member, T0, MIN } from './helpers.js';
@@ -432,19 +434,47 @@ describe('The Getaway: Floor it', () => {
     assert.throws(() => E.startPlay(bust, at + 3000, rng(1), { kind: 'chase', ref: 'c-nope' }), /sirens have moved on/);
   });
 
-  test('lengthenJail keeps bail proportional and stats.jailSeconds in step; no term, no change', () => {
+  test('lengthenJail (server/game/jail.js, shared with Do Your Time) keeps bail proportional and stats.jailSeconds in step; no term, no change', () => {
+    assert.equal(CHASE_KIND.lengthenJail, undefined, 'no local copy: the Getaway uses the jail module\'s');
     const s = newState();
     s.jail = { since: T0, until: T0 + 100_000, bail: 1000, reason: 'x' };
     s.stats.jailSeconds = 100;
     const now = T0 + 20_000;
     const owed = bailCost(s.jail, now);
-    assert.deepEqual(lengthenJail(s, now, 0.5), { until: T0 + 140_000, added: 40 });
+    const r = lengthenJail(s, now, 0.5);
+    assert.equal(r.until, T0 + 140_000);
+    assert.equal(r.ms, 40_000);
+    assert.ok(Math.abs(r.bail - owed * 0.5) <= 1);
     assert.equal(s.jail.bail, 1400);
     assert.equal(s.stats.jailSeconds, 140);
     assert.ok(Math.abs(bailCost(s.jail, now) - owed * 1.5) <= 1);
+    // The penalty for running goes through lengthenJailBy: exactly the ms asked for, even with under 5 s left.
+    const late = newState();
+    late.jail = { since: T0, until: now + 2000, bail: 100, reason: 'x' };
+    assert.equal(lengthenJailBy(late, now, 3000).ms, 3000);
+    assert.equal(late.jail.until, now + 5000);
     const free = newState();
-    assert.equal(lengthenJail(free, now, 0.5), null);
+    assert.deepEqual(lengthenJail(free, now, 0.5), { until: 0, ms: 0, bail: 0 });
     assert.equal(free.jail, null);
+  });
+
+  test('releaseJailBy gives a bust\'s time back in full: no 5 s floor, and the boss walks when it covers the rest', () => {
+    const s = newState();
+    s.jail = { since: T0, until: T0 + 100_000, bail: 1000, reason: 'x' };
+    s.stats.jailSeconds = 100;
+    const now = T0 + 20_000;
+    const r = releaseJailBy(s, now, 78_000);
+    assert.equal(r.ms, -78_000);
+    assert.equal(s.jail.until, now + 2000, 'down to 2 s: no floor on time that is no longer owed');
+    assert.equal(s.stats.jailSeconds, 22);
+    assert.equal(s.jail.bail, 220);
+    const walk = releaseJailBy(s, now, 60_000);
+    assert.equal(walk.until, 0);
+    assert.equal(walk.ms, -2000);
+    assert.ok(walk.bail < 0);
+    assert.equal(s.jail, null, 'free');
+    assert.equal(s.stats.jailSeconds, 20);
+    assert.deepEqual(releaseJailBy(s, now, 1000), { until: 0, ms: 0, bail: 0 });
   });
 });
 
@@ -642,6 +672,90 @@ describe('The Getaway: the result', () => {
     // A Street Rat's getaway is nobody's news.
     const rat = floorIt({ seen: 1, collectRng: always(0.01) });
     assert.equal(finish(rat.s, rat.play, J.ideal(rat.play.params)).posts.length, 0);
+  });
+});
+
+describe('The Getaway and Do Your Time together', () => {
+  /** A chaseable bust with a sentence long enough for the call (`secs` of County). */
+  function longBust({ secs = 120, seen = 0 } = {}) {
+    const { s, run, at } = bustReady({ seen });
+    run.jailSeconds = secs;
+    const col = E.collectOp(s, at, seen ? always(0.01) : rng(3), { runId: run.runId });
+    assert.ok(col.state.plays.chase, 'chaseable');
+    return { bust: col.state, at, id: col.state.plays.chase.id };
+  }
+
+  test('BOXED IN lands in County with Do Your Time open at once: the call works on the very first term', () => {
+    const { bust, at, id } = longBust();
+    assert.equal(bust.jail.yard.first, true, 'the boss\'s first term');
+    const st = E.startPlay(bust, at + 2000, rng(4), { kind: 'chase', ref: id });
+    assert.equal(st.state.jail.until - bust.jail.until, 30_000, 'the penalty: 25% of the 120 s the bust added');
+    assert.deepEqual(st.state.jail.yard, bust.jail.yard, 'running does not touch the count');
+    const play = st.result.play;
+    const fin = finish(st.state, play, cleanTurns(play.params, 0));
+    assert.equal(fin.result.report.grade, 'WINGED', 'the tutorial never lands below a close call');
+    // A boss who is not on the tutorial any more is boxed in by the same turns.
+    const again = longBust({ seen: 1 });
+    const st2 = E.startPlay(again.bust, again.at + 2000, rng(4), { kind: 'chase', ref: again.id });
+    const done = finish(st2.state, st2.result.play, cleanTurns(st2.result.play.params, 1));
+    assert.equal(done.result.report.grade, 'BOXED_IN');
+    const now = finishAt(st2.result.play) + 500;
+    const opts = yardOptions(done.state, now);
+    assert.equal(opts.call.ok, true, 'the jail banner offers the call');
+    assert.equal(opts.env.show, false, 'the envelope waits for the next sentence');
+    const call = E.startPlay(done.state, now, rng(7), { kind: 'yard', ref: 'call' });
+    assert.equal(call.result.play.kind, 'yard');
+    assert.equal(call.result.play.engine, 'rotary');
+    assert.equal(call.state.jail.yard.call, 1);
+  });
+
+  test('one stage play at a time: a call over a running chase boxes the chase in; Floor it over a call hangs up', () => {
+    const { bust, at, id } = longBust({ seen: 1 });
+    const st = E.startPlay(bust, at + 2000, rng(4), { kind: 'chase', ref: id });
+    const call = E.startPlay(st.state, at + 3000, rng(7), { kind: 'yard', ref: 'call' });
+    assert.equal(call.result.forfeited.kind, 'chase');
+    assert.equal(call.result.forfeited.grade, 'BOXED_IN', 'running was committed');
+    assert.equal(call.state.plays.chase, null);
+    assert.equal(call.state.plays.open.kind, 'yard');
+    assert.equal(call.state.jail.until, st.state.jail.until, 'the penalty stands');
+    // The other way round: the call first, then Floor it from the sirens (still on offer).
+    const two = longBust({ seen: 1 });
+    const dial = E.startPlay(two.bust, two.at + 1000, rng(7), { kind: 'yard', ref: 'call' });
+    assert.equal(dial.state.plays.chase.started, false);
+    const run = E.startPlay(dial.state, two.at + 2000, rng(4), { kind: 'chase', ref: two.id });
+    assert.equal(run.result.forfeited.kind, 'yard');
+    assert.equal(run.result.forfeited.grade, 'FORFEIT');
+    assert.equal(run.state.jail.yard.call, 1, 'the call is spent');
+    assert.equal(run.state.plays.open.kind, 'chase');
+  });
+
+  test('GOT AWAY that puts back an older term keeps what was used of Do Your Time on it', () => {
+    const { s, run, at } = bustReady({ seen: 1 });
+    run.jailSeconds = 60;
+    s.jail = { since: T0, until: at + 200_000, bail: 900, reason: 'Old charge' };
+    const col = E.collectOp(s, at, always(0.01), { runId: run.runId });
+    const id = col.state.plays.chase.id;
+    // A wrong number while the sirens wait: the term's release does not move, the call is spent.
+    const dial = E.startPlay(col.state, at + 500, rng(7), { kind: 'yard', ref: 'call' });
+    const wrong = E.finishPlay(dial.state, dial.result.play.goAt + 4000, rng(8), { id: dial.result.play.id, inputs: { digits: [{ d: 0, at: 3000 }] } });
+    assert.equal(wrong.result.report.grade, 'WRONG_NUMBER');
+    const st = E.startPlay(wrong.state, at + 6000, rng(4), { kind: 'chase', ref: id });
+    const fin = finish(st.state, st.result.play, J.ideal(st.result.play.params));
+    assert.equal(fin.result.report.grade, 'GOT_AWAY');
+    assert.equal(fin.state.jail.until, at + 200_000, 'the older term is back');
+    assert.equal(fin.state.jail.yard.call, 1, 'and the call made on it stays made');
+    assert.throws(() => E.startPlay(fin.state, finishAt(st.result.play) + 100, rng(9), { kind: 'yard', ref: 'call' }), /One per sentence/);
+  });
+
+  test('WINGED or GOT AWAY that covers the rest of the stay lets the boss walk: no 5 s floor on time given back', () => {
+    const { s, play } = floorIt({ seen: 1, collectRng: always(0.01) });
+    // A pickpocket's 25 s: half of it and the 6.25 s penalty (18.75 s) cover what is left by the end of the round.
+    const now = play.deadline + 1500;
+    assert.ok(s.jail.until - now < 18_750 && s.jail.until - now > 0, `left ${s.jail.until - now}`);
+    const fin = finish(s, play, cleanTurns(play.params, 2), now);
+    assert.equal(fin.result.report.grade, 'WINGED');
+    assert.equal(fin.state.jail, null, 'out, not held for 5 s more');
+    assert.ok(fin.result.report.effects[0].v < 0);
   });
 });
 

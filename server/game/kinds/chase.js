@@ -21,6 +21,8 @@ import { prepare, isPractice } from '../play.js';
 import { addLog, checkRankUp } from '../engine.js';
 import { dayAdd, dayTotal } from '../day.js';
 import { OUTCOME_LINES } from '../story.js';
+import { lengthenJailBy, releaseJailBy } from '../jail.js';
+import { yardOf } from '../../../shared/play/yard.js';
 import { isLive } from '../../../shared/play/features.js';
 import { crewQuality, crewDisplayName, OPS_BY_ID, rankForRespect } from '../../../shared/formulas.js';
 import { formatMoney, formatDuration } from '../../../shared/format.js';
@@ -81,42 +83,10 @@ function wheelmanOf(s, run) {
 }
 
 // ───────────────────────────── jail ─────────────────────────────
-
-/**
- * lengthenJail(s, now, frac): the running term grows by `frac` of what is left of it, the contract of PLAN §3.5
- * (jail.js will have the shared one; this is The Getaway's local copy until then):
- *   newUntil = now + (until − now) × (1 + frac);  bail = bail × (newUntil − since) / (until − since)
- * so bailCost stays proportional, and stats.jailSeconds grows by the time added. No running term: nothing happens.
- * Mutates s. → { until, added } (added in seconds), or null when there was no running term.
- */
-export function lengthenJail(s, now, frac) {
-  const j = s.jail;
-  if (!j || !(j.until > now) || !(frac > 0)) return null;
-  const until = Math.round(now + (j.until - now) * (1 + frac));
-  const span = j.until - j.since;
-  if (span > 0) j.bail = Math.round(j.bail * ((until - j.since) / span));
-  const added = Math.round((until - j.until) / 1000);
-  j.until = until;
-  s.stats.jailSeconds = (s.stats.jailSeconds || 0) + added;
-  return { until, added };
-}
-
-/** Takes `ms` off the running term (the boss walks if that ends it); bail and stats.jailSeconds shrink with it. → ms cut. */
-function cutJail(s, now, ms) {
-  const j = s.jail;
-  if (!j || !(j.until > now) || !(ms > 0)) return 0;
-  const until = Math.round(j.until - ms);
-  const cut = j.until - Math.max(now, until);
-  if (until <= now) {
-    s.jail = null;
-  } else {
-    const span = j.until - j.since;
-    if (span > 0) j.bail = Math.max(0, Math.round(j.bail * ((until - j.since) / span)));
-    j.until = until;
-  }
-  s.stats.jailSeconds = Math.max(0, (s.stats.jailSeconds || 0) - Math.round(cut / 1000));
-  return cut;
-}
+// Every move of the running term goes through server/game/jail.js (shared with Do Your Time), so bail stays
+// proportional to the time left and stats.jailSeconds stays the time actually served: lengthenJailBy for the penalty
+// of running, releaseJailBy for the time a good run gives back (no 5 s floor there: the boss walks if it covers the
+// rest of the stay).
 
 /**
  * GOT AWAY's jail: the term goes back to what it was before the bust (jailBefore, or free) while it is still exactly
@@ -129,13 +99,19 @@ function freeFromJail(s, now, refund, pen) {
   if (!j || !(j.until > now)) return 0;
   if (pen.intact && j.until === pen.until) {
     const before = isObj(refund.jailBefore) && refund.jailBefore.until > now ? { ...refund.jailBefore } : null;
+    // Do Your Time's count stays with the sentence: what was used on it since the bust (a wrong number, an envelope
+    // that never reached the hand) stays used when the older term comes back.
+    if (before && usedYard(j.yard)) before.yard = { ...yardOf(j) };
     const cut = j.until - (before ? before.until : now);
     s.jail = before;
     s.stats.jailSeconds = Math.max(0, (s.stats.jailSeconds || 0) - Math.round(cut / 1000));
     return cut;
   }
-  return cutJail(s, now, refund.jailAdded * 1000 + pen.jailMs);
+  return -releaseJailBy(s, now, refund.jailAdded * 1000 + pen.jailMs).ms;
 }
+
+/** Whether any of Do Your Time's count on a term has been used. */
+const usedYard = (y) => isObj(y) && (y.call > 0 || y.env > 0 || y.cut > 0 || y.caught === true);
 
 /** Undoes the bust's arrests (jail time and the 10 loyalty), for members still serving exactly that arrest. → [{ id, name }]. */
 function freeCrew(s, refund) {
@@ -220,7 +196,7 @@ function winged(s, c, bag, now) {
   const r = bag.refund;
   const pen = bag.pen || { jailMs: 0, heat: 0, until: null };
   const op = opName(c.opId);
-  const jailMs = pen.until === null ? 0 : cutJail(s, now, pen.jailMs + r.jailAdded * 500);
+  const jailMs = pen.until === null ? 0 : -releaseJailBy(s, now, pen.jailMs + r.jailAdded * 500).ms;
   const freed = freeCrew(s, r);
   const heat = coolHeat(s, pen.heat);
   s.stats.closeCalls = (s.stats.closeCalls || 0) + 1;
@@ -285,13 +261,7 @@ export default {
     // The committed penalty: running costs this whatever happens next, and only a good run gives it back.
     const running = s.jail && s.jail.until > now ? s.jail : null;
     const intact = !!running && running.until === bag.refund.jailUntil;
-    let jailMs = 0;
-    if (running) {
-      const before = running.until;
-      const add = CHASE.penaltyJail * Math.max(0, bag.refund.jailAdded || 0) * 1000;
-      if (add > 0) lengthenJail(s, now, add / (before - now));
-      jailMs = s.jail.until - before;
-    }
+    const jailMs = running ? lengthenJailBy(s, now, CHASE.penaltyJail * Math.max(0, bag.refund.jailAdded || 0) * 1000).ms : 0;
     const heatBefore = s.heat;
     s.heat = Math.min(100, round2(s.heat + CHASE.penaltyHeat));
     bag.pen = { jailMs, heat: round2(s.heat - heatBefore), until: running ? s.jail.until : null, intact };

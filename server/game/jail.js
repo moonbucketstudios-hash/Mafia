@@ -1,10 +1,12 @@
 // Jail terms, shared by busts and raids (engine.js), dialogue outcomes (events.js) and the plays that change a sentence
-// already running: Do Your Time cuts it (docs/plays/yard.md), and The Getaway lengthens it for running (chase.md).
+// already running: Do Your Time cuts it (docs/plays/yard.md), and The Getaway lengthens it for running and gives a
+// bust's time back after a good run (chase.md).
 //
 // A term is s.jail = { since, until, bail, reason, yard }: `bail` is the full bail at `since` (bailCost scales it by the
 // share of the stay still to come), and `yard` is Do Your Time's count for this sentence (shared/play/yard.js yardOf:
-// { call, env, cut, caught, first }). Every change to a running sentence goes through shortenJail or lengthenJail, so
-// bail stays proportional to the time left and stats.jailSeconds stays the time actually served.
+// { call, env, cut, caught, first, long }). Every change to a running sentence goes through shortenJail,
+// lengthenJail or releaseJailBy, so bail stays proportional to the time left and stats.jailSeconds stays the time
+// actually served.
 import { bailCost } from '../../shared/formulas.js';
 import { YARD, yardOf, freshYard } from '../../shared/play/yard.js';
 
@@ -45,17 +47,19 @@ export function jailLeft(s, now) {
 }
 
 /**
- * Moves the release of the running term to `newUntil` (never sooner than now + 5 s): bail scales with the stay, so
- * bailCost at `now` changes by exactly the share of the time left that was cut or added, and stats.jailSeconds by the
- * time itself. → { until, ms, bail }: the new release, and the signed change in the time left (ms) and in what bail
- * costs right now ($). Nothing changes, and all three come back 0, when the boss is not in jail.
+ * Moves the release of the running term to `newUntil` (a cut never sooner than now + `floorMs`, 5 s unless the caller
+ * says otherwise; a lengthen goes exactly where it is told): bail scales with the stay, so bailCost at `now` changes by
+ * exactly the share of the time left that was cut or added, and stats.jailSeconds by the time itself.
+ * → { until, ms, bail }: the new release, and the signed change in the time left (ms) and in what bail costs right now
+ * ($). Nothing changes, and all three come back 0, when the boss is not in jail.
  */
-function moveRelease(s, now, newUntil) {
+function moveRelease(s, now, newUntil, floorMs = YARD.floorMs) {
   const j = s.jail && s.jail.until > now ? s.jail : null;
   if (!j || !Number.isFinite(newUntil)) return { until: j ? j.until : 0, ms: 0, bail: 0 };
-  const target = Math.round(Math.max(now + YARD.floorMs, newUntil));
+  const cutting = newUntil < j.until;
+  const target = Math.round(cutting ? Math.max(now + floorMs, newUntil) : newUntil);
   // A term inside its last 5 s is left alone: the floor would only make it longer.
-  const until = newUntil < j.until ? Math.min(j.until, target) : Math.max(j.until, target);
+  const until = cutting ? Math.min(j.until, target) : Math.max(j.until, target);
   if (until === j.until) return { until, ms: 0, bail: 0 };
   const before = bailCost(j, now);
   const span = Math.max(1, j.until - j.since);
@@ -80,8 +84,8 @@ export function shortenJail(s, now, frac) {
 
 /**
  * The mirror image: adds `frac` (≥ 0) of the time left to the running sentence, newUntil = now + left × (1 + frac).
- * Bail grows with it and stats.jailSeconds by the seconds added. → { until, ms (≥ 0), bail (≥ 0) }. The Getaway
- * (chase.md) imports it for the penalty of running.
+ * Bail grows with it and stats.jailSeconds by the seconds added. → { until, ms (≥ 0), bail (≥ 0) }. Do Your Time's
+ * CAUGHT uses it, and The Getaway (chase.md, through lengthenJailBy) for the penalty of running.
  */
 export function lengthenJail(s, now, frac) {
   const left = jailLeft(s, now);
@@ -100,4 +104,21 @@ export function shortenJailBy(s, now, ms) {
 export function lengthenJailBy(s, now, ms) {
   const left = jailLeft(s, now);
   return lengthenJail(s, now, left ? Math.max(0, Number(ms) || 0) / left : 0);
+}
+
+/**
+ * Gives back `ms` of the running sentence in full (The Getaway: the time a bust and the penalty for running added,
+ * after a good run). Unlike shortenJailBy there is no 5 s floor, because this is time that is no longer owed: a give-back
+ * that reaches the release lets the boss walk now (s.jail = null). Bail and stats.jailSeconds shrink with it.
+ * → { until (0 once free), ms (≤ 0), bail (≤ 0) }.
+ */
+export function releaseJailBy(s, now, ms) {
+  const left = jailLeft(s, now);
+  const give = Math.max(0, Number(ms) || 0);
+  if (!left || !give) return { until: left ? s.jail.until : 0, ms: 0, bail: 0 };
+  if (give < left) return moveRelease(s, now, s.jail.until - give, 0);
+  const bail = -bailCost(s.jail, now);
+  s.jail = null;
+  s.stats.jailSeconds = Math.max(0, (s.stats.jailSeconds || 0) - Math.round(left / 1000));
+  return { until: 0, ms: -left, bail };
 }
