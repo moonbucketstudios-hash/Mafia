@@ -26,6 +26,8 @@ const opOf = (run) => (Object.hasOwn(OPS_BY_ID, run?.opId) ? OPS_BY_ID[run.opId]
 const jailed = (v, now) => !!(v?.state?.jail && v.state.jail.until > now);
 const storage = () => { try { return window.localStorage; } catch { return null; } };
 const coachGone = () => storage()?.getItem(COACH_KEY) === '1';
+/** The boss's play counters (s.plays.seen in the view): a round that would be a practice round is sized as one. */
+const seenOf = (v) => v?.state?.plays?.seen || {};
 
 /**
  * Where a job on the clock stands with its rounds, for this boss right now: the shared workRound plus the job's skin,
@@ -35,7 +37,7 @@ export function workInfo(run, v, now = serverNow()) {
   if (!isLive('work') || !run || run.endsAt <= now + 500) return null;
   const skin = workSkin(opOf(run), v?.state);
   if (!skin.on) return null;
-  const w = workRound(run, now, lastWorkAt(v?.state?.active));
+  const w = workRound(run, now, lastWorkAt(v?.state?.active), seenOf(v));
   if (w.state === 'none') return null;
   return { ...w, skin };
 }
@@ -70,7 +72,7 @@ function pips(run, w) {
 function readyRuns(v, now) {
   if (jailed(v, now)) return [];
   const ready = (v?.state?.active || []).map((run) => ({ run, w: workInfo(run, v, now) })).filter((x) => x.w?.state === 'ready');
-  const first = nextRound(ready.map((x) => x.run), now, lastWorkAt(v?.state?.active))?.run;
+  const first = nextRound(ready.map((x) => x.run), now, lastWorkAt(v?.state?.active), { seen: seenOf(v) })?.run;
   return ready.sort((a, b) => (b.run === first) - (a.run === first));
 }
 
@@ -126,8 +128,9 @@ function runBar(run, op, play, now) {
   const n = run.work?.n || 1;
   const shave = Math.min(WORK.shave, (Number(run.mods?.shave) || 0) + roundShare(n, 'PERFECT'));
   // Where a PERFECT played at a normal pace ends the job: never sooner than the round itself (on its engine, in its
-  // look: Spark the Wires is one key, not two bags) and the clamp's second.
-  const soonest = now + roundMsOf(play.engine, play.skin?.art ?? play.params?.art) + WORK.floorMs;
+  // look: Spark the Wires is one key, not two bags; a practice round with its demo and softer pace) and the clamp's
+  // second.
+  const soonest = now + roundMsOf(play.engine, play.skin?.art ?? play.params?.art, !!play.params?.practice) + WORK.floorMs;
   const perfectEnd = Math.min(run.endsAt, Math.max(soonest, Math.round(run.startedAt + run.planned * (1 - shave))));
   const g = Math.max(p, Math.min(1, (perfectEnd - run.startedAt) / span));
   const cut = run.endsAt - perfectEnd;

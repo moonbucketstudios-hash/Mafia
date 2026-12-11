@@ -48,8 +48,8 @@ function withRun(planned, { opId = 'dime_bags', crew = [], startedAt = T0, extra
   s.active.push(run);
   return s;
 }
-/** Past the practice rounds of every engine and deck Work It deals (so a round can grade MISS). */
-const seasoned = (s) => Object.assign(s.plays.seen, { count: 5, lift: 5, pour: 5, sort: 5, dial: 5, 'sort:crates': 5, 'sort:door': 5 }) && s;
+/** Past the practice rounds of every engine and look Work It deals (so a round can grade MISS). */
+const seasoned = (s) => Object.assign(s.plays.seen, { count: 5, lift: 5, pour: 5, sort: 5, dial: 5, 'sort:crates': 5, 'sort:door': 5, 'pour:scale': 5, 'pour:rpm': 5 }) && s;
 /** Roxie has given her word: the Nightlife racket (and its door) is open. */
 const ROXIE = { storyFlags: ['vice_open'] };
 
@@ -156,16 +156,28 @@ describe('Work It: marks, gaps and the clock', () => {
     assert.equal(minLeftMs('pour', 'scale'), 11_000, 'a look with no figure of its own gets its engine\'s');
     assert.equal(minLeftMs('nope'), 14_000, 'an engine with no figure gets the longest');
     // Dime Bags counts his money on the COUNT: 13 s.
-    const s = withRun(20_000);
+    const s = seasoned(withRun(20_000));
     throwsGame(() => start(s, T0 + 7001), /Too late to work this one/, 'no_round');
     throwsGame(() => start(s, T0 + 20_000), /That job is done\. Collect it\./);
     assert.ok(start(s, T0 + 7000).play, 'exactly 13 s left on a COUNT job is enough');
     for (const [opId, engine, art] of [['package', 'pour'], ['boost_car', 'pour', 'rpm'], ['liquor_store', 'count'], ['protection', 'count'], ['fence_pistols', 'sort'], ['jewelry', 'dial']]) {
       const planned = OPS_BY_ID[opId].time * 1000;
-      const late = withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine, art) - 1 });
+      const late = seasoned(withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine, art) - 1 }));
       throwsGame(() => start(late, T0), /Too late to work this one/, 'no_round');
-      assert.ok(start(withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine, art) }), T0).play, opId);
+      assert.ok(start(seasoned(withRun(planned, { opId, startedAt: T0 - planned + minLeftMs(engine, art) })), T0).play, opId);
+      // The engine's (or the look's) first round is its practice round: the demo and the softer pace, and a second of
+      // cut is enough for it to open (WORK.practiceMs, WORK.practiceCutMs).
+      const at = minLeftMs(engine, art, true);
+      assert.equal(roundMsOf(engine, art, true), roundMsOf(engine, art) + (WORK.practiceMs[`${engine}:${art}`] ?? WORK.practiceMs[engine]), opId);
+      assert.equal(at, roundMsOf(engine, art, true) + WORK.floorMs + WORK.practiceCutMs, opId);
+      throwsGame(() => start(withRun(planned, { opId, startedAt: T0 - planned + at - 1 }), T0), /Too late to work this one/, 'no_round');
+      const first = start(withRun(planned, { opId, startedAt: T0 - planned + at }), T0).play;
+      assert.equal(first.params.practice, true, opId);
     }
+    // A new boss's first Dime Bags: a practice COUNT, open for the job's first 6 s.
+    assert.equal(minLeftMs('count', 'roll', true), 14_000);
+    throwsGame(() => start(withRun(20_000), T0 + 6001), /Too late to work this one/, 'no_round');
+    assert.equal(start(withRun(20_000), T0 + 6000).play.params.practice, true);
     const jailed = withRun(20_000, { extra: { jail: { since: T0, until: T0 + 600_000, bail: 500, reason: 'x' } } });
     throwsGame(() => start(jailed, T0 + 1000), /^You can't work a job from County\.$/, 'jailed');
     const low = withRun(20_000, { extra: { layLowUntil: T0 + 600_000, layLowLockedUntil: T0 + 300_000 } });
@@ -333,7 +345,7 @@ describe('Work It: the lifecycle', () => {
   });
 
   test('collecting the job forfeits its open round; Collect all too', () => {
-    const s = withRun(20_000);
+    const s = seasoned(withRun(20_000));
     const a = start(s, T0 + 7000);
     const done = E.collectOp(a.state, T0 + 20_000, seededRandom(2), { runId: 'r50' }).state;
     assert.equal(done.plays.open, null);
@@ -757,8 +769,11 @@ describe('Work It: the client\'s hooks', () => {
       }
       const [engine, medalIcon, art] = want[run.opId];
       assert.match(html, new RegExp(`data-act="work-it" data-run="${run.runId}" data-engine="${engine}"`), run.opId);
-      // a hidden countdown redraws the row the moment the round's window closes, so the button never outlives it
-      assert.ok(html.includes(`<i class="wbtn__cd" data-cd="${run.endsAt - minLeftMs(engine, art) + 1}" data-cd-on="run" hidden></i>`), `${run.opId} window`);
+      // a hidden countdown redraws the row the moment the round's window closes, so the button never outlives it; a
+      // boss who has never played the engine (or the look) gets its practice round, and the practice round's window
+      assert.ok(html.includes(`<i class="wbtn__cd" data-cd="${run.endsAt - minLeftMs(engine, art, true) + 1}" data-cd-on="run" hidden></i>`), `${run.opId} practice window`);
+      const vet = { state: { ...v.state, plays: { open: null, seen: { [engine]: 3, [`${engine}:${art ?? (engine === 'pour' ? 'scale' : 'crates')}`]: 3 } } } };
+      assert.ok(K.runExtras(run, vet, T0).includes(`<i class="wbtn__cd" data-cd="${run.endsAt - minLeftMs(engine, art) + 1}" data-cd-on="run" hidden></i>`), `${run.opId} window`);
       assert.ok(html.includes(`#gi-${medalIcon}`), `${run.opId} medal`);
       assert.equal((html.match(/class="wpip[ "]/g) || []).length, 2, `${run.opId}: a pip a round`);
       assert.equal(roundReady(run, v, T0), true, run.opId);
@@ -820,8 +835,14 @@ describe('Work It: the client\'s hooks', () => {
     assert.match(stageJs, /return 'The line went dead\. This round may not have counted\.';/);
     assert.match(look.bar, /data-wbar/);
     assert.match(look.bar, /Perfect<\/b> −0:10/);
-    // Where a PERFECT ends the job is timed by the round's own engine and look (Spark the Wires is one key, 4 s).
-    assert.match(src('public/js/play/kinds/work.js'), /const soonest = now \+ roundMsOf\(play\.engine, play\.skin\?\.art \?\? play\.params\?\.art\) \+ WORK\.floorMs;/);
+    // Where a PERFECT ends the job is timed by the round's own engine and look (Spark the Wires is one key, 4 s), and
+    // a practice round by its own longer time (the demo, the softer pace).
+    assert.match(src('public/js/play/kinds/work.js'), /const soonest = now \+ roundMsOf\(play\.engine, play\.skin\?\.art \?\? play\.params\?\.art, !!play\.params\?\.practice\) \+ WORK\.floorMs;/);
+    // Sell Dime Bags (20 s) 5 s in: a seasoned count can take its whole 4 s off; its practice round, 4 s longer, 2 s.
+    const short = { state: { ...v.state, active: [planRun({ runId: 'r1', opId: 'dime_bags', startedAt: T0 - 5000, endsAt: T0 + 15_000, crew: [] }, 20_000)] } };
+    const dime = { id: 'p2', kind: 'work', ref: 'r1', engine: 'count', skin: { art: 'roll', kicker: 'Street' }, params: { art: 'roll' }, meta: { round: 1, of: 1 } };
+    assert.match(K.stage(dime, short, T0).bar, /Perfect<\/b> −0:04/);
+    assert.match(K.stage({ ...dime, id: 'p3', params: { art: 'roll', practice: true } }, short, T0).bar, /Perfect<\/b> −0:02/);
   });
 });
 

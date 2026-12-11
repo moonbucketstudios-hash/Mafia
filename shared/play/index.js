@@ -42,3 +42,27 @@ export function engineFor(id) {
 
 /** True when the engine exists and is built (not a stub). */
 export const engineBuilt = (id) => !!engineFor(id) && !engineFor(id).stub;
+
+/**
+ * The engines whose looks each keep a practice round of their own beside the engine's, by look (an unknown or missing
+ * look is the engine's default, as its gen reads it): a SORT deck has its own tells (crates, door), and the POUR's two
+ * looks are two different moves (two bags on the scale, one key in the ignition). Every other look shares its
+ * engine's practice round (a COUNT's art, a LIFT's coat: the same move in another coat of paint).
+ */
+const OWN_PRACTICE = Object.freeze({
+  sort: (look) => (look === 'door' ? 'door' : 'crates'),
+  pour: (look) => (look === 'rpm' ? 'rpm' : 'scale')
+});
+
+/** The counter of a look's own practice round in s.plays.seen ('sort:door', 'pour:rpm'), or null when it has none. */
+export const practiceKey = (engine, look) => (Object.hasOwn(OWN_PRACTICE, engine) ? `${engine}:${OWN_PRACTICE[engine](look)}` : null);
+
+/**
+ * True while the next counted round on this engine, in this look, is its practice round: nobody has played the engine
+ * yet, or (for a look with its own) that look. `seen` is s.plays.seen, the server's or the view's (the same counters).
+ */
+export function practiceDue(seen, engine, look) {
+  const n = (k) => (seen && Number.isFinite(Number(seen[k])) ? Number(seen[k]) : 0);
+  const key = practiceKey(engine, look);
+  return !(n(engine) > 0) || (!!key && !(n(key) > 0));
+}

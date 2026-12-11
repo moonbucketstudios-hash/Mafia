@@ -350,7 +350,7 @@ function deal(s, now, rng, kind, { level = 0, reduced = false, offer = null } = 
   if (kind === 'monte') {
     return prepare(s, now, rng, 'monte', { reduced, opts: { level, slow: idle(s, now, 'dealer') ? TIPS.dealerSlow : 1 } });
   }
-  return prepare(s, now, rng, K.engine, { practice: isPractice(s, K.engine), reduced, opts: dealOpts(s, now, kind, offer) });
+  return prepare(s, now, rng, K.engine, { practice: isPractice(s, K.engine, K.art), reduced, opts: dealOpts(s, now, kind, offer) });
 }
 
 /** The gen opts of a tip's round: the wallet's coat, the engine's rpm reading (one engine, wider with a Wheelman). */

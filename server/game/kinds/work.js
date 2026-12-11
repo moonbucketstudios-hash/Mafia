@@ -8,7 +8,7 @@
 //
 // The rules: round k opens at its mark (40% for the second of two, 30% and 60% for three), 10 s after the job's last
 // round started and 4 s after any round started, and only while a PERFECT can still take time off the job (skins.js
-// minLeftMs: 9-14 s by engine); never from County; laying low is fine (the job is already out). Nightlife's door
+// minLeftMs: 9-14 s by engine, longer for a practice round); never from County; laying low is fine (the job is already out). Nightlife's door
 // opens only once Roxie has given her word (skins.js). Starting a round spends it (run.work.done gets an 'O' and
 // lastAt), so a forfeit, a second start or a collect never hands the same round back for a re-roll. A finish writes
 // the grade ('P', 'G' or 'M'), a forfeit 'F', an expiry 'M'; a late finish counts as an expiry. LIVE.work is the
@@ -62,7 +62,7 @@ function refusal(run, w, now) {
 function nextJob(s, now, selfId, live) {
   if (!live() || jailed(s, now)) return null;
   const runs = s.active.filter((run) => workSkin(opOf(run), s).on);
-  const best = nextRound(runs, now, lastWorkAt(s.active), { selfId, waitMs: NEXT_WAIT_MS });
+  const best = nextRound(runs, now, lastWorkAt(s.active), { selfId, waitMs: NEXT_WAIT_MS, seen: s.plays.seen });
   if (!best) return null;
   return { runId: best.run.runId, ...(best.at > now ? { at: best.at } : {}) };
 }
@@ -136,16 +136,14 @@ export const makeWorkKind = ({ live = () => isLive('work') } = {}) => ({
     if (jailed(s, now)) throw new GameError('You can\'t work a job from County.', 'jailed');
     const skin = workSkin(opOf(run), s);
     if (!skin.on) throw new GameError('Not open yet.', 'not_open');
-    const w = workRound(run, now, lastWorkAt(s.active));
+    const w = workRound(run, now, lastWorkAt(s.active), s.plays.seen);
     if (w.state !== 'ready') throw new GameError(refusal(run, w, now), w.state === 'wait' ? 'wait' : 'no_round');
     // The round is dealt in the job's look (skins.js opts: a COUNT's art, label and scale, the running engine's rpm
-    // reading, a SORT's deck), so its params carry them to the stage. A SORT deck has its own tells, so each gets its
-    // own practice round (counted in s.plays.seen under 'sort:<deck>'); every other look shares its engine's.
-    const opts = skin.opts;
-    const deckKey = skin.deck ? `${skin.engine}:${skin.deck}` : null;
-    const practice = isPractice(s, skin.engine) || (!!deckKey && !(s.plays.seen[deckKey] > 0));
-    const spec = prepare(s, now, rng, skin.engine, { practice, reduced, opts });
-    if (deckKey) s.plays.seen[deckKey] = (s.plays.seen[deckKey] || 0) + 1;
+    // reading, a SORT's deck), so its params carry them to the stage. A SORT deck has its own tells and the POUR's two
+    // looks are two moves, so each gets its own practice round (s.plays.seen 'sort:door', 'pour:rpm': play.js counts
+    // them); every other look shares its engine's.
+    const practice = isPractice(s, skin.engine, skin.art);
+    const spec = prepare(s, now, rng, skin.engine, { practice, reduced, opts: skin.opts });
     // Starting spends the round: the params (and in effect the seed) are public from here on.
     run.work.done.push('O');
     run.work.lastAt = now;

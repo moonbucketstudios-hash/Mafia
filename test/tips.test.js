@@ -69,9 +69,9 @@ function finish(s, play, inputs, now = honestAt(play, inputs)) {
   return { state: out.state, report: out.result.report };
 }
 const eff = (report, k) => report.effects.find((e) => e.k === k)?.v ?? 0;
-/** Not a practice round any more on these engines (practice floors a MISS at GOOD). */
+/** Not a practice round any more on these engines and looks (practice floors a MISS at GOOD). */
 function seasoned(s) {
-  for (const id of ['lift', 'pour', 'scan', 'monte']) s.plays.seen[id] = 5;
+  for (const id of ['lift', 'pour', 'pour:rpm', 'scan', 'monte']) s.plays.seen[id] = 5;
   return s;
 }
 /** A yank from rest: he turns at once (a LIFT MISS, fumbled). */

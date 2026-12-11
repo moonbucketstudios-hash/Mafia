@@ -13,7 +13,7 @@
 // themselves, the way every racket's jobs did before Work It.
 import { CATEGORIES } from '../data.js';
 import { viceOpen, OPS_BY_ID } from '../formulas.js';
-import { engineBuilt } from './index.js';
+import { engineBuilt, practiceDue, practiceKey } from './index.js';
 import { SORT_DECKS, DIAL_LOOK } from './decks.js';
 import { COUNT_ARTS, countHint } from './count.js';
 import { POUR_LOOKS } from './pour.js';
@@ -38,12 +38,23 @@ import { LIFT_LOOKS } from './lift.js';
  * - scan 6 s: a par of 3.4-4.8 s, the limit is 6.5 s;
  * - pour:rpm 4 s: one key, held 0.6-1.5 s, and the engine settles 0.15-0.3 s after it comes off;
  * - needle 5 s, pour 6 s (two bags on the scale), sort 8 s, dial 9 s.
+ *
+ * A practice round (the first on an engine, or on a look with its own: shared/play/index.js practiceDue) runs longer:
+ * the 2 s ghost-finger demo before GO, and the engine's softer pace. `practiceMs` is that extra time, from each
+ * engine's practice params (an honest round at the practice pace, its slowest seeds included): count +4 s (the 2 s demo
+ * and a par of 6.5-8.1 s), pour +2.5 s (two fills 1.3× slower), pour:rpm +2 s (one key), sort +3 s (cards up 1.5× as
+ * long), dial +4.5 s (1.3× the time), lift +2 s (the same clock: the demo alone), scan +4.5 s (par ×1.4), needle +2.5 s.
+ * A practice round is the engine's lesson (it never grades below GOOD), so it opens while a PERFECT at its pace can
+ * still take `practiceCutMs` off (one second, the least a stamp shows), not minCutMs: on Sell Dime Bags (20 s), the
+ * first round a new boss meets, that keeps it open for the job's first 6 s, and the bar says what it will take off.
  */
 export const WORK = Object.freeze({
   marks: Object.freeze({ 1: Object.freeze([0]), 2: Object.freeze([0, 0.4]), 3: Object.freeze([0, 0.3, 0.6]) }),
   roundMs: Object.freeze({ needle: 5000, pour: 6000, 'pour:rpm': 4000, sort: 8000, dial: 9000, count: 8000, lift: 7000, scan: 6000 }),
+  practiceMs: Object.freeze({ needle: 2500, pour: 2500, 'pour:rpm': 2000, sort: 3000, dial: 4500, count: 4000, lift: 2000, scan: 4500 }),
   floorMs: 1000,
   minCutMs: 4000,
+  practiceCutMs: 1000,
   gapSameMs: 10_000,
   gapAnyMs: 4000,
   shave: 0.2,
@@ -138,28 +149,47 @@ export function runEngine(run) {
   return runSkin(run).engine;
 }
 
+/** A WORK table's entry for this engine in this look: the look's own ('engine:art'), else the engine's, else `none`. */
+const lookOf = (table, engine, art, none) => table[`${engine}:${art}`] ?? table[engine] ?? none;
+
 /**
  * A typical round on this engine in this look, from its start to its finish (WORK.roundMs: the look's own entry
- * 'engine:art', else the engine's; the longest for an unknown engine).
+ * 'engine:art', else the engine's; the longest for an unknown engine), and WORK.practiceMs more for a practice round
+ * (the demo and the softer pace; the longest for an unknown engine).
  */
-export const roundMsOf = (engine, art) =>
-  WORK.roundMs[`${engine}:${art}`] ?? WORK.roundMs[engine] ?? Math.max(...Object.values(WORK.roundMs));
+export const roundMsOf = (engine, art, practice = false) =>
+  lookOf(WORK.roundMs, engine, art, Math.max(...Object.values(WORK.roundMs)))
+  + (practice ? lookOf(WORK.practiceMs, engine, art, Math.max(...Object.values(WORK.practiceMs))) : 0);
 
-/** A typical round of this running job (roundMsOf its round's engine and art). */
-const runRoundMs = (run) => {
+/**
+ * True when this running job's next round would be a practice round for this boss (`seen`: s.plays.seen, the server's
+ * or the view's). No `seen`: a boss past every practice round.
+ */
+const runPractice = (run, seen) => {
+  if (!seen) return false;
   const k = runSkin(run);
-  return roundMsOf(k.engine, k.art);
+  return practiceDue(seen, k.engine, k.art);
+};
+
+/** A typical round of this running job (roundMsOf its round's engine and art, a practice round's when it is one). */
+const runRoundMs = (run, seen) => {
+  const k = runSkin(run);
+  return roundMsOf(k.engine, k.art, runPractice(run, seen));
 };
 
 /**
  * What a job must have left on its clock for a round on this engine (in this look) to open: the round itself, the
  * clamp's last second and the smallest cut worth a round (needle 10 s, the running engine 9 s, pour 11 s, scan 11 s,
- * lift 12 s, sort and count 13 s, dial 14 s).
+ * lift 12 s, sort and count 13 s, dial 14 s). A practice round: its longer round, and practiceCutMs for the cut
+ * (the running engine 8 s, pour 10.5 s, lift 11 s, scan 12.5 s, sort 13 s, count 14 s, dial 15.5 s).
  */
-export const minLeftMs = (engine, art) => roundMsOf(engine, art) + WORK.floorMs + WORK.minCutMs;
+export const minLeftMs = (engine, art, practice = false) =>
+  roundMsOf(engine, art, practice) + WORK.floorMs + (practice ? WORK.practiceCutMs : WORK.minCutMs);
 
 /**
- * Where a running job stands with its rounds at `now` (server ms). `lastAny`: lastWorkAt(s.active).
+ * Where a running job stands with its rounds at `now` (server ms). `lastAny`: lastWorkAt(s.active). `seen`: the boss's
+ * s.plays.seen (the server's or the view's), so a round that would be a practice round opens on a practice round's
+ * time (minLeftMs); without it, every round is taken for a seasoned one.
  * → { n, done, round, state, at, until }
  *   n      rounds the job has (0: it runs itself)
  *   done   rounds spent (played, missed or given up)
@@ -169,7 +199,7 @@ export const minLeftMs = (engine, art) => roundMsOf(engine, art) + WORK.floorMs 
  *   at     when the next round opens (server ms; ≤ now when ready), or 0
  *   until  the last moment it can open (its end less minLeftMs), or 0
  */
-export function workRound(run, now, lastAny = 0) {
+export function workRound(run, now, lastAny = 0, seen = null) {
   const w = run?.work || {};
   const n = Number.isInteger(w.n) ? Math.max(0, Math.min(3, w.n)) : 0;
   const done = Array.isArray(w.done) ? Math.min(w.done.length, n) : 0;
@@ -183,25 +213,35 @@ export function workRound(run, now, lastAny = 0) {
   const at = Math.max(mark, gapSame, gapAny);
   // Too late for a cut to land once the round would open: the rest of the rounds lapse.
   const look = runSkin(run);
-  const until = run.endsAt - minLeftMs(look.engine, look.art);
+  const until = run.endsAt - minLeftMs(look.engine, look.art, runPractice(run, seen));
   if (Math.max(now, at) > until) return { ...out, state: 'lapsed' };
   return { ...out, round: done + 1, state: at > now ? 'wait' : 'ready', at, until };
 }
 
 /**
  * What a PERFECT takes off this job (ms) when its next round starts at `t`, or at the first moment after `t` it opens:
- * its share of the planned time, less whatever a typical round would run into the clamp's last second. 0 when no
- * round opens.
+ * its share of the planned time, less whatever a typical round (a practice round's, when it is one for this boss:
+ * `seen`, as for workRound) would run into the clamp's last second. 0 when no round opens.
  */
-export function perfectCut(run, t, lastAny = 0) {
-  let w = workRound(run, t, lastAny);
+export function perfectCut(run, t, lastAny = 0, seen = null) {
+  let w = workRound(run, t, lastAny, seen);
   if (w.state === 'wait') {
     t = w.at;
-    w = workRound(run, t, lastAny);
+    w = workRound(run, t, lastAny, seen);
   }
   if (w.state !== 'ready') return 0;
   const share = Math.round(roundShare(w.n, 'PERFECT') * (Number(run.planned) || 0));
-  return Math.max(0, Math.min(share, run.endsAt - t - runRoundMs(run) - WORK.floorMs));
+  return Math.max(0, Math.min(share, run.endsAt - t - runRoundMs(run, seen) - WORK.floorMs));
+}
+
+/** The counters `seen` once a round of this job has been dealt (its engine's, and its look's own if it has one). */
+function seenAfter(seen, run) {
+  if (!seen) return seen;
+  const k = runSkin(run);
+  const out = { ...seen, [k.engine]: (Number(seen[k.engine]) || 0) + 1 };
+  const key = practiceKey(k.engine, k.art);
+  if (key) out[key] = (Number(seen[key]) || 0) + 1;
+  return out;
 }
 
 /**
@@ -209,22 +249,24 @@ export function perfectCut(run, t, lastAny = 0) {
  * and the rail card's Work it ›. Rounds ready now count, and with `waitMs` those that open within it (from when they
  * open). The pick takes the most time off over two rounds, this one and the best one after it, so a job about to lapse
  * goes first when the other can wait, and a big cut goes first when only one of them can be had. Ties: not `selfId`
- * (the job just worked), then the soonest to open, then the soonest to lapse. → { run, at, cut } | null
+ * (the job just worked), then the soonest to open, then the soonest to lapse. `seen` (s.plays.seen) sizes a practice
+ * round as one, as for workRound. → { run, at, cut } | null
  */
-export function nextRound(runs, now, lastAny = 0, { selfId = null, waitMs = 0 } = {}) {
+export function nextRound(runs, now, lastAny = 0, { selfId = null, waitMs = 0, seen = null } = {}) {
   const cands = [];
   for (const run of runs || []) {
-    const w = workRound(run, now, lastAny);
+    const w = workRound(run, now, lastAny, seen);
     if (w.state !== 'ready' && !(w.state === 'wait' && w.at - now <= waitMs)) continue;
     const at = Math.max(now, w.at);
-    const cut = perfectCut(run, at, lastAny);
+    const cut = perfectCut(run, at, lastAny, seen);
     if (cut > 0) cands.push({ run, at, cut, until: w.until });
   }
   let best = null;
   for (const c of cands) {
-    const after = c.at + runRoundMs(c.run);
+    const after = c.at + runRoundMs(c.run, seen);
+    const seenThen = seenAfter(seen, c.run);
     let then = 0;
-    for (const o of cands) if (o !== c) then = Math.max(then, perfectCut(o.run, after, c.at));
+    for (const o of cands) if (o !== c) then = Math.max(then, perfectCut(o.run, after, c.at, seenThen));
     const rank = [-(c.cut + then), c.run.runId === selfId ? 1 : 0, c.at, c.until];
     if (!best || rank.reduce((d, x, i) => d || x - best.rank[i], 0) < 0) best = { c, rank };
   }

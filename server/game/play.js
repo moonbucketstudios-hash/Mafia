@@ -11,7 +11,7 @@
 // Hooks that run on their own (a forfeit or an expiry, a choice's default, housekeeping, onCollect) never take a tick,
 // a poll or a collect down with them: an error there is logged with the kind and skipped (guarded()).
 import { GameError } from './errors.js';
-import { engineFor } from '../../shared/play/index.js';
+import { engineFor, practiceKey, practiceDue } from '../../shared/play/index.js';
 import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../../shared/play/core.js';
 import { seed32 } from '../../shared/play/rand.js';
 import { kindFor, kinds } from './kinds/index.js';
@@ -114,17 +114,22 @@ function playKind(kind, dev) {
 
 // ───────────────────────────── for kinds ─────────────────────────────
 
-/** True while an engine's practice round is still to come (nobody has started a counted play on it yet). */
-export function isPractice(s, engineId) {
-  return !((s.plays.seen[engineId] || 0) > 0);
+/**
+ * True while an engine's practice round is still to come (nobody has started a counted play on it yet), or, for a look
+ * that keeps a practice round of its own (a SORT deck, the POUR's scale and its rpm reading: shared/play/index.js
+ * practiceDue), while that look's is.
+ */
+export function isPractice(s, engineId, look) {
+  return practiceDue(s.plays.seen, engineId, look);
 }
 
 /**
  * The engine part of a kind's start(): draws a 32-bit seed from the injected rng, generates the public params, sets
  * GO after the countdown (1,200 ms for an engine's first three plays, then 900; + the 2 s demo on a practice round) and
- * the deadline (GO + the engine's limit), and counts the play in s.plays.seen (unless opts.count is false). `reduced`
- * is the player's reduced-motion wish from the start body (start()'s { reduced }), passed on to the engine's gen,
- * which may slow the round down for it (the NEEDLE does).
+ * the deadline (GO + the engine's limit), and counts the play in s.plays.seen (unless opts.count is false): under its
+ * engine and, for a look with a practice round of its own, under 'engine:look' too (the look is opts.deck or opts.art,
+ * the engine's default when neither is given). `reduced` is the player's reduced-motion wish from the start body
+ * (start()'s { reduced }), passed on to the engine's gen, which may slow the round down for it (the NEEDLE does).
  * → { engine, params, seedUsed, goAt, deadline }. Throws "Not open yet." for an engine that is not built.
  */
 export function prepare(s, now, rng, engineId, { practice = false, reduced = false, opts = {}, count = true, leadMs } = {}) {
@@ -134,7 +139,11 @@ export function prepare(s, now, rng, engineId, { practice = false, reduced = fal
   const params = E.gen(seedUsed, { ...opts, practice: !!practice, reduced: reduced === true });
   const seen = s.plays.seen[engineId] || 0;
   const lead = Number.isFinite(leadMs) ? leadMs : (seen < 3 ? PLAY.countdownMs : PLAY.shortCountdownMs) + (practice ? PLAY.demoMs : 0);
-  if (count) s.plays.seen[engineId] = seen + 1;
+  if (count) {
+    s.plays.seen[engineId] = seen + 1;
+    const key = practiceKey(engineId, opts.deck ?? opts.art);
+    if (key) s.plays.seen[key] = (s.plays.seen[key] || 0) + 1;
+  }
   const goAt = now + Math.max(0, Math.round(lead));
   return { engine: engineId, params, seedUsed, goAt, deadline: goAt + E.limitMs(params) };
 }

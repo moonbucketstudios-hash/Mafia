@@ -117,7 +117,9 @@ collect is a bust (The Getaway QA; "No job on the clock to bust." when there is 
 `POST /api/dev/tip { kind?, fuseS? }` puts a street tip of that kind on the street now (any rank; `fuseS` shortens
 its fuse), or with no kind makes the next tip due at the next `GET /api/state` ([docs/plays/tips.md](plays/tips.md)).
 All return `{ view }`. Dev mode also adds the `drill` play kind: `POST /api/play/start { kind: 'drill', ref }` with
-`ref` = a built engine's id (`sort:crates` or `sort:door` for a deck; add `:practice` for a practice round) deals a
+`ref` = a built engine's id (`sort:crates` or `sort:door` for a deck, `count:roll`, `count:envelope` or
+`count:register` for the COUNT's art, `lift:navy` or `lift:tweed` for the LIFT's coat; add `:practice` for a practice
+round) deals a
 real round with no game effect, for the stage and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it
 does not exist.
 

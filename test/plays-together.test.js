@@ -10,7 +10,7 @@ import { OPS } from '../shared/data.js';
 import { OPS_BY_ID, streetMinute } from '../shared/formulas.js';
 import { engineFor } from '../shared/play/index.js';
 import { isLive, LIVE } from '../shared/play/features.js';
-import { WORK, WORK_SKINS, workSkin, workRound, lastWorkAt, roundShare, minLeftMs, roundMsOf } from '../shared/play/skins.js';
+import { WORK, WORK_SKINS, workSkin, workRound, lastWorkAt, roundShare, minLeftMs, roundMsOf, perfectCut, spanClock } from '../shared/play/skins.js';
 import { COUNT_SCALES, countHint } from '../shared/play/count.js';
 import { LIFT_LOOKS } from '../shared/play/lift.js';
 import { SCAN_LOOKS } from '../shared/play/scan.js';
@@ -40,7 +40,7 @@ const ARCADE_WORDS = /needle|whack|tap when|\bin the red\b|\bthe red\b(?!\s+quee
 /** Roxie has given her word: the Nightlife racket (and its door) is open. */
 const ROXIE = { storyFlags: ['vice_open'] };
 /** Past every practice round a Release 1 feature deals. */
-const SEEN = Object.freeze({ count: 5, lift: 5, scan: 5, pour: 5, sort: 5, dial: 5, monte: 5, hold: 5, junction: 5, rotary: 5, guard: 5, 'sort:crates': 5, 'sort:door': 5 });
+const SEEN = Object.freeze({ count: 5, lift: 5, scan: 5, pour: 5, sort: 5, dial: 5, monte: 5, hold: 5, junction: 5, rotary: 5, guard: 5, 'sort:crates': 5, 'sort:door': 5, 'pour:scale': 5, 'pour:rpm': 5 });
 
 /** A boss past the tutorial, with every practice round behind him. */
 function boss(over = {}) {
@@ -237,6 +237,104 @@ describe('the mapping: every Street and Rackets job and its round', () => {
       const best = engineFor('lift').ideal(lift);
       assert.ok(1200 + best.path.at(-1)[0] <= roundMsOf('lift'), `lift clears at ${best.path.at(-1)[0]}`);
     }
+  });
+});
+
+describe('a practice round keeps the run bar\'s promise', () => {
+  /** A new boss past the tutorial: every engine's practice round still to come. */
+  function rookie() {
+    const s = newState({ stash: 10_000 });
+    s.flags.tutorialDone = true;
+    return s;
+  }
+  /**
+   * A PERFECT played at a human pace: the COUNT's right calls spread over its par and squared just inside it, each
+   * POUR bag pressed 300 ms after it slides in, each SORT card called a second after it shows. → { inputs, ms: the
+   * finish, from GO }
+   */
+  function humanPerfect(p) {
+    const best = engineFor(p.engine).ideal(p.params);
+    if (p.engine === 'count') {
+      const n = best.calls.length;
+      return { inputs: { calls: best.calls.map((c, i) => [Math.round(((i + 1) * (p.params.par - 300)) / (n + 1)), c[1]]), at: p.params.par - 50 }, ms: p.params.par + 250 };
+    }
+    if (p.engine === 'pour') {
+      const holds = [];
+      let from = 0;
+      let end = 0;
+      for (const bag of p.params.bags) {
+        const down = from + 300;
+        const up = down + Math.max(1, bag.hit - bag.drift);
+        holds.push([down, up]);
+        end = up + bag.drift;
+        from = up + p.params.gapMs;
+      }
+      return { inputs: { holds }, ms: end + 250 };
+    }
+    if (p.engine === 'sort') {
+      const calls = [];
+      let at = 0;
+      p.params.cards.forEach((card, i) => {
+        const t = at + 1000;
+        calls.push({ ...best.calls[i], at: t });
+        at = t + p.params.gapMs;
+      });
+      return { inputs: { calls }, ms: calls.at(-1).at + 250 };
+    }
+    throw new Error(p.engine);
+  }
+
+  test('opened at its last moment and played PERFECT at the practice pace, it takes off at least what the bar said', () => {
+    // The first Work It round a new boss meets is a practice COUNT on Sell Dime Bags: the demo and 1.5× the par.
+    for (const opId of ['dime_bags', 'liquor_store', 'boost_car', 'package', 'fence_pistols']) {
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const s = rookie();
+        const run = withRun(s, opId);
+        const { until } = workRound(run, T0, 0, s.plays.seen);
+        const k = workSkin(OPS_BY_ID[opId]);
+        assert.equal(until, run.endsAt - minLeftMs(k.engine, k.art, true), opId);
+        assert.equal(workRound(run, until, 0, s.plays.seen).state, 'ready', opId);
+        assert.equal(workRound(run, until + 1, 0, s.plays.seen).state, 'lapsed', opId);
+        const promised = perfectCut(run, until, 0, s.plays.seen);
+        assert.ok(promised >= WORK.practiceCutMs, `${opId}: the bar promises ${promised}`);
+        const st = workIt(s, until, run.runId, seed);
+        assert.equal(st.play.params.practice, true, `${opId}: the first round on its engine and look is practice`);
+        const { inputs, ms } = humanPerfect(st.play);
+        const rep = E.finishPlay(st.state, st.play.goAt + ms, rng(1), { id: st.play.id, inputs }).result.report;
+        assert.equal(rep.grade, 'PERFECT', `${opId} seed ${seed}`);
+        const cut = -(rep.effects.find((e) => e.k === 'time')?.v ?? 0);
+        assert.ok(cut >= promised, `${opId} seed ${seed}: promised ${promised} ms, took ${cut} ms off ("${rep.stamp}")`);
+        assert.ok(rep.stamp.endsWith(spanClock(cut, { down: true })) && cut >= 1000, rep.stamp);
+      }
+    }
+  });
+
+  test('a seasoned boss gets the normal window; a rookie\'s Dime Bags stays open for its first 6 s', () => {
+    const vet = boss();
+    const rook = rookie();
+    const a = withRun(vet, 'dime_bags');
+    const b = withRun(rook, 'dime_bags');
+    assert.equal(workRound(a, T0, 0, vet.plays.seen).until, T0 + 7000);
+    assert.equal(workRound(b, T0, 0, rook.plays.seen).until, T0 + 6000);
+    assert.equal(workRound(b, T0, 0).until, T0 + 7000, 'no counters: a seasoned boss');
+    throwsGame(() => workIt(rook, T0 + 6001, b.runId), /Too late to work this one/, 'no_round');
+  });
+
+  test('each POUR look keeps its own practice round: the running engine\'s one key teaches nothing about the scale', () => {
+    const s = rookie();
+    const engine = workIt(s, T0 + 1000, withRun(s, 'boost_car').runId);
+    assert.equal(engine.play.params.practice, true);
+    const scale = workIt(engine.state, T0 + 5000, withRun(engine.state, 'package').runId);
+    assert.equal(scale.play.params.practice, true, 'the scale after the rpm: practice, with its demo');
+    assert.deepEqual([scale.state.plays.seen.pour, scale.state.plays.seen['pour:rpm'], scale.state.plays.seen['pour:scale']], [2, 1, 1]);
+    // And the other way round: a boss who has only bagged on the scale meets the Running Engine tip with its demo.
+    const bagger = rookie();
+    Object.assign(bagger.plays.seen, { pour: 3, 'pour:scale': 3 });
+    const tip = takeTip(offered(bagger, 'engine'), T0 + 1000);
+    assert.deepEqual([tip.play.params.art, tip.play.params.practice], ['rpm', true]);
+    assert.equal(tip.state.plays.seen['pour:rpm'], 1);
+    const again = takeTip(offered(tip.state, 'engine', T0 + 600_000), T0 + 601_000);
+    assert.equal(again.play.params.practice, false, 'once is enough');
   });
 });
 

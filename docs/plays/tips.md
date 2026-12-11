@@ -33,7 +33,9 @@ No tip is a tap-on-cue game (the owner's decision): the NEEDLE and the WHACK sta
   the game's stage always sends what was played, and the take heat is paid either way. The heat a report shows is
   what really went on: near the 100 ceiling a take adds less than its card says (`meta.heatAdded`).
 - **Practice.** The first Wallet, Engine and Snitch are their engine's practice round (softer params, and a try
-  never grades below Clean). A practice round with no input at all (no tap, no hold, no hit) is FUMBLED, with no
+  never grades below Clean). The Running Engine's one key is a look of the POUR with a practice round of its own
+  (`s.plays.seen['pour:rpm']`), so it neither spends nor needs the scale's: Work It's Bag It still opens with its own
+  demo. A practice round with no input at all (the wallet never moved, no hold, no window marked) is FUMBLED, with no
   fumble heat: the gift is for trying.
 - **The Snitch** spawns only at heat 20 or more, or while laying low, and at most once per 15 minutes. Its relief
   goes through a cap of 20 heat in any rolling hour, counted exactly from `s.tips.cools` (`[[at, heat]]`, the last

@@ -41,7 +41,7 @@ Round 1 opens at the start. A round only opens when all of these hold (`workRoun
 - 4 s have passed since any round started on any job (`WORK.gapAnyMs`; `lastAny` is the latest `run.work.lastAt`
   over the jobs on the clock, so no new state field. Collecting the job that holds the latest start lifts the gap
   with it: the gap only paces the rounds, the ceilings are per job);
-- a PERFECT can still take time off the job (`minLeftMs(engine, art)`), else the round has lapsed.
+- a PERFECT can still take time off the job (`minLeftMs(engine, art, practice)`), else the round has lapsed.
 
 **Time for the cut.** A round on a job's last seconds could only stamp a PERFECT with nothing taken off: a human round
 takes the countdown and a few seconds of play, and the clamp never ends a job sooner than a second after the finish.
@@ -69,7 +69,29 @@ A round started at the last moment and played at a normal pace takes at least 4 
 is the smaller (`perfectCut(run, t)` is what a PERFECT takes off when the round starts at `t`). A slower round can
 still run into the clamp: the stamp and the chips then say what was really taken off.
 
-`workRound` → `{ n, done, round, state, at, until }` with `state` one of `none` (no rounds), `done` (all spent),
+**A practice round runs longer.** An engine's first round (and a SORT deck's, and each of the POUR's two looks': §3)
+has the 2 s ghost-finger demo before GO and its engine's softer pace, so it is sized as one: `WORK.practiceMs` is the
+extra time an honest round at the practice pace takes, its slowest seeds included.
+
+| Engine | Extra on a practice round | Why | The job needs left |
+|---|---|---|---|
+| POUR · rpm | + 2 s | the demo; one key, 1.3× slower | 8 s |
+| POUR · scale | + 2.5 s | the demo; two fills, 1.3× slower | 10.5 s |
+| LIFT | + 2 s | the demo (the same clock) | 11 s |
+| SCAN | + 4.5 s | the demo; par ×1.4 | 12.5 s |
+| SORT | + 3 s | the demo; every card up 1.5× as long | 13 s |
+| COUNT | + 4 s | the demo; a par of 6.5-8.1 s (1.5× a short stack) | 14 s |
+| DIAL | + 4.5 s | the demo; 1.3× the time | 15.5 s |
+
+A practice round is the engine's lesson, and it never grades below GOOD, so it opens while a PERFECT at its pace can
+still take a second off (`WORK.practiceCutMs`, the least a stamp shows), not 4 s: the very first Work It round a new
+boss meets, the practice COUNT on Sell Dime Bags, stays open for the job's first 6 s (a seasoned boss: 7 s). The row's
+button, the rail card and the run bar all size it the same way, from the boss's own counters (`s.plays.seen`, the
+server's or the view's: `workRound(run, now, lastAny, seen)`, `perfectCut(run, t, lastAny, seen)`,
+`nextRound(runs, now, lastAny, { seen })`), so the bar's "Perfect −0:02" is what a PERFECT at the practice pace
+really takes off. The practice round itself is never shortened.
+
+`workRound(run, now, lastAny, seen)` → `{ n, done, round, state, at, until }` with `state` one of `none` (no rounds), `done` (all spent),
 `lapsed` (too late), `wait` (opens at `at`) or `ready`; `until` is the last moment the round can open (the row's
 button goes when it passes).
 
@@ -133,7 +155,9 @@ Then it deals the play on the racket's engine (`prepare`; a SORT round from its 
 **Practice.** An engine's first counted play is its practice round (the foundation's: easier, the ghost-finger demo,
 never below GOOD). A SORT deck has its own tells, so each deck also gets one: the first crates round and the first door
 round are both practice, whatever was played before (`s.plays.seen['sort:crates']`, `['sort:door']`, counted beside
-the engines).
+the engines). The POUR's two looks are two moves, so each gets one too (`['pour:scale']`, `['pour:rpm']`): a boss whose
+first pour was the Running Engine tip or Spark the Wires still meets Bag It's two bags with its demo. The kind asks
+`isPractice(s, engine, look)` and `prepare()` counts the look (README §3).
 
 `run.work.done` holds a letter per round started: `'O'` while its play is open, then `'P'`, `'G'` or `'M'` (graded,
 expired or late), or `'F'` (forfeited, or refused from County). Only `'P'`, `'G'` and `'M'` are rounds played; `'F'`
@@ -196,7 +220,8 @@ title?, icon?, hint?, opts? }`. On the racket's engine it keeps what it leaves o
 the racket's `opts` under its own); on another engine it keeps nothing of the racket's look. `workSkin(op).opts` is
 what the engine's gen is dealt with: `{ art }` (a SORT round's `{ deck }`), the racket's opts, then the job's. The
 server passes them to `prepare`, so the round's params carry the art, the COUNT's label and scale, the rpm reading
-(`art: 'rpm'`, `bags: 1`) and the LIFT's coat to the stage. Practice stays per engine (a SORT deck has its own).
+(`art: 'rpm'`, `bags: 1`) and the LIFT's coat to the stage. Practice stays per engine (a SORT deck and each POUR look
+have their own).
 
 The stage's kicker is the racket's name and the round: "Narcotics · Round 1 of 2" (a one-round job: "Street ·
 Work it").

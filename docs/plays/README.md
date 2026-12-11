@@ -143,7 +143,11 @@ Times (`PLAY` in `server/game/play.js`):
 - **Single use.** A finish or forfeit takes the play away before anything else happens: a second finish, a replay,
   or a finish after a forfeit is `400 play_gone`.
 - **Practice.** An engine's first counted play (`s.plays.seen[engine]` still 0) is a practice round: the kind passes
-  `practice: true` to `prepare()` (§6), the engine makes it easier, and it never grades below GOOD.
+  `practice: true` to `prepare()` (§6), the engine makes it easier, and it never grades below GOOD. A look with a
+  practice round of its own (a SORT deck: crates, door; the POUR's scale and its rpm reading) is practice until that
+  look has been played too (`s.plays.seen['sort:door']`, `['pour:rpm']`; `practiceDue(seen, engine, look)` in
+  `shared/play/index.js`, the server's `isPractice(s, engine, look)`; `prepare()` counts both). Every other look (a
+  COUNT's art, a LIFT's coat) shares its engine's.
 
 **The finish checks**, in this order (`gradePlay`), once the play has been taken:
 
@@ -186,8 +190,8 @@ open play whose kind no longer exists at once.
 ```js
 s.plays = {                        // public (the view shows it)
   open: null | Play,               // the stage play, without `now`
-  seen: { [engine]: n },           // counted plays per engine: practice round and countdown (Work It also counts
-                                   // its SORT decks, 'sort:crates' and 'sort:door', for their own practice rounds)
+  seen: { [engine]: n },           // counted plays per engine: practice round and countdown (also per look with a
+                                   // practice round of its own: 'sort:crates', 'sort:door', 'pour:scale', 'pour:rpm')
   squeeze: [],                     // open squeezes (The Squeeze keeps them here)
   chase: null,                     // the open chase (The Getaway)
   choice: null | { id, kind, ref, engine, skin, meta, options, until }
