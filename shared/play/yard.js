@@ -60,11 +60,22 @@ export const isLong = (jail) => !!jail && (jail.until - jail.since >= YARD.env.l
 export const envMax = (jail) => (isLong(jail) ? YARD.env.longMax : YARD.env.max);
 
 /**
+ * Whether The Getaway has a chase on the books at `now` (on offer with its fuse still burning, or running): the sirens
+ * decide what is left of the sentence first, so Do Your Time waits for them. A chase gives a bust's time back after
+ * a good run; a cut made on the bust's time while the sirens wait would be given back twice.
+ */
+export function sirensOn(s, now) {
+  const c = s?.plays?.chase;
+  return !!c && typeof c === 'object' && typeof c.id === 'string' && (c.started === true || Number(c.until) >= now);
+}
+
+/**
  * What the boss can do about the term at `now`. → null when free, else
- * { left (ms), cut, capped, lawyer, call: Option, env: Option } with
+ * { left (ms), cut, capped, lawyer, sirens, call: Option, env: Option } with
  * Option = { ref, used, max, frac (what it would cut), ok, why?, code? }; env.show is false on the boss's first term
  * (the envelope comes with the second). `why` is the refusal a start gets (the same words on both sides), `code` its
- * code: 'used' | 'short' | 'capped' | 'first'.
+ * code: 'first' | 'used' | 'capped' | 'chase' | 'short'. `sirens`: a chase is on the books (sirensOn), and neither
+ * move can start until it is settled.
  */
 export function yardOptions(s, now) {
   const j = s?.jail && s.jail.until > now ? s.jail : null;
@@ -73,13 +84,15 @@ export function yardOptions(s, now) {
   const left = j.until - now;
   const lawyer = hasLawyer(s);
   const capped = y.cut >= YARD.cap - 1e-9;
+  const sirens = sirensOn(s, now);
   const option = (ref, used, max, frac, minLeftMs, extra = {}) => {
     const o = { ref, used, max, frac: cappedFrac(frac, y.cut), ok: true, ...extra };
     const why = extra.show === false ? ['first', 'The envelope comes with your next sentence.']
       : used >= max ? ['used', ref === 'call' ? 'You made your call. One per sentence.' : 'No more envelopes this sentence.']
         : capped ? ['capped', 'That is all the time this sentence will give.']
-          : left < minLeftMs ? ['short', `Not worth it with under ${Math.round(minLeftMs / 1000)} seconds to go.`]
-            : null;
+          : sirens ? ['chase', 'The sirens come first.']
+            : left < minLeftMs ? ['short', `Not worth it with under ${Math.round(minLeftMs / 1000)} seconds to go.`]
+              : null;
     if (why) Object.assign(o, { ok: false, code: why[0], why: why[1] });
     return o;
   };
@@ -88,6 +101,7 @@ export function yardOptions(s, now) {
     cut: y.cut,
     capped,
     lawyer,
+    sirens,
     call: option('call', y.call, YARD.call.max, lawyer ? YARD.call.lawyerFrac : YARD.call.frac, YARD.call.minLeftMs),
     env: option('envelope', y.env, envMax(j), YARD.env.frac, YARD.env.minLeftMs, { show: !y.first })
   };

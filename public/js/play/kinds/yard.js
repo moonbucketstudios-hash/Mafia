@@ -32,6 +32,7 @@ export const YARD_UI = Object.freeze({
   envGain: (pct) => `−${pct}% time and bail\u00a0·\u00a0risky`,
   short: (secs) => `Under ${secs} s left`,
   capped: 'Half the sentence is gone',
+  sirens: 'Sirens first',
   cut: (pct) => `This sentence is ${pct}% shorter. It stops at ${Math.round(YARD.cap * 100)}%.`,
   cappedNote: 'Half this sentence is gone. That is as short as it gets.',
   firstNote: 'The envelope comes with your next sentence.',
@@ -54,20 +55,22 @@ const pips = (o) => `<i class="yard__pips" aria-hidden="true">${Array.from({ len
 /**
  * One of the two buttons: its icon, what it does (or why not), its attempts. A live button also carries a silent
  * countdown to the moment too little time is left for it (`turn`): the page refreshes then (live.js data-cd-on), so the
- * button goes out when the server would start refusing it, not at the next poll.
+ * button goes out when the server would start refusing it, not at the next poll. One waiting on the sirens carries one
+ * to the end of their fuse (`fuse`), so it comes on when the chase is gone.
  */
-function optionButton(o, { act, ic, label, used, gain, mins, turn }) {
+function optionButton(o, { act, ic, label, used, gain, mins, turn, fuse }) {
   let sub = gain;
   if (!o.ok) {
     if (o.code === 'used') sub = used;
     else if (o.code === 'short') sub = YARD_UI.short(SECONDS(mins));
     else if (o.code === 'capped') sub = YARD_UI.capped;
+    else if (o.code === 'chase') sub = YARD_UI.sirens;
   }
   const title = o.ok ? '' : ` title="${esc(o.why || '')}"`;
   return `<button class="${cls('btn', 'yard__btn', o.ok ? 'btn--ghost' : '')}" type="button" data-act="${act}"${o.ok ? '' : ' disabled'}${title} aria-label="${esc(`${label}. ${o.ok ? gain : o.why || sub}`)}">
       <i class="yard__ic" aria-hidden="true">${icon(ic)}</i>
       <i class="yard__txt"><strong>${esc(label)}</strong><small>${esc(sub)}</small></i>
-      ${pips(o)}${o.ok && turn > 0 ? `<i hidden data-cd="${turn}" data-cd-on="refresh"></i>` : ''}
+      ${pips(o)}${o.ok && turn > 0 ? `<i hidden data-cd="${turn}" data-cd-on="refresh"></i>` : ''}${o.code === 'chase' && fuse > 0 ? `<i hidden data-cd="${fuse}" data-cd-on="refresh"></i>` : ''}
     </button>`;
 }
 
@@ -81,13 +84,16 @@ export function yardRow(v, now, { report = false } = {}) {
   if (!o) return '';
   if (report && !o.call.ok && !(o.env.show !== false && o.env.ok)) return '';
   const until = Number(v.state.jail.until) || 0;
+  // A chase on offer: the buttons wake when its fuse is out (a running one lands through the view).
+  const chase = v.state.plays?.chase;
+  const fuse = o.sirens && chase && !chase.started ? (Number(chase.until) || 0) + 250 : 0;
   const call = optionButton(o.call, {
     act: 'yard-call', ic: 'rotary-phone', label: YARD_UI.call, used: YARD_UI.callUsed,
-    gain: YARD_UI.callGain(pct(o.call.frac), o.lawyer), mins: YARD.call.minLeftMs, turn: until - YARD.call.minLeftMs
+    gain: YARD_UI.callGain(pct(o.call.frac), o.lawyer), mins: YARD.call.minLeftMs, turn: until - YARD.call.minLeftMs, fuse
   });
   const env = o.env.show === false ? '' : optionButton(o.env, {
     act: 'yard-envelope', ic: 'envelope', label: YARD_UI.envelope, used: YARD_UI.envelopeUsed,
-    gain: YARD_UI.envGain(pct(o.env.frac)), mins: YARD.env.minLeftMs, turn: until - YARD.env.minLeftMs
+    gain: YARD_UI.envGain(pct(o.env.frac)), mins: YARD.env.minLeftMs, turn: until - YARD.env.minLeftMs, fuse
   });
   const note = o.capped ? YARD_UI.cappedNote : o.cut > 0.005 ? YARD_UI.cut(pct(o.cut)) : '';
   return `<div class="${cls('yard', report && 'yard--report')}" data-yard>

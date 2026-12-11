@@ -19,7 +19,8 @@ import { registerKind, unregisterKind, kindFor } from '../server/game/kinds/inde
 import * as CHASE_KIND from '../server/game/kinds/chase.js';
 import { CHASE, CHASE_GRADES, GETAWAY_WIRE, chaseChance } from '../server/game/kinds/chase.js';
 import { isLive } from '../shared/play/features.js';
-import { yardOptions } from '../shared/play/yard.js';
+import { yardOptions, YARD } from '../shared/play/yard.js';
+const YARD_CAP = YARD.cap;
 import { crewQuality, bailCost } from '../shared/formulas.js';
 import { GAME } from '../shared/data.js';
 import { newState, member, T0, MIN } from './helpers.js';
@@ -709,35 +710,72 @@ describe('The Getaway and Do Your Time together', () => {
     assert.equal(call.state.jail.yard.call, 1);
   });
 
-  test('one stage play at a time: a call over a running chase boxes the chase in; Floor it over a call hangs up', () => {
+  test('the sirens come first: no call or envelope while a chase is on offer or running; both open once it lands', () => {
     const { bust, at, id } = longBust({ seen: 1 });
+    bust.jail.yard.first = false; // the envelope is on the table too
+    const opts = yardOptions(bust, at + 1000);
+    for (const o of [opts.call, opts.env]) assert.deepEqual([o.ok, o.code, o.why], [false, 'chase', 'The sirens come first.']);
+    assert.equal(opts.sirens, true);
+    for (const ref of ['call', 'envelope']) {
+      assert.throws(() => E.startPlay(bust, at + 1000, rng(7), { kind: 'yard', ref }), (e) => e.code === 'chase' && /The sirens come first/.test(e.message), ref);
+    }
+    // Running: the row waits too; a start sent over the running round is the one-stage-play rule's (below).
     const st = E.startPlay(bust, at + 2000, rng(4), { kind: 'chase', ref: id });
-    const call = E.startPlay(st.state, at + 3000, rng(7), { kind: 'yard', ref: 'call' });
+    assert.equal(yardOptions(st.state, at + 3000).sirens, true);
+    assert.equal(yardOptions(st.state, at + 3000).call.code, 'chase');
+    // Landed (boxed in): the call is open at once.
+    const done = finish(st.state, st.result.play, cleanTurns(st.result.play.params, 0));
+    assert.equal(done.result.report.grade, 'BOXED_IN');
+    const after = finishAt(st.result.play) + 100;
+    assert.equal(yardOptions(done.state, after).call.ok, true);
+    assert.equal(E.startPlay(done.state, after, rng(7), { kind: 'yard', ref: 'call' }).result.play.engine, 'rotary');
+    // Hands up: open at once too.
+    const two = longBust({ seen: 1 });
+    const up = E.forfeitPlay(two.bust, two.at + 1000, rng(1), { id: two.id });
+    assert.equal(up.result.report.grade, 'HANDS_UP');
+    assert.equal(E.startPlay(up.state, two.at + 1500, rng(7), { kind: 'yard', ref: 'call' }).result.play.engine, 'rotary');
+    // The fuse burnt out: the chase is gone, and so is the wait.
+    const three = longBust({ seen: 1 });
+    const late = three.at + CHASE.fuseMs + 1000;
+    assert.equal(yardOptions(three.bust, late).call.ok, true, 'the page reads a fuse past its end as gone');
+    assert.equal(E.startPlay(three.bust, late, rng(7), { kind: 'yard', ref: 'call' }).result.play.engine, 'rotary');
+  });
+
+  test('one stage play at a time: a call sent over a running chase boxes the chase in; Floor it over a call hangs up', () => {
+    const one = longBust({ seen: 1 });
+    const st = E.startPlay(one.bust, one.at + 2000, rng(4), { kind: 'chase', ref: one.id });
+    const call = E.startPlay(st.state, one.at + 3000, rng(7), { kind: 'yard', ref: 'call' });
     assert.equal(call.result.forfeited.kind, 'chase');
     assert.equal(call.result.forfeited.grade, 'BOXED_IN', 'running was committed');
     assert.equal(call.state.plays.chase, null);
     assert.equal(call.state.plays.open.kind, 'yard');
     assert.equal(call.state.jail.until, st.state.jail.until, 'the penalty stands');
-    // The other way round: the call first, then Floor it from the sirens (still on offer).
-    const two = longBust({ seen: 1 });
-    const dial = E.startPlay(two.bust, two.at + 1000, rng(7), { kind: 'yard', ref: 'call' });
-    assert.equal(dial.state.plays.chase.started, false);
-    const run = E.startPlay(dial.state, two.at + 2000, rng(4), { kind: 'chase', ref: two.id });
-    assert.equal(run.result.forfeited.kind, 'yard');
-    assert.equal(run.result.forfeited.grade, 'FORFEIT');
-    assert.equal(run.state.jail.yard.call, 1, 'the call is spent');
-    assert.equal(run.state.plays.open.kind, 'chase');
+    // The other way round: a call already dialling when the bust lands, then Floor it from the sirens.
+    const { s, run, at } = bustReady({ seen: 1 });
+    run.jailSeconds = 120;
+    s.jail = { since: T0, until: at + 200_000, bail: 900, reason: 'Old charge' };
+    // The call starts before the bust (nothing on the books yet), and the bust lands while it is open.
+    const dial = E.startPlay(s, at - 500, rng(7), { kind: 'yard', ref: 'call' });
+    const col = E.collectOp(dial.state, at, always(0.01), { runId: run.runId });
+    assert.equal(col.state.plays.open.kind, 'yard', 'a collect leaves the call alone');
+    const id = col.state.plays.chase.id;
+    const runIt = E.startPlay(col.state, at + 2000, rng(4), { kind: 'chase', ref: id });
+    assert.equal(runIt.result.forfeited.kind, 'yard');
+    assert.equal(runIt.result.forfeited.grade, 'FORFEIT');
+    assert.equal(runIt.state.jail.yard.call, 1, 'the call is spent');
+    assert.equal(runIt.state.plays.open.kind, 'chase');
   });
 
   test('GOT AWAY that puts back an older term keeps what was used of Do Your Time on it', () => {
     const { s, run, at } = bustReady({ seen: 1 });
     run.jailSeconds = 60;
     s.jail = { since: T0, until: at + 200_000, bail: 900, reason: 'Old charge' };
-    const col = E.collectOp(s, at, always(0.01), { runId: run.runId });
+    // A call already dialling when the bust lands, and a wrong number while the sirens wait: the release does not
+    // move, the call is spent.
+    const dial = E.startPlay(s, at - 500, rng(7), { kind: 'yard', ref: 'call' });
+    const col = E.collectOp(dial.state, at, always(0.01), { runId: run.runId });
     const id = col.state.plays.chase.id;
-    // A wrong number while the sirens wait: the term's release does not move, the call is spent.
-    const dial = E.startPlay(col.state, at + 500, rng(7), { kind: 'yard', ref: 'call' });
-    const wrong = E.finishPlay(dial.state, dial.result.play.goAt + 4000, rng(8), { id: dial.result.play.id, inputs: { digits: [{ d: 0, at: 3000 }] } });
+    const wrong = E.finishPlay(col.state, dial.result.play.goAt + 4000, rng(8), { id: dial.result.play.id, inputs: { digits: [{ d: 0, at: 3000 }] } });
     assert.equal(wrong.result.report.grade, 'WRONG_NUMBER');
     const st = E.startPlay(wrong.state, at + 6000, rng(4), { kind: 'chase', ref: id });
     const fin = finish(st.state, st.result.play, J.ideal(st.result.play.params));
@@ -745,6 +783,106 @@ describe('The Getaway and Do Your Time together', () => {
     assert.equal(fin.state.jail.until, at + 200_000, 'the older term is back');
     assert.equal(fin.state.jail.yard.call, 1, 'and the call made on it stays made');
     assert.throws(() => E.startPlay(fin.state, finishAt(st.result.play) + 100, rng(9), { kind: 'yard', ref: 'call' }), /One per sentence/);
+  });
+
+  test('the 50% cap holds when a cut lands on the bust\'s time before the chase: a getaway gives back only what is left of it', () => {
+    // A 1,000 s term already running, a Lawyer on the crew, a bust that adds 200 s. The call (35%) was already
+    // dialling when the bust landed and connects while the sirens wait; the getaway, then the envelope (30%, trimmed
+    // to the cap). The honest order (the getaway first, then both moves) must end in the same place.
+    const R = engineFor('rotary');
+    const G = engineFor('guard');
+    const dialNow = (state, now) => {
+      const a = E.startPlay(state, now, rng(7), { kind: 'yard', ref: 'call' });
+      const inputs = R.ideal(a.result.play.params);
+      return { a, inputs, t: a.result.play.goAt + inputs.digits.at(-1).at + 10 };
+    };
+    const slip = (state, now) => {
+      const a = E.startPlay(state, now, rng(9), { kind: 'yard', ref: 'envelope' });
+      const inputs = G.ideal(a.result.play.params);
+      const t = a.result.play.goAt + inputs.path.at(-1)[0] + 10;
+      return { st: E.finishPlay(a.state, t, rng(10), { id: a.result.play.id, inputs }).state, t };
+    };
+    const releases = {};
+    for (const order of ['in flight', 'honest']) {
+      const { s, run, at } = bustReady({ seen: 1, crew: [member('lawyer')] });
+      s.plays.seen.rotary = 3;
+      s.plays.seen.guard = 3;
+      run.jailSeconds = 1200;
+      s.jail = { since: at - 200_000, until: at + 1_000_000, bail: 5000, reason: 'Old charge', yard: { call: 0, env: 0, cut: 0, caught: false, first: false, long: true } };
+      s.stats.jailSeconds = 1200;
+      let st;
+      let t;
+      let id;
+      if (order === 'in flight') {
+        const c = dialNow(s, at - 1500);
+        const col = E.collectOp(c.a.state, at, always(0.01), { runId: run.runId });
+        assert.equal(col.result.outcome.jailSeconds, 1200);
+        id = col.state.plays.chase.id;
+        t = Math.max(c.t, at + 100);
+        const done = E.finishPlay(col.state, t, rng(8), { id: c.a.result.play.id, inputs: c.inputs });
+        assert.equal(done.result.report.grade, 'CONNECTED', 'the call was already dialling: it lands');
+        st = done.state;
+      } else {
+        const col = E.collectOp(s, at, always(0.01), { runId: run.runId });
+        id = col.state.plays.chase.id;
+        st = col.state;
+        t = at + 100;
+      }
+      const go = E.startPlay(st, t + 300, rng(4), { kind: 'chase', ref: id });
+      const fin = finish(go.state, go.result.play, J.ideal(go.result.play.params));
+      assert.equal(fin.result.report.grade, 'GOT_AWAY', order);
+      st = fin.state;
+      t = finishAt(go.result.play) + 100;
+      if (order === 'honest') {
+        const c = dialNow(st, t);
+        st = E.finishPlay(c.a.state, c.t, rng(8), { id: c.a.result.play.id, inputs: c.inputs }).state;
+        t = c.t;
+      }
+      ({ st, t } = slip(st, t + 300));
+      assert.equal(st.jail.yard.cut, YARD_CAP, `${order}: the sentence is capped`);
+      releases[order] = st.jail.until - at;
+      // What was left of the old term at the bust: 1,000 s. Half of it may go, no more (a few seconds pass between
+      // the cuts, and each cut takes its share of the time left then).
+      assert.ok(releases[order] >= 500_000 - 15_000, `${order}: the old term was cut to ${Math.round(releases[order] / 1000)} s of 1,000`);
+    }
+    assert.ok(Math.abs(releases['in flight'] - releases.honest) < 15_000, `${Math.round(releases['in flight'] / 1000)} s against ${Math.round(releases.honest / 1000)} s`);
+  });
+
+  test('a getaway gives back time only on the sentence it ran from: bail and a fresh charge mid-chase are left alone', () => {
+    const { s, run, at } = bustReady({ seen: 1 });
+    run.jailSeconds = 120;
+    const col = E.collectOp(s, at, always(0.01), { runId: run.runId });
+    const id = col.state.plays.chase.id;
+    const go = E.startPlay(col.state, at + 1000, rng(4), { kind: 'chase', ref: id });
+    const p = go.result.play;
+    // Bail out while the corners come, and a second job (already on the clock) busts: a fresh sentence.
+    let st = E.postBail(go.state, p.goAt + 500, rng(2)).state;
+    assert.equal(st.jail, null);
+    imposeJail(st, p.goAt + 1000, 120, 400, 'Another charge');
+    const fresh = structuredClone(st.jail);
+    const fin = finish(st, p, J.ideal(p.params));
+    assert.equal(fin.result.report.grade, 'GOT_AWAY');
+    assert.equal(fin.state.jail.until, fresh.until, 'the new sentence keeps every second');
+    assert.equal(fin.state.jail.bail, fresh.bail);
+    assert.ok(!fin.result.report.effects.some((e) => e.k === 'jail' && e.v), 'and the report claims none of it');
+    // WINGED likewise.
+    const w = E.startPlay(E.collectOp(bustReady({ seen: 1 }).s, at, always(0.01), { runId: run.runId }).state, at + 1000, rng(4), { kind: 'chase', ref: id });
+    let ws = E.postBail(w.state, w.result.play.goAt + 500, rng(2)).state;
+    imposeJail(ws, w.result.play.goAt + 1000, 120, 400, 'Another charge');
+    const before = ws.jail.until;
+    const wf = finish(ws, w.result.play, cleanTurns(w.result.play.params, 2));
+    assert.equal(wf.result.report.grade, 'WINGED');
+    assert.equal(wf.state.jail.until, before);
+    // Bail before Floor it and a fresh charge: running does not lengthen a sentence the bust never gave.
+    const b = bustReady({ seen: 1 });
+    b.run.jailSeconds = 120;
+    const c2 = E.collectOp(b.s, b.at, always(0.01), { runId: b.run.runId });
+    const out = E.postBail(c2.state, b.at + 500, rng(2)).state;
+    imposeJail(out, b.at + 800, 90, 300, 'Another charge');
+    const until = out.jail.until;
+    const run2 = E.startPlay(out, b.at + 1000, rng(4), { kind: 'chase', ref: c2.state.plays.chase.id });
+    assert.equal(run2.state.jail.until, until, 'no penalty on the new sentence');
+    assert.ok(run2.state.heat > out.heat, 'the heat of running still lands');
   });
 
   test('WINGED or GOT AWAY that covers the rest of the stay lets the boss walk: no 5 s floor on time given back', () => {

@@ -2,15 +2,23 @@
 // already running: Do Your Time cuts it (docs/plays/yard.md), and The Getaway lengthens it for running and gives a
 // bust's time back after a good run (chase.md).
 //
-// A term is s.jail = { since, until, bail, reason, yard }: `bail` is the full bail at `since` (bailCost scales it by the
-// share of the stay still to come), and `yard` is Do Your Time's count for this sentence (shared/play/yard.js yardOf:
-// { call, env, cut, caught, first, long }). Every change to a running sentence goes through shortenJail,
-// lengthenJail or releaseJailBy, so bail stays proportional to the time left and stats.jailSeconds stays the time
-// actually served.
+// A term is s.jail = { since, until, bail, reason, yard, term }: `bail` is the full bail at `since` (bailCost scales it
+// by the share of the stay still to come), `yard` is Do Your Time's count for this sentence (shared/play/yard.js yardOf:
+// { call, env, cut, caught, first, long }), and `term` is the sentence's identity (termOf): the `since` of the fresh
+// term it began as, kept when another term merges into it, so a play started on one sentence never lands on the next.
+// Every change to a running sentence goes through shortenJail, lengthenJail or releaseJailBy, so bail stays
+// proportional to the time left and stats.jailSeconds stays the time actually served.
 import { bailCost } from '../../shared/formulas.js';
 import { YARD, yardOf, freshYard } from '../../shared/play/yard.js';
 
 const round2 = (x) => Math.round(x * 100) / 100;
+
+/**
+ * The identity of a sentence: `term` (the `since` of the fresh term it began as, kept through merges), or `since` for a
+ * term from before identities. null when there is no term. Bail, a full release or the clock running out end a
+ * sentence; the next bust starts a new one, with a new identity.
+ */
+export const termOf = (j) => (j && typeof j === 'object' ? (Number.isFinite(j.term) ? j.term : Number.isFinite(j.since) ? j.since : null) : null);
 
 /**
  * Puts the boss in jail for `seconds` with `bail` set for this charge. Mutates `s`.
@@ -18,9 +26,10 @@ const round2 = (x) => Math.round(x * 100) / 100;
  * Overlapping terms: the release time is the later of the two (sentences run concurrently), and the charges stack:
  * the new full bail is what was still owed on the running term (bailCost at `now`) plus the new charge, so a second,
  * smaller bust can never make bail cheaper. The reason shown is the charge that keeps the boss inside longest.
- * stats.jailSeconds only grows by the time actually added. Do Your Time's count (`yard`) carries over when a term
- * merges into a running one, so a second bust cannot reset the call or the envelope; a fresh term starts it at
- * nothing used, and marks the boss's very first term (`first`: the envelope waits for the second).
+ * stats.jailSeconds only grows by the time actually added. Do Your Time's count (`yard`) and the sentence's identity
+ * (`term`) carry over when a term merges into a running one, so a second bust cannot reset the call or the envelope; a
+ * fresh term starts the count at nothing used, takes `now` as its identity, and marks the boss's very first term
+ * (`first`: the envelope waits for the second).
  * Returns { until, added } (added = seconds the stay grew by).
  */
 export function imposeJail(s, now, seconds, bail, reason) {
@@ -34,7 +43,8 @@ export function imposeJail(s, now, seconds, bail, reason) {
     until,
     bail: Math.round(owed + Math.max(0, bail)),
     reason: running && running.until > end ? running.reason : reason,
-    yard
+    yard,
+    term: running ? termOf(running) : now
   };
   const added = Math.max(0, Math.round((until - (running ? running.until : now)) / 1000));
   s.stats.jailSeconds = (s.stats.jailSeconds || 0) + added;

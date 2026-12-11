@@ -4,6 +4,7 @@
 // Hideout, the stage looks, the stamps) and a copyCheck over every string the feature shows.
 import { load, src } from './client-env.js';
 import { test, describe, after } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 import { isLive } from '../shared/play/features.js';
@@ -331,6 +332,54 @@ describe('the yard kind: start and finish', () => {
     throwsCode(() => E.startPlay(jailed({ yard: freshYard({ first: true }) }), T0, seededRandom(1), { kind: 'yard', ref: 'envelope' }), 'first');
   });
 
+  test('a play belongs to the sentence it was started on: bail mid-call and a fresh charge, and the call lands on nothing', () => {
+    const boss = jailed({ left: 120_000 });
+    boss.stash = 10_000;
+    const { s, play } = begin(boss, 'call');
+    assert.equal(s.jail.yard.call, 1);
+    // Out on bail while dialling, and straight back inside on a new charge: a fresh sentence with its own call.
+    const out = E.postBail(s, T0 + 500, seededRandom(2)).state;
+    assert.equal(out.jail, null);
+    imposeJail(out, T0 + 1000, 200, 500, 'Another charge');
+    const fresh = structuredClone(out.jail);
+    assert.equal(fresh.yard.call, 0);
+    assert.notEqual(fresh.term, s.jail.term, 'a new identity');
+    const { s: after, report } = end(out, play, ideal(play));
+    assert.equal(report.grade, null, 'refused');
+    assert.equal(report.refused, YARD_COPY.out);
+    assert.deepEqual(after.jail, fresh, 'the new sentence is untouched');
+    assert.equal(yardOptions(after, honestAt(play, ideal(play))).call.ok, true, 'and its own call is still there');
+    // A second bust that merges into the running term keeps its identity: the call still lands there.
+    const two = begin(jailed({ left: 120_000 }), 'call');
+    const term = two.s.jail.term ?? two.s.jail.since;
+    imposeJail(two.s, T0 + 500, 300, 500, 'Another charge');
+    assert.equal(two.s.jail.term, term);
+    assert.equal(end(two.s, two.play, ideal(two.play)).report.grade, 'CONNECTED');
+  });
+
+  test('LIVE.yard off: the server refuses every start, as LIVE.chase off does for The Getaway', () => {
+    // A fresh process with shared/play/features.js read as if the switch were off.
+    const hooks = `export async function load(url, ctx, next) {
+      const r = await next(url, ctx);
+      return url.endsWith('/shared/play/features.js') ? { ...r, source: String(r.source).replace(/yard: true/, 'yard: false') } : r;
+    }`;
+    const script = `
+      import { register } from 'node:module';
+      register('data:text/javascript,' + encodeURIComponent(${JSON.stringify(hooks)}));
+      const root = ${JSON.stringify(new URL('..', import.meta.url).href)};
+      const { isLive } = await import(root + 'shared/play/features.js');
+      const E = await import(root + 'server/game/engine.js');
+      const { seededRandom } = await import(root + 'server/game/rng.js');
+      const { newState, T0 } = await import(root + 'test/helpers.js');
+      const s = newState();
+      s.jail = { since: T0, until: T0 + 120_000, bail: 500, reason: 'x', yard: { call: 0, env: 0, cut: 0, caught: false, first: false, long: false } };
+      let out;
+      try { E.startPlay(s, T0 + 1000, seededRandom(1), { kind: 'yard', ref: 'call' }); out = 'started'; } catch (e) { out = e.code + ': ' + e.message; }
+      console.log(JSON.stringify({ live: isLive('yard'), out }));`;
+    const res = execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(res.trim().split('\n').at(-1)), { live: false, out: 'not_open: Not open yet.' });
+  });
+
   test('a call that connects cuts 20% of the time left and of the bail, books it, and is spent', () => {
     const { s, play } = begin(jailed({ left: 120_000, bail: 1000 }), 'call');
     assert.equal(play.engine, 'rotary');
@@ -630,6 +679,15 @@ describe('Do Your Time on the page', () => {
     assert.match(short, /data-act="yard-envelope" disabled[\s\S]*Under 45 s left/);
     const capped = yardClient.yardRow(view(jailed({ yard: { ...freshYard(), cut: 0.5 } })), T0);
     assert.match(capped, /Half this sentence is gone/);
+    // While the sirens wait: both buttons out, in the server's words, and awake again when the fuse is out.
+    const chased = jailed();
+    chased.plays.chase = { id: 'c-r1', runId: 'r1', opId: 'pickpocket', at: T0, until: T0 + 30_000, tutorial: false, started: false };
+    const sirens = yardClient.yardRow(view(chased), T0);
+    assert.match(sirens, /data-act="yard-call" disabled title="The sirens come first\."[\s\S]*Sirens first/);
+    assert.match(sirens, /data-act="yard-envelope" disabled title="The sirens come first\."/);
+    assert.ok(sirens.includes(`<i hidden data-cd="${T0 + 30_250}" data-cd-on="refresh"></i>`), sirens);
+    assert.equal(yardClient.yardRow(view(chased), T0, { report: true }), '', 'nothing in a report while they wait');
+    assert.doesNotMatch(yardClient.yardRow(view(chased), T0 + 31_000), / disabled/, 'a fuse past its end is gone');
     const two = yardClient.yardRow(view(jailed({ left: 400_000, span: 400_000 })), T0);
     assert.equal((two.match(/class="is-left"/g) || []).length, 3, 'one call and two envelopes');
     assert.match(src('public/css/play-yard.css'), /\.btn\.yard__btn \{\s*--h: 52px;[^}]*min-height: 52px/);
@@ -759,6 +817,9 @@ describe('Do Your Time copy', () => {
   test('number and span words', () => {
     assert.deepEqual([numberWords(1), numberWords(21), numberWords(40), numberWords(140)], ['one', 'twenty-one', 'forty', '140']);
     assert.deepEqual([spanWords(1000), spanWords(-21_000), spanWords(59_400), spanWords(240_000)], ['one second', 'twenty-one seconds', 'fifty-nine seconds', 'four minutes']);
+    // From a minute on, to the nearest half minute, so the words agree with the chip (−1:29 is a minute and a half).
+    assert.deepEqual([spanWords(60_000), spanWords(74_000), spanWords(89_000), spanWords(105_000), spanWords(150_000), spanWords(275_000)],
+      ['one minute', 'one minute', 'a minute and a half', 'two minutes', 'two and a half minutes', 'four and a half minutes']);
   });
 
   test('every string the feature shows passes the copy check', () => {
@@ -766,8 +827,10 @@ describe('Do Your Time copy', () => {
       .map((v) => v.replace('{Span}', spanWords(ms)).replace('{span}', spanWords(ms))));
     assert.equal(copyCheck('yard server copy', { ...YARD_COPY, filled }), true);
     const whys = [];
-    for (const opts of [{ yard: freshYard({ first: true }) }, { yard: { ...freshYard(), call: 1, env: 1 } }, { yard: { ...freshYard(), cut: 0.5 } }, { left: 20_000 }, { left: 40_000 }]) {
-      const o = yardOptions(jailed(opts), T0);
+    const sirens = jailed();
+    sirens.plays.chase = { id: 'c-r1', runId: 'r1', opId: 'pickpocket', at: T0, until: T0 + 30_000, tutorial: false, started: false };
+    for (const opts of [{ yard: freshYard({ first: true }) }, { yard: { ...freshYard(), call: 1, env: 1 } }, { yard: { ...freshYard(), cut: 0.5 } }, { left: 20_000 }, { left: 40_000 }, sirens]) {
+      const o = yardOptions(opts === sirens ? sirens : jailed(opts), T0);
       whys.push(o.call.why, o.env.why);
     }
     assert.equal(copyCheck('yard refusals', whys.filter(Boolean)), true);

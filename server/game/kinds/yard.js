@@ -8,11 +8,16 @@
 // (30 s for the call, 45 s for the envelope) and the attempt unused: the attempt is spent the moment it starts. The
 // counters live on the term itself (s.jail.yard, shared/play/yard.js yardOf), so a second bust that merges into the
 // running term keeps them, and a term from before Do Your Time reads as a fresh one. A forfeit, an expiry or a late
-// finish spends the attempt and changes nothing else.
+// finish spends the attempt and changes nothing else. A play belongs to the sentence it was started on (its identity,
+// jail.js termOf, kept in the play's hidden record): if the boss is out by the finish, or serving a new sentence, the
+// finish is refused ("You are already out.") and nothing moves. While a chase from The Getaway is on the books
+// (shared/play/yard.js sirensOn) neither move starts: the sirens come first. With LIVE.yard off the kind refuses every
+// start ("Not open yet.").
 import { GameError } from '../errors.js';
 import { prepare, isPractice } from '../play.js';
-import { shortenJail, lengthenJail, jailLeft } from '../jail.js';
+import { shortenJail, lengthenJail, jailLeft, termOf } from '../jail.js';
 import { addLog } from '../engine.js';
+import { isLive } from '../../../shared/play/features.js';
 import { YARD, YARD_REFS, yardOf, yardOptions, hasLawyer, cappedFrac, addCut, isLong } from '../../../shared/play/yard.js';
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
@@ -24,12 +29,17 @@ export function numberWords(n) {
   if (n < 20) return NUMBER_WORDS[n];
   return TENS[Math.floor(n / 10)] + (n % 10 ? `-${NUMBER_WORDS[n % 10]}` : '');
 }
-/** A length of time in words: 'twenty-one seconds', 'one second', 'four minutes' (whole minutes from a minute on). */
+/**
+ * A length of time in words: 'twenty-one seconds', 'one second', and from a minute on, to the nearest half minute:
+ * 'one minute', 'a minute and a half' (89 s, the chip's −1:29), 'two minutes', 'four and a half minutes'.
+ */
 export function spanWords(ms) {
   const secs = Math.max(1, Math.round(Math.abs(ms) / 1000));
   if (secs < 60) return `${numberWords(secs)} second${secs === 1 ? '' : 's'}`;
-  const mins = Math.round(secs / 60);
-  return `${numberWords(mins)} minute${mins === 1 ? '' : 's'}`;
+  const halves = Math.max(2, Math.round(secs / 30));
+  const mins = Math.floor(halves / 2);
+  if (halves % 2 === 0) return `${numberWords(mins)} minute${mins === 1 ? '' : 's'}`;
+  return mins === 1 ? 'a minute and a half' : `${numberWords(mins)} and a half minutes`;
 }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -116,6 +126,7 @@ function envelopeReport(s, play, graded, now, y) {
 export default {
   kind: 'yard',
   start(s, now, rng, ctx, { ref, reduced } = {}) {
+    if (!isLive('yard')) throw new GameError('Not open yet.', 'not_open');
     if (typeof ref !== 'string' || !Object.hasOwn(YARD_REFS, ref)) throw new GameError(YARD_COPY.badRef, 'bad_ref');
     const opts = yardOptions(s, now);
     if (!opts) throw new GameError(YARD_COPY.notJailed, 'not_jailed');
@@ -126,12 +137,17 @@ export default {
     // Spent the moment it starts (on the term, so a merged bust keeps the count).
     const y = yardOf(s.jail);
     s.jail.yard = { ...y, [key]: y[key] + 1 };
-    return { ...spec, skin: null, meta: null };
+    // The sentence this play is for (hidden: the page has no use for it).
+    return { ...spec, skin: null, meta: null, secret: { term: termOf(s.jail) } };
   },
-  finish(s, play, graded, now) {
+  finish(s, play, graded, now, ctx) {
     // A finish later than deadline + 2 s is an expiry: it costs no more than sending nothing would.
     if (graded.late) return spent(play, { stamp: YARD_COPY.stamps.LATE, line: YARD_COPY.late });
     if (!(s.jail && s.jail.until > now)) throw new GameError(YARD_COPY.out, 'not_jailed');
+    // Out on bail mid-call and back inside on a new charge: the call was made from the old sentence, and the new one
+    // keeps its own. (A play from before identities has none, and lands on the term that is running.)
+    const term = ctx?.hidden?.secret?.term;
+    if (Number.isFinite(term) && term !== termOf(s.jail)) throw new GameError(YARD_COPY.out, 'not_jailed');
     const y = yardOf(s.jail);
     return play.engine === 'rotary' ? callReport(s, play, graded, now, y) : envelopeReport(s, play, graded, now, y);
   },

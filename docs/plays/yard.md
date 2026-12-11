@@ -37,27 +37,40 @@ YARD = {
   give." A catch is not a cut: it does not count toward the cap.
 - **The count lives on the term** (`s.jail.yard`), so a second bust that merges into a running term keeps it (no free
   second call); a fresh term starts over.
+- **A play belongs to its sentence.** `start` keeps the term's identity (`s.jail.term`, `termOf`) in the play's hidden
+  record; a finish that finds the boss out, or serving another sentence (bail while dialling, then a fresh charge), is
+  refused with "You are already out." and moves nothing. The new sentence keeps its own call and envelope.
+- **The sirens come first.** While The Getaway has a chase on the books (`sirensOn`: on offer with its fuse burning,
+  or running), neither move starts: a cut made on the bust's time while a getaway can still give that time back would
+  be given back twice. Hands up, the fuse, or the chase landing opens them again at once. A play that was already
+  open when the bust landed still finishes; The Getaway then gives back only what is left of the bust's time after
+  that cut (chase.md §4).
 
 `yardOptions(s, now)` → `null` when free, else `{ left, cut, capped, lawyer, call: Option, env: Option }` with
-`Option = { ref, used, max, frac, ok, show?, code?, why? }`. The page draws the row from it and the server refuses a
-start with the same `why` and `code`:
+`Option = { ref, used, max, frac, ok, show?, code?, why? }`, plus `sirens` (a chase is on the books). The page draws
+the row from it and the server refuses a start with the same `why` and `code`:
 
 | code | why (both sides) |
 |---|---|
 | `first` | The envelope comes with your next sentence. |
 | `used` | You made your call. One per sentence. / No more envelopes this sentence. |
 | `capped` | That is all the time this sentence will give. |
+| `chase` | The sirens come first. |
 | `short` | Not worth it with under 30 seconds to go. (45 for the envelope) |
 
-The kind also refuses `bad_ref` ("Pick the call or the envelope.") and `not_jailed` ("You are not in jail.").
+The kind also refuses `bad_ref` ("Pick the call or the envelope.") and `not_jailed` ("You are not in jail."). The
+feature switch is `LIVE.yard` in `shared/play/features.js` (on): with it off the kind refuses every start with
+"Not open yet." (`not_open`) and the page shows nothing.
 
 ## 2. The term (`server/game/jail.js`, `docs/CONTRACT.md` "Jail terms")
 
-`s.jail = { since, until, bail, reason, yard }`, with
-`yard = { call, env, cut (0..0.5), caught, first, long }` (`freshYard`, `yardOf`).
+`s.jail = { since, until, bail, reason, yard, term }`, with
+`yard = { call, env, cut (0..0.5), caught, first, long }` (`freshYard`, `yardOf`) and `term` the sentence's identity
+(the `since` of the fresh term it began as; `termOf(jail)` reads `since` for a term from before identities).
 
-- `imposeJail` keeps `yardOf(running)` when a term merges into a running one, and starts a fresh term at
-  `freshYard({ first })`, `first` when `stats.jailSeconds` was 0 (the boss's very first term).
+- `imposeJail` keeps `yardOf(running)` and `termOf(running)` when a term merges into a running one, and starts a
+  fresh term at `freshYard({ first })` with `term: now`, `first` when `stats.jailSeconds` was 0 (the boss's very first
+  term).
 - **Migration:** a term from before Do Your Time has no `yard`; `yardOf` reads it as a fresh sentence that is not
   the first (both moves offered), and the first start writes the count. Nothing runs at load.
 - `shortenJail(s, now, frac)`: `newUntil = max(now + 5 s, now + left × (1 − frac))`, never later than it was;
@@ -84,16 +97,16 @@ The kind also refuses `bad_ref` ("Pick the call or the envelope.") and `not_jail
 |---|---|---|---|---|
 | `CONNECTED` | Connected | `[{ k: 'jail', v: −ms }, { k: 'bail', v: −$ }]` | "Ferro. Sit tight, the lawyer is on his way." (Lawyer: "Ferro. Sit tight. Your lawyer is already in the judge's chambers.") | `ref, dialled, lawyer, cut` |
 | `WRONG_NUMBER` | Wrong number | `[]` | "Wrong number. The guard taps his watch." | `ref, dialled, wrongAt` |
-| `SLIPPED` | Slipped | `[{ k: 'jail', v: −ms }, { k: 'bail', v: −$ }]` | "{Span} off. Somebody upstairs likes you." (from the real cut: "Two minutes off…") | `ref, reachedAt, cut` |
+| `SLIPPED` | Slipped | `[{ k: 'jail', v: −ms }, { k: 'bail', v: −$ }]` | "{Span} off. Somebody upstairs likes you." (from the real cut, to the nearest half minute from a minute on: "A minute and a half off…") | `ref, reachedAt, cut` |
 | `CAUGHT` | Caught | first time `[{ k: 'jail', v: +ms }, { k: 'bail', v: +$ }]`, then `[]` | "Caught. The guard pockets the envelope and adds {span} to your sentence." / "Caught again. He keeps the envelope and only shakes his head." | `ref, caughtAt, cut` |
 | `MISS` | Visiting over | `[]` | "Visiting hours are over. The envelope goes back in your coat." (time ran out short of the hand) | `ref, cut` |
 | `MISS` | Line dead | `[]` | "The line went dead before anyone heard you." (a finish after deadline + 2 s) | `ref` |
 | `FORFEIT` | — | `[]` | "You hung up." / "You kept the envelope in your coat." | `ref` |
 
 An expiry (housekeeping, 5 s past the deadline) is a `MISS` with `expired: true` and no effect. A finish when the
-boss is already out (bail, or the term ran out) is refused: "You are already out." Effects with a 0 value are left
-out. Each cut or catch logs a `jail` line ("One call to Ferro, and the lawyer is on his way: forty-two seconds off
-your sentence.").
+boss is already out (bail, or the term ran out), or serving another sentence than the one the play started on, is
+refused: "You are already out." Effects with a 0 value are left out. Each cut or catch logs a `jail` line ("One
+call to Ferro, and the lawyer is on his way: forty-two seconds off your sentence.").
 
 **The outcome follows the engine's marks, not the band.** A practice round never grades below GOOD (README §5), so
 the kind reads `graded.wrongAt === -1` (all seven right) for the call and `graded.marks[0] === 'slipped'` for the

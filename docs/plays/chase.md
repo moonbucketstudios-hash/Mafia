@@ -37,9 +37,10 @@ The feature switch is `LIVE.chase` in `shared/play/features.js` (on). With it of
 `chaseChance = min(0.85, 0.40 + 0.15 × crewQuality(m) per Wheelman on the job + 0.04 × Armored Cars level)`.
 
 The offer: `s.plays.chase = { id: 'c-<runId>', runId, opId, at, until: at + 30 000, tutorial, started: false }`
-(public), the refund bag `s.hidden.chase = { id, at, wheel, pen: null, refund }` (hidden: the bust record from
-`ctx.bust` plus each arrested member's `jailUntilAfter` / `loyaltyAfter`), and `outcome.chase = { id, until, tutorial }`
-on the collect's result for the SIRENS panel. The id comes from the run, not `s.seq`, so an ignored chase leaves the
+(public), the refund bag `s.hidden.chase = { id, at, wheel, pen: null, term, cut, refund }` (hidden: the bust record
+from `ctx.bust` plus each arrested member's `jailUntilAfter` / `loyaltyAfter`; `term` is the identity of the sentence
+the bust left, `server/game/jail.js` `termOf`, and `cut` Do Your Time's cut on it then), and
+`outcome.chase = { id, until, tutorial }` on the collect's result for the SIRENS panel. The id comes from the run, not `s.seq`, so an ignored chase leaves the
 state exactly as today's bust left it.
 
 ## 2. Floor it: the penalty, then the round
@@ -48,10 +49,11 @@ state exactly as today's bust left it.
 
 - Refused with "The sirens have moved on." (`play_gone`) when the chase is gone, already started, or not this one;
   "Too late to run. They have you." (`play_gone`) past the fuse.
-- **The committed penalty lands now**: the running term grows by 25% of the time the bust added
+- **The committed penalty lands now**: the bust's own sentence grows by 25% of the time the bust added
   (`lengthenJailBy(s, now, ms)` from `server/game/jail.js`, shared with Do Your Time: `until' = until + ms`, bail
-  scaled to the longer term, `stats.jailSeconds` grows), and heat +4. Bag: `pen = { jailMs, heat, until, intact }` (`intact`: the term is
-  still exactly the bust's).
+  scaled to the longer term, `stats.jailSeconds` grows), and heat +4. Out on bail by then (or back inside on a new
+  charge, a sentence the bust never gave), only the heat lands. Bag: `pen = { jailMs, heat, until, intact, term, cut }`
+  (`intact`: the term is still exactly the bust's; `term` and `cut`: the sentence and its cut at Floor it).
 - The JUNCTION round is prepared with `opts: { wheel, scanner }` (the best Wheelman on the job, the Police Scanner
   level); `practice` is the tutorial. `meta: { tutorial, op }`. The stage opens on top of the report.
 
@@ -102,8 +104,17 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   penalty, `releaseJailBy` for what a good run gives back (time that is no longer owed comes back in full, with no
   5 s floor, and the boss walks when it covers the rest). A GOT AWAY that puts back the term from before the bust
   keeps what was used of Do Your Time on it.
+- **Only the chase's own sentence.** GOT AWAY and WINGED give time back only while the sentence running is the one
+  the chase ran from (its identity, `term`, merged into or not). Bail mid-chase and a fresh charge: the new sentence is
+  left alone, and the report's jail chip says nothing; the cash, respect, heat and crew parts still land.
+- **What a cut already took is not given back twice.** Do Your Time waits while a chase is on the books (yard.md §1),
+  but a call or an envelope that was already open when the bust landed can still cut the merged sentence while the
+  sirens wait. A cut takes the same share of every part of the time left, so the give-back is scaled to what is left
+  of it: the bust's time × (1 − cut now) / (1 − `cut` at the bust), the penalty likewise from Floor it. The 50% cap
+  holds whatever the order.
 - **One stage play at a time, with Do Your Time too.** Floor it while a call or an envelope is open hangs it up (the
-  attempt is spent, nothing else); a call started over a running chase boxes the chase in (running was committed).
+  attempt is spent, nothing else). The page offers neither move while the sirens are up; a start sent over a running
+  chase anyway forfeits it first, as any start does, and that is BOXED IN (running was committed).
 - `stash` never goes negative: a getaway only adds.
 
 ## 5. On the client

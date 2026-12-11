@@ -4,10 +4,12 @@
 // wail dodges nothing.
 //
 //   onCollect  a chaseable bust: public s.plays.chase = { id, runId, opId, at, until, tutorial, started: false }, the
-//              refund in the hidden bag s.hidden.chase = { id, at, refund, wheel, pen: null }, and outcome.chase =
-//              { id, until, tutorial } for the SIRENS panel. 30 s to decide.
+//              refund in the hidden bag s.hidden.chase = { id, at, refund, wheel, pen: null, term, cut } (term: the
+//              sentence the bust left, jail.js termOf; cut: Do Your Time's cut on it then), and outcome.chase =
+//              { id, until, tutorial } for the SIRENS panel. 30 s to decide. Do Your Time waits while it is on the books.
 //   start      POST /api/play/start { kind: 'chase', ref: <chase id> } (allowed in jail): the committed penalty (jail
-//              +25% of the time the bust added, +4 heat) lands now, and the JUNCTION round opens on the stage.
+//              +25% of the time the bust added on that same sentence, +4 heat) lands now, and the JUNCTION round opens
+//              on the stage.
 //   finish     three clean corners GOT AWAY, two WINGED, fewer BOXED IN (finish() has the numbers).
 //   forfeit    Hands up on the SIRENS panel (POST /api/play/forfeit { id: <chase id> }, reached through take()): today's
 //              bust and nothing more. Forfeiting the started round (or starting another play over it): BOXED IN.
@@ -21,8 +23,8 @@ import { prepare, isPractice } from '../play.js';
 import { addLog, checkRankUp } from '../engine.js';
 import { dayAdd, dayTotal } from '../day.js';
 import { OUTCOME_LINES } from '../story.js';
-import { lengthenJailBy, releaseJailBy } from '../jail.js';
-import { yardOf } from '../../../shared/play/yard.js';
+import { lengthenJailBy, releaseJailBy, termOf } from '../jail.js';
+import { YARD, yardOf } from '../../../shared/play/yard.js';
 import { isLive } from '../../../shared/play/features.js';
 import { crewQuality, crewDisplayName, OPS_BY_ID, rankForRespect } from '../../../shared/formulas.js';
 import { formatMoney, formatDuration } from '../../../shared/format.js';
@@ -86,17 +88,33 @@ function wheelmanOf(s, run) {
 // Every move of the running term goes through server/game/jail.js (shared with Do Your Time), so bail stays
 // proportional to the time left and stats.jailSeconds stays the time actually served: lengthenJailBy for the penalty
 // of running, releaseJailBy for the time a good run gives back (no 5 s floor there: the boss walks if it covers the
-// rest of the stay).
+// rest of the stay). Only the sentence the bust put the boss in is the chase's to move (its identity, jail.js termOf,
+// in the bag): after bail and a fresh charge, the new sentence is left alone.
+
+/** Whether the sentence running at `now` is the one the chase is about (`term`, from the bag). */
+const sameTerm = (s, now, term) => !!s.jail && s.jail.until > now && term != null && termOf(s.jail) === term;
+
+/**
+ * What is left of `ms` of a sentence once Do Your Time has cut it from `cutThen` to the cut it has now: a cut takes the
+ * same share of every part of the time left, so the bust's time and the penalty shrank with the rest, and only what is
+ * left of them comes back (otherwise the share the cut took would be given back twice, past the 50% cap).
+ */
+function stillOwed(s, ms, cutThen) {
+  const then = Math.min(YARD.cap, Math.max(0, Number(cutThen) || 0));
+  const scale = (1 - yardOf(s.jail).cut) / Math.max(1e-9, 1 - then);
+  return Math.max(0, ms) * Math.min(1, Math.max(0, scale));
+}
 
 /**
  * GOT AWAY's jail: the term goes back to what it was before the bust (jailBefore, or free) while it is still exactly
  * the one the chase started from; if another term has merged into it since, it is shortened by the bust's time and the
- * penalty instead. Nothing when there was no term to run from (bail posted before Floor it). → ms off the stay.
+ * penalty instead (what is left of them after any cut). Nothing when there was no term to run from (bail posted before
+ * Floor it), or when the term running now is another sentence. → ms off the stay.
  */
-function freeFromJail(s, now, refund, pen) {
+function freeFromJail(s, now, refund, pen, bag) {
   if (!pen || pen.until === null) return 0;
+  if (!sameTerm(s, now, pen.term === undefined ? termOf(s.jail) : pen.term)) return 0;
   const j = s.jail;
-  if (!j || !(j.until > now)) return 0;
   if (pen.intact && j.until === pen.until) {
     const before = isObj(refund.jailBefore) && refund.jailBefore.until > now ? { ...refund.jailBefore } : null;
     // Do Your Time's count stays with the sentence: what was used on it since the bust (a wrong number, an envelope
@@ -107,7 +125,8 @@ function freeFromJail(s, now, refund, pen) {
     s.stats.jailSeconds = Math.max(0, (s.stats.jailSeconds || 0) - Math.round(cut / 1000));
     return cut;
   }
-  return -releaseJailBy(s, now, refund.jailAdded * 1000 + pen.jailMs).ms;
+  const owed = stillOwed(s, refund.jailAdded * 1000, bag?.cut) + stillOwed(s, pen.jailMs, pen.cut);
+  return -releaseJailBy(s, now, Math.round(owed)).ms;
 }
 
 /** Whether any of Do Your Time's count on a term has been used. */
@@ -167,7 +186,7 @@ function gotAway(s, c, bag, now, ctx) {
   const r = bag.refund;
   const pen = bag.pen || { jailMs: 0, heat: 0, until: null, intact: false };
   const op = opName(c.opId);
-  const jailMs = freeFromJail(s, now, r, pen);
+  const jailMs = freeFromJail(s, now, r, pen, bag);
   const freed = freeCrew(s, r);
   const refund = Math.max(0, Math.floor((r.seized || 0) * CHASE.refundSeized));
   const take = Math.max(0, Math.round(CHASE.keepTake * (r.avgPay || 0)));
@@ -188,7 +207,7 @@ function gotAway(s, c, bag, now, ctx) {
   return {
     grade: 'GOT_AWAY', stamp: CHASE_GRADES.GOT_AWAY, refund, take, freed, ...(rankUp ? { rankUp } : {}),
     line: line('escaped', c, { op, payout: formatMoney(take) }),
-    effects: [{ k: 'cash', v: refund + take }, { k: 'jail', v: -jailMs }, { k: 'heat', v: -heat }, { k: 'respect', v: respect }]
+    effects: [{ k: 'cash', v: refund + take }, { k: 'jail', v: -jailMs || 0 }, { k: 'heat', v: -heat }, { k: 'respect', v: respect }]
   };
 }
 
@@ -196,7 +215,9 @@ function winged(s, c, bag, now) {
   const r = bag.refund;
   const pen = bag.pen || { jailMs: 0, heat: 0, until: null };
   const op = opName(c.opId);
-  const jailMs = pen.until === null ? 0 : -releaseJailBy(s, now, pen.jailMs + r.jailAdded * 500).ms;
+  const ours = pen.until !== null && sameTerm(s, now, pen.term === undefined ? termOf(s.jail) : pen.term);
+  const owed = ours ? stillOwed(s, pen.jailMs, pen.cut) + stillOwed(s, r.jailAdded * 500, bag.cut) : 0;
+  const jailMs = owed > 0 ? -releaseJailBy(s, now, Math.round(owed)).ms : 0;
   const freed = freeCrew(s, r);
   const heat = coolHeat(s, pen.heat);
   s.stats.closeCalls = (s.stats.closeCalls || 0) + 1;
@@ -205,7 +226,7 @@ function winged(s, c, bag, now) {
   return {
     grade: 'WINGED', stamp: CHASE_GRADES.WINGED, freed,
     line: line('winged', c, { op, payout: formatMoney(0) }),
-    effects: [{ k: 'jail', v: -jailMs }, { k: 'heat', v: -heat }]
+    effects: [{ k: 'jail', v: -jailMs || 0 }, { k: 'heat', v: -heat }]
   };
 }
 
@@ -241,8 +262,9 @@ export default {
       return { ...a, jailUntilAfter: m ? m.jailUntil : null, loyaltyAfter: m ? m.loyalty : null };
     });
     s.plays.chase = { id, runId: run.runId, opId: run.opId, at: now, until, tutorial, started: false };
+    // The sentence the bust left (its identity and Do Your Time's cut on it so far): only that one is the chase's.
     s.hidden.chase = {
-      id, at: now, wheel: wheelmanOf(s, run), pen: null,
+      id, at: now, wheel: wheelmanOf(s, run), pen: null, term: termOf(s.jail), cut: s.jail ? yardOf(s.jail).cut : 0,
       refund: { ...bust, jailBefore: isObj(bust.jailBefore) ? { ...bust.jailBefore } : null, arrested }
     };
     outcome.chase = { id, until, tutorial };
@@ -258,13 +280,17 @@ export default {
     const spec = prepare(s, now, rng, 'junction', {
       practice, reduced, opts: { wheel: bag.wheel, scanner: Math.max(0, Number(s.upgrades?.scanner) || 0) }
     });
-    // The committed penalty: running costs this whatever happens next, and only a good run gives it back.
-    const running = s.jail && s.jail.until > now ? s.jail : null;
+    // The committed penalty: running costs this whatever happens next, and only a good run gives it back. It lands on
+    // the bust's own sentence only: out on bail (and maybe back inside on a new charge), there is none to lengthen.
+    const running = sameTerm(s, now, bag.term === undefined ? termOf(s.jail) : bag.term) ? s.jail : null;
     const intact = !!running && running.until === bag.refund.jailUntil;
     const jailMs = running ? lengthenJailBy(s, now, CHASE.penaltyJail * Math.max(0, bag.refund.jailAdded || 0) * 1000).ms : 0;
     const heatBefore = s.heat;
     s.heat = Math.min(100, round2(s.heat + CHASE.penaltyHeat));
-    bag.pen = { jailMs, heat: round2(s.heat - heatBefore), until: running ? s.jail.until : null, intact };
+    bag.pen = {
+      jailMs, heat: round2(s.heat - heatBefore), until: running ? s.jail.until : null, intact,
+      term: running ? termOf(running) : null, cut: running ? yardOf(running).cut : 0
+    };
     c.started = true;
     return { ...spec, meta: { tutorial: practice, op: opName(c.opId) } };
   },
