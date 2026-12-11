@@ -31,10 +31,12 @@ export function numberWords(n) {
 }
 /**
  * A length of time in words: 'twenty-one seconds', 'one second', and from a minute on, to the nearest half minute:
- * 'one minute', 'a minute and a half' (89 s, the chip's −1:29), 'two minutes', 'four and a half minutes'.
+ * 'one minute', 'a minute and a half' (89 s, the chip's −1:29), 'two minutes', 'four and a half minutes'. Seconds
+ * round up, as the stage's chip and the jail clock count them (util.js clock): 59.2 s is the chip's +1:00, so "one
+ * minute", and 5.1 s is its 0:06, so "six seconds".
  */
 export function spanWords(ms) {
-  const secs = Math.max(1, Math.round(Math.abs(ms) / 1000));
+  const secs = Math.max(1, Math.ceil(Math.abs(ms) / 1000 - 1e-9));
   if (secs < 60) return `${numberWords(secs)} second${secs === 1 ? '' : 's'}`;
   const halves = Math.max(2, Math.round(secs / 30));
   const mins = Math.floor(halves / 2);

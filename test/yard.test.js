@@ -31,6 +31,7 @@ const kinds = await load('public/js/play/kinds/index.js');
 const yardClient = await load('public/js/play/kinds/yard.js');
 const ops = (await load('public/js/views/ops.js')).default;
 const hideout = (await load('public/js/views/hideout.js')).default;
+const { clock } = await load('public/js/util.js');
 const { ROTARY_UI } = await load('public/js/play/engines/rotary.js');
 const { GUARD_UI } = await load('public/js/play/engines/guard.js');
 
@@ -871,7 +872,15 @@ describe('Do Your Time on the page', () => {
 describe('Do Your Time copy', () => {
   test('number and span words', () => {
     assert.deepEqual([numberWords(1), numberWords(21), numberWords(40), numberWords(140)], ['one', 'twenty-one', 'forty', '140']);
-    assert.deepEqual([spanWords(1000), spanWords(-21_000), spanWords(59_400), spanWords(240_000)], ['one second', 'twenty-one seconds', 'fifty-nine seconds', 'four minutes']);
+    assert.deepEqual([spanWords(1000), spanWords(-21_000), spanWords(58_400), spanWords(240_000)], ['one second', 'twenty-one seconds', 'fifty-nine seconds', 'four minutes']);
+    // Seconds round up, as the stage's chip and the jail clock count them (util.js clock): the line and the chip under
+    // it never disagree by a second (a 59.245 s catch is the chip's +1:00, a 5.137 s cut its −0:06).
+    assert.deepEqual([spanWords(59_245), spanWords(5137), spanWords(-21_000.4), spanWords(400)], ['one minute', 'six seconds', 'twenty-two seconds', 'one second']);
+    for (let ms = 1000; ms < 60_000; ms += 137) {
+      const chip = clock(ms / 1000);
+      const secs = Number(chip.split(':')[1]) + 60 * Number(chip.split(':')[0]);
+      assert.equal(spanWords(ms), secs < 60 ? `${numberWords(secs)} second${secs === 1 ? '' : 's'}` : 'one minute', `${ms} ms is the chip's ${chip}`);
+    }
     // From a minute on, to the nearest half minute, so the words agree with the chip (−1:29 is a minute and a half).
     assert.deepEqual([spanWords(60_000), spanWords(74_000), spanWords(89_000), spanWords(105_000), spanWords(150_000), spanWords(275_000)],
       ['one minute', 'one minute', 'a minute and a half', 'two minutes', 'two and a half minutes', 'four and a half minutes']);
