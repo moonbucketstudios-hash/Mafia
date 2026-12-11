@@ -427,9 +427,11 @@ describe('SCAN: the facade', () => {
       }
       const dist = windowDist(p, p.start, p.rat);
       assert.ok(dist >= 2, 'the glasses never open on or next to him');
-      assert.equal(p.par, 2000 + 450 * dist);
+      assert.equal(p.par, 2500 + 450 * dist);
       assert.equal(p.minMs, 500);
-      assert.equal(p.limitMs, 6000);
+      assert.equal(p.holdMs, 450);
+      assert.ok(p.par - p.holdMs >= 2000 + 450 * dist, 'par allows for the steadied hold on top of the read');
+      assert.equal(p.limitMs, 6500);
       assert.equal(p.label, 'The rat');
       assert.equal(p.street, 'Delancey St.');
       seen.add(p.rat);
@@ -443,8 +445,9 @@ describe('SCAN: the facade', () => {
     const p = scan.gen(31);
     const pr = scan.gen(31, { practice: true });
     assert.ok(!pr.windows.some((w) => w.k === 'phone' || w.k === 'notes'));
-    assert.equal(pr.par, Math.round((2000 + 450 * windowDist(pr, pr.start, pr.rat)) * 1.4));
-    assert.equal(pr.limitMs, 8100);
+    assert.equal(pr.par, Math.round((2500 + 450 * windowDist(pr, pr.start, pr.rat)) * 1.4));
+    assert.equal(pr.limitMs, 8775);
+    assert.equal(pr.holdMs, p.holdMs);
     assert.deepEqual({ ...scan.gen(31, { reduced: true }), reduced: false }, p);
     assert.equal(scan.gen(31, { label: '  The snitch ' }).label, 'The snitch');
     assert.equal(scan.gen(31, { street: 'Mulberry St.' }).street, 'Mulberry St.');
@@ -511,7 +514,7 @@ describe('SCAN: the grade', () => {
     }
     assert.deepEqual(scan.sanitize(undefined), { taps: [] });
     assert.equal(scan.floorMs(p), 500);
-    assert.equal(scan.limitMs(p), 6000);
+    assert.equal(scan.limitMs(p), 6500);
     assert.deepEqual(gradeRound(scan, p, { taps: [[600, other(0)], [700, other(1)], [800, p.rat]] }, 3000), worstGrade('count'));
     assert.deepEqual(gradeRound(scan, p, { taps: [[600, other(0)], [650, p.rat]] }, 3000), worstGrade('gap'));
     assert.deepEqual(gradeRound(scan, p, scan.ideal(p), 499), worstGrade('early'));

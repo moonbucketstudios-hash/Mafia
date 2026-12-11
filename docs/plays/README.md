@@ -390,28 +390,36 @@ passed through `prepare(…, { opts })`; the stage's default look is `LIFT_LOOKS
 `LIFT_UI`.
 
 **SCAN.** (The Snitch tip, in place of the WHACK.) Night, through binoculars, across the street at a tenement of
-twelve lit windows, 3 across and 4 floors, bigger than the glasses: drag anywhere to look round (a flick glides, then
-the glasses pull focus; the thumb zone has a small map of the facade with a frame for the glasses). The rat is a man
+twelve lit windows, 3 across and 4 floors, bigger than the glasses. Drag the art to look round (the facade moves with
+the finger; a flick glides, then the glasses pull focus), or drag the frame on the thumb zone's small map of the
+facade (the frame follows the thumb); a tap on a window, in the eyepieces or on the map, glides the glasses to it in
+350 ms. The glasses drift in your hands (a slow wander and the breath; none under reduced motion). The rat is a man
 on the telephone (receiver to his ear, the cord to the stand), his notebook and a card on the sill, head bowed to the
 unmarked car at the curb. The other windows hold ordinary grown-up lives (an old man and his paper, a woman ironing,
 a man shaving, a couple dancing, washing on a line, a cat on the sill, at most one dark window) and, after the first
 read, two lookalikes with one of his tells each (a man on the phone to his bookie, a man at his crossword): the read
-takes two tells, never colour alone. Tap his window inside the eyepieces, or put it in the sights and press Mark him
-(Enter or Space; the arrows step the glasses window to window). The glasses open on a seeded window at least 2
-(floors + columns) from his and focus over the first 500 ms: a mark before that is a guess and counts as a wrong
-window (the stage does not send one). His window within par = 2,000 + 450 ms × that distance, with no wrong window =
-1.0, PERFECT; his window after par, or after one wrong window = 0.7, GOOD (the tip says CLEAN); a second wrong window
-(burned: he saw the glasses) or no mark on him by the 6 s limit (lost) = 0, MISS. Marking him or burning the read ends
-the round; marks after that, or after the limit, do not count. `floorMs` = 500, `minGapMs` 100, `maxInputs` 2; a
-window that is not a whole number 0-11 is malformed. Practice: no lookalikes, par ×1.4, the limit ×1.35 (8.1 s).
-Reduced motion: the same layout and times; the glasses move without a glide or a focus pull.
-Params: `{ v, art: 'tenement', label, street, cols, rows, rat, start, par, minMs, limitMs, wrongMax, practice,
-reduced, s, windows: [{ k: scene, l: 'w' | 'c' | 'd' (warm, cold, dark), c: curtain 0-3 }] }`. `markOf(params, t, w)`
-is the one rule for a mark (`early`, `found`, `wrong`). The grade adds `marks` (perfect, good, burned, missed),
-`foundAt`, `wrong`, `wild` (the wrong windows), `taps` and `par`. A feature words it with `gen` opts `label` (his word
-on the art, `The rat` by default) and `street` (the street sign, `Delancey St.`); the stage's default look is
-`SCAN_LOOKS.tenement` ({ title: 'Find the Rat', icon: 'binoculars', hint }), which the play's skin overrides. Every
-word on the art and pad, the wrong windows' captions included, is in `SCAN_UI`.
+takes two tells, never colour alone. A mark is a steadied hold: the window under the sights is boxed (between windows
+nothing is), and holding Mark him fills the box and the button's ring over `holdMs` = 450 ms while the sights stay on
+that window, with a key detent at each third; a slide of the thumb on the button steers the sights at half its
+travel, against the drift. Off the window the fill starts again; let go early and nothing is marked ("Hold to mark",
+or "Sights on a window"). Full, the mark is taken (a carriage click) at that moment, never before the focus. On a
+desk the arrows glide the glasses window to window (350 ms a step) and Enter or Space is the hold. The glasses open on
+a seeded window at least 2 (floors + columns) from his and focus over the first 500 ms: a mark before that is a guess
+and counts as a wrong window (the stage does not send one). His window within par = 2,500 + 450 ms × that distance
+(room for the hold on top of the read), with no wrong window = 1.0, PERFECT; his window after par, or after one wrong
+window = 0.7, GOOD (the tip says CLEAN); a second wrong window (burned: he saw the glasses) or no mark on him by the
+6.5 s limit (lost) = 0, MISS. Marking him or burning the read ends the round; marks after that, or after the limit, do
+not count. A wrong window is struck through and named above it (or below, where that is taken); after a burned or
+lost read the glasses swing to him and ring him with his word under the window. `floorMs` = 500, `minGapMs` 100,
+`maxInputs` 2; a window that is not a whole number 0-11 is malformed. Practice: no lookalikes, par ×1.4, the limit
+×1.35 (8.8 s). Reduced motion: the same layout and times; the glasses move without a glide, a focus pull or a drift.
+Params: `{ v, art: 'tenement', label, street, cols, rows, rat, start, par, minMs, holdMs, limitMs, wrongMax,
+practice, reduced, s, windows: [{ k: scene, l: 'w' | 'c' | 'd' (warm, cold, dark), c: curtain 0-3 }] }`.
+`markOf(params, t, w)` is the one rule for a mark (`early`, `found`, `wrong`). The grade adds `marks` (perfect, good,
+burned, missed), `foundAt`, `wrong`, `wild` (the wrong windows), `taps` and `par`. A feature words it with `gen` opts
+`label` (his word on the art, `The rat` by default) and `street` (the street sign, `Delancey St.`); the stage's
+default look is `SCAN_LOOKS.tenement` ({ title: 'Find the Rat', icon: 'binoculars', hint }), which the play's skin
+overrides. Every word on the art and pad, the wrong windows' captions included, is in `SCAN_UI`.
 
 An engine package adds its file, replaces its stub line in `shared/play/index.js`, and adds its tests to
 `test/play-engines.test.js` (or a test file of its own): perfect, edge, missing, late and malformed inputs.

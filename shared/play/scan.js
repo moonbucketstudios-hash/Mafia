@@ -1,5 +1,6 @@
 // SCAN (docs/plays/README.md, SCAN): night, through binoculars, across the street at a tenement facade of twelve lit
-// windows (3 across, 4 floors), bigger than the view: drag to look around it, tap his window to mark him. The rat is a
+// windows (3 across, 4 floors), bigger than the view: drag to look around it, then steady the sights on his window and
+// hold Mark him while the glasses drift in your hands. The rat is a
 // man on the telephone (the receiver, its cord), his notes on the sill, eyes down on the unmarked car at the curb. The
 // other windows hold ordinary lives: an old man and his paper, a woman ironing, a man shaving, a couple dancing,
 // washing on a line, a cat on the sill, a dark window; and, after the first round, two that share one of his tells (a
@@ -7,8 +8,9 @@
 // Pure and public: the server grades with it, the stage draws and pre-grades with the same functions.
 //
 // Input: { taps: [[t, w], …] }: a mark on window w (0-11, row by row from the top floor's left) at t ms from GO, in
-// time order. The glasses come into focus over the first minMs: a mark before that is a guess and counts as a wrong
-// window. Marking him ends the round; so does a second wrong window (he saw the glasses).
+// time order: the moment a steadied hold on that window was taken (the stage holds holdMs on one window first; par
+// allows for it). The glasses come into focus over the first minMs: a mark before that is a guess and counts as a
+// wrong window. Marking him ends the round; so does a second wrong window (he saw the glasses).
 import { seededRandom, randInt } from './rand.js';
 import { bandGrade, isTime, worstGrade } from './core.js';
 
@@ -16,10 +18,11 @@ export const SCAN = Object.freeze({
   cols: 3,
   rows: 4,
   minMs: 500, // the glasses come into focus: no mark counts before this
-  parMs: 2000, // a PERFECT read: his window within parMs + parStepMs × how many windows he is from where the glasses open
+  holdMs: 450, // a mark is a steadied hold: the sights on one window this long (the stage's rule; never graded)
+  parMs: 2500, // a PERFECT read: his window within parMs + parStepMs × how many windows he is from where the glasses open
   parStepMs: 450,
   startDist: 2, // the glasses never open closer to him than this many windows (rows + columns)
-  limitMs: 6000,
+  limitMs: 6500,
   minGapMs: 100,
   wrongMax: 1, // one wrong window is forgiven (GOOD at best); the next is a MISS
   cold: 0.25, // the share of windows lit cold (a bare bulb) rather than warm
@@ -33,10 +36,13 @@ const ORDINARY = Object.freeze(['paper', 'iron', 'shave', 'dance', 'laundry', 'c
 
 /** Every word the read shows on its art and pad (test/play-lift-scan.test.js runs them through copyCheck). */
 export const SCAN_UI = Object.freeze({
-  hint: 'Drag to look. Tap his window: on the phone, notes on the sill, eyes on the car',
+  hint: 'Find the man on the phone, notes on the sill, eyes on the car. Hold to mark him',
   short: 'On the phone, notes on the sill, eyes on the car',
   label: 'The rat',
   mark: 'Mark him',
+  hold: 'Hold to mark',
+  aim: 'Sights on a window',
+  steady: 'Steady',
   focus: 'Focusing',
   quick: 'Quick read',
   slow: 'Take your time',
@@ -45,7 +51,7 @@ export const SCAN_UI = Object.freeze({
   burned: 'He saw the glasses',
   missed: 'Lost him',
   street: 'Delancey St.',
-  keys: 'Drag or arrows to look · Enter marks',
+  keys: 'Drag or arrows to look · hold Enter to mark',
   demo: 'Drag to look around',
   // what a wrong window was, said as it is marked
   captions: Object.freeze({
@@ -89,10 +95,11 @@ function shuffle(rng, list) {
 
 /**
  * Params for a seed. opts.practice: no lookalikes, par ×1.4 and a 1.35× longer limit. opts.reduced: the same layout and
- * times, flagged so the stage pans without a glide or a focus pull. opts.label: the stage's word for him (a feature's
- * copy; 'The rat' by default); opts.street: the street sign under the windows.
- * → { v, art, label, street, cols, rows, rat, start (the window the glasses open on), par, minMs, limitMs, wrongMax,
- *     practice, reduced, s (art seed), windows: [{ k: scene, l: 'w' warm | 'c' cold | 'd' dark, c: curtain 0-3 }] }
+ * times, flagged so the stage pans without a glide, a focus pull or a drift in the hands. opts.label: the stage's word
+ * for him (a feature's copy; 'The rat' by default); opts.street: the street sign under the windows.
+ * → { v, art, label, street, cols, rows, rat, start (the window the glasses open on), par, minMs, holdMs, limitMs,
+ *     wrongMax, practice, reduced, s (art seed), windows: [{ k: scene, l: 'w' warm | 'c' cold | 'd' dark, c: curtain
+ *     0-3 }] }
  */
 function gen(seed, { practice = false, reduced = false, label, street } = {}) {
   const rng = seededRandom(seed);
@@ -124,6 +131,7 @@ function gen(seed, { practice = false, reduced = false, label, street } = {}) {
     start,
     par: Math.round((SCAN.parMs + SCAN.parStepMs * windowDist(P, start, rat)) * k),
     minMs: SCAN.minMs,
+    holdMs: SCAN.holdMs,
     limitMs: Math.round(SCAN.limitMs * (practice ? SCAN.practice.limit : 1)),
     wrongMax: SCAN.wrongMax,
     practice: !!practice,
