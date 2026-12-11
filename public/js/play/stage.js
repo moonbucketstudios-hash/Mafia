@@ -39,6 +39,7 @@ import { COUNT_LOOKS } from '/shared/play/count.js';
 import { LIFT_LOOKS } from '/shared/play/lift.js';
 import { SCAN_LOOKS } from '/shared/play/scan.js';
 import { POUR_LOOKS } from '/shared/play/pour.js';
+import { spanClock } from '/shared/play/skins.js';
 
 export { preloadEngine, preloadEngines, startBody, startPlay } from './start.js';
 
@@ -73,13 +74,16 @@ function engineFor(id) {
   return e && !e.stub && typeof e.grade === 'function' ? e : null;
 }
 
-/** One effect of a play as a chip: "−0:12 on the clock", "+$1,050", "+2 heat". */
+/**
+ * One effect of a play as a chip: "−0:12 on the clock", "+$1,050", "+2 heat". Time taken off a job rounds to the
+ * nearest second, the same as the stamp over it ("PERFECT −0:16" and "−0:16 on the clock"); time added rounds up.
+ */
 function effectChip({ k, v }) {
   const n = Number(v) || 0;
   if (!n) return '';
   const span = (ms) => clock(Math.abs(ms) / 1000);
   const map = {
-    time: ['stopwatch', `${n < 0 ? '−' : '+'}${span(n)} on the clock`, n < 0],
+    time: ['stopwatch', `${n < 0 ? '−' : '+'}${spanClock(n, { nearest: n < 0 })} on the clock`, n < 0],
     cash: ['money-stack', formatMoney(n, { sign: true }), n > 0],
     heat: ['flame', `${n > 0 ? '+' : '−'}${formatNumber(Math.abs(Math.round(n)))} heat`, n < 0],
     respect: ['star-medal', `${n > 0 ? '+' : '−'}${formatNumber(Math.abs(Math.round(n)))} respect`, n > 0],
