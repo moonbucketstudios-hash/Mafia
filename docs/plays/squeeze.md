@@ -135,7 +135,8 @@ and more than 4 s are left. The button sets `touch-action: none`, `user-select: 
 blocks the context menu and captures the pointer (gesture.js `capture`), so a thumb that drifts off still counts; the
 hold is timed from the events' own timestamps. The finish goes out with `post('/play/finish', …, { quiet: true,
 timeoutMs: 8000 })`, the view is applied, and the row shows the server's answer (never its own guess). The Take
-figure in the report's stats shows the base plus the squeeze. Every word on the row is in `SQUEEZE_UI` (copy-checked
+figure in the report's stats shows the base plus the squeeze, and the report's line follows it: a line that names the
+take ("$144 richer") names the squeezed total ("$170 richer"), live through the hold and after the result (`lineAt`). Every word on the row is in `SQUEEZE_UI` (copy-checked
 in the tests).
 
 Sounds (only the existing set): the heartbeat is 'knock' at gain 0.3, cut to its first two raps (`cut: 0.26`,

@@ -61,6 +61,19 @@ export const SQUEEZE_UI = Object.freeze({
 });
 
 const fill = (text, vars) => String(text).replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(vars, k) ? vars[k] : m));
+
+/**
+ * The report's line with the take it names moved to `total` ("$144 richer" → "$170 richer"), so the line and the Take
+ * figure never disagree; a line that names no take comes back as it was. The server wrote the take with the same
+ * formatMoney (OUTCOME_LINES' {payout}); a longer amount that merely starts with it ("$1,440", "$144K") is left alone.
+ */
+export function lineAt(line, base, total) {
+  const was = formatMoney(Math.round(Number(base) || 0));
+  if (typeof line !== 'string' || !line || !(Number(base) > 0)) return line;
+  const at = new RegExp(`${was.replace(/[$.,]/g, '\\$&')}(?!\\w|[.,]\\d)`, 'g');
+  return line.replace(at, () => formatMoney(Math.max(0, Math.round(Number(total) || 0))));
+}
+
 const STAMP_ICON = { SQUEEZED: 'take-my-money', FOLDED: 'hand-ok', WALKED: 'broken-skull' };
 const RESULTS = new Set(['SQUEEZED', 'FOLDED', 'WALKED']);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -133,12 +146,20 @@ function wire(panel, modal, q) {
   const sayEl = $('[data-sqz-say]');
   const fx = $('[data-sqz-fx]');
   const take = panel.querySelector('.ostat--pay b');
+  // The report's own line names the take too ("$144 richer"): it follows the Take figure.
+  const story = panel.querySelector('.outcome__line');
+  const told = story?.textContent || '';
   const reduced = prefersReducedMotion();
   const params = { full: Number(q.full) || HOLD.fullMs, cap: HOLD.cap, exp: HOLD.exp };
   const full = params.full;
   const base = Math.round(Number(q.base) || 0);
   const flares = (Array.isArray(q.flares) ? q.flares : []).filter((t) => Number.isFinite(t) && t >= 0 && t < full).sort((a, b) => a - b);
   const name = q.who?.name || 'He';
+  /** The Take figure, and the line's take with it, at `total`. */
+  const showTake = (total) => {
+    if (take) take.textContent = formatMoney(total, { sign: true });
+    if (story && told) story.textContent = lineAt(told, base, total);
+  };
   let state = 'wait'; // wait → ready → held → sending → done, or gone
   let down = 0;
   let raf = 0;
@@ -167,7 +188,7 @@ function wire(panel, modal, q) {
     const gain = Math.round(base * frac);
     gainEl.textContent = formatMoney(gain, { sign: true });
     capEl.textContent = `+${Math.round(frac * 100)}%`;
-    if (take) take.textContent = formatMoney(base + gain, { sign: true });
+    showTake(base + gain);
   }
 
   function flare() {
@@ -224,7 +245,7 @@ function wire(panel, modal, q) {
     capEl.textContent = SQUEEZE_UI.hold;
     gainEl.textContent = '';
     lineEl.textContent = q.line || '';
-    if (take) take.textContent = formatMoney(base, { sign: true });
+    showTake(base);
   }
 
   /** The report went with the button held: no grade, no sound; the squeeze lapses on the server like an ignored one. */
@@ -318,10 +339,8 @@ function wire(panel, modal, q) {
     if (g === 'WALKED') {
       for (const c of ring) c.style.strokeDashoffset = '0';
     }
-    if (take) {
-      take.textContent = formatMoney(base + cash, { sign: true });
-      take.classList.add(g === 'WALKED' ? 'sqz-take--down' : 'sqz-take--up');
-    }
+    showTake(base + cash);
+    take?.classList.add(g === 'WALKED' ? 'sqz-take--down' : 'sqz-take--up');
     const streak = Math.max(0, Math.floor(Number(rep.streak) || 0));
     if (chipEl) {
       chipEl.hidden = !streak;

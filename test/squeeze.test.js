@@ -593,6 +593,22 @@ describe('the squeeze row (client)', async () => {
     assert.match(code, /if \(!modal\.open\) \{[^}]*if \(rep && RESULTS\.has\(rep\.grade\)\) tell\(rep\);/, 'the answer came back after the close: said in a toast');
   });
 
+  test('the report\'s line names the same take as the Take figure: "$144 richer" becomes "$170 richer"', () => {
+    assert.equal(K.lineAt('In and out before anyone looked up. $144 richer, nobody the wiser.', 144, 170), 'In and out before anyone looked up. $170 richer, nobody the wiser.');
+    assert.equal(K.lineAt('$1,523 in small bills. Every empire is built out of small bills.', 1523, 1371), '$1,371 in small bills. Every empire is built out of small bills.', 'he walked: the take goes down with the figure');
+    assert.equal(K.lineAt('Fear is a business model, and tonight it was a very good one: $144.', 144, 170), 'Fear is a business model, and tonight it was a very good one: $170.', 'at the end of a sentence');
+    assert.equal(K.lineAt('Clean in, clean out. Nobody saw a thing.', 144, 170), 'Clean in, clean out. Nobody saw a thing.', 'a line with no take stays');
+    assert.equal(K.lineAt('Somebody else made $1,440 and $144.5 tonight.', 144, 170), 'Somebody else made $1,440 and $144.5 tonight.', 'a longer amount is not the take');
+    assert.equal(K.lineAt('A $144K score is not this one.', 144, 170), 'A $144K score is not this one.', 'nor is a short amount that starts with it');
+    assert.equal(K.lineAt('$123.5K richer, nobody the wiser.', 123456, 140000), '$140.0K richer, nobody the wiser.', 'a short take follows the figure as well');
+    assert.equal(K.lineAt('$144 richer.', 144, 144), '$144 richer.');
+    assert.equal(K.lineAt('', 144, 170), '');
+    const code = readFileSync(new URL('../public/js/play/kinds/squeeze.js', import.meta.url), 'utf8');
+    assert.match(code, /const story = panel\.querySelector\('\.outcome__line'\)/, 'the row reads the report\'s line');
+    assert.equal((code.match(/showTake\(/g) || []).length, 3, 'the hold, the rest and the result all go through showTake');
+    assert.equal((code.match(/take\.textContent = /g) || []).length, 1, 'the figure is written in showTake only, so the line never lags it');
+  });
+
   test('the heartbeat is a fixed curve from one beat a second to one every 0.35 s, whatever the snap', async () => {
     const { beatGap, BEAT } = await load('public/js/play/engines/hold.js');
     assert.equal(beatGap(0), 1000);
