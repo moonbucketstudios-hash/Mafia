@@ -34,6 +34,7 @@ import { capture, eventAge } from '../gesture.js';
 import { stampOf, stampHtml } from '../outcome.js';
 import { stageLook, reportHook } from './kinds/index.js';
 import { loadRenderer, startPlay } from './start.js';
+import { SORT_LOOKS, DIAL_LOOKS } from '/shared/play/decks.js';
 
 export { preloadEngine, preloadEngines, startBody, startPlay } from './start.js';
 
@@ -45,9 +46,11 @@ const LOOKS = {
     sweep: { title: 'Lift a Wallet', icon: 'robber-hand', hint: 'Tap when the hand crosses the red' },
     gauge: { title: 'Lean on Him', icon: 'brass-knuckles', hint: 'Tap when the needle is in the red' }
   },
-  pour: { scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' } }
+  pour: { scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' } },
+  sort: SORT_LOOKS, // crates (Check the Crates) and door (Work the Door): a round's params.art is its deck
+  dial: DIAL_LOOKS // dial (Crack the Dial)
 };
-const FIRST_ART = { needle: 'sweep', pour: 'scale' };
+const FIRST_ART = { needle: 'sweep', pour: 'scale', sort: 'crates', dial: 'dial' };
 /** A result's sound when its stamp type has none. */
 const RESULT_SOUND = { PERFECT: 'cash', GOOD: 'coins', MISS: 'deny' };
 const STAMP_AT = 230; // ms: the stamp lands (outcome.js thud, sfx-rules STAMP_AT)

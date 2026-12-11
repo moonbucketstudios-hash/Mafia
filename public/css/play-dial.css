@@ -1,0 +1,90 @@
+/* DIAL on the stage (public/js/play/engines/dial.js): the safe door over the art (the inside man's slip, the lock cut
+   away), the chrome-and-blood dial in the thumb zone. */
+
+/* ───────────────────────────── the door ───────────────────────────── */
+/* one box the size of the art (358×230): the door drawn once, the lock's moving parts on a layer over it */
+.stage__area > .dial-stage { position: relative; width: 100%; aspect-ratio: 358 / 230; }
+.dial-stage > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.dial-stage > .dialv-lock { will-change: transform; }
+@media (max-width: 759px) and (min-height: 521px) {
+  .stage__area > .dial-stage { -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .28)); }
+}
+.dialv__slip { font: 600 7.2px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: #8a0c18; }
+.dialv__slipk { font: 600 10px var(--f-ui); fill: rgba(42, 29, 18, .55); }
+.dialv__slipn { font: 400 28px var(--f-type); letter-spacing: .06em; fill: #1f1410; }
+.dialv__ring { fill: none; stroke: #b0101c; stroke-width: 2.2; stroke-linecap: round; opacity: 0; stroke-dasharray: 190; stroke-dashoffset: 190; }
+.dialv__ring.is-on { opacity: .9; stroke-dashoffset: 0; transition: stroke-dashoffset .45s var(--ease-out), opacity .1s; }
+.dialv__strike { fill: none; stroke: #1f1410; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 60; stroke-dashoffset: 60; opacity: 0; }
+.dialv__strike.is-set { opacity: .8; stroke-dashoffset: 0; transition: stroke-dashoffset .22s ease-out; }
+.dialv__mark { opacity: 0; }
+.dialv__mark.is-set { opacity: 1; transition: opacity .2s .1s; }
+.dialv__tick-ok, .dialv__tick-bad, .dialv__tick-off { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.dialv__tick-ok { stroke: #1f1410; }
+.dialv__tick-off { stroke: #8a0c18; }
+.dialv__tick-bad { stroke: #b0101c; }
+.dialv__hud { font: 500 9.5px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: rgba(236, 227, 211, .62); }
+.dialv__hud--r { font: 600 15px var(--f-ui); letter-spacing: .1em; fill: var(--ember); filter: drop-shadow(0 0 4px rgba(255, 59, 74, .6)); }
+.dialv__plate { font: 500 6.6px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: rgba(201, 187, 165, .7); }
+.dialv__wteeth line { stroke: rgba(42, 29, 6, .7); stroke-width: .8; }
+.dialv__tooth { fill: #4c5158; stroke: #0b0b0d; stroke-width: .8; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+.dialv__tooth.is-down { transform: translateY(5px); fill: #e6e9ec; filter: drop-shadow(0 0 3px rgba(255, 59, 74, .9)); }
+[data-bolt] { transition: transform .5s var(--ease-out) .15s; }
+[data-bolt].is-open { transform: translateX(46px); }
+.dialv__cur path { fill: var(--ember); opacity: 0; transition: opacity .2s; }
+.dialv__cur.is-on path { opacity: 1; filter: drop-shadow(0 0 3px rgba(255, 59, 74, .9)); animation: dialcur 1s ease-in-out infinite; }
+@keyframes dialcur { 50% { opacity: .45; } }
+.dial-stage.is-hit .dialv__flash { animation: dialflash .46s ease-out; }
+.dial-stage.is-miss .dialv__flash { fill: #ff3b4a; animation: dialflash .4s ease-out; }
+.dial-stage.is-off .dialv__flash { fill: #ffd9d2; animation: dialflashsoft .4s ease-out; }
+@keyframes dialflash { 0% { opacity: .32; } 100% { opacity: 0; } }
+@keyframes dialflashsoft { 0% { opacity: .12; } 100% { opacity: 0; } }
+.dialv__call {
+  font: 700 17px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; paint-order: stroke; stroke: #070606; stroke-width: 4px;
+  animation: callout .95s var(--ease-out) both;
+}
+.dialv__call.is-perfect { fill: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); font-size: 19px; }
+.dialv__call.is-good { fill: var(--bone); }
+.dialv__call.is-close { fill: var(--parchment); }
+.dialv__call.is-miss { fill: var(--ember); }
+.dialv__call.is-easy { fill: var(--parchment); font-size: 12px; letter-spacing: .16em; }
+
+/* ───────────────────────────── the dial (thumb zone) ───────────────────────────── */
+.dial-pad {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; height: 100%; padding: 12px 12px 10px; pointer-events: none; container-type: size;
+}
+/* a short thumb zone gives the dial all of its height: the slip and the practice demo say what to do */
+@container (max-height: 320px) { .dial-pad > .stage__hint { display: none; } }
+.dial-pad__dial { position: relative; margin: auto 0; flex: 1 1 auto; min-height: 0; aspect-ratio: 1; height: 100%; max-height: 264px; max-width: 100%; }
+.dial-pad__dial > .dialv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.dialv--base { filter: drop-shadow(0 16px 20px rgba(0, 0, 0, .75)); }
+.dialv--rot { transform-origin: 50% 50%; will-change: transform; }
+.dialv--top { pointer-events: none; }
+.dialv__bezel line { stroke: rgba(11, 11, 13, .55); stroke-width: .9; }
+.dialv__tick { stroke: rgba(236, 227, 211, .62); stroke-width: 1.3; stroke-linecap: round; }
+.dialv__tick--major { stroke: var(--bone); stroke-width: 2.4; }
+.dialv__num { font: 600 15px var(--f-ui); fill: var(--bone); letter-spacing: .02em; paint-order: stroke; stroke: rgba(42, 3, 6, .7); stroke-width: 1.6px; }
+.dialv__knurl line { stroke: rgba(236, 227, 211, .14); stroke-width: 1.6; }
+.dialv__indexglow { opacity: .55; transition: opacity .12s; }
+.dialv__index.is-near .dialv__indexglow { opacity: 1; }
+.dialv__index.is-near path:nth-child(2) { fill: var(--ember); }
+.dialv__index.is-on .dialv__indexglow { opacity: 1; fill: #fff6f2; }
+.dialv__index.is-on path:nth-child(2) { fill: var(--white-hot); stroke: var(--ember); }
+.dialv__index.is-on { animation: dialon .5s ease-out; transform-origin: 120px 10px; transform-box: view-box; }
+.dialv--top .dialv__index { transition: opacity .1s; }
+@keyframes dialon { 0% { transform: scale(1.35); } 100% { transform: none; } }
+.dial-pad.is-grip .dialv--base { filter: drop-shadow(0 16px 20px rgba(0, 0, 0, .75)) drop-shadow(0 0 16px rgba(212, 20, 42, .5)); }
+.dial-pad__keys { font: 500 10px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: rgba(163, 152, 144, .6); }
+@media (hover: none) { .dial-pad__keys { display: none; } }
+/* the practice demo's finger rides the dial's rim at three o'clock */
+.dial-pad__orbit { position: absolute; inset: 0; pointer-events: none; }
+.dial-pad__orbit .ghost-finger { left: 88%; top: 50%; }
+.stage.is-practice .dial-pad.is-demo .ghost-finger { opacity: .9; }
+.stage.is-practice .dial-pad:not(.is-demo) .ghost-finger { opacity: 0; }
+@media (max-height: 640px) and (max-width: 759px) { .dial-pad .stage__hint { display: none; } .dial-pad { padding: 6px; } }
+@media (max-height: 520px) and (min-width: 560px) { .dial-pad .stage__hint { display: none; } .dial-pad { padding: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .dialv__call { animation: callout-still .95s linear both; }
+  .dialv__index.is-on, .dialv__cur.is-on path { animation: none; }
+  .dialv__tooth, [data-bolt] { transition: none; }
+}

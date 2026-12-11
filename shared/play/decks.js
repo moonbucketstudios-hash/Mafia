@@ -27,6 +27,8 @@ export const SORT_DECKS = Object.freeze({
     no: 'Kick back', // swipe left (out)
     stampIn: 'Loaded',
     stampOut: 'Kicked back',
+    /** Words painted on the cards' art: a crate's lot, its stencil, the armory tag on a gun with its serial. */
+    words: Object.freeze({ lot: 'Lot', stencil: 'Port Carmine · Machine parts', tag: 'Armory', tagNo: 'No' }),
     /** The guns in the crates: every one has wood (a stock or grip) and metal, so any tell can land on any of them. */
     items: Object.freeze(['tommy', 'rifle', 'pistol', 'shotgun']),
     good: Object.freeze([
@@ -82,6 +84,8 @@ export const SORT_DECKS = Object.freeze({
     no: 'Turn away',
     stampIn: 'In',
     stampOut: 'Out',
+    /** Words painted on the cards' art: the club's name on every card and its neon, and the name on the pinned note. */
+    words: Object.freeze({ club: 'Paradise Lounge', sign: 'Paradise', note: 'Roxie' }),
     good: Object.freeze([
       'Dock foreman, payday, tips the band. In.',
       'Salesman from out of town, new money, old suit. In.',
