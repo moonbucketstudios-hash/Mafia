@@ -18,7 +18,8 @@ yet."; each feature package replaces its own kind file (and engine files) and to
 
 Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State · 5 The hidden-state rule · 6 Kinds ·
 7 Engines · 8 The drill (dev only) · 9 Presence · 10 The collect hook and the bust record · 11 The 24 h ledger ·
-12 Run modifiers · 13 Money units · 14 Phone texts and the feature switch · 15 Copy and content safety · 16 Tests
+12 Run modifiers · 13 Money units · 14 Phone texts and the feature switch · 15 Copy and content safety · 16 Tests ·
+17 The client: the stage, renderers and kind hooks
 
 ## 1. Files
 
@@ -49,7 +50,7 @@ action rate limit (20 burst at 10/s per player, shared with every other action),
 
 | Route | Body | `result` |
 |---|---|---|
-| `POST /api/play/start` | `{ kind, ref? }` | `{ play, forfeited?: report }` |
+| `POST /api/play/start` | `{ kind, ref?, reduced? }` | `{ play, forfeited?: report }` |
 | `POST /api/play/finish` | `{ id, inputs }` | `{ report }` |
 | `POST /api/play/forfeit` | `{ id }` | `{ report }` |
 | `POST /api/play/next` | `{ id, choice: 'walk' \| 'again' }` | `{ report }` or `{ play, forfeited?: report }` |
@@ -59,6 +60,10 @@ action rate limit (20 burst at 10/s per player, shared with every other action),
 - `kind`: one of `work tip squeeze chase yard` (plus `drill` in dev mode only); anything else is dropped, and the
   engine answers "No such play.";
 - `id` and `ref`: strings of at most 40 characters, else dropped;
+- `reduced`: `true` when the player's device asks for reduced motion (the stage's `startBody` sets it), else dropped.
+  The kind's `start` gets it and hands it to `prepare()`, and an engine may deal a slower round for it (the NEEDLE
+  sweeps 1.4× slower with a 1.4× longer limit). Only a start carries it: a round a `next` deals again, a squeeze or a
+  chase does not;
 - `choice`: `walk` or `again`, else dropped;
 - `inputs` (`sanitizePlayInputs`, exported for tests): a deep copy through a whitelist. Only the keys
   `taps holds calls stops hits pick turns digits path holdMs j d i w n at` are kept (others are dropped), every value
@@ -78,7 +83,9 @@ play = {
   goAt,        // server ms of GO
   deadline,    // server ms after which no input counts (goAt + the engine's limit)
   issuedAt,    // server ms the play was dealt
-  meta,        // the kind's public extras (round 2 of 3, …) or null
+  meta,        // the kind's public extras or null; the stage reads { round, of } ("Round 2 of 3" in its kicker) and
+               // { countdown } (true forces the full 3-2-1, false skips it). Kind-specific public fields go here, never
+               // beside it: publicPlay() copies only the fields above
   now          // the server's clock when it answered (not stored)
 }
 ```
@@ -145,6 +152,12 @@ Times (`PLAY` in `server/game/play.js`):
 5. `engine.grade(params, inputs)`: the same pure function the client uses for instant feedback.
 6. The kind's `finish` applies the effects (through the clamps of §11 and §12) and returns the report.
 
+Steps 3-5 are one shared function, `gradeRound(engine, params, inputs, elapsedMs, { slackMs })` in
+`shared/play/core.js`. The server runs it with its own elapsed time when the finish arrives; the stage runs it with
+its local elapsed time on the inputs it sends, for the instant feedback. An honest client's elapsed time is the
+server's minus the one-way latency, so both grade the same inputs the same way (the dev sandbox shows both and says
+whether they agree).
+
 The worst grade is `{ grade: 'MISS', parts: [], score: 0, fault }`. It is never a 400: the round is spent either way.
 
 **Choices.** A kind's `finish` can return `next: { options: ['walk', 'again'] }` (Monte's walk or double). The
@@ -202,7 +215,7 @@ A malformed open play or choice is dropped; bad counters are dropped from `seen`
 export default {
   kind: 'work',
   devOnly?: true,                            // only with RL_DEV=1 (the drill)
-  start(s, now, rng, ctx, { ref }),          // → spec: { engine, params, goAt, deadline, seedUsed?, skin?, meta?, secret? }
+  start(s, now, rng, ctx, { ref, reduced }), // → spec: { engine, params, goAt, deadline, seedUsed?, skin?, meta?, secret? }
   finish(s, play, graded, now, ctx),         // → report fields; effects already applied; next: { options } opens a choice
   forfeit(s, play, now, ctx),                // → the neutral report
   expire(s, play, now, ctx),                 // → report | null
@@ -224,8 +237,9 @@ export default {
 - A side play's `take` returns it in the play shape (`{ id, engine, params, goAt, deadline, issuedAt, meta, … }`);
   the framework then runs the finish checks and the kind's `finish` (or `forfeit`) on it. Side plays may keep their
   hidden record in `s.hidden.plays[id]` (then `ctx.hidden` gets it) or in a bag of their own.
-- **For kinds:** `prepare(s, now, rng, engineId, { practice, opts, count = true, leadMs })` in `play.js` does the
-  engine part of a start: it draws the seed from the injected rng, generates the params, sets GO after the countdown
+- **For kinds:** `prepare(s, now, rng, engineId, { practice, reduced, opts, count = true, leadMs })` in `play.js` does
+  the engine part of a start (pass the start's `reduced` straight on): it draws the seed from the injected rng,
+  generates the params (`gen(seed, { ...opts, practice, reduced })`), sets GO after the countdown
   and the deadline, counts the play in `s.plays.seen` (unless `count: false`), and returns
   `{ engine, params, seedUsed, goAt, deadline }`. `isPractice(s, engineId)` says whether the next counted play is a
   practice round. `engine.js` exports `addLog`, `spend`, `nextId` and `checkRankUp`; `runmods.js` and `day.js` have
@@ -242,7 +256,7 @@ export default {
   id: 'needle',
   bands,                     // { perfect, good } score thresholds for the full round
   minGapMs, maxInputs,       // the timing rules (§3)
-  gen(seed, opts),           // → params (public); opts.practice for the practice round
+  gen(seed, opts),           // → params (public); opts.practice for the practice round, opts.reduced for reduced motion
   grade(params, inputs),     // → { ok, parts, marks, score, grade, …extras } or the worst grade with a fault
   sanitize(inputs),          // → normalized inputs | null (shape only); undefined → "no input"
   floorMs(params),           // the fastest an honest finish can come after GO
@@ -252,6 +266,9 @@ export default {
   ideal(params)              // inputs that score PERFECT as early as possible (tests, bots, the stage's demo)
 };
 ```
+
+Every engine's `gen` gets `opts.reduced` (true when the player asked for reduced motion) and may ignore it; an engine
+whose pace is set by the game rather than the player (the NEEDLE) slows down for it, so PERFECT stays in reach.
 
 `shared/play/index.js` maps the ten ids to engines (`engineFor(id)`, `engineBuilt(id)`). Unbuilt ones are
 `stubEngine(id)`: they generate nothing, grade everything as "not open", and `prepare()` refuses them with
@@ -272,7 +289,8 @@ export default {
 
 **Shared parts** (`shared/play/core.js`): `GRADES`, `bandGrade(score, bands, { practice })` (a practice round never
 grades below GOOD), `scaleBands` (fewer parts, smaller bands), `timingFault(times, count, { minGapMs, maxInputs,
-maxAt })`, `worstGrade(fault)`, `roundScore` (scores compare after rounding to 3 decimals). `rand.js`:
+maxAt })`, `worstGrade(fault)`, `roundScore` (scores compare after rounding to 3 decimals), `gradeRound` (the finish
+checks and the grade, §3) and `FUTURE_SLACK_MS` (400). `rand.js`:
 `seededRandom` (mulberry32, also exported as `mulberry32`), `randInt`, `pick`, `seed32(rng)`.
 
 **NEEDLE.** A needle sweeps a 0-1000 track back and forth; tap when it crosses the red band. Three stops: one full
@@ -280,9 +298,10 @@ back-and-forth takes 1,100, then 900, then 750 ms; band half-widths 90, 70, 50, 
 needle of stop 0 moves from GO; after each tap the next stop's needle starts from its own seeded phase 600 ms later
 (`minGapMs` 600, so a tap during that pause breaks the timing rules). Per stop: within 35% of the half-width = 1.0,
 inside the band = 0.7, within 60 units of it = 0.3 ("close"), else 0; a missing tap, or one after the 6 s limit,
-scores 0. PERFECT ≥ 2.7, GOOD ≥ 1.5. Practice: bands ×1.5, sweep ×1.3 slower. `floorMs` = 1,200.
-Params: `{ v, track, restartMs, limitMs, practice, stops: [{ c, w, p, ph }] }` (centre, half-width, sweep ms,
-start phase 0..1). The grade adds `marks` (perfect/good/close/miss) and `pos` (where the needle was).
+scores 0. PERFECT ≥ 2.7, GOOD ≥ 1.5. Practice: bands ×1.5, sweep ×1.3 slower. Reduced motion: sweep ×1.4 slower
+(on top of practice) and the limit ×1.4 (8.4 s), with the same bands and phases. `floorMs` = 1,200.
+Params: `{ v, track, restartMs, limitMs, practice, reduced, stops: [{ c, w, p, ph }] }` (centre, half-width, sweep
+ms, start phase 0..1). The grade adds `marks` (perfect/good/close/miss) and `pos` (where the needle was).
 
 **POUR.** Hold to pour powder onto the scale, release early: the fill drifts on. Two bags with seeded targets from
 3.5, 7, 14 and 28 g; the fill is `g × (t / hit)^1.6`, with `hit` seeded so the target falls at 0.9-1.6 s of holding,
@@ -298,7 +317,8 @@ An engine package adds its file, replaces its stub line in `shared/play/index.js
 ## 8. The drill (dev only)
 
 A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
-`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`; add `:practice` for practice params), then
+`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`; add `:practice` for practice params, and
+`reduced: true` for the reduced-motion pace), then
 `POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
 `marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
 the open play.
@@ -409,3 +429,62 @@ are never cards to be judged or rated. Lines are at most 160 characters unless a
   invariants at every step.
 - `test/api-hardening.test.js`: the inputs whitelist, junk inputs over HTTP, the drill outside dev mode, the shared
   rate limit.
+- `test/play-client.test.js` and `test/gesture.test.js`: the client hooks and their slots, the rail and fuse ring, the
+  stamps, the stage's wiring (start body, meta, `gradeRound`), and the gesture classifiers.
+
+## 17. The client: the stage, renderers and kind hooks
+
+| File | What it is |
+|---|---|
+| `public/js/play/stage.js` | the stage sheet: countdown, time base, input, finish, stamp, next step, forfeit on close |
+| `public/js/play/engines/{needle,pour}.js` | the renderers, loaded by engine id on first use |
+| `public/js/play/kinds/{work,tips,squeeze,chase,yard}.js` | one module of client hooks per kind (empty stubs until their package ships) |
+| `public/js/play/kinds/index.js` | collects the hooks for the views (a hook that throws is logged and skipped) |
+| `public/js/play/rail.js` | the "Right now" rail under On the clock, and `fuseRing()` |
+| `public/js/gesture.js` | pure gesture classifiers and `capture()` (pointer events on the stage only) |
+| `public/css/play.css`, `public/css/play-<kind>.css` | the stage's look; one empty sheet per kind, already linked |
+| `public/dev/play.html`, `play.js` | the stage sandbox (dev mode only, §8) |
+
+**Starting a play.** `startPlay(kind, ref, { btn })` in `stage.js` posts `/api/play/start` with `startBody(kind, ref)`
+(`{ kind, ref }`, plus `reduced: true` when the device prefers reduced motion) through `act()`. The director opens the
+stage from any result that carries a `play` (`openStage(result.play)`), before it queues the result's outcomes. A
+kind's data-act action should call `startPlay`, never build the body itself.
+
+**The stage.** `openStage(play, { onReport?, local?, reduced? })` → `ctl = { play, closed, report, graded, inputs,
+close(why) }`. One stage at a time: opening one closes the last (the server forfeits the old play on its own start).
+- Time base: GO is `performance.now() + (goAt − play.now)` locally; inputs are whole ms from GO. The limit is
+  `deadline − goAt`. The full 3-2-1 plays when `meta.countdown` is true, or (unset) when the lead without a practice
+  demo is at least 1,100 ms; otherwise "Ready…".
+- Looks: kicker from the kind (`Work it`, `Street tip`, …, plus " · Round X of Y" from `meta.round`/`meta.of`), title,
+  icon and hint from the engine's default art, then the play's `skin` (a string names an art; an object may set
+  `{ title, icon, art, kicker, hint }`), then the kind's `stage()` hook. Practice is `params.practice`; the reduced
+  look is the device's preference or `params.reduced`.
+- Finish: when the renderer says it is done or time is up, the stage posts `/api/play/finish { id, inputs }` and shows
+  the server's report as a stamp (`outcome.js` `STAMPS[report.grade]`, text `report.stamp` or the stamp's label) with
+  effect chips (`time`, `jail` in ms; `cash`, `bail` in dollars; `heat`, `respect`, `loyalty`). It also grades the same
+  inputs on the page with `gradeRound` (`ctl.graded`), shown only if the request fails.
+- Next step: `report.next = { runId, at? }` shows **Next job ›** (disabled with a fuse until `at`), which calls
+  `startPlay(report.kind, runId)`; `report.next = { options }` shows one button per option (walk → Walk away, again →
+  Again, or the kind's `nextLabels`), which post `/api/play/next`. Otherwise the sheet closes 0.9 s after the stamp,
+  unless the kind's `onReport(report, ctl, play)` returns true.
+- Closing early (Esc or the X while loading, ready or playing) posts `/api/play/forfeit { id }`. So does an engine
+  that is a stub ("This round is not open yet.") or a renderer that fails to load.
+
+**Renderers** (`public/js/play/engines/<engine>.js`): default export `mount(el, params, api)` →
+`{ slots?, inputs(t), frame?(t), press?(t), release?(t), end?(t), destroy() }`. `api = { area, thumb, art, params,
+engine, practice, reduced, lead, limit, kind, hint, now(), sfx(name, opts), vibrate(ms), pip(i, tone), shake(), say(text),
+done() }`. A renderer draws from the shared engine's own helpers (`needleAt`, `stopScore`, `fillAt`), never from a
+copy, and drops input the engine would refuse (a tap during the NEEDLE's restart pause, a press before the next bag).
+
+**Kind hooks** (`public/js/play/kinds/<file>.js`, default export, all optional): `kind`, `runExtras(run, v, now)`,
+`railCards(v, now)` → `[{ key, html, ready?, order? }]`, `blockerExtras('jail' | 'laylow', v, now)`, `pocketPill(v, now,
+{ route })`, `outcomeExtra(o, v)` → `{ html, wire?(panel, modal), replacesStamp? }`, `stage(play, v, now)` → `{ kicker,
+title, icon, art, bar, hint, nextLabels }`, `onReport(report, ctl, play)`, `stamps` (`{ TYPE: { icon, cls, label,
+sound } }`), `actions` (`{ name: (el, event) => void }`, registered for `data-act`). They render in: `runRow`
+(`.run__extra`, in place of the ETA on a running job, before Collect on a finished one), the jail and lay-low banners on
+Operations and the Hideout (`.banner__extra`), the rail after On the clock, `#pocket-pill` beside the handset, and the
+operation report (after the rank-up block, or in place of the stamp). Kinds read `view.state.plays` (public) for their
+own state; `state.hidden` never reaches the browser.
+
+**Live layer.** `data-fuse="startMs:endMs"` (`fuseRing()`) burns a conic ring down every second: `--fuse` from 1 to 0,
+`.is-low` in the last 10 s, `.is-out` when spent.
