@@ -49,6 +49,28 @@ export function worstGrade(fault) {
   return { ok: false, parts: [], marks: [], score: 0, grade: 'MISS', ...(fault ? { fault } : {}) };
 }
 
+/** The last input may be this much later than the elapsed time since GO it is checked against (no inputs from the future). */
+export const FUTURE_SLACK_MS = 400;
+
+/**
+ * A round's grade from its inputs, `elapsedMs` after GO: the finish checks every play passes (docs/plays/README.md
+ * §3, steps 3-5), then the engine's grade. Sooner than the engine's floorMs is the worst grade (fault 'early'); inputs
+ * that fail the engine's shape check (or are null) are 'malformed'; inputs that break the timing rules get the rule's
+ * fault; else engine.grade(params, inputs). The server runs it with its own elapsed time when a finish arrives, and
+ * the stage with its local one, so the instant feedback on the page is the grade the server gives the same inputs.
+ */
+export function gradeRound(engine, params, inputs, elapsedMs, { slackMs = FUTURE_SLACK_MS } = {}) {
+  if (!engine || engine.stub) return worstGrade('engine');
+  if (!(elapsedMs >= engine.floorMs(params))) return worstGrade('early');
+  const clean = inputs === null ? null : engine.sanitize(inputs);
+  if (!clean) return worstGrade('malformed');
+  const fault = timingFault(engine.times(clean), engine.count(clean), {
+    minGapMs: engine.minGapMs, maxInputs: engine.maxInputs, maxAt: elapsedMs + slackMs
+  });
+  if (fault) return worstGrade(fault);
+  return engine.grade(params, clean);
+}
+
 /**
  * An engine that is not built yet (docs/plays/README.md): its package replaces this line in shared/play/index.js.
  * It generates nothing and grades everything as "not open".

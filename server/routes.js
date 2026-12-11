@@ -559,11 +559,12 @@ export function createApp({
     read: Array.isArray(b.read) ? b.read.filter((id) => typeof id === 'string') : undefined
   }));
   // Plays (docs/plays/README.md). The kind comes from an enum (the dev-only drill only in dev mode, where the engine is
-  // told so too); ids and refs are short strings; inputs go through the whitelist above. Same rate limit as every action.
+  // told so too); ids and refs are short strings; reduced (the reduced-motion pace) is true or nothing; inputs go
+  // through the whitelist above. Same rate limit as every action.
   const playKinds = new Set(dev ? [...KIND_IDS, ...DEV_KIND_IDS] : KIND_IDS);
   const playKind = (v) => (typeof v === 'string' && playKinds.has(v) ? v : undefined);
   const shortStr = (v) => (typeof v === 'string' && v.length <= 40 ? v : undefined);
-  action('/play/start', engine.startPlay, (b) => ({ kind: playKind(b.kind), ref: shortStr(b.ref), dev }));
+  action('/play/start', engine.startPlay, (b) => ({ kind: playKind(b.kind), ref: shortStr(b.ref), reduced: b.reduced === true, dev }));
   action('/play/finish', engine.finishPlay, (b) => ({ id: shortStr(b.id), inputs: sanitizePlayInputs(b.inputs) }));
   action('/play/forfeit', engine.forfeitPlay, (b) => ({ id: shortStr(b.id) }));
   action('/play/next', engine.nextPlay, (b) => ({ id: shortStr(b.id), choice: b.choice === 'walk' || b.choice === 'again' ? b.choice : undefined }));

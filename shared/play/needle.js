@@ -16,7 +16,8 @@ export const NEEDLE = Object.freeze({
   limitMs: 6000,
   core: 0.35, // |d| ≤ 0.35 × half-width = 1.0; inside the band = 0.7
   close: 60, // within this many units of the band = 0.3 ("close"); else 0
-  practice: Object.freeze({ band: 1.5, sweep: 1.3 }) // the first round of the engine: wider bands, slower sweep
+  practice: Object.freeze({ band: 1.5, sweep: 1.3 }), // the first round of the engine: wider bands, slower sweep
+  reduced: 1.4 // a player who asks for reduced motion: the sweep is this much slower, and the limit this much longer
 });
 const MAX_STOPS = 3;
 /** Score bands for three stops (fewer stops scale them down). */
@@ -39,22 +40,33 @@ export function stopScore(stop, pos) {
 }
 
 /**
- * Params for a seed. opts.practice: 1.5× bands and a 1.3× slower sweep. opts.stops: 1-3 (default 3).
- * → { v, track, restartMs, limitMs, practice, stops: [{ c: band centre, w: half-width, p: sweep ms, ph: phase 0..1 }] }
+ * Params for a seed. opts.practice: 1.5× bands and a 1.3× slower sweep. opts.reduced (the player asked for reduced
+ * motion): a 1.4× slower sweep, on top of practice, and a 1.4× longer limit, so PERFECT stays as reachable. opts.stops:
+ * 1-3 (default 3). The same seed gives the same bands and phases either way.
+ * → { v, track, restartMs, limitMs, practice, reduced, stops: [{ c: band centre, w: half-width, p: sweep ms, ph: phase 0..1 }] }
  */
-function gen(seed, { practice = false, stops = MAX_STOPS } = {}) {
+function gen(seed, { practice = false, reduced = false, stops = MAX_STOPS } = {}) {
   const rng = seededRandom(seed);
   const n = Math.min(MAX_STOPS, Math.max(1, Math.floor(stops) || MAX_STOPS));
+  const slow = (practice ? NEEDLE.practice.sweep : 1) * (reduced ? NEEDLE.reduced : 1);
   const out = [];
   for (let k = 0; k < n; k++) {
     out.push({
       c: randInt(rng, NEEDLE.centre[0], NEEDLE.centre[1]),
       w: Math.round(NEEDLE.halfWidth[k] * (practice ? NEEDLE.practice.band : 1)),
-      p: Math.round(NEEDLE.sweepMs[k] * (practice ? NEEDLE.practice.sweep : 1)),
+      p: Math.round(NEEDLE.sweepMs[k] * slow),
       ph: randInt(rng, 0, 999) / 1000
     });
   }
-  return { v: 1, track: NEEDLE.track, restartMs: NEEDLE.restartMs, limitMs: NEEDLE.limitMs, practice: !!practice, stops: out };
+  return {
+    v: 1,
+    track: NEEDLE.track,
+    restartMs: NEEDLE.restartMs,
+    limitMs: Math.round(NEEDLE.limitMs * (reduced ? NEEDLE.reduced : 1)),
+    practice: !!practice,
+    reduced: !!reduced,
+    stops: out
+  };
 }
 
 /** Shape check only: { taps: [finite ms] } (missing inputs = no taps), else null. */

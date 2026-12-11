@@ -8,7 +8,7 @@
 // seed, secret? } is server-only (buildView strips s.hidden wholesale).
 import { GameError } from './errors.js';
 import { engineFor } from '../../shared/play/index.js';
-import { timingFault, worstGrade } from '../../shared/play/core.js';
+import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../../shared/play/core.js';
 import { seed32 } from '../../shared/play/rand.js';
 import { kindFor, kinds } from './kinds/index.js';
 import { dayPrune } from './day.js';
@@ -19,7 +19,7 @@ export const PLAY = Object.freeze({
   demoMs: 2000, // a practice round's ghost-finger demo, before GO
   finishGraceMs: 2000, // a finish later than deadline + this is graded as "no input"
   expireAfterMs: 5000, // housekeeping closes a play this long past its deadline (the kind's expire)
-  futureSlackMs: 400, // the last input may be this much later than the server's own elapsed time since GO
+  futureSlackMs: FUTURE_SLACK_MS, // the last input may be this much later than the server's own elapsed time since GO
   choiceWaitMs: 30_000, // an unanswered choice (walk or double) takes the kind's default after this
   hiddenKeepMs: 10 * 60_000 // a hidden record no play points at any more is dropped after this
 });
@@ -103,14 +103,16 @@ export function isPractice(s, engineId) {
 /**
  * The engine part of a kind's start(): draws a 32-bit seed from the injected rng, generates the public params, sets
  * GO after the countdown (1,200 ms for an engine's first three plays, then 900; + the 2 s demo on a practice round) and
- * the deadline (GO + the engine's limit), and counts the play in s.plays.seen (unless opts.count is false).
+ * the deadline (GO + the engine's limit), and counts the play in s.plays.seen (unless opts.count is false). `reduced`
+ * is the player's reduced-motion wish from the start body (start()'s { reduced }), passed on to the engine's gen,
+ * which may slow the round down for it (the NEEDLE does).
  * → { engine, params, seedUsed, goAt, deadline }. Throws "Not open yet." for an engine that is not built.
  */
-export function prepare(s, now, rng, engineId, { practice = false, opts = {}, count = true, leadMs } = {}) {
+export function prepare(s, now, rng, engineId, { practice = false, reduced = false, opts = {}, count = true, leadMs } = {}) {
   const E = engineFor(engineId);
   if (!E || E.stub) throw new GameError('Not open yet.', 'not_open');
   const seedUsed = seed32(rng);
-  const params = E.gen(seedUsed, { ...opts, practice: !!practice });
+  const params = E.gen(seedUsed, { ...opts, practice: !!practice, reduced: reduced === true });
   const seen = s.plays.seen[engineId] || 0;
   const lead = Number.isFinite(leadMs) ? leadMs : (seen < 3 ? PLAY.countdownMs : PLAY.shortCountdownMs) + (practice ? PLAY.demoMs : 0);
   if (count) s.plays.seen[engineId] = seen + 1;
@@ -127,21 +129,14 @@ export function prepare(s, now, rng, engineId, { practice = false, opts = {}, co
  *     minGapMs apart, that outnumber maxInputs, or that end later than the server's elapsed time + 400 ms: the worst
  *     grade (fault 'malformed' | 'time' | 'gap' | 'count' | 'future');
  *  5. the engine's grade(params, inputs).
+ * Steps 3-5 are gradeRound (shared/play/core.js), which the stage runs too for its instant feedback.
  * `inputs` null means the route's sanitizer already found them malformed.
  */
 export function gradePlay(play, inputs, now) {
   const E = engineFor(play.engine);
   if (!E || E.stub) return worstGrade('engine');
   if (now > play.deadline + PLAY.finishGraceMs) return { ...E.grade(play.params, undefined), late: true };
-  const elapsed = now - play.goAt;
-  if (elapsed < E.floorMs(play.params)) return worstGrade('early');
-  const clean = inputs === null ? null : E.sanitize(inputs);
-  if (!clean) return worstGrade('malformed');
-  const fault = timingFault(E.times(clean), E.count(clean), {
-    minGapMs: E.minGapMs, maxInputs: E.maxInputs, maxAt: elapsed + PLAY.futureSlackMs
-  });
-  if (fault) return worstGrade(fault);
-  return E.grade(play.params, clean);
+  return gradeRound(E, play.params, inputs, now - play.goAt, { slackMs: PLAY.futureSlackMs });
 }
 
 /** A kind's report in the shape every client reads: { id, kind, grade, stamp, parts, score, effects, …kind fields }. */
@@ -232,16 +227,17 @@ function resolveChoice(s, now, ctx) {
 }
 
 /**
- * POST /api/play/start { kind, ref }. One stage play at a time: an open one is forfeited first (neutral). Starting
- * burns the attempt: the kind counts it in start(), and a fresh seed is drawn every time.
+ * POST /api/play/start { kind, ref, reduced? }. One stage play at a time: an open one is forfeited first (neutral).
+ * Starting burns the attempt: the kind counts it in start(), and a fresh seed is drawn every time. `reduced` (true when
+ * the player's device asks for reduced motion) goes to the kind's start(), which hands it to prepare().
  * → { play: { id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now }, forfeited?: report }
  */
-export function startPlay(s, now, rng, ctx, { kind, ref, dev } = {}) {
+export function startPlay(s, now, rng, ctx, { kind, ref, dev, reduced } = {}) {
   const K = playKind(kind, dev);
   if (typeof K.start !== 'function') throw new GameError('That cannot be started.', 'no_start');
   if (!validRef(ref)) throw new GameError('No such play.', 'bad_ref');
   const forfeited = s.plays.open ? closeOpen(s, now, ctx, 'forfeit') : null;
-  const spec = K.start(s, now, rng, ctx, { ref });
+  const spec = K.start(s, now, rng, ctx, { ref, reduced: reduced === true });
   const play = openPlay(s, now, K, ref, spec);
   return { play: publicPlay(play, now), ...(forfeited ? { forfeited } : {}) };
 }

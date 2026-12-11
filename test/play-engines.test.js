@@ -5,7 +5,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ENGINES, ENGINE_IDS, engineFor, engineBuilt } from '../shared/play/index.js';
-import { bandGrade, timingFault, worstGrade, roundScore, scaleBands } from '../shared/play/core.js';
+import { bandGrade, timingFault, worstGrade, roundScore, scaleBands, gradeRound, FUTURE_SLACK_MS } from '../shared/play/core.js';
 import { seededRandom, seed32, mulberry32 } from '../shared/play/rand.js';
 import * as RNG from '../server/game/rng.js';
 import needle, { NEEDLE, needleAt } from '../shared/play/needle.js';
@@ -104,6 +104,35 @@ describe('play engines: the registry and the shared parts', () => {
     assert.equal(timingFault([0, 2000], 2, { maxAt: 1999 }), 'future');
     assert.equal(timingFault([], 0, { maxAt: -5 }), null, 'no inputs, nothing from the future');
     assert.deepEqual(worstGrade('early'), { ok: false, parts: [], marks: [], score: 0, grade: 'MISS', fault: 'early' });
+  });
+});
+
+describe('gradeRound: the finish checks the server and the stage share', () => {
+  const E = needle;
+  const p = needle.gen(31337);
+  const best = needle.ideal(p);
+  const last = best.taps.at(-1);
+
+  test('clean inputs get the engine\'s own grade', () => {
+    assert.deepEqual(gradeRound(E, p, best, last + 50), E.grade(p, best));
+    assert.deepEqual(gradeRound(pour, pour.gen(8), pour.ideal(pour.gen(8)), 9000), pour.grade(pour.gen(8), pour.ideal(pour.gen(8))));
+    assert.deepEqual(gradeRound(E, p, undefined, 6000), E.grade(p, { taps: [] }), 'no inputs is no taps');
+  });
+
+  test('too soon, malformed, impossible timing or inputs from the future get the worst grade with the reason', () => {
+    assert.deepEqual(gradeRound(E, p, best, E.floorMs(p) - 1), worstGrade('early'));
+    assert.deepEqual(gradeRound(E, p, best, NaN), worstGrade('early'));
+    assert.deepEqual(gradeRound(E, p, null, 6000), worstGrade('malformed'));
+    assert.deepEqual(gradeRound(E, p, { taps: 'x' }, 6000), worstGrade('malformed'));
+    assert.deepEqual(gradeRound(E, p, { taps: [0, 600, 1200, 1800] }, 6000), worstGrade('count'));
+    assert.deepEqual(gradeRound(E, p, { taps: [0, 599] }, 6000), worstGrade('gap'));
+    assert.deepEqual(gradeRound(E, p, { taps: [-3] }, 6000), worstGrade('time'));
+    assert.equal(FUTURE_SLACK_MS, 400);
+    assert.deepEqual(gradeRound(E, p, best, last - FUTURE_SLACK_MS - 1), worstGrade('future'));
+    assert.deepEqual(gradeRound(E, p, best, last - FUTURE_SLACK_MS), E.grade(p, best), 'the slack is inclusive');
+    assert.deepEqual(gradeRound(E, p, best, last - 100, { slackMs: 0 }), worstGrade('future'));
+    assert.deepEqual(gradeRound(engineFor('sort'), {}, {}, 1000), worstGrade('engine'), 'an unbuilt engine grades nothing');
+    assert.deepEqual(gradeRound(null, {}, {}, 1000), worstGrade('engine'));
   });
 });
 
@@ -211,6 +240,26 @@ describe('NEEDLE', () => {
     assert.deepEqual(needle.grade(normal, tapsAt(normal, d)).parts, [0.3, 0.3, 0.3]);
     assert.equal(needle.grade(practice, { taps: [] }).grade, 'GOOD');
     assert.equal(needle.grade(practice, needle.ideal(practice)).grade, 'PERFECT');
+  });
+
+  test('reduced motion: the same round sweeping 1.4× slower with a 1.4× longer limit, and PERFECT still in reach', () => {
+    for (const practice of [false, true]) {
+      const normal = needle.gen(2024, { practice });
+      const slow = needle.gen(2024, { practice, reduced: true });
+      assert.equal(normal.reduced, false);
+      assert.equal(slow.reduced, true);
+      assert.deepEqual(slow.stops.map((s) => s.p), NEEDLE.sweepMs.map((ms) => Math.round(ms * (practice ? 1.3 : 1) * 1.4)));
+      assert.deepEqual(slow.stops.map(({ c, w, ph }) => [c, w, ph]), normal.stops.map(({ c, w, ph }) => [c, w, ph]), 'same bands and phases');
+      assert.equal(slow.limitMs, 8400);
+      assert.equal(needle.limitMs(slow), 8400);
+    }
+    assert.deepEqual(needle.gen(9, { reduced: true }).stops.map((s) => s.p), [1540, 1260, 1050]);
+    for (let seed = 1; seed < 200; seed++) {
+      const p = needle.gen(seed * 104729, { practice: seed % 2 === 0, reduced: true });
+      const best = needle.ideal(p);
+      assert.equal(needle.grade(p, best).grade, 'PERFECT', `seed ${seed}`);
+      assert.ok(best.taps.at(-1) <= p.limitMs, `seed ${seed}: the ideal taps fit the limit`);
+    }
   });
 });
 

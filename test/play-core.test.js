@@ -427,6 +427,31 @@ describe('the dev drill (RL_DEV=1 only)', () => {
     }
     throwsGame(() => E.passPlay(s, T0, seededRandom(1), { kind: 'drill', dev: true }), /Nothing to let go/, 'no_pass');
   });
+
+  test('a start that asks for reduced motion is dealt the slower pace, and only when it says so', () => {
+    const s = newState();
+    const plain = E.startPlay(s, T0, seededRandom(7), { kind: 'drill', ref: 'needle', dev: true }).result.play;
+    const slow = E.startPlay(s, T0, seededRandom(7), { kind: 'drill', ref: 'needle', dev: true, reduced: true });
+    const play = slow.result.play;
+    assert.equal(plain.params.reduced, false);
+    assert.equal(play.params.reduced, true);
+    assert.deepEqual(play.params.stops.map((x) => x.p), plain.params.stops.map((x) => Math.round(x.p * 1.4)));
+    assert.deepEqual(play.params.stops.map((x) => x.c), plain.params.stops.map((x) => x.c), 'the same seed, the same bands');
+    assert.equal(play.deadline - play.goAt, 8400);
+    assert.equal(finish(slow.state, play, ideal(play)).report.grade, 'PERFECT');
+    for (const reduced of ['true', 1, {}, false]) {
+      assert.equal(E.startPlay(s, T0, seededRandom(7), { kind: 'drill', ref: 'needle', dev: true, reduced }).result.play.params.reduced, false, String(reduced));
+    }
+    const seenBy = [];
+    registerKind({ kind: 'drill', start: (st, now, rng, ctx, opts) => { seenBy.push(opts); throw new GameError('Not open yet.', 'not_open'); }, finish() {}, forfeit() {}, expire() {} });
+    try {
+      throwsGame(() => E.startPlay(s, T0, seededRandom(1), { kind: 'drill', ref: 'r9', dev: true, reduced: true }), /Not open yet/, 'not_open');
+      throwsGame(() => E.startPlay(s, T0, seededRandom(1), { kind: 'drill', ref: 'r9', dev: true }), /Not open yet/, 'not_open');
+    } finally {
+      unregisterKind('drill');
+    }
+    assert.deepEqual(seenBy, [{ ref: 'r9', reduced: true }, { ref: 'r9', reduced: false }], 'a kind\'s start gets { ref, reduced }');
+  });
 });
 
 describe('choices, passes and side plays', () => {
@@ -927,6 +952,12 @@ describe('the play routes', () => {
     assert.equal(nextGone.body.code, 'play_gone');
     const forfeitGone = await c.post('/api/play/forfeit', { id: play.id });
     assert.equal(forfeitGone.body.code, 'play_gone');
+    const slow = await c.post('/api/play/start', { kind: 'drill', ref: 'needle', reduced: true });
+    assert.equal(slow.body.result.play.params.reduced, true, 'reduced: true asks for the slower pace');
+    assert.equal(slow.body.result.play.deadline - slow.body.result.play.goAt, 8400);
+    const notSlow = await c.post('/api/play/start', { kind: 'drill', ref: 'needle', reduced: 'yes' });
+    assert.equal(notSlow.body.result.play.params.reduced, false, 'anything but true is dropped');
+    assert.equal(notSlow.body.result.forfeited.grade, 'FORFEIT', 'the second start forfeited the first');
   });
 
   test('only GET /api/state tells the kinds the player is present', async () => {

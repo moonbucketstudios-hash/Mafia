@@ -1126,9 +1126,9 @@ export function chooseEvent(state, now, rng = cryptoRandom, { optionId } = {}) {
 // Hands-on rounds (docs/plays/README.md): the framework is server/game/play.js, the kinds server/game/kinds, the
 // engines shared/play. `dev` is set by the route (true only with RL_DEV=1); the dev-only drill kind needs it.
 
-/** POST /api/play/start { kind, ref } → { play, forfeited? } */
-export function startPlay(state, now, rng = cryptoRandom, { kind, ref, dev = false } = {}) {
-  return mutate(state, now, rng, (s, ctx) => P.startPlay(s, now, rng, ctx, { kind, ref, dev }));
+/** POST /api/play/start { kind, ref, reduced? } → { play, forfeited? } */
+export function startPlay(state, now, rng = cryptoRandom, { kind, ref, dev = false, reduced = false } = {}) {
+  return mutate(state, now, rng, (s, ctx) => P.startPlay(s, now, rng, ctx, { kind, ref, dev, reduced }));
 }
 
 /** POST /api/play/finish { id, inputs } → { report } */
