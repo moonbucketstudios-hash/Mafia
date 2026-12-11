@@ -138,7 +138,9 @@ the gauge sits on 8,000 when the pour would be on its line. Hold the key, let go
 ## 5. On the page
 
 Renderers (`public/js/play/engines/`): `lift.js` (the coat), `scan.js` (the facade), `monte.js` (the crate, three
-cards, a pad of three, keys 1-3; on a miss the queen is shown), and `pour-rpm.js` (the tachometer, a 96 px key in
+cards, a pad of three, keys 1-3; on a miss the queen is shown; on an upright phone the console is the crate's lid,
+filling the height under the hint, with the three keys lying on it as card backs like the crate's, as large as the
+console lets them: dim through the shuffle, glowing once the pick is open, raised when picked), and `pour-rpm.js` (the tachometer, a 96 px key in
 the thumb zone, Space; `pour.js` hands it any round with art `rpm`). The stage's `LOOKS` has `pour.rpm`,
 `lift.coat`, `scan.tenement` and `monte.crate`. Sounds are only the existing sfx names (tap, key, knock, deny, coins, cash,
 carriage, sting, buzz, open, close).

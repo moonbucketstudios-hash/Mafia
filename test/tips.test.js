@@ -1252,6 +1252,19 @@ describe('Street Tips on the page', async () => {
     assert.match(monteCard, /data-act="tip-odds"/);
   });
 
+  test('the Monte on an upright phone: the console is the crate lid, the three keys lie on it as card backs', () => {
+    const monte = src('public/js/play/engines/monte.js');
+    // each key carries a card back drawn like the crate's (the art's own gradient and lattice), over its number and place
+    assert.match(monte, /<span class="mnt-pad__key" data-slot="\$\{s\}"><svg class="mnt-pad__card" viewBox="[^"]+" aria-hidden="true">\$\{backSvg\(id\)\}<\/svg><span class="mnt-pad__tag"><b>/);
+    assert.match(monte, /api\.thumb\.innerHTML = padHtml\(api\.hint \|\| '[^']+', id\);/);
+    const css = src('public/css/play-tips.css');
+    assert.match(css, /\.mnt-pad__card \{ display: none; \}/, 'desks and phones on their side keep the compact keys');
+    const upright = css.match(/@media \(max-width: 759px\) and \(min-height: 521px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+    assert.match(upright, /\.mnt-pad__row \{[^}]*flex: 1 1 auto;[^}]*align-self: stretch;/, 'the lid takes all the height under the hint: no dark panel round three small keys');
+    assert.match(upright, /\.mnt-pad__card \{[^}]*display: block;[^}]*aspect-ratio: 72 \/ 100;[^}]*max-height: max\(84px, calc\(var\(--deck\) - 168px\)\);/, 'a card as large as the console lets it, whole');
+    assert.match(upright, /\.mnt-pad__key\.is-open \.mnt-pad__card \{ filter:/, 'the cards glow once the pick is open');
+  });
+
   test('a burnt-out fuse takes the card away (after its crumple) and the pill with it', () => {
     const s = offered(boss(), 'wallet');
     const { until } = s.tips.offer;

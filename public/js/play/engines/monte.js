@@ -120,9 +120,14 @@ function stageSvg(id) {
   </svg>`;
 }
 
-const padHtml = (hint) => `<div class="mnt-pad" data-sfx="off">
+/**
+ * The pad: the hint, a key per place on the crate (its number and where it is), and the keyboard's word. On an upright
+ * phone each key carries a card back like the ones on the crate (drawn with the art's own gradient and lattice, `id`),
+ * standing as tall as the console lets it (play-tips.css), so the console is the dealer's table under the thumb.
+ */
+const padHtml = (hint, id) => `<div class="mnt-pad" data-sfx="off">
     <span class="stage__hint">${esc(hint)}</span>
-    <span class="mnt-pad__row">${['Left', 'Middle', 'Right'].map((w, s) => `<span class="mnt-pad__key" data-slot="${s}"><b>${s + 1}</b><em>${w}</em></span>`).join('')}</span>
+    <span class="mnt-pad__row">${['Left', 'Middle', 'Right'].map((w, s) => `<span class="mnt-pad__key" data-slot="${s}"><svg class="mnt-pad__card" viewBox="${-CW / 2 - 1} ${-CH / 2 - 1} ${CW + 2} ${CH + 2}" aria-hidden="true">${backSvg(id)}</svg><span class="mnt-pad__tag"><b>${s + 1}</b><em>${w}</em></span></span>`).join('')}</span>
     <span class="mnt-pad__keys">Tap her card · keys 1-3</span>
   </div>`;
 
@@ -138,7 +143,7 @@ export default function mount(el, params, api) {
   const level = Math.min(2, Math.max(0, Number(params.level) || 0));
 
   el.innerHTML = stageSvg(id);
-  api.thumb.innerHTML = padHtml(api.hint || 'Watch the red queen, then tap her');
+  api.thumb.innerHTML = padHtml(api.hint || 'Watch the red queen, then tap her', id);
   const svg = el.querySelector('svg');
   const fx = svg.querySelector('[data-fx]');
   const layer = svg.querySelector('[data-cards]');
