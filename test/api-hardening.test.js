@@ -1,13 +1,13 @@
 // Regression tests for the security/scaling review of the HTTP layer: proxy trust, login and sign-up limits,
 // look-alike names, Wire spam, session caps, client-error logging, public read limits/caches, the board index and
-// the dev-endpoint gate.
+// the dev-endpoint gate, and the play routes (the inputs whitelist, the dev-only drill and the shared action limit).
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { openDb } from '../server/db.js';
-import { createApp, runtimeFlags, parseTrustProxy, GHOST_ACCOUNT_DAYS } from '../server/routes.js';
+import { createApp, runtimeFlags, parseTrustProxy, GHOST_ACCOUNT_DAYS, sanitizePlayInputs, INPUT_LIMITS } from '../server/routes.js';
 import { createStore } from '../server/store.js';
 import { nameSkeleton, isReservedName, singleScript } from '../server/identity.js';
 import { validateName } from '../server/auth.js';
@@ -476,6 +476,116 @@ describe('developer pages (SEC-12)', () => {
       assert.match(await r.text(), /portraits\.js/);
     } finally {
       await devCtx.close();
+    }
+  });
+});
+
+describe('play routes (docs/plays/README.md)', () => {
+  test('finish inputs go through a whitelist: known keys, finite numbers and a few words, bounded size and depth', () => {
+    assert.equal(sanitizePlayInputs(undefined), undefined, 'no inputs at all is "no input", not malformed');
+    for (const bad of [null, 5, 'taps', true, [], [1, 2]]) assert.equal(sanitizePlayInputs(bad), null, JSON.stringify(bad));
+    assert.deepEqual(sanitizePlayInputs({ taps: [1, 2.5, 3], junk: 'x', nested: { taps: [9] } }), { taps: [1, 2.5, 3] }, 'unknown keys are dropped');
+    assert.deepEqual(sanitizePlayInputs({}), {});
+    for (const bad of [
+      { taps: [1, NaN] }, { taps: [1, Infinity] }, { taps: [true] }, { taps: ['1'] }, { taps: [null] }, { pick: 'IN' },
+      { taps: 'x' }, { holdMs: '5' }, { path: [{ d: 'left' }] }
+    ]) {
+      assert.equal(sanitizePlayInputs(bad), null, JSON.stringify(bad));
+    }
+    assert.deepEqual(sanitizePlayInputs({ path: ['in', 'out', 'L', 'U', 'R'], pick: 'L', n: 2 }), { path: ['in', 'out', 'L', 'U', 'R'], pick: 'L', n: 2 });
+    assert.equal(INPUT_LIMITS.items, 300);
+    assert.deepEqual(sanitizePlayInputs({ taps: new Array(300).fill(1) }).taps.length, 300);
+    assert.equal(sanitizePlayInputs({ taps: new Array(301).fill(1) }), null, 'too many items');
+    assert.deepEqual(sanitizePlayInputs({ holds: [[1, 2], [3, 4]] }), { holds: [[1, 2], [3, 4]] });
+    assert.deepEqual(sanitizePlayInputs({ path: [{ d: 'L', at: 5 }] }), { path: [{ d: 'L', at: 5 }] });
+    assert.equal(sanitizePlayInputs({ holds: [[[1]]] }), null, 'too deep');
+    assert.equal(sanitizePlayInputs({ path: [{ d: [1] }] }), null, 'too deep');
+    const proto = sanitizePlayInputs(JSON.parse('{"__proto__": {"taps": [1]}, "constructor": {"n": 1}, "taps": [2]}'));
+    assert.deepEqual(proto, { taps: [2] });
+    assert.equal(Object.getPrototypeOf(proto), Object.prototype);
+    const input = { taps: [1, 2] };
+    const copy = sanitizePlayInputs(input);
+    input.taps.push(3);
+    assert.deepEqual(copy, { taps: [1, 2] }, 'a deep copy');
+  });
+
+  test('oversize, deep or junk inputs are graded as the worst grade, not refused', async () => {
+    const ctx = await boot();
+    try {
+      const c = client(ctx.base);
+      await register(c, 'Junk Hands');
+      const cases = [
+        { taps: new Array(301).fill(1) },
+        { holds: [[[1, 2]]] },
+        { taps: [1, 'x'] },
+        { taps: [true] },
+        'taps',
+        [100, 800],
+        null
+      ];
+      for (const inputs of cases) {
+        const st = await c.post('/api/play/start', { kind: 'drill', ref: 'needle' });
+        assert.equal(st.status, 200);
+        const { play } = st.body.result;
+        ctx.clock.now = play.goAt + 5000;
+        const fin = await c.post('/api/play/finish', { id: play.id, inputs });
+        assert.equal(fin.status, 200, JSON.stringify(inputs));
+        assert.equal(fin.body.result.report.grade, 'MISS');
+        assert.equal(fin.body.result.report.fault, 'malformed', JSON.stringify(inputs));
+        ctx.clock.now += 1000;
+      }
+      // Ids and refs are short strings; anything else is simply not a play.
+      const longId = await c.post('/api/play/finish', { id: 'p'.repeat(41), inputs: {} });
+      assert.equal(longId.status, 400);
+      assert.equal(longId.body.code, 'play_gone');
+      const objKind = await c.post('/api/play/start', { kind: { toString: 'drill' }, ref: 'needle' });
+      assert.equal(objKind.status, 400);
+      assert.equal(objKind.body.error, 'No such play.');
+      const noCsrf = await c.post('/api/play/start', { kind: 'drill', ref: 'needle' }, { csrf: false });
+      assert.equal(noCsrf.status, 403);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('the drill exists only in dev mode', async () => {
+    const live = await boot({ dev: false });
+    try {
+      const c = client(live.base);
+      await register(c, 'Plain Jane');
+      const r = await c.post('/api/play/start', { kind: 'drill', ref: 'needle' });
+      assert.equal(r.status, 400);
+      assert.equal(r.body.error, 'No such play.');
+      assert.equal(r.body.view, undefined);
+      const stub = await c.post('/api/play/start', { kind: 'work', ref: 'r1' });
+      assert.equal(stub.body.error, 'Not open yet.', 'the real kinds are there, just not open');
+    } finally {
+      await live.close();
+    }
+  });
+
+  test('the play routes share the action rate limit', async () => {
+    const ctx = await boot({ limits: { actionBurst: 4, actionPerSecond: 1 } });
+    try {
+      const c = client(ctx.base);
+      await register(c, 'Quick Draw');
+      const codes = [];
+      for (const [path, body] of [
+        ['/api/play/start', { kind: 'drill', ref: 'needle' }],
+        ['/api/play/forfeit', { id: 'p1' }],
+        ['/api/play/next', { id: 'p1', choice: 'walk' }],
+        ['/api/play/pass', { kind: 'tip' }],
+        ['/api/play/finish', { id: 'p1', inputs: {} }],
+        ['/api/play/start', { kind: 'drill', ref: 'pour' }]
+      ]) {
+        const r = await c.post(path, body);
+        codes.push(r.status === 429 ? r.body.code : r.status);
+      }
+      assert.deepEqual(codes, [200, 400, 400, 400, 'rate', 'rate']);
+      ctx.clock.now += 2000;
+      assert.equal((await c.post('/api/play/start', { kind: 'drill', ref: 'pour' })).status, 200, 'the bucket refills');
+    } finally {
+      await ctx.close();
     }
   });
 });
