@@ -13,19 +13,25 @@
   animation: sirensin .38s var(--ease-out) both;
 }
 @keyframes sirensin { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
-/* the light bars: red and cold white, sweeping the top edge in turn */
-.sirens__bars { position: absolute; left: 0; right: 0; top: 0; height: 5px; pointer-events: none; z-index: -1; }
-.sirens__bar { position: absolute; top: 0; height: 5px; width: 55%; border-radius: 0 0 5px 5px; }
-.sirens__bar--r { left: 0; background: linear-gradient(90deg, transparent, #ff3b4a 30%, #ff3b4a 70%, transparent); box-shadow: 0 0 22px 6px rgba(255, 59, 74, .55); animation: sirenr .9s ease-in-out infinite; }
-.sirens__bar--w { right: 0; background: linear-gradient(90deg, transparent, #f4f7ff 30%, #f4f7ff 70%, transparent); box-shadow: 0 0 22px 6px rgba(226, 236, 255, .45); animation: sirenw .9s ease-in-out infinite; }
-.sirens::before { /* the glow they throw down the panel */
-  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(60% 70% at 20% 0%, rgba(255, 59, 74, .32), transparent 70%), radial-gradient(60% 70% at 80% 0%, rgba(226, 236, 255, .16), transparent 70%);
-  animation: sirenglow .9s ease-in-out infinite;
+/* the light bar: red and police blue, a real bar across the top edge that flashes in turn and throws its light down */
+.sirens__bars {
+  position: absolute; left: 0; right: 0; top: 0; height: 14px; pointer-events: none; z-index: -1;
+  background: linear-gradient(180deg, rgba(7, 6, 6, .9), rgba(7, 6, 6, .4)); border-bottom: 1px solid rgba(236, 227, 211, .12);
 }
-@keyframes sirenr { 0%, 100% { opacity: 1; transform: translateX(0); } 50% { opacity: .15; transform: translateX(20%); } }
-@keyframes sirenw { 0%, 100% { opacity: .15; transform: translateX(0); } 50% { opacity: 1; transform: translateX(-20%); } }
-@keyframes sirenglow { 0%, 100% { opacity: 1; } 50% { opacity: .65; } }
+.sirens__bar { position: absolute; top: 2px; height: 10px; width: 46%; border-radius: 3px; }
+.sirens__bar--r { left: 3%; background: linear-gradient(90deg, #8a0b14, #ff3b4a 30%, #ff8a92 50%, #ff3b4a 70%, #8a0b14); box-shadow: 0 0 26px 10px rgba(255, 59, 74, .6); animation: sirenr .9s steps(1) infinite; }
+.sirens__bar--w { right: 3%; background: linear-gradient(90deg, #12306e, #3d7bff 30%, #b9d0ff 50%, #3d7bff 70%, #12306e); box-shadow: 0 0 26px 10px rgba(61, 123, 255, .5); animation: sirenw .9s steps(1) infinite; }
+.sirens::before { /* the light they throw down the panel, red and blue in turn */
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(70% 80% at 22% 0%, rgba(255, 59, 74, .42), transparent 70%), radial-gradient(70% 80% at 78% 0%, rgba(61, 123, 255, .3), transparent 70%);
+  animation: sirenglow .45s ease-in-out infinite alternate;
+}
+@keyframes sirenr { 0%, 100% { opacity: 1; } 25% { opacity: .2; } 50% { opacity: .2; } 75% { opacity: 1; } }
+@keyframes sirenw { 0%, 100% { opacity: .2; } 25% { opacity: 1; } 50% { opacity: 1; } 75% { opacity: .2; } }
+@keyframes sirenglow { from { opacity: 1; } to { opacity: .45; } }
+/* the panel's edge catches the lights */
+.sirens.is-waiting { animation: sirensin .38s var(--ease-out) both, sirenedge .9s steps(1) .38s infinite; }
+@keyframes sirenedge { 0%, 100% { border-color: rgba(255, 59, 74, .7); } 50% { border-color: rgba(61, 123, 255, .6); } }
 .sirens__top { display: flex; align-items: center; gap: 14px; }
 .sirens__fuse { --fuse-s: 62px; }
 .sirens__fuse > .icon { width: 30px; height: 30px; color: var(--bone); filter: drop-shadow(0 0 8px rgba(255, 59, 74, .6)); }
@@ -40,8 +46,19 @@
 .sirens__odds { font: 400 13.5px/1.45 var(--f-type); color: var(--dust); margin: 0; }
 .sirens__acts { display: flex; gap: 10px; flex-wrap: wrap; }
 .sirens__acts .btn { flex: 1 1 140px; }
-.sirens__acts .btn--danger { --h: 50px; font-size: 15px; letter-spacing: .16em; }
-.sirens.is-running .sirens__acts { opacity: .45; pointer-events: none; }
+.sirens__acts .btn--primary { --h: 52px; font-size: 16px; letter-spacing: .16em; }
+.sirens.is-running .sirens__acts, .sirens.is-checking .sirens__acts { opacity: .45; pointer-events: none; }
+/* while the stage runs (and after, while the page asks the server how it went) the lights stop */
+.sirens.is-running .sirens__bar, .sirens.is-running::before, .sirens.is-running .sirens__word,
+.sirens.is-checking .sirens__bar, .sirens.is-checking::before, .sirens.is-checking .sirens__word { animation-play-state: paused; }
+.sirens.is-running, .sirens.is-checking { animation: none; }
+.sirens__check { display: none; margin: 0; text-align: center; font: 500 11px/1.2 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dust); }
+.sirens.is-checking .sirens__check { display: block; }
+.sirens__check i { font-style: normal; animation: checkdots 1.2s steps(4) infinite; display: inline-block; overflow: hidden; vertical-align: bottom; width: 0; }
+@keyframes checkdots { to { width: 1.2em; } }
+.sirens__noword { margin: 0; font: italic 400 14.5px/1.4 var(--f-display); color: var(--parchment); text-align: center; }
+/* the report under the stage while the chase runs: kept, not painted */
+.modal--outcome.is-under-stage { visibility: hidden; }
 .sirens.is-done { animation: none; border-color: rgba(236, 227, 211, .2); box-shadow: var(--hi); background: rgba(10, 7, 7, .6); padding: 12px; }
 .sirens.is-done.is-boxed-in, .sirens.is-done.is-hands-up { border-color: rgba(255, 59, 74, .5); }
 .sirens.is-done .sirens__bars, .sirens.is-done::before { display: none; }
@@ -57,8 +74,10 @@
 }
 .sirens__freed { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--parchment); }
 .sirens__freed .icon { width: 18px; height: 18px; color: var(--bone); flex: none; }
-/* while the sirens wait, the report's own buttons step aside: it is Floor it or Hands up (or the X) */
-.modal__panel.has-sirens .outcome__actions { display: none; }
+/* while the sirens wait, the report's own buttons step aside: it is Floor it or Hands up (or the X); the bust's own
+   line waits too, and its numbers sit back, so the lights are what the eye lands on */
+.modal__panel.has-sirens .outcome__actions, .modal__panel.has-sirens .outcome__line { display: none; }
+.modal__panel.has-sirens .outcome__stats, .modal__panel.has-sirens .olist--bad { opacity: .55; }
 /* after a chase, the bust's numbers are what it was before you ran */
 .chase-was { margin: 0 0 -6px; font: 500 10px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--steel); }
 .was-chased .outcome__stats, .was-chased .olist--bad { opacity: .5; filter: saturate(.4); }
@@ -90,6 +109,8 @@
 .chasecard__acts .btn { flex: 1; }
 
 /* ───────────────────────────── JUNCTION: the dispatch map ───────────────────────────── */
+/* the stage's WATCH word (practice) sits in the map's top-left block, clear of the north exit's plate and of the car */
+.stage--junction .stage__cd--watch { align-self: start; justify-self: start; margin: 10px 0 0 10px; }
 .jx-map { will-change: transform, opacity; }
 .jx-plate rect { fill: rgba(7, 6, 6, .86); stroke: rgba(255, 59, 74, .55); stroke-width: 1; }
 .jx-plate text { font: 600 9.5px var(--f-ui); letter-spacing: .18em; text-transform: uppercase; fill: var(--bone); }
@@ -215,7 +236,7 @@
   .jx-card__icon .icon { width: 26px; height: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sirens, .sirens__bar, .sirens::before, .sirens__word, .jx-bar, .jx-bar__halo, .jx-beam, .jx-beam__sweep, .jx-practice.is-go, .jx-radio__bubble.is-in { animation: none; }
+  .sirens, .sirens.is-waiting, .sirens__bar, .sirens::before, .sirens__word, .sirens__check i, .jx-bar, .jx-bar__halo, .jx-beam, .jx-beam__sweep, .jx-practice.is-go, .jx-radio__bubble.is-in { animation: none; }
   .jx-card.is-lit .jx-card__light { animation: none; background: none; }
   .jx-crack.is-on { animation: none; opacity: 1; }
 }

@@ -119,10 +119,13 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
 
 ## 5. On the client
 
-- **SIRENS** (`outcomeExtra`, `replacesStamp`): red and cold-white light bars sweeping the top edge, the job, a 62 px
-  fuse ring with a police car, Floor it (danger) and Hands up (ghost). The report's own buttons hide while it waits. A
-  'sting' when it opens and a 'buzz' pulse every 1.1 s. Floor it starts the play (`startPlay('chase', id, { engine:
-  'junction' })`), and the director opens the stage over the report.
+- **SIRENS** (`outcomeExtra`, `replacesStamp`): a 14 px light bar across the top edge flashing red and police blue in
+  turn, the light it throws pulsing down the panel and its border catching it, the job, a 62 px fuse ring with a
+  police car, **Floor it** (the red primary, glowing) and Hands up (ghost). While it waits the report's own buttons and
+  the bust's line step aside and its numbers sit back. A 'sting' when it opens and four 'buzz' pulses 1.1 s apart, then
+  the bars carry on in silence. Floor it starts the play (`startPlay('chase', id, { engine: 'junction' })`), and the
+  director opens the stage over the report. While the stage runs the report under it is hidden (`.is-under-stage`,
+  `visibility: hidden`) and its lights paused, so the page paints only the chase (measured: 33 ms frames back to 17).
 - **The stage** (`engines/junction.js`): a dispatch map of the junction (rooftops, crossings, the exit art at the end of
   each street, your black sedan in a siren-red medal) and, in the thumb zone, the radio (Dispatch, or the Wheelman's
   face and calls) and three exit cards. Swipe (recognised at 40 px of travel, timed then), tap a card (timed from the
@@ -132,9 +135,17 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   dashed outline with a word ("Lights on the tunnel"), also said to screen readers.
 - **The result** (`onReport`): the report shows GOT AWAY, WINGED or BOXED IN where SIRENS was, the chips of what it
   changed, who walked, the result's line in place of the bust's ("Before the chase" over the bust's numbers), Post
-  bail repriced or gone, and its buttons back ("Back to work" after a getaway). Closing the stage mid-chase lands
-  BOXED IN with the penalty's chips (worked out from the views before and after Floor it: the forfeit's own report
-  comes back after the sheet has gone).
+  bail repriced or gone, and its buttons back ("Back to work" after a getaway). A GOT AWAY that left no time to serve
+  says **Walked free** on its jail chip; time chips round to the nearest second, as the jail clock shows them. A
+  tutorial chase run without a single swipe says "You froze at every corner. In a real chase, that is Boxed in."
+- **The page never guesses a result.** When the stage closes without the server's report (closed mid-round, or the
+  finish's answer was lost on the way back) the panel says "Asking around…" and asks the server (`GET /api/state`,
+  every second for up to 20 s) until the chase is settled, then lands what the chase's own log line says ("Got away
+  after …", "Winged after …", "Boxed in after …"; a BOXED IN shows the penalty's chips, worked out from the views
+  before and after Floor it). When Floor it gets no answer, the page asks once: a chase still waiting puts SIRENS back
+  (fuse and all); one that started (the answer was lost) is put down with a forfeit, BOXED IN with its report, as the
+  server would expire it; one that is gone is today's bust (or what its log line says). When it still cannot tell, the
+  panel shows the "No word" stamp, "No word from the street. Check your sheet." and a Refresh button, never a grade.
 - **Still in County** after the chase (boxed in, winged short of the door, or hands up): Do Your Time's row comes into
   the report above its buttons (`kinds/yard.js` `reportRow`) when the call or the envelope can start, so the call is
   one tap away; the jail banner on Operations and the Hideout has it too. Ferro's jail texts wait until the chase is
@@ -155,9 +166,11 @@ none.
 
 ## 7. Where this differs from the plan
 
-- The buzz pulse while SIRENS waits is every 1.1 s, not 0.8 s: the 'buzz' sound itself will not repeat inside a second.
+- The buzz pulse while SIRENS waits is every 1.1 s, not 0.8 s (the 'buzz' sound itself will not repeat inside a
+  second), and only four times: 30 s of buzzing wears on a phone speaker.
 - The tutorial chase grades through the practice floor like every practice round, so it never lands below WINGED.
 - The chase id is `c-<runId>` instead of a `nextId()`: an ignored chase must leave `s.seq` as today's bust left it.
 - The Wire line for a getaway is limited to one per clock hour (the `getawayWire` day counter), with Wire kind 'event'.
-- The corner clock is a ring in the corner of the map (the stage head is the stage's).
+- The corner clock is a ring in the corner of the map (the stage head is the stage's). The stage's WATCH word on a
+  practice round sits in the map's top-left block, so the north exit's plate and the car stay clear.
 - The fuse running out is settled by the server on its own; the client does not send a late Hands up.

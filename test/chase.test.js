@@ -1071,6 +1071,41 @@ describe('The Getaway on the client', () => {
     const words = html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, '\n').split('\n').map((t) => t.trim()).filter(Boolean);
     assert.ok(words.includes('Got away') && words.some((w) => /in County$/.test(w)) && words.some((w) => /heat$/.test(w)), words.join(' | '));
     copyCheck('chase chips', words);
+    // A GOT AWAY that left no time to serve says so, rather than showing a cut.
+    const walked = KC.resultHtml({ grade: 'GOT_AWAY', effects: [{ k: 'jail', v: -19_000 }] }, { free: true });
+    assert.match(walked, /<span>Walked free<\/span>/);
+    assert.doesNotMatch(walked, /in County/);
+    assert.match(KC.resultHtml({ grade: 'WINGED', effects: [{ k: 'jail', v: -19_000 }] }, { free: true }), /−0:19 in County/, 'only GOT AWAY says Walked free');
+    // The chip rounds to the nearest second, as the jail clock does (a 15.25 s penalty is +0:15).
+    assert.match(KC.resultHtml({ grade: 'BOXED_IN', effects: [{ k: 'jail', v: 15_250 }] }), /\+0:15 in County/);
+    // No word: no grade, a plain line and a way to ask again.
+    const noword = KC.resultHtml({ grade: 'NOWORD' });
+    assert.match(noword, /stamp--noword/);
+    assert.match(noword, /data-act="net-retry"/);
+    copyCheck('chase no word', [KC.COPY.noword, KC.COPY.refresh, KC.COPY.froze]);
+  });
+
+  test('a lost answer is read back from the server log, never guessed', () => {
+    const log = [
+      { t: 5_000, kind: 'op', text: 'Got away after Numbers Racket. $40 of the seizure back, $12 in your coat.' },
+      { t: 4_000, kind: 'bust', text: 'Boxed in after Numbers Racket.' }, // an older chase: before this one started
+      { t: 3_000, kind: 'op', text: 'Winged after Loan Sharking: shook most of the cruisers.' }
+    ];
+    const v = { state: { log } };
+    assert.deepEqual(KC.loggedResult(v, 4_500, 'Numbers Racket'), { grade: 'GOT_AWAY', text: log[0].text });
+    assert.equal(KC.loggedResult(v, 6_000, 'Numbers Racket'), null, 'nothing since the chase started: no word');
+    assert.equal(KC.loggedResult(v, 3_500, 'Loan Sharking'), null, 'another job\'s line is not this chase');
+    assert.equal(KC.loggedResult({ state: { log: [log[1]] } }, 3_900, 'Numbers Racket').grade, 'BOXED_IN');
+    assert.equal(KC.loggedResult(null, 0), null);
+    // The page asks instead of landing a grade when the stage closes without a report or Floor it gets no answer.
+    const js = src('public/js/play/kinds/chase.js');
+    const watch = js.slice(js.indexOf('function watchStage'), js.indexOf('function penaltyOf'));
+    assert.match(watch, /settleRun\(/);
+    assert.doesNotMatch(watch, /land\(/, 'a closed stage never lands BOXED IN on its own');
+    const floor = js.slice(js.indexOf('async function floorIt'), js.indexOf('export default'));
+    assert.match(floor, /freshView\(\)/);
+    assert.match(floor, /arm\(id, p, c\)/, 'a start that never arrived puts SIRENS back');
+    assert.match(floor, /\/play\/forfeit/, 'a start that arrived, answer lost, is put down');
   });
 
   test('only the existing sounds, no audio files, and every icon is in the sprite', () => {

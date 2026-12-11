@@ -568,6 +568,12 @@ export default function mount(el, params, api) {
     slots: n,
     inputs: () => ({ turns: turns.map((x) => ({ ...x })) }),
     frame,
+    end() {
+      // The round is over: let go of the play area, so the result's buttons (Close after a dead line) take a mouse
+      // click (the swipe capture would otherwise grab the pointer and swallow it).
+      over = true;
+      gest.destroy();
+    },
     destroy() {
       for (const t of timers) clearTimeout(t);
       timers.clear();
