@@ -112,6 +112,15 @@
 }
 @keyframes wbarhit { 0% { border-color: rgba(255, 217, 210, .9); box-shadow: 0 0 24px -2px rgba(255, 59, 74, .9); } 100% { border-color: var(--line); } }
 
+/* a short landscape screen: the bar on one line with the PERFECT mark beside the clock, so the art keeps its height */
+@media (max-height: 520px) and (min-width: 560px) {
+  .stage { --stage-bar-h: 54px; }
+  .wbar { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 14px; padding: 6px 10px; }
+  .wbar__top { grid-column: 1; }
+  .wbar__mark { grid-column: 2; grid-row: 1; align-self: center; margin: 0; }
+  .wbar__track { grid-column: 1 / -1; height: 8px; }
+}
+
 /* ───────────────────────────── the phone's On the clock widget ───────────────────────────── */
 .wjob__work {
   display: inline-block; margin-left: 7px; padding: 2px 6px 2px 7px; border-radius: 999px; vertical-align: 1px;

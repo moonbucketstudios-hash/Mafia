@@ -470,8 +470,10 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
       actions = next.options.map((o, i) => `<button class="${cls('btn', i === 0 ? 'btn--primary' : 'btn--ghost')}" type="button" data-stage-choice="${esc(o)}">${esc(labels[o] || o)}</button>`).join('');
     }
     const msg = why ? `<p class="stage__err">${icon('hazard-sign')}<span>${esc(why)}</span></p>` : '';
-    // The stamp lands over the art; what it did and what comes next sit in the thumb zone (play.css lays them out).
-    resultEl.innerHTML = `${showStamp ? `<div class="stage__stamp">${stampHtml(type, text)}</div>` : ''}
+    // The stamp lands over the art; what it did and what comes next sit in the thumb zone (play.css lays them out). A
+    // stamp with more on it than the grade ("PERFECT −0:12") is set smaller, so it fits across a phone.
+    const long = String(text).length > 9;
+    resultEl.innerHTML = `${showStamp ? `<div class="stage__stamp">${stampHtml(type, text, { extra: long ? 'stamp--long' : '' })}</div>` : ''}
       <div class="stage__after">${fx ? `<div class="stage__fxs">${fx}</div>` : ''}${msg}
       ${actions ? `<div class="stage__actions">${actions}</div>` : ''}</div>`;
     resultEl.hidden = false;
