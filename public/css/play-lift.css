@@ -1,0 +1,104 @@
+/* LIFT on the stage (public/js/play/engines/lift.js): the coat, the wallet and the mark's head on the art, a thin arc
+   gauge for his attention; in the thumb zone a brass pace dial and the draw strip, a leather groove with a two-finger
+   grip that runs with the wallet. Blood Noir: blood red, black, bone, brass. */
+
+/* ───────────────────────────── the art ───────────────────────────── */
+.lift__tram { animation: lifttram 26s linear infinite; }
+@keyframes lifttram { from { transform: translateX(260px); } to { transform: translateX(-480px); } }
+.lift__man { transition: transform .7s cubic-bezier(.5, 0, .7, .4), opacity .7s; }
+.lift.is-walked .lift__man { transform: translateX(-150px); opacity: .25; }
+.lift.is-walked [data-fingers] { opacity: 0; transition: opacity .25s; }
+.lift [data-eye] { transition: none; }
+.lift__gname { font: 500 6.5px var(--f-ui); letter-spacing: .26em; text-transform: uppercase; fill: rgba(236, 227, 211, .55); }
+.lift__state { font: 600 9px var(--f-ui); letter-spacing: .22em; text-transform: uppercase; fill: rgba(236, 227, 211, .8); paint-order: stroke; stroke: rgba(7, 6, 6, .8); stroke-width: 3px; }
+.lift[data-mode="warm"] .lift__state { fill: #ffb4a8; }
+.lift[data-mode="hot"] .lift__state, .lift[data-mode="stir"] .lift__state { fill: var(--ember); }
+.lift[data-mode="stir"] .lift__state { animation: liftstir .36s steps(2) infinite; }
+.lift[data-mode="hot"] [data-bead] { animation: liftstir .2s steps(2) infinite; }
+@keyframes liftstir { 50% { opacity: .5; } }
+.lift__label { font: 500 8px var(--f-ui); letter-spacing: .3em; text-transform: uppercase; fill: rgba(236, 227, 211, .38); }
+.lift__flash { opacity: 0; pointer-events: none; }
+.lift.is-miss .lift__flash { animation: liftred .55s ease-out; }
+@keyframes liftred { 0% { opacity: .42; } 100% { opacity: 0; } }
+.lift__wflash { opacity: 0; }
+.lift.is-hit .lift__wflash { animation: whitehot .5s ease-out; }
+.lift.is-clear [data-fingers] { opacity: 0; transition: opacity .35s .18s; }
+.lift.is-turned [data-glint] { fill: #ff3b4a; }
+.lift.is-turned [data-iris] { fill: #120806; }
+.lift__call {
+  font: 700 17px var(--f-ui); letter-spacing: .2em; text-transform: uppercase; paint-order: stroke; stroke: #070606; stroke-width: 4px;
+  animation: callout .95s var(--ease-out) both;
+}
+.lift__call.is-perfect { fill: var(--white-hot); filter: drop-shadow(0 0 6px rgba(255, 59, 74, .95)); font-size: 20px; }
+.lift__call.is-good { fill: var(--bone); }
+.lift__call.is-miss { fill: var(--ember); }
+
+/* ───────────────────────────── the thumb zone ───────────────────────────── */
+.lift-pad {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; height: 100%; padding: 12px 14px 12px; pointer-events: none; container-type: size;
+}
+.lift-pad__short { display: none; }
+@container (max-height: 236px) { .lift-pad__hint { display: none; } .lift-pad__short { display: block; font-size: 14px; } }
+.lift-pace { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; width: 100%; }
+.lift-pace svg { display: block; height: 100%; max-height: 92px; width: auto; aspect-ratio: 120 / 72; overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .6)); }
+.lift-pace__w { font: 600 6.5px var(--f-ui); letter-spacing: .18em; text-transform: uppercase; fill: rgba(201, 164, 92, .9); }
+.lift-pace__w--r { fill: rgba(255, 90, 100, .9); }
+.lift-pace__n { font: 500 6px var(--f-ui); letter-spacing: .3em; text-transform: uppercase; fill: rgba(236, 227, 211, .45); }
+.lift-pace [data-needle] { filter: drop-shadow(0 0 2px rgba(255, 59, 74, .9)); }
+
+/* the draw strip: a leather groove, stitched, a brass fill behind the grip */
+.lift-strip {
+  --k: 0; position: relative; flex: none; width: min(100%, 340px); height: 56px; border-radius: 28px; overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 217, 210, .025) 0 1px, transparent 1px 4px),
+    radial-gradient(120% 140% at 30% 0%, #2c1612, #140908 60%, #0b0505);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .9), inset 0 -1px 0 rgba(255, 217, 210, .08), 0 0 0 1px rgba(201, 164, 92, .35), 0 10px 22px -12px #000;
+}
+.lift-strip::before { /* the stitching */
+  content: ''; position: absolute; inset: 5px; border-radius: 23px; border: 1px dashed rgba(201, 164, 92, .38); pointer-events: none;
+}
+.lift-strip__fill {
+  position: absolute; inset: 0; transform-origin: left center; transform: scaleX(0);
+  background: linear-gradient(90deg, rgba(201, 164, 92, .05), rgba(201, 164, 92, .28));
+}
+.lift-strip__chev { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; gap: 5px; }
+.lift-strip__chev i { width: 9px; height: 9px; border: solid rgba(236, 227, 211, .4); border-width: 2px 2px 0 0; transform: rotate(45deg); animation: liftchev 1.4s ease-in-out infinite; }
+.lift-strip__chev i:nth-child(2) { animation-delay: .16s; }
+.lift-strip__chev i:nth-child(3) { animation-delay: .32s; }
+@keyframes liftchev { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.lift-strip__end { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); font: 500 10px/1 var(--f-ui); letter-spacing: .3em; text-transform: uppercase; color: rgba(201, 164, 92, .7); }
+.lift-strip__grip {
+  position: absolute; top: 4px; left: calc(4px + var(--k) * (100% - 56px)); width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  background: radial-gradient(circle at 40% 30%, #e7c98f, #b48c4e 45%, #6b4f25 90%);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, .6), inset 0 -4px 8px rgba(0, 0, 0, .4), 0 4px 10px rgba(0, 0, 0, .7);
+  transition: box-shadow .12s, transform .12s;
+}
+.lift-strip__grip b { width: 9px; height: 22px; border-radius: 5px; background: linear-gradient(180deg, #5a4220, #8a6a36); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
+.lift-strip__grip b:last-of-type { height: 18px; margin-top: 6px; }
+.lift-strip__grip .ghost-finger { left: 50%; top: 40%; }
+.lift-pad.is-grip .lift-strip__grip, .lift-pad.is-demo .lift-strip__grip { transform: scale(.94); box-shadow: inset 0 1px 0 rgba(255, 245, 220, .6), 0 0 0 2px var(--ember), 0 0 22px rgba(255, 59, 74, .7); }
+.lift-pad.is-grip .lift-strip__chev i { animation: none; opacity: .15; }
+.lift-pad[data-mode="stir"] .lift-strip { box-shadow: inset 0 2px 6px rgba(0, 0, 0, .9), 0 0 0 1.5px var(--ember), 0 0 22px -4px rgba(255, 59, 74, .7); }
+.lift-pad[data-mode="hot"] .lift-pace svg { filter: drop-shadow(0 0 10px rgba(255, 59, 74, .55)); }
+.lift-pad.is-clear .lift-strip__grip { box-shadow: 0 0 0 2px var(--white-hot), 0 0 26px rgba(255, 59, 74, .9); }
+.lift-pad.is-turned .lift-strip { box-shadow: inset 0 2px 6px rgba(0, 0, 0, .9), 0 0 0 1.5px var(--ember); }
+.lift-pad__keys { flex: none; font: 500 10px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: rgba(163, 152, 144, .6); }
+@media (hover: none) { .lift-pad__keys { display: none; } }
+.stage.is-practice .lift-pad .ghost-finger { opacity: 0; }
+.stage.is-practice .lift-pad.is-demo .ghost-finger { opacity: .9; }
+
+/* a short phone: the dial gives way to the strip */
+@media (max-height: 640px) and (max-width: 759px) { .lift-pad { gap: 4px; padding: 6px 10px 8px; } .lift-pace svg { max-height: 64px; } }
+@media (max-height: 520px) and (min-width: 560px) { .lift-pad { gap: 4px; padding: 6px 8px; } .lift-pad__hint { display: none; } .lift-pad__short { display: block; } .lift-strip { height: 50px; } .lift-strip__grip { width: 42px; height: 42px; } }
+
+/* reduced motion: no drift, no flicker, no walk-off slide */
+@media (prefers-reduced-motion: reduce) {
+  .lift__tram, .lift-strip__chev i, .lift[data-mode] .lift__state, .lift [data-bead] { animation: none !important; }
+  .lift__man { transition: opacity .3s; }
+  .lift.is-walked .lift__man { transform: none; }
+  .lift__call { animation: callout-still .95s linear both; }
+}
+.modal--stage.is-reduced .lift__tram, .modal--stage.is-reduced .lift-strip__chev i, .modal--stage.is-reduced .lift [data-bead] { animation: none; }
+.modal--stage.is-reduced .lift.is-walked .lift__man { transform: none; }
