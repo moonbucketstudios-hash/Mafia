@@ -70,7 +70,7 @@ export function chaseChance(s, run) {
   return Math.min(CHASE.cap, p);
 }
 
-/** The best Wheelman on the job (by skill) as the engine wants him: { name, skill, face, gender }, or null. */
+/** The best Wheelman on the job (by skill) as the engine wants it: { name, skill, face, gender }, or null. */
 function wheelmanOf(s, run) {
   let best = null;
   for (const id of run.crew || []) {

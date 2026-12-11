@@ -1226,7 +1226,7 @@ export const OUTCOME_LINES = {
       'Two cruisers across the bridge, one behind. Hands on the wheel where they can see them.',
       'Dead end at the docks. They put you face down on the wet planks for running.',
       'Boxed in under the overpass. Running cost you more than "{op}" ever did.',
-      'The desk sergeant does not like a man who runs. Neither does the judge.',
+      'The desk sergeant does not like a boss who runs. Neither does the judge.',
       'You ran out of street before they ran out of cruisers. Extra paperwork, extra time.'
     ]
   }

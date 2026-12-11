@@ -81,7 +81,7 @@ export function turnScore(corner, turn, earlyMs = JUNCTION.earlyMs) {
 /**
  * Params for a seed. opts.practice (the tutorial chase): windows and the light 1.8× longer, and 3.6 s corners.
  * opts.wheel ({ name, skill 0-100, face, gender }: the best Wheelman on the job) widens every window by 200 ms and calls
- * a turn 300 ms into each corner, right 50% + skill/2 of the time (wrong, he calls a blocked one). opts.scanner (Police
+ * a turn 300 ms into each corner, right 50% + skill/2 of the time (wrong, the call is a blocked one). opts.scanner (Police
  * Scanner level 0-5) keeps the light up 100 ms longer per level. opts.reduced only marks the round (the stage draws the
  * light as a still outline with a word): the pace is the game's and stays the same, so it is never easier in time.
  * → { v, legMs, earlyMs, lightMs, limitMs, practice, reduced, wheel: { name, face, gender } | null,
