@@ -220,11 +220,47 @@
   background-size: 250% 100%; animation: jxcard var(--light, 350ms) linear both;
 }
 @keyframes jxcard { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+/* … and the card says the street is shut: its own exit sinks back under the cruiser and a striped barrier with
+   BLOCKED on it, and the card steps back a little, so the brightest card never reads as the way out */
+.jx-card__block {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  opacity: 0; pointer-events: none;
+}
+.jx-card__block > .icon { width: 40px; height: 40px; color: var(--white-hot); filter: drop-shadow(0 0 10px rgba(255, 59, 74, .95)) drop-shadow(0 2px 4px #000); }
+.jx-card__bar {
+  align-self: stretch; display: grid; place-items: center; height: 24px; margin: 0 -6px; rotate: -7deg;
+  background: repeating-linear-gradient(135deg, #d4142a 0 8px, #170304 8px 16px);
+  box-shadow: inset 0 1px 0 rgba(255, 217, 210, .35), inset 0 -1px 0 rgba(0, 0, 0, .6), 0 6px 14px -4px #000;
+}
+.jx-card__bar b {
+  padding: 4px 6px 3px 9px; font: 700 11px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: var(--white-hot);
+  background: #0b0606; border: 1px solid rgba(255, 59, 74, .9); box-shadow: 0 0 12px -2px rgba(255, 59, 74, .8);
+}
+.jx-card.is-lit { transform: scale(.96); box-shadow: 0 0 0 1px rgba(255, 59, 74, .7), 0 0 18px -4px rgba(255, 59, 74, .75); }
+.jx-card.is-lit .jx-card__block { opacity: 1; }
+.jx-card.is-lit > :is(.jx-card__icon, .jx-card__name, .jx-card__street, .jx-chev) { opacity: 0; }
+/* while a light is on, the open streets call: their border lifts and their arrows nudge the way to swipe */
+.jx-cards.is-lights .jx-card:not(.is-lit) { border-color: rgba(255, 217, 210, .55); box-shadow: var(--hi), 0 0 0 1px rgba(255, 217, 210, .2), 0 0 22px -8px rgba(255, 217, 210, .55); }
+.jx-cards.is-lights .jx-card:not(.is-lit) .jx-chev { color: var(--white-hot); filter: drop-shadow(0 0 5px rgba(255, 217, 210, .85)); animation: jxnudge .2s ease-in-out infinite alternate; }
+.jx-chev--L { --nudge: -3px 0; }
+.jx-chev--U { --nudge: 0 -3px; }
+.jx-chev--R { --nudge: 3px 0; }
+@keyframes jxnudge { to { translate: var(--nudge); } }
 .jx-cards.is-done .jx-card:not(.is-picked):not(.is-crashed) { opacity: .35; }
 .jx-card.is-picked { border-color: var(--white-hot); box-shadow: 0 0 0 1px rgba(255, 217, 210, .6), 0 0 24px -6px rgba(255, 217, 210, .7); transform: scale(1.03); }
 .jx-card.is-crashed { border-color: var(--ember); background: linear-gradient(180deg, #3a0408, #160102); }
 .jx-keys { justify-self: center; font: 500 10px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase; color: rgba(163, 152, 144, .6); }
 @media (hover: none) { .jx-keys { visibility: hidden; height: 0; margin-top: -10px; } }
+/* after the tutorial the rule stays under the cards in a word (on a phone the swipe, on a desk the keys) and lights
+   up with the cruiser's */
+.jx-keys--rule { color: rgba(236, 227, 211, .55); transition: color .12s; }
+.jx-keys__touch { display: none; }
+@media (hover: none) {
+  .jx-keys.jx-keys--rule { visibility: visible; height: auto; margin-top: 0; }
+  .jx-keys--rule .jx-keys__touch { display: inline; }
+  .jx-keys--rule .jx-keys__desk { display: none; }
+}
+.jx-cards.is-lights ~ .jx-keys--rule { color: var(--white-hot); }
 .jx-practice {
   justify-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
   font: 600 11.5px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--white-hot);
@@ -244,8 +280,9 @@
   .jx-card__icon .icon { width: 26px; height: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sirens, .sirens.is-waiting, .sirens__bar, .sirens::before, .sirens__word, .sirens__check i, .jx-bar, .jx-bar__halo, .jx-beam, .jx-beam__sweep, .jx-practice.is-go, .jx-radio__bubble.is-in { animation: none; }
+  .sirens, .sirens.is-waiting, .sirens__bar, .sirens::before, .sirens__word, .sirens__check i, .jx-bar, .jx-bar__halo, .jx-beam, .jx-beam__sweep, .jx-practice.is-go, .jx-radio__bubble.is-in, .jx-cards.is-lights .jx-card .jx-chev { animation: none; }
   .jx-card.is-lit .jx-card__light { animation: none; background: none; }
   .jx-crack.is-on { animation: none; opacity: 1; }
 }
 .modal--stage.is-reduced .jx-card.is-lit .jx-card__light { animation: none; background: none; }
+.modal--stage.is-reduced .jx-cards.is-lights .jx-card .jx-chev { animation: none; }

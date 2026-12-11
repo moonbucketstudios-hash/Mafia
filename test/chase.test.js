@@ -1141,6 +1141,31 @@ describe('The Getaway on the client', () => {
     for (const a of ['chase-run', 'chase-up']) assert.equal(typeof KINDS.actions[a], 'function', a);
   });
 
+  test('a lit street reads as blocked, the open ones call, and the rule stays under the cards after the tutorial', () => {
+    const js = src('public/js/play/engines/junction.js');
+    const css = src('public/css/play-chase.css');
+    // The card of a street the cruiser blocks: the cruiser over a striped BLOCKED barrier while its light is on, its own
+    // exit gone under it, the card a step back; never the brightest way out.
+    assert.equal(JX.COPY.blocked, 'Blocked');
+    assert.match(js, /<i class="jx-card__block" aria-hidden="true">\$\{icon\('police-car'\)\}<i class="jx-card__bar"><b>\$\{esc\(COPY\.blocked\)\}<\/b><\/i><\/i>/);
+    assert.match(css, /\.jx-card\.is-lit \.jx-card__block \{ opacity: 1; \}/);
+    assert.match(css, /\.jx-card\.is-lit > :is\(\.jx-card__icon, \.jx-card__name, \.jx-card__street, \.jx-chev\) \{ opacity: 0; \}/);
+    assert.match(css, /\.jx-card\.is-lit \{ transform: scale\(\.96\);/);
+    // While a light is on the open streets' arrows wake up (still under reduced motion, just no nudge).
+    const show = js.slice(js.indexOf('function showLight('), js.indexOf('function hideLight('));
+    const hide = js.slice(js.indexOf('function hideLight('), js.indexOf('// ── juice ──'));
+    assert.match(show, /cards\.classList\.add\('is-lights'\)/);
+    assert.match(hide, /cards\.classList\.remove\('is-lights'\)/);
+    assert.match(js, /cards\.classList\.remove\('is-done', 'is-lights'\)/, 'a new corner starts dark');
+    assert.match(css, /\.jx-cards\.is-lights \.jx-card:not\(\.is-lit\) \.jx-chev \{[^}]*animation: jxnudge/);
+    assert.match(css, /\.modal--stage\.is-reduced \.jx-cards\.is-lights \.jx-card \.jx-chev \{ animation: none; \}/);
+    // The rule in a word under the cards of every real chase: the swipe on a phone, the keys on a desk.
+    assert.equal(JX.COPY.practice, 'Swipe away from the lights');
+    assert.equal(JX.COPY.ruleKeys, 'Away from the lights · ← ↑ →');
+    assert.match(js, /<span class="jx-keys jx-keys--rule"><span class="jx-keys__touch">\$\{esc\(COPY\.practice\)\}<\/span><span class="jx-keys__desk">\$\{esc\(COPY\.ruleKeys\)\}<\/span><\/span>/);
+    assert.match(css, /@media \(hover: none\) \{\s*\.jx-keys\.jx-keys--rule \{ visibility: visible;/);
+  });
+
   test('the report says Back to work only when the run put the boss back on the street', () => {
     assert.equal(KC.nextLabel('GOT_AWAY', true), 'Back to work');
     assert.equal(KC.nextLabel('WINGED', true), 'Back to work', 'winged all the way out of the door');

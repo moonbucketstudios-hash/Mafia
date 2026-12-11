@@ -2,8 +2,9 @@
 // grid lines on black, rooftops with wet bone edges, your black sedan in a siren-red medal at the bottom, and a
 // junction ahead with three exits (Alley, Bridge, Market, Tunnel, Docks or Overpass, each drawn at the end of its
 // street). Partway into each corner a cruiser pulls across the blocked street with its light bar strobing red and
-// white, and the light sweeps down the street (and across its exit card) for lightMs. Swipe away from the lights
-// (left, up or right), tap an exit card, or press ← ↑ →. A clean turn slides the map 200 px and the wheels squeal
+// white, and the light sweeps down the street (and across its exit card) for lightMs. The blocked street's card sinks
+// back under the cruiser and a striped BLOCKED barrier while the open streets' arrows wake up, so the brightest card
+// never reads as the way out. Swipe away from the lights (left, up or right), tap an exit card, or press ← ↑ →. A clean turn slides the map 200 px and the wheels squeal
 // ('tap'); a crash cracks the windshield ('shot', a 4 px jolt) and you keep driving. Reduced motion: no slide, no
 // jolt, no strobe; the light is a still outline with a word ("Lights on the bridge"), which the screen reader says too.
 //
@@ -38,8 +39,10 @@ export const COPY = Object.freeze({
   call: Object.freeze({ L: 'Left! Left!', U: 'Straight on!', R: 'Right, hard right!' }),
   dispatch: 'Dispatch',
   channel: 'Dispatch · ch 9',
-  practice: 'Swipe away from the lights',
+  practice: 'Swipe away from the lights', // the tutorial's chip, and the rule line under the cards on a phone
   keys: 'Swipe or tap a street · ← ↑ →',
+  ruleKeys: 'Away from the lights · ← ↑ →', // the rule line on a desk
+  blocked: 'Blocked', // on the card of a street the cruiser has blocked, while its light is on
   lights: 'Lights on the {exit}',
   lightsTwo: 'Lights on the {a} and the {b}',
   marks: Object.freeze({ clean: 'Clean', early: 'Too soon', late: 'Too slow', blocked: 'Into the lights', hesitated: 'Froze' }),
@@ -263,6 +266,7 @@ function cardsHtml(corner) {
       <span class="jx-card__icon">${icon(x.icon)}</span>
       <b class="jx-card__name">${esc(x.name)}</b>
       <span class="jx-card__street">${esc(e.street)}</span>
+      <i class="jx-card__block" aria-hidden="true">${icon('police-car')}<i class="jx-card__bar"><b>${esc(COPY.blocked)}</b></i></i>
     </div>`;
   }).join('');
 }
@@ -275,8 +279,10 @@ function padHtml(params) {
   return `<div class="${cls('jx-pad', w && 'has-wheel')}">
     <div class="jx-radio"><div class="jx-radio__id">${face}</div><p class="jx-radio__bubble"><span data-bubble></span></p></div>
     <div class="jx-cards" data-cards></div>
-    <span class="jx-keys">${esc(COPY.keys)}</span>
-    ${params.practice ? `<span class="jx-practice" data-practice>${icon('direction-signs')}<span>${esc(COPY.practice)}</span></span>` : ''}
+    ${params.practice
+    ? `<span class="jx-keys">${esc(COPY.keys)}</span>
+    <span class="jx-practice" data-practice>${icon('direction-signs')}<span>${esc(COPY.practice)}</span></span>`
+    : `<span class="jx-keys jx-keys--rule"><span class="jx-keys__touch">${esc(COPY.practice)}</span><span class="jx-keys__desk">${esc(COPY.ruleKeys)}</span></span>`}
   </div>`;
 }
 
@@ -353,7 +359,7 @@ export default function mount(el, params, api) {
       map.style.opacity = '1';
     }
     cards.innerHTML = cardsHtml(c);
-    cards.classList.remove('is-done');
+    cards.classList.remove('is-done', 'is-lights');
     you?.removeAttribute('transform');
     setHead(j);
   }
@@ -391,6 +397,7 @@ export default function mount(el, params, api) {
       cards.querySelector(`.jx-card[data-d="${d}"]`)?.classList.add('is-lit');
     }
     svg.classList.add('is-lights');
+    cards.classList.add('is-lights'); // the open streets' arrows wake up
     if (reduced) {
       cueText.textContent = text;
       cue.removeAttribute('hidden');
@@ -403,6 +410,7 @@ export default function mount(el, params, api) {
     for (const cop of map.querySelectorAll('.jx-cop.is-on')) cop.classList.replace('is-on', 'is-gone');
     for (const card of cards.querySelectorAll('.jx-card.is-lit')) card.classList.remove('is-lit');
     svg.classList.remove('is-lights');
+    cards.classList.remove('is-lights');
     cue.setAttribute('hidden', '');
   }
 

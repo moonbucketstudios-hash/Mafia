@@ -130,7 +130,11 @@ Report fields: `grade, stamp, line, effects [{ k: 'cash' \| 'jail' \| 'heat' \| 
   each street, your black sedan in a siren-red medal) and, in the thumb zone, the radio (Dispatch, or the Wheelman's
   face and calls) and three exit cards. Swipe (recognised at 40 px of travel, timed then), tap a card (timed from the
   touch), or press ← ↑ →. The light: a cruiser pulls across the blocked street with its light bar strobing, the beam
-  sweeps down the street and across its card. A clean turn: 'tap', skid sparks, the map slides away; a crash: 'shot',
+  sweeps down the street and across its card, and the card says the street is shut (the cruiser over a striped
+  **Blocked** barrier, its own exit gone under it, the card a step back) while the open streets' arrows wake up and
+  nudge the way to swipe, so the brightest card never reads as the way out. Every real chase keeps the rule under the
+  cards in a word ("Swipe away from the lights" on a phone, "Away from the lights · ← ↑ →" on a desk), lit while the
+  light is on; the tutorial has its own pulsing chip instead. A clean turn: 'tap', skid sparks, the map slides away; a crash: 'shot',
   a jolt, a cracked windshield, a 40 ms buzz. Reduced motion: no slide, no jolt, no strobe; the light is a still
   dashed outline with a word ("Lights on the tunnel"), also said to screen readers.
 - **The stage's stamp**: GOT AWAY, WINGED or BOXED IN lands on the map, its chips right under it (the veil darkens the
