@@ -816,6 +816,8 @@ describe('Work It: the client\'s hooks', () => {
     assert.match(stageJs, /return 'The line went dead\. This round may not have counted\.';/);
     assert.match(look.bar, /data-wbar/);
     assert.match(look.bar, /Perfect<\/b> −0:10/);
+    // Where a PERFECT ends the job is timed by the round's own engine and look (Spark the Wires is one key, 4 s).
+    assert.match(src('public/js/play/kinds/work.js'), /const soonest = now \+ roundMsOf\(play\.engine, play\.skin\?\.art \?\? play\.params\?\.art\) \+ WORK\.floorMs;/);
   });
 });
 

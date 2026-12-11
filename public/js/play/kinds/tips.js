@@ -1,8 +1,9 @@
 // Street Tips (PLAN §3.2, docs/plays/tips.md): while you are on the page the street drops a tip every 4-7 minutes,
 // an offer with a burning fuse. On Operations and the Hideout it is a red card in the "Right now" rail (railCards);
 // on any other page a 44 px fuse pill beside the pocket phone (pocketPill), and the pocket gives one short buzz.
-// Take it opens the stage (a wallet on the NEEDLE, a running engine on the POUR's RPM gauge, a snitch in the WHACK's
-// windows, three-card monte); Let it go, or a fuse that burns out, costs nothing and the card crumples to ash.
+// Take it opens the stage (a wallet drawn out of the mark's coat on the LIFT, a running engine on the POUR's RPM gauge,
+// a snitch found through binoculars on the SCAN, three-card monte); Let it go, or a fuse that burns out, costs nothing
+// and the card crumples to ash.
 // "Street tips: quiet" (tips-quiet.js, in the Dossier's and the phone's Settings) means no buzz and no pill; the card
 // still shows on Operations. The hooks are described in ./index.js.
 //
@@ -20,11 +21,14 @@ import { startPlay } from '../start.js';
 import { fuseRing } from '../rail.js';
 import { tipsQuiet, setTipsQuiet } from '../tips-quiet.js';
 
-/** Each kind of tip as the page draws it: the medal's icon, the engine to fetch ahead, the money chips' words. */
+/**
+ * Each kind of tip as the page draws it: the medal's icon and the engine whose renderer Take it fetches ahead (the
+ * server's TIP_KINDS deals the same: the LIFT, the POUR read as a tachometer, the SCAN, the MONTE).
+ */
 const KINDS = {
-  wallet: { icon: 'robber-hand', engine: 'needle' },
+  wallet: { icon: 'robber-hand', engine: 'lift' },
   engine: { icon: 'car-key', engine: 'pour' },
-  snitch: { icon: 'hooded-figure', engine: 'whack' },
+  snitch: { icon: 'hooded-figure', engine: 'scan' },
   monte: { icon: 'card-ace-spades', engine: 'monte' }
 };
 const BURN_MS = 400; // after the fuse is out, the card crumples (250 ms) and then goes

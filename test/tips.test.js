@@ -1145,8 +1145,8 @@ describe('Street Tips copy', () => {
     copyCheck('tips.client', Object.fromEntries(Object.entries(tips.COPY).map(([k, v]) => [k, sample(v)])));
     copyCheck('tips.client.stamps', Object.values(tips.stamps).map((x) => x.label));
     // Every word the stage draws (the renderers' HUDs and callouts) and the settings rows, scraped from the source.
-    for (const file of ['public/js/play/engines/whack.js', 'public/js/play/engines/monte.js', 'public/js/play/engines/pour-rpm.js',
-      'public/js/play/kinds/tips.js', 'public/js/play/tips-quiet.js']) {
+    for (const file of ['public/js/play/engines/lift.js', 'public/js/play/engines/scan.js', 'public/js/play/engines/monte.js',
+      'public/js/play/engines/pour-rpm.js', 'public/js/play/engines/whack.js', 'public/js/play/kinds/tips.js', 'public/js/play/tips-quiet.js']) {
       copyCheck(file, shownStrings(file));
     }
   });
@@ -1192,6 +1192,18 @@ describe('Street Tips on the page', async () => {
     assert.match(c.html, /tipcard--first/);
     assert.ok(c.html.includes(FIRST_TIP.coach));
     assert.match(c.html, /Rosa, The Last Call/);
+    // Her coach line is for the round the wallet plays now: the LIFT, never a tap on a cue.
+    assert.match(c.html, /data-act="tip-take"[^>]*data-engine="lift"/);
+    assert.doesNotMatch(FIRST_TIP.coach, /needle|tap when|the red/i);
+  });
+
+  test('Take it fetches the round the server deals: each kind\'s card names its engine', () => {
+    for (const kind of Object.keys(TIP_KINDS)) {
+      const s = offered(boss({ respect: 250, stash: 5000 }), kind);
+      const [c] = kinds.railCards(viewOf(s), T0 + 1000);
+      assert.match(c.html, new RegExp(`data-act="tip-take"[^>]*data-engine="${TIP_KINDS[kind].engine}"`), kind);
+      assert.doesNotMatch(c.html, /data-engine="(needle|whack)"/, kind);
+    }
   });
 
   test('on a desk the card is one unit: the buttons on its right edge, the tip\'s own line filling the middle', () => {

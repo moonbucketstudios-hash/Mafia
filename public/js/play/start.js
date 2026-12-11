@@ -6,6 +6,12 @@ import { ENGINE_IDS, engineBuilt } from '/shared/play/index.js';
 import { act } from '../actions.js';
 import { prefersReducedMotion } from '../util.js';
 
+/**
+ * The tap-on-cue engines (the NEEDLE, the WHACK): the dev drill's and the sandbox's only. No feature deals them, so the
+ * game never fetches them ahead (the sandbox loads them on use) and the stage draws them for the drill alone.
+ */
+export const DRILL_ONLY = Object.freeze(['needle', 'whack']);
+
 const renderers = new Map();
 /** The renderer module for an engine (loaded once, on first use: a new engine needs no change here). */
 export function loadRenderer(id) {
@@ -22,17 +28,17 @@ export function loadRenderer(id) {
 export const preloadEngine = (id) => loadRenderer(id).catch(() => null);
 
 /**
- * Fetches every built engine's renderer while the browser is idle (after sign-in), so the first round of each never
+ * Fetches every built engine's renderer but the drill's while the browser is idle (after sign-in), so the first round of each never
  * waits on a download: the stage holds GO until its renderer is up, and a slow line would eat into the round.
  */
 export function preloadEngines() {
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
-  idle(() => { for (const id of ENGINE_IDS) if (engineBuilt(id)) preloadEngine(id); });
+  idle(() => { for (const id of ENGINE_IDS) if (engineBuilt(id) && !DRILL_ONLY.includes(id)) preloadEngine(id); });
 }
 
 /**
- * The body of POST /api/play/start: { kind, ref }, plus reduced: true when this device asks for reduced motion (the
- * server then deals the slower pace: the NEEDLE sweeps 1.4× slower, with narrower bands so it is no easier in time).
+ * The body of POST /api/play/start: { kind, ref }, plus reduced: true when this device asks for reduced motion (an
+ * engine may then deal a slower pace, never one that is easier in time).
  */
 export function startBody(kind, ref) {
   return { kind, ...(ref == null ? {} : { ref: String(ref) }), ...(prefersReducedMotion() ? { reduced: true } : {}) };

@@ -189,6 +189,21 @@ describe('play stamps and the stage', () => {
     assert.ok(SHARED.engineFor('needle') && SHARED.engineFor('pour'));
   });
 
+  test('the tap-on-cue engines are the drill\'s alone: the game never fetches them, the stage draws them for no other kind', async () => {
+    const start = await load('public/js/play/start.js');
+    assert.deepEqual([...start.DRILL_ONLY], ['needle', 'whack']);
+    assert.match(src('public/js/play/start.js'), /if \(engineBuilt\(id\) && !DRILL_ONLY\.includes\(id\)\) preloadEngine\(id\);/);
+    const js = src('public/js/play/stage.js');
+    assert.match(js, /const barred = DRILL_ONLY\.includes\(play\.engine\) && play\.kind !== 'drill';\n\s*const engine = barred \? null : engineFor\(play\.engine\);/);
+    assert.match(js, /const looks = \(!barred && LOOKS\[play\.engine\]\) \|\| \{\};/, 'nor its words');
+    assert.match(js, /if \(!engine\) unavailable\('This round is not open yet\.'\);/, 'the round is given back');
+    // The words the game's own looks show never ask for a tap on a cue.
+    const looks = js.slice(js.indexOf('const LOOKS = {'), js.indexOf('const FIRST_ART'));
+    for (const line of looks.split('\n').filter((l) => /hint: '/.test(l) && !/^\s*(needle|whack|sweep|gauge)\b/.test(l) && !/windows:/.test(l))) {
+      assert.doesNotMatch(line, /tap when|needle|the red\b(?! queen)/i, line.trim());
+    }
+  });
+
   test('a start asks for the reduced-motion pace only when the device wants reduced motion', () => {
     assert.deepEqual(stage.startBody('work', 'r12'), { kind: 'work', ref: 'r12' });
     assert.deepEqual(stage.startBody('tip'), { kind: 'tip' });

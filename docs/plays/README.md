@@ -659,7 +659,9 @@ stage from any result that carries a `play` (`openStage(result.play)`), before i
 kind's data-act action should call `startPlay`, never build the body itself, and import it from `play/start.js`:
 that module imports nothing but the action runner, so a kind file never closes an import cycle through the stage and
 the outcome modal. (Kinds may import `stage.js` too: the outcome modal reads the kinds' stamps only when it draws one,
-`stampOf(type)`.) After sign-in, `preloadEngines()` fetches every built engine's renderer while the browser is idle.
+`stampOf(type)`.) After sign-in, `preloadEngines()` fetches every built engine's renderer while the browser is idle,
+except the tap-on-cue ones (`DRILL_ONLY` in `start.js`: the NEEDLE and the WHACK). The stage draws those for the drill
+alone: a play of any other kind on one is given back ("This round is not open yet."), with none of their words shown.
 
 **The stage.** `openStage(play, { onReport?, local?, reduced? })` → `ctl = { play, closed, report, graded, inputs,
 close(why) }`. One stage at a time: opening one closes the last (the server forfeits the old play on its own start).

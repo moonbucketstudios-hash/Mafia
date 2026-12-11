@@ -33,29 +33,27 @@ import { sfx, sfxPrefs } from '../sfx.js';
 import { capture, eventAge } from '../gesture.js';
 import { stampOf, stampHtml } from '../outcome.js';
 import { stageLook, reportHook } from './kinds/index.js';
-import { loadRenderer, startPlay } from './start.js';
+import { loadRenderer, startPlay, DRILL_ONLY } from './start.js';
 import { SORT_LOOKS, DIAL_LOOKS } from '/shared/play/decks.js';
 import { COUNT_LOOKS } from '/shared/play/count.js';
 import { LIFT_LOOKS } from '/shared/play/lift.js';
 import { SCAN_LOOKS } from '/shared/play/scan.js';
+import { POUR_LOOKS } from '/shared/play/pour.js';
 
 export { preloadEngine, preloadEngines, startBody, startPlay } from './start.js';
 
 /** The kicker's first words per play kind (a kind's stage() hook can say more: "Narcotics · Round 1 of 2"). */
 const KICKER = { work: 'Work it', tip: 'Street tip', squeeze: 'The squeeze', chase: 'The getaway', yard: 'Do your time', drill: 'Drill' };
-/** How each engine looks by default, per art (a skin can pick another art: the NEEDLE's gauge). */
+/** How each engine looks by default, per art (a skin can pick another art: the POUR's rpm reading). */
 const LOOKS = {
-  needle: {
-    sweep: { title: 'Lift a Wallet', icon: 'robber-hand', hint: 'Tap when the hand crosses the red' },
-    gauge: { title: 'Lean on Him', icon: 'brass-knuckles', hint: 'Tap when the needle is in the red' }
+  needle: { // the drill's only (start.js DRILL_ONLY)
+    sweep: { title: 'Needle Drill', icon: 'stopwatch', hint: 'Tap when the hand crosses the red' },
+    gauge: { title: 'Gauge Drill', icon: 'stopwatch', hint: 'Tap when the needle is in the red' }
   },
-  pour: {
-    scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' },
-    rpm: { title: 'Running Engine', icon: 'car-key', hint: 'Hold the key. Let go in the green, before the alarm' }
-  },
+  pour: POUR_LOOKS, // scale (Bag It) and rpm (the running engine's tachometer)
   sort: SORT_LOOKS, // crates (Check the Crates) and door (Work the Door): a round's params.art is its deck
   dial: DIAL_LOOKS, // dial (Crack the Dial)
-  whack: { windows: { title: 'Snitch in the Window', icon: 'hooded-figure', hint: 'Tap the window he shows in. Empty windows cost you' } },
+  whack: { windows: { title: 'Window Drill', icon: 'stopwatch', hint: 'Tap the window he shows in. Empty windows cost you' } }, // the drill's only
   monte: { crate: { title: 'Three-Card Monte', icon: 'card-ace-spades', hint: 'Watch the red queen through the shuffle, then tap her' } },
   hold: { face: { title: 'The Squeeze', icon: 'fist', hint: 'Hold to squeeze. Let go before he snaps' } },
   count: COUNT_LOOKS, // roll, envelope, register (Count the Roll, Count the Envelope, Empty the Drawer)
@@ -135,13 +133,16 @@ const EARLY_FOR = 650; // ms the "Too early" cue stays up
 const EARLY_GRACE = 300; // ms after the stage opens when a stray tap (the second tap of the one that opened it) is ignored
 
 function mountStage(play, { onReport, local, reduced: wantReduced }) {
-  const engine = engineFor(play.engine);
+  // The tap-on-cue engines (start.js DRILL_ONLY) are the drill's alone: every round a player can reach is a grown-up,
+  // physical one. A play of any other kind on one is not drawn: the stage says the round is not open and gives it back.
+  const barred = DRILL_ONLY.includes(play.engine) && play.kind !== 'drill';
+  const engine = barred ? null : engineFor(play.engine);
   const params = play.params || {};
   const meta = play.meta && typeof play.meta === 'object' ? play.meta : {};
   const reduced = !!(wantReduced || params.reduced);
   const v = store.view;
   const hook = stageLook(play, v, serverNow()) || {};
-  const looks = LOOKS[play.engine] || {};
+  const looks = (!barred && LOOKS[play.engine]) || {};
   const skin = play.skin && typeof play.skin === 'object' ? play.skin : {};
   const skinArt = typeof play.skin === 'string' ? play.skin : skin.art;
   const art = [hook.art, skinArt, params.art].find((a) => a && looks[a]) || FIRST_ART[play.engine] || 'default';

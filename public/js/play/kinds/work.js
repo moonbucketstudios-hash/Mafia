@@ -14,7 +14,7 @@
 //     with a white-hot ghost while its countdown rolls down.
 // The rules (marks, gaps, rounds) come from shared/play/skins.js, the very functions the server deals rounds with.
 import { OPS_BY_ID } from '/shared/formulas.js';
-import { workSkin, workRound, nextRound, lastWorkAt, roundShare, spanClock, WORK } from '/shared/play/skins.js';
+import { workSkin, workRound, nextRound, lastWorkAt, roundShare, roundMsOf, spanClock, WORK } from '/shared/play/skins.js';
 import { isLive } from '/shared/play/features.js';
 import { esc, cls, clock, prefersReducedMotion } from '../../util.js';
 import { icon, medal } from '../../ui.js';
@@ -125,8 +125,9 @@ function runBar(run, op, play, now) {
   const p = Math.max(0, Math.min(1, (now - run.startedAt) / span));
   const n = run.work?.n || 1;
   const shave = Math.min(WORK.shave, (Number(run.mods?.shave) || 0) + roundShare(n, 'PERFECT'));
-  // Where a PERFECT played at a normal pace ends the job: never sooner than the round itself and the clamp's second.
-  const soonest = now + (WORK.roundMs[play.engine] ?? WORK.roundMs.dial) + WORK.floorMs;
+  // Where a PERFECT played at a normal pace ends the job: never sooner than the round itself (on its engine, in its
+  // look: Spark the Wires is one key, not two bags) and the clamp's second.
+  const soonest = now + roundMsOf(play.engine, play.skin?.art ?? play.params?.art) + WORK.floorMs;
   const perfectEnd = Math.min(run.endsAt, Math.max(soonest, Math.round(run.startedAt + run.planned * (1 - shave))));
   const g = Math.max(p, Math.min(1, (perfectEnd - run.startedAt) / span));
   const cut = run.endsAt - perfectEnd;
