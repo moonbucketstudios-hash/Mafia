@@ -15,7 +15,7 @@ import { COUNT_SCALES, countHint } from '../shared/play/count.js';
 import { LIFT_LOOKS } from '../shared/play/lift.js';
 import { SCAN_LOOKS } from '../shared/play/scan.js';
 import { POUR_LOOKS, POUR_RPM } from '../shared/play/pour.js';
-import { PLAY_TEXTS } from '../shared/content.js';
+import { PLAY_TEXTS, PHONE_TEXTS } from '../shared/content.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
 import { KIND_IDS } from '../server/game/kinds/index.js';
@@ -317,8 +317,10 @@ describe('the five features at once', () => {
     assert.deepEqual(Object.keys(LIVE).sort(), ['chase', 'squeeze', 'tip', 'work', 'yard']);
     for (const t of PLAY_TEXTS) {
       assert.ok(isLive(t.feature), t.id);
+      assert.ok(PHONE_TEXTS.some((p) => p.id === t.id), `${t.id} is on the phone`);
       assert.ok(copyCheck(`text ${t.id}`, t.text, { max: 140 }));
     }
+    assert.deepEqual(PLAY_TEXTS.map((t) => [t.id, t.when]), [['nico.squeeze', 'rank:1'], ['nico.wheel', 'rank:2'], ['jail.call', 'jail']]);
   });
 
   test('one stage play at a time: a tip taken over a Work It round gives the round up, and the other way round', () => {
