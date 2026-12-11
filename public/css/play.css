@@ -141,6 +141,9 @@
 }
 .stage__result[hidden] { display: none; }
 .stage.has-result .stage__thumb > * { opacity: 0; }
+/* a round with no next step (the sheet closes itself a moment after the stamp): the console goes dark under what it
+   did, instead of a lit, empty panel round two chips */
+.stage.has-result:not(:has(.stage__actions)) .stage__thumb { background: none; box-shadow: none; }
 .stage__stamp { grid-area: area; display: grid; place-items: center; min-height: 104px; }
 .stage__after { grid-area: thumb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px; min-width: 0; }
 .stage__stamp .stamp { font-size: 40px; white-space: nowrap; }
@@ -189,8 +192,8 @@
    The console never drops under --deck: on a short screen the art gives way instead (narrower, still whole and
    centred). The play surface and the console are size containers (play, deck), so the art is sized from the play's
    height and every pad sizes its controls from the console's (cqh), not from the screen. The countdown, the "Too
-   early" cue and the stamp centre on the art, not on its lip. After the round the console stays lit: the stamp lands
-   on the art, what it did and the next step sit in the console. */
+   early" cue and the stamp centre on the art, not on its lip. After the round the console stays lit when there is a
+   next step: the stamp lands on the art, what it did and the next step sit in the console. */
 @media (max-width: 759px) and (min-height: 521px) {
   .stage__play {
     --deck: clamp(184px, 31dvh, 272px); --gap: 10px;

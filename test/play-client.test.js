@@ -308,6 +308,8 @@ describe('play stamps and the stage', () => {
     assert.match(css, /\.stage\.is-early \.stage__early \{ visibility: visible; \}/);
     assert.match(css, /@media \(max-height: 520px\) and \(min-width: 560px\) \{[^@]*grid-template: "area thumb"/);
     assert.match(css, /\.stage\.has-result \.stage__thumb > \* \{ opacity: 0; \}/, 'no pad shows through the result');
+    assert.match(css, /\.stage\.has-result:not\(:has\(\.stage__actions\)\) \.stage__thumb \{ background: none; box-shadow: none; \}/,
+      'a round with no next step leaves no lit, empty console round its chips; one with buttons keeps it lit');
     assert.match(css, /\.stage \{[^}]*user-select: none;[^}]*-webkit-touch-callout: none;/);
   });
 
