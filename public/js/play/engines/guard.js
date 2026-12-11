@@ -4,6 +4,8 @@
 // on the stage (the SLIDE plate in the thumb zone says so) and the bone envelope slides along the felt at the felt's
 // pace; let go and it stops dead. His keys jingle (three clicks) 400 ms before he turns to look, and while he watches
 // the envelope must not move (FREEZE: let go). Reach the hand and it slipped; move under his eye and you are caught.
+// One word per surface: the art says FREEZE while he looks, and the plate under the thumb says what the thumb should do
+// (HOLD to slide, LET GO when the keys jingle and while he looks). The table is the only picture of the envelope.
 // Space or Enter (the stage's thumb keys) or → hold it on a desk. Holding, not dragging: the felt allows 0.15 px/ms,
 // so a drag would leave the thumb far ahead of the envelope, and a resting thumb's tremor would move it under his eye.
 // The schedule, the pace and the catch rule come from the shared engine (watchAt, nextWatch, caughtAt), the same
@@ -34,23 +36,23 @@ export const GUARD_UI = Object.freeze({
   you: 'You',
   visitor: 'Visitor',
   freeze: 'Freeze',
-  away: 'He looks away',
+  away: 'He looks away', // the guard's state, said to a screen reader as it changes
   tell: 'He turns: let go',
-  still: 'Let go',
   caught: 'Caught',
   slipped: 'Slipped',
   seen: 'He would have seen that',
   hold: 'Hold',
   holdSub: 'to slide',
   letGo: 'Let go',
+  tellSub: 'he turns',
   letGoSub: 'he is looking',
   keys: 'Hold anywhere · Space or → slides it'
 });
 
 const use = (name, x, y, s, extra = '') => `<use href="${SPRITE}#gi-${name}" x="${x}" y="${y}" width="${s}" height="${s}"${extra}/>`;
 
-function envelope(id, { shadow = true } = {}) {
-  return `${shadow ? '<ellipse cx="2" cy="17" rx="25" ry="4.5" fill="#000" opacity=".55"/>' : ''}
+function envelope(id) {
+  return `<ellipse cx="2" cy="17" rx="25" ry="4.5" fill="#000" opacity=".55"/>
     <rect x="-16" y="-19" width="29" height="9" rx="1" fill="#b9ab92" transform="rotate(-4)"/>
     <rect x="-13" y="-17.5" width="23" height="6" rx=".8" fill="none" stroke="#7a1018" stroke-opacity=".7" stroke-width=".8" transform="rotate(-4)"/>
     <rect x="-23" y="-15" width="46" height="30" rx="2.5" fill="url(#${id}-bone)" stroke="#7d705c" stroke-width=".8"/>
@@ -133,25 +135,27 @@ function artSvg(id) {
     <g class="grd__env" data-env transform="translate(${X0} ${EY})">${envelope(id)}</g>
     <text class="grd__freeze" x="${W / 2}" y="146" text-anchor="middle">${esc(GUARD_UI.freeze)}</text>
     <rect width="${W}" height="${H}" fill="url(#${id}-vig)" pointer-events="none"/>
-    <text class="grd__hud" x="16" y="${H - 10}">${esc(GUARD_UI.room)}</text>
-    <text class="grd__hud grd__hud--r" x="${W - 16}" y="${H - 10}" text-anchor="end" data-state></text>
     <rect class="grd__flash" width="${W}" height="${H}" fill="#ff3b4a"/>
     <g data-fx></g>
   </svg>`;
 }
 
-const padHtml = (id, hint) => `<div class="grd-pad">
+/** What the plate under the thumb says in each of the guard's moods: [word, small print]. */
+const PLATE = {
+  away: [GUARD_UI.hold, GUARD_UI.holdSub],
+  tell: [GUARD_UI.letGo, GUARD_UI.tellSub],
+  watch: [GUARD_UI.letGo, GUARD_UI.letGoSub]
+};
+
+// The thumb zone is the hint and the SLIDE plate: the guard's mood is the plate's colour and word, and the envelope's
+// way along the felt is on the table above (no second track down here).
+const padHtml = (hint) => `<div class="grd-pad">
     <span class="stage__hint">${hint}</span>
-    <div class="grd-lamp" data-lamp><i aria-hidden="true"></i><b data-lamp-text>${esc(GUARD_UI.away)}</b></div>
     <span class="grd-slide" aria-hidden="true">
+      <i class="grd-slide__lamp"></i>
       <span class="grd-slide__cap"><b data-slide-word>${esc(GUARD_UI.hold)}</b><em data-slide-sub>${esc(GUARD_UI.holdSub)}</em></span>
       <span class="grd-slide__chev"><svg viewBox="0 0 54 24"><path d="M3 3l9 9-9 9M21 3l9 9-9 9M39 3l9 9-9 9"/></svg></span>
     </span>
-    <div class="grd-rail" data-rail>
-      <span class="grd-rail__fill" data-fill></span>
-      <span class="grd-rail__hand"><svg class="icon" aria-hidden="true"><use href="${SPRITE}#gi-shaking-hands"></use></svg></span>
-      <span class="grd-rail__env" data-handle><svg viewBox="-27 -23 54 46" aria-hidden="true"><defs><linearGradient id="${id}-bone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6efe2"/><stop offset=".6" stop-color="#e4d9c4"/><stop offset="1" stop-color="#c8b99f"/></linearGradient></defs>${envelope(id, { shadow: false })}</svg></span>
-    </div>
     <span class="grd-pad__keys">${esc(GUARD_UI.keys)}</span>
   </div>`;
 
@@ -165,15 +169,12 @@ export default function mount(el, params, api) {
   const watches = Array.isArray(params.watches) ? params.watches : [];
 
   el.innerHTML = artSvg(id);
-  api.thumb.innerHTML = padHtml(`${id}p`, esc(api.hint || GUARD_UI.hint));
+  api.thumb.innerHTML = padHtml(esc(api.hint || GUARD_UI.hint));
   const art = el.querySelector('svg');
   const envEl = art.querySelector('[data-env]');
   const trail = art.querySelector('[data-trail]');
-  const stateEl = art.querySelector('[data-state]');
   const fx = art.querySelector('[data-fx]');
   const pad = api.thumb.querySelector('.grd-pad');
-  const lampText = api.thumb.querySelector('[data-lamp-text]');
-  const rail = api.thumb.querySelector('[data-rail]');
   const slideWord = api.thumb.querySelector('[data-slide-word]');
   const slideSub = api.thumb.querySelector('[data-slide-sub]');
 
@@ -202,21 +203,23 @@ export default function mount(el, params, api) {
 
   function setMode(m, text) {
     if (m === mode) return;
+    const was = mode;
     mode = m;
     art.dataset.mode = m;
     pad.dataset.mode = m;
-    lampText.textContent = text;
-    stateEl.textContent = text;
-    // The plate says what the thumb should do: hold to slide, or let go while he looks.
-    const watching = m === 'watch';
-    slideWord.textContent = watching ? GUARD_UI.letGo : GUARD_UI.hold;
-    slideSub.textContent = watching ? GUARD_UI.letGoSub : GUARD_UI.holdSub;
+    // The plate says what the thumb should do: hold to slide, or let go from the keys' jingle until he looks away.
+    const plate = PLATE[m];
+    if (plate) {
+      slideWord.textContent = plate[0];
+      slideSub.textContent = plate[1];
+      if (was) api.say(text); // the art and the plate show it; a screen reader hears it
+    }
   }
 
   function draw() {
     envEl.setAttribute('transform', `translate(${(X0 + x).toFixed(2)} ${EY})`);
     trail.setAttribute('width', Math.max(0, x).toFixed(2));
-    rail.style.setProperty('--p', (x / track).toFixed(4));
+    pad.style.setProperty('--p', (x / track).toFixed(4));
   }
 
   function sparks(cx, cy, k = 7) {
@@ -305,7 +308,7 @@ export default function mount(el, params, api) {
     const w = watchAt(params, t);
     const nw = w ? null : nextWatch(params, t);
     if (!over) {
-      if (w) setMode('watch', practice ? GUARD_UI.still : GUARD_UI.freeze);
+      if (w) setMode('watch', practice ? GUARD_UI.letGo : GUARD_UI.freeze);
       else if (nw && nw.a - t <= tellMs) setMode('tell', GUARD_UI.tell);
       else setMode('away', GUARD_UI.away);
       const k = nw ? watches.indexOf(nw) : -1;

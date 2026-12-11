@@ -32,8 +32,8 @@
 .banner .yard__btns > .yard__btn:only-child { max-width: max(280px, calc(50% - 4px)); }
 
 /* ───────────────────────────── ROTARY: the inmate phone ───────────────────────────── */
-.rot__hud, .grd__hud { font: 500 10px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: rgba(236, 227, 211, .62); }
-.rot__hud--r, .grd__hud--r { fill: rgba(255, 59, 74, .85); }
+.rot__hud { font: 500 10px var(--f-ui); letter-spacing: .24em; text-transform: uppercase; fill: rgba(236, 227, 211, .62); }
+.rot__hud--r { fill: rgba(255, 59, 74, .85); }
 .rot__hud--k { font-size: 9px; fill: rgba(255, 122, 132, .85); }
 .rot__plate-a { font: 600 7.5px var(--f-ui); letter-spacing: .18em; text-transform: uppercase; fill: #8a0b14; }
 .rot__plate-b { font: 400 5.4px var(--f-type); fill: #3b302a; }
@@ -172,40 +172,30 @@
 .grd-art.is-slipped .grd__hand { color: var(--white-hot); opacity: 1; }
 .modal--stage.is-reduced .grd__guard, .modal--stage.is-reduced .grd__freeze { transition: none; animation: none; }
 
-/* the thumb zone: the guard's state as a lamp, the SLIDE plate to hold, the envelope's progress on a felt rail */
-.grd-pad { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 100%; padding: 14px 14px 12px; pointer-events: none; }
-.grd-lamp { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(236, 227, 211, .22); background: rgba(15, 12, 12, .8); transition: border-color .15s, background .15s; }
-.grd-lamp i { width: 12px; height: 12px; border-radius: 50%; background: #3a3434; box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .25); transition: background .15s, box-shadow .15s; }
-.grd-lamp b { font: 600 14px/1 var(--f-ui); letter-spacing: .26em; text-transform: uppercase; color: var(--bone); }
-.grd-pad[data-mode="tell"] .grd-lamp i { background: #8a2a30; }
-.grd-pad[data-mode="tell"] .grd-lamp b { color: var(--parchment); }
-.grd-pad[data-mode="watch"] .grd-lamp { border-color: var(--ember); background: rgba(110, 9, 16, .55); box-shadow: 0 0 24px -4px rgba(255, 59, 74, .7); }
-.grd-pad[data-mode="watch"] .grd-lamp i { background: radial-gradient(circle at 40% 35%, #fff, var(--white-hot) 35%, var(--ember)); box-shadow: 0 0 10px rgba(255, 59, 74, .95); }
-.grd-pad[data-mode="watch"] .grd-lamp b { color: var(--white-hot); }
-.grd-pad[data-mode="caught"] .grd-lamp b { color: var(--ember); }
-.grd-pad[data-mode="slipped"] .grd-lamp b { color: var(--white-hot); }
-.grd-rail { --p: 0; position: relative; width: 100%; height: 64px; border-radius: 32px; background: linear-gradient(180deg, #0c0606, #1c0a0c 55%, #2a0d10); box-shadow: inset 0 2px 8px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(212, 20, 42, .35), 0 1px 0 rgba(255, 217, 210, .05); }
-.grd-pad[data-mode="watch"] .grd-rail { box-shadow: inset 0 2px 8px rgba(0, 0, 0, .8), inset 0 0 0 1px var(--ember), 0 0 26px -6px rgba(255, 59, 74, .8); }
-.grd-rail__fill { position: absolute; left: 32px; top: 50%; height: 3px; margin-top: -1.5px; width: calc(var(--p) * (100% - 64px)); border-radius: 2px; background: var(--ember); opacity: .55; box-shadow: 0 0 6px rgba(255, 59, 74, .8); }
-.grd-rail__hand { position: absolute; right: 6px; top: 6px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 1px dashed rgba(236, 227, 211, .45); }
-.grd-rail__hand .icon { width: 30px; height: 30px; color: var(--bone); }
-.grd-rail__env { position: absolute; top: 4px; left: calc(4px + var(--p) * (100% - 72px)); width: 64px; height: 56px; display: grid; place-items: center; }
-.grd-rail__env svg { width: 60px; height: 52px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .75)); }
-.grd-pad.is-holding .grd-rail__env svg { filter: drop-shadow(0 0 8px rgba(255, 59, 74, .7)) drop-shadow(0 4px 5px rgba(0, 0, 0, .75)); }
-.grd-rail { flex: none; }
+/* the thumb zone: the hint, and the SLIDE plate to hold, alone in the middle of it (the table above is the only picture
+   of the envelope). The plate is the guard's mood: its lamp, colour and word (HOLD to slide, LET GO from the keys'
+   jingle until he looks away); a hairline along its foot fills as the envelope travels. */
+.grd-pad { --p: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 14px 14px 12px; pointer-events: none; }
+.grd-pad > .stage__hint { flex: none; }
+.grd-pad__keys { flex: none; }
 /* SLIDE: a red plate like the POUR's HOLD, pressed while a thumb is down; its chevrons march while the envelope moves.
-   While he looks it goes dark and says let go (and burns red if a thumb is still on it). */
+   When the keys jingle it dims and says let go; while he looks it goes dark (and burns red if a thumb is still on it). */
 .grd-slide {
-  position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 18px;
-  width: min(100%, 300px); height: 76px; padding: 0 22px; border-radius: 38px;
+  position: relative; flex: none; margin: auto 0; display: flex; align-items: center; justify-content: center; gap: 16px;
+  width: min(100%, 320px); height: 96px; padding: 0 24px 0 20px; border-radius: 48px; overflow: hidden;
   background: radial-gradient(120% 140% at 30% 22%, #d0303d 0%, #8a0b14 42%, #3a0408 88%);
   box-shadow: inset 0 2px 0 rgba(255, 217, 210, .35), inset 0 -8px 14px rgba(0, 0, 0, .55), 0 6px 0 #1c0204, 0 10px 24px -6px rgba(0, 0, 0, .9), 0 0 26px -8px rgba(255, 59, 74, .7);
   transition: transform .08s, box-shadow .08s, background .15s, filter .15s;
 }
-.grd-slide__cap { display: grid; gap: 4px; text-align: left; }
-.grd-slide__cap b { font: 600 19px/1 var(--f-ui); letter-spacing: .26em; text-transform: uppercase; color: var(--bone); text-shadow: 0 1px 0 #000; }
-.grd-slide__cap em { font: italic 400 13px/1 var(--f-display); color: rgba(255, 217, 210, .82); }
-.grd-slide__chev svg { display: block; width: 54px; height: 24px; overflow: visible; }
+.grd-slide::after { /* the envelope's way to the hand */
+  content: ''; position: absolute; left: 28px; bottom: 9px; height: 2px; width: calc(var(--p) * (100% - 56px)); border-radius: 2px;
+  background: var(--white-hot); opacity: .7; box-shadow: 0 0 6px rgba(255, 59, 74, .9);
+}
+.grd-slide__lamp { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #3a3434; box-shadow: inset 0 0 0 1px rgba(236, 227, 211, .3), 0 1px 0 rgba(255, 217, 210, .15); transition: background .15s, box-shadow .15s; }
+.grd-slide__cap { display: grid; gap: 5px; text-align: left; min-width: 108px; }
+.grd-slide__cap b { font: 600 23px/1 var(--f-ui); letter-spacing: .26em; text-transform: uppercase; color: var(--bone); text-shadow: 0 1px 0 #000; white-space: nowrap; }
+.grd-slide__cap em { font: italic 400 14px/1 var(--f-display); color: rgba(255, 217, 210, .82); white-space: nowrap; }
+.grd-slide__chev svg { display: block; width: 58px; height: 26px; overflow: visible; }
 .grd-slide__chev path { fill: none; stroke: rgba(255, 217, 210, .45); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 .grd-pad.is-holding .grd-slide {
   transform: translateY(5px);
@@ -213,21 +203,24 @@
 }
 .grd-pad.is-moving .grd-slide__chev path { stroke: var(--white-hot); filter: drop-shadow(0 0 4px rgba(255, 59, 74, .95)); animation: chevmarch .42s linear infinite; }
 @keyframes chevmarch { 0% { opacity: .55; transform: translateX(-4px); } 100% { opacity: 1; transform: translateX(3px); } }
+/* the keys jingle: the lamp warms, the plate dims and says let go */
+.grd-pad[data-mode="tell"] .grd-slide { filter: brightness(.78) saturate(.85); }
+.grd-pad[data-mode="tell"] .grd-slide__lamp { background: #b3262f; box-shadow: inset 0 0 0 1px rgba(255, 217, 210, .35), 0 0 8px rgba(255, 59, 74, .6); }
+.grd-pad[data-mode="tell"] .grd-slide__cap b { color: var(--white-hot); }
+/* he looks: dark plate, lamp white-hot */
 .grd-pad[data-mode="watch"] .grd-slide { background: radial-gradient(120% 140% at 30% 22%, #3a2a2c 0%, #1a1012 55%, #0c0708 90%); box-shadow: inset 0 0 0 1px rgba(255, 59, 74, .6), 0 6px 0 #0a0203, 0 0 26px -6px rgba(255, 59, 74, .75); }
+.grd-pad[data-mode="watch"] .grd-slide__lamp { background: radial-gradient(circle at 40% 35%, #fff, var(--white-hot) 35%, var(--ember)); box-shadow: 0 0 12px rgba(255, 59, 74, .95); }
 .grd-pad[data-mode="watch"] .grd-slide__cap b { color: var(--white-hot); }
 .grd-pad[data-mode="watch"] .grd-slide__chev path { stroke: rgba(236, 227, 211, .18); animation: none; filter: none; }
 .grd-pad[data-mode="watch"].is-holding .grd-slide { animation: letgo .32s ease-in-out infinite alternate; }
 @keyframes letgo { to { box-shadow: inset 0 0 0 2px var(--ember), 0 1px 0 #0a0203, 0 0 40px 0 rgba(255, 59, 74, .95); } }
-.grd-pad[data-mode="tell"] .grd-slide { filter: brightness(.8) saturate(.8); }
 .grd-pad[data-mode="caught"] .grd-slide, .grd-pad[data-mode="slipped"] .grd-slide { filter: grayscale(.6) brightness(.6); }
 .modal--stage.is-reduced .grd-slide__chev path, .modal--stage.is-reduced .grd-slide { animation: none; }
-/* short phones: the plate and the rail give up a little height, so all four fit with the hint */
+/* short phones and a squat landscape zone: the plate gives up a little height */
 @media (max-height: 700px) {
   .grd-pad { gap: 8px; padding: 10px 12px 10px; }
-  .grd-slide { height: 64px; }
-  .grd-rail { height: 56px; }
-  .grd-rail__hand { top: 4px; width: 48px; height: 48px; }
-  .grd-rail__env { top: 2px; }
+  .grd-slide { height: 80px; }
+  .grd-slide__cap b { font-size: 20px; }
 }
 
 /* ───────────────────────────── after the stamp ───────────────────────────── */

@@ -156,10 +156,14 @@ drags: the envelope never moves faster than 0.15 px/ms, so the crossing takes tw
 The stage (`public/js/play/engines/guard.js`): the visiting room, the guard's wire-glass window with an eye medallion
 that lights while he watches, the keys, the red wood table with a felt groove, the visitor's hand. **Hold to slide**:
 a finger held anywhere on the play area (or Space / → on a desk) slides the envelope at the felt's pace; lifting it
-stops the envelope dead. A resting thumb never twitches it and no stroke is thrown away. The thumb zone has a big red
-SLIDE plate (like POUR's HOLD) whose chevrons march while the envelope moves; while he watches it goes dark and says
-"Let go", and pulses if it is still held. The tell reads "He turns: let go". Each state is a word and
-a shape as well as a light (`data-mode`: away, tell, watch, caught, slipped), so reduced motion loses nothing. The
+stops the envelope dead. A resting thumb never twitches it and no stroke is thrown away. The thumb zone is the hint
+and a big red SLIDE plate (like POUR's HOLD) and nothing else: one word per surface. The plate says what the thumb
+should do, HOLD "to slide" while he looks away, LET GO "he turns" from the keys' jingle (the plate dims, its lamp goes
+red) and LET GO "he is looking" while he watches (dark, pulsing if it is still held); its chevrons march while the
+envelope moves and a hairline along its foot shows how far it has gone. The art says FREEZE while he looks and is the
+only picture of the envelope (no second track under the thumb, no HUD line). Each state is a word and a shape as well
+as a light (`data-mode`: away, tell, watch, caught, slipped), so reduced motion loses nothing, and a screen reader
+hears his mood as it changes ("He looks away", "He turns: let go", "Freeze"). The
 keys tell is three 'key' clicks; caught is a red flash, a shake, a buzz and 'busted'; slipped is sparks and 'coins'.
 A practice guard freezes the envelope while he looks and says "He would have seen that".
 

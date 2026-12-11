@@ -867,6 +867,23 @@ describe('Do Your Time on the page', () => {
     // Esc or the X mid-round says the attempt is spent.
     assert.match(src('public/js/play/kinds/yard.js'), /toast\(w\.ref === 'call' \? YARD_UI\.hungUp : YARD_UI\.pulledBack/);
   });
+
+  test('the envelope says LET GO once: the plate under the thumb, never a second lamp, rail or HUD saying it again', () => {
+    // The art keeps FREEZE (while he looks) and the table is the only picture of the envelope; the thumb zone is the
+    // hint and the plate, whose word follows his mood: HOLD while he looks away, LET GO from the keys until he does.
+    const guard = src('public/js/play/engines/guard.js');
+    for (const gone of ['grd-lamp', 'data-lamp', 'grd-rail', 'data-rail', 'grd__hud', 'data-state']) assert.ok(!guard.includes(gone), gone);
+    assert.equal(GUARD_UI.still, undefined, 'no second "Let go" string');
+    assert.match(guard, /const PLATE = \{\s*away: \[GUARD_UI\.hold, GUARD_UI\.holdSub\],\s*tell: \[GUARD_UI\.letGo, GUARD_UI\.tellSub\],\s*watch: \[GUARD_UI\.letGo, GUARD_UI\.letGoSub\]\s*\};/);
+    assert.deepEqual([GUARD_UI.hold, GUARD_UI.holdSub, GUARD_UI.letGo, GUARD_UI.tellSub, GUARD_UI.letGoSub], ['Hold', 'to slide', 'Let go', 'he turns', 'he is looking']);
+    // His mood reaches a screen reader as it changes, now that no visible line spells it out.
+    assert.match(guard, /if \(was\) api\.say\(text\);/);
+    // The envelope's way along the felt drives the plate's hairline, not a track of its own.
+    assert.match(guard, /pad\.style\.setProperty\('--p'/);
+    const css = src('public/css/play-yard.css');
+    for (const gone of ['.grd-lamp', '.grd-rail', '.grd__hud']) assert.ok(!css.includes(gone), gone);
+    assert.match(css, /\.grd-slide::after \{[^}]*width: calc\(var\(--p\) \* \(100% - 56px\)\)/);
+  });
 });
 
 describe('Do Your Time copy', () => {
