@@ -15,11 +15,13 @@ for tests).
 
 ## 1. The four tips
 
+No tip is a tap-on-cue game (the owner's decision): the NEEDLE and the WHACK stay in the dev drill and the sandbox.
+
 | Kind | Rank | Engine (art) | Card | Take heat | Clean | Perfect | A miss |
 |---|---|---|---|---|---|---|---|
-| `wallet` Fat Wallet | 0 | NEEDLE, one stop (`sweep`) | Lift it | +2 | the tip's worth | 1.5 × Clean | FUMBLED, +4 heat |
+| `wallet` Fat Wallet | 0 | LIFT (`coat`: navy, camel or tweed) | Lift it | +2 | the tip's worth | 1.5 × Clean | FUMBLED, +4 heat |
 | `engine` Running Engine | 0 | POUR, one bag (`rpm`) | Boost it | +4 | the tip's worth | 1.5 × Clean | FUMBLED, +4 heat |
-| `snitch` Snitch in the Window | 1 | WHACK (`windows`) | Spook him | 0 | heat −6 | heat −10, respect | FUMBLED, no heat |
+| `snitch` Snitch in the Window | 1 | SCAN (`tenement`) | Find him | 0 | heat −6 | heat −10, respect | FUMBLED, no heat |
 | `monte` Three-Card Monte | 2 | MONTE (`crate`) | Find her | +3 | pot 1 sm | ladder to 4 sm | LOST: the stake |
 
 - **Worth.** A tip's worth is a seeded 1.5-2.5 street minutes (`streetMinute(rank)`), and no tip pays more than
@@ -55,8 +57,8 @@ both are pruned on every tick.
   the background sweep. Nothing spawns while the tutorial is open, in jail, while a dialogue event is pending, while
   a play or a choice is open, or while an offer waits.
 - **The first tip is scripted:** 90 s after the first presence tick past the tutorial, Rosa at The Last Call sends
-  the Fat Wallet "The camel coat" with a coach line ("Tap Take it, then tap when the needle hits the
-  red."). It waits while the boss lays low.
+  the Fat Wallet "The camel coat" (`coat: 'camel'`, the coat on the stage) with a coach line ("Take it, then draw his
+  wallet out slow. Crawl when he stirs."). It waits while the boss lays low.
 - After that, a seeded gap of 240-420 s, counted from a take, a pass or the burnout. Never the same kind twice in a
   row. Laying low: the Snitch only (taking any other kind is refused, and an offer of another kind goes when the
   boss starts laying low).
@@ -79,18 +81,23 @@ Routes (foundation, README §2):
 | `POST /api/dev/tip` (dev only) | `{ kind?, fuseS? }` | `{ view }`: with a kind, that tip now (any rank); without, the next tip is due at the next presence poll |
 
 **Offer** (`view.state.tips.offer`): `{ id, kind, name, title, line, move, at, until, minutes, clean, perfect, cap,
-respect, heat, stake?, pots?, relief?, from?, coach?, first?, fresh? }`. Money is whole dollars; `at` and `until`
-are server ms. For a Monte, `clean` is the first pot and `perfect` the top of the ladder; for the Snitch both are 0
+respect, heat, coat?, stake?, pots?, relief?, from?, coach?, first?, fresh? }`. Money is whole dollars; `at` and
+`until` are server ms. A Fat Wallet's `coat` is the mark's (`TIP_KINDS.wallet.coats`, the same index as its title: the
+sailor's navy pea coat, the alderman's camel, the tout's tweed); the round is dealt on it. For a Monte, `clean` is the first pot and `perfect` the top of the ladder; for the Snitch both are 0
 and `relief = { clean: 6, perfect: 10 }`.
 
 **Play** (`result.play`): the engine's params plus `skin = { title, icon, art?, hint }` and `meta = { tip, kind,
 name, minutes, clean, perfect, cap, respect, heat, heatAdded, stake?, pots?, level?, reduced?, relief? }` (`heat` is
-the card's figure, `heatAdded` what the take really added). The Engine's params
-are POUR params with `art: 'rpm'`, one bag with `g: 80`, `tol` from a perfect band of ±3 and a green band of ±8
-(±10 with an idle Wheelman, role `driver`) around 80, and `spill` at 92 (`rpmParams`).
+the card's figure, `heatAdded` what the take really added). The Wallet's params are LIFT params with `art: 'coat'`
+and the offer's `coat`; the Snitch's SCAN params with `art: 'tenement'`. The Engine's params are POUR params dealt
+with `{ bags: 1, art: 'rpm', wheelman }`: one bag with `g: 80`, `tol` from a perfect band of ±3 and a green band of ±8
+(±10 with an idle Wheelman, role `driver`) around 80, and `spill` at 92 (`shared/play/pour.js rpmParams`, re-exported
+by tips.js; Work It's Spark the Wires deals the same reading).
 
-**Inputs:** Wallet `{ taps: [ms] }`; Engine `{ holds: [[downMs, upMs]] }`; Snitch `{ hits: [{ w: 0..5, at }] }`;
-Monte `{ pick: 0..2, at }` or `{}`.
+**Inputs:** Wallet `{ path: [[t, p 0..1000]] }`; Engine `{ holds: [[downMs, upMs]] }`; Snitch `{ taps: [[t, w]] }`;
+Monte `{ pick: 0..2, at }` or `{}`. A practice round never grades below GOOD, so the kind tells "did nothing" (a
+FUMBLED, no heat) from "tried" itself: a LIFT whose wallet never moved (mark `still`), a POUR with no hold, a SCAN
+with no window marked.
 
 **Reports** (`result.report`, effects with `k` in cash, heat, respect; zero effects are left out):
 
@@ -105,11 +112,14 @@ Monte `{ pick: 0..2, at }` or `{}`.
 
 ## 4. Engines
 
-**WHACK** (`shared/play/whack.js`). Six tenement windows (3 × 2, numbered 0-5, top row first). A hooded figure pops
-into one window five times over about six seconds (first pop 350-600 ms after GO, each pop 450-700 ms, 220-450 ms
-between pops). Tap his window while he shows (80 ms of grace while he ducks). A tap on an empty window, a second tap
-on a pop already hit, or a tap before or after him costs 0.5. Five hits is PERFECT, three or more GOOD. At most 8
-taps, 70 ms apart. Practice: pops show 1.35 × longer.
+**LIFT** (`shared/play/lift.js`, README, LIFT). A close-up of the mark's coat in an evening crowd: draw the wallet out
+at his pace, never faster, and ease off to a crawl when he stirs. Clear with little attention is PERFECT, a brisk
+draw that still comes out GOOD, a rush or a yank that turns him (or a draw so slow he walks) a MISS. 7.5 s.
+
+**SCAN** (`shared/play/scan.js`, README, SCAN). A tenement facade across the street through field glasses: find the
+man on the phone with notes on the sill and his eyes on the car, and hold the sights on his window to mark him. Within
+par with no wrong window is PERFECT; after par, or after one wrong window, GOOD; two wrong windows or never found, a
+MISS. 6.5 s.
 
 **MONTE** (`shared/play/monte.js`). Three cards; the red queen shows face up for 700 ms, turns, and is shuffled:
 5-8 swaps in 3 s, then 7-10 in 2.6 s, then 9-12 in 2.2 s (×1.1 with a Dealer, never more than ×1.5). The pick opens
@@ -117,15 +127,15 @@ taps, 70 ms apart. Practice: pops show 1.35 × longer.
 from the public params, exactly as it does for a sharp eye at a real table.
 
 **The Running Engine** is the POUR (`shared/play/pour.js`) read as a tachometer: r/min = 8,000 × fill ÷ target, so
-the needle sits on 8,000 when the pour would be on its line. Hold the key, let go so the needle settles in the green
-before the 9,200 alarm.
+the gauge sits on 8,000 when the pour would be on its line. Hold the key, let go so it settles in the green before the
+9,200 alarm.
 
 ## 5. On the page
 
-Renderers (`public/js/play/engines/`): `whack.js` (the windows, a 3 × 2 pad, keys 1-6), `monte.js` (the crate, three
+Renderers (`public/js/play/engines/`): `lift.js` (the coat), `scan.js` (the facade), `monte.js` (the crate, three
 cards, a pad of three, keys 1-3; on a miss the queen is shown), and `pour-rpm.js` (the tachometer, a 96 px key in
 the thumb zone, Space; `pour.js` hands it any round with art `rpm`). The stage's `LOOKS` has `pour.rpm`,
-`whack.windows` and `monte.crate`. Sounds are only the existing sfx names (tap, key, knock, deny, coins, cash,
+`lift.coat`, `scan.tenement` and `monte.crate`. Sounds are only the existing sfx names (tap, key, knock, deny, coins, cash,
 carriage, sting, buzz, open, close).
 
 Client hooks (`public/js/play/kinds/tips.js`, through `kinds/index.js` only):
@@ -188,4 +198,6 @@ the card still shows on Operations and in the Hideout. Both switches stay in ste
 Snitch's heat and spacing, the daily cap and Rosa's line, jail and events), every report shape, the Monte ladder and
 its choice, the Engine's bands, the dev helper, `copyCheck` over every server and client string, and the client
 hooks (card, pill, quiet, stage labels, stamps and their sounds, the two switches). `test/play-engines.test.js`
-covers WHACK and MONTE with every other engine.
+covers MONTE with every other engine, `test/play-lift-scan.test.js` the LIFT and the SCAN, and
+`test/plays-together.test.js` the tips with the other four features (no tip deals a tap-on-cue round, the Wallet's
+coats and cap, County).

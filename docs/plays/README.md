@@ -1,7 +1,7 @@
 # RED LEDGER · Plays
 
-A **play** is a hands-on round of a few seconds: tap when the needle crosses the band, hold to pour and let go before
-the target, and so on. The server deals it, times it and grades it; the browser only draws it and sends back what the
+A **play** is a hands-on round of a few seconds: count a roll of bills and toss the fakes, hold to pour and let go
+before the target, draw a wallet out at the mark's pace, and so on. The server deals it, times it and grades it; the browser only draws it and sends back what the
 player did and when. Release 1 has five features built on plays, each in a file of its own:
 
 | Kind | Feature | Doc | What starts it |
@@ -307,24 +307,26 @@ reduced round is never easier in time: what moves slower on screen gets narrower
 as many ms as in the normal round (`test/play-engines.test.js` checks it).
 
 `shared/play/index.js` maps the ten Release 1 ids, and the engines added since (`count`, `lift`, `scan`), to engines
-(`engineFor(id)`, `engineBuilt(id)`). Unbuilt ones are
+(`engineFor(id)`, `engineBuilt(id)`). The owner's rule: no tap-on-cue game is reachable by a player. The NEEDLE and the
+WHACK stay built, for the dev drill and the sandbox only, and no player-facing copy mentions them
+(`test/plays-together.test.js`). Unbuilt ones are
 `stubEngine(id)`: they generate nothing, grade everything as "not open", and `prepare()` refuses them with
 "Not open yet.".
 
 | Engine | Package | Input | Status |
 |---|---|---|---|
-| needle | foundation | `{ taps: [ms] }` | built |
-| pour | foundation | `{ holds: [[downMs, upMs]] }` | built |
+| needle | foundation (dev only: the drill and the sandbox; no feature deals it) | `{ taps: [ms] }` | built |
+| pour | foundation; Work It (Narcotics on the scale, Boost a Car on the rpm reading), Street Tips (the Running Engine, rpm) | `{ holds: [[downMs, upMs]] }` | built |
 | sort | Work It (Arms, Nightlife) | `{ calls: [{ i, d: 'in'\|'out', at }] }` | built ([work.md](work.md) §4) |
 | dial | Work It (Heists) | `{ stops: [{ n: 0..39, at }] }` | built ([work.md](work.md) §4) |
-| whack | Street Tips (dev only since the COUNT/LIFT/SCAN combine: no tip deals it) | `{ hits: [{ w: 0..5, at }] }` | built ([tips.md](tips.md) §4) |
+| whack | dev only: the drill and the sandbox (no tip deals it) | `{ hits: [{ w: 0..5, at }] }` | built |
 | monte | Street Tips | `{ pick: 0..2, at }` | built ([tips.md](tips.md) §4) |
 | hold | The Squeeze | `{ holdMs }` | built ([squeeze.md](squeeze.md)) |
 | junction | The Getaway | `{ turns: [{ j, d: 'L'\|'U'\|'R', at }] }` | built |
 | rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | built |
 | guard | Do Your Time | `{ path: [[t, x]] }` | built |
-| count | Work It (Street, Rackets) | `{ calls: [[t, 'U'\|'L']], at? }` | built (below) |
-| lift | Street Tips (the Fat Wallet), Work It (the pickpocket) | `{ path: [[t, p 0..1000]] }` | built (LIFT below) |
+| count | Work It (Street, Rackets: [work.md](work.md) §4) | `{ calls: [[t, 'U'\|'L']], at? }` | built (below) |
+| lift | Street Tips (the Fat Wallet); the look of Work It's pickpocket, whose 8 s job gets no round | `{ path: [[t, p 0..1000]] }` | built (LIFT below) |
 | scan | Street Tips (the Snitch) | `{ taps: [[t, w 0..11]] }` | built (SCAN below) |
 
 **Shared parts** (`shared/play/core.js`): `GRADES`, `bandGrade(score, bands, { practice })` (a practice round never
@@ -351,7 +353,10 @@ and a seeded 200-450 ms drift after release. The next bag slides in 500 ms after
 1.0, ≤ 4% = 0.7, ≤ 8% = 0.3, beyond that 0 ("spilt" when over by more than 15%); a hold still down at the 9 s limit is
 released there. PERFECT ≥ 1.8, GOOD ≥ 1.0. Practice: tolerances ×1.5, fill ×1.3 slower. `floorMs` = 500.
 Params: `{ v, exp, gapMs, limitMs, spill, tol, practice, bags: [{ g, hit, drift }] }`. The grade adds `marks` and
-`fills` (grams on the scale).
+`fills` (grams on the scale). gen opts: `bags` (1-2), and `art: 'rpm'` for the running engine's reading
+(`rpmParams`, `POUR_RPM`: every bag's target 8,000 r/min, a perfect band of ±300 and a green of ±800, ±1,000 with
+`wheelman`, the alarm at 9,200, a drift of 150-300 ms; params gain `art: 'rpm'`): the same draws as the scale, read on
+a tachometer (`public/js/play/engines/pour-rpm.js`). `POUR_LOOKS` holds the two looks' titles, medals and hints.
 
 **COUNT.** Counting cash by hand. A target is shown ("THE PRICE $120", "HE OWES $740", "THE TAKE $2,300"); bills
 come off a seeded stack one at a time. Flick a bill **up** (30 px, from anywhere on the stage; or COUNT, Up, Space) to

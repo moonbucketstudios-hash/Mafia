@@ -5,13 +5,15 @@ themselves: a few seconds on the stage, and a good round takes time off the job'
 job pays, risks and resolves through the normal Collect, and a boss who never presses Work it plays exactly the game
 from before.
 
-Built on the plays foundation ([README.md](README.md)): kind `work`, engines NEEDLE, POUR, SORT and DIAL (README §7;
-SORT and DIAL in §4 below), run modifiers (§12), the stage and the kind hooks (§17). Every racket's jobs of 20 s or
-more get rounds; Nightlife's only once Roxie has given her word.
+Built on the plays foundation ([README.md](README.md)): kind `work`, engines COUNT, POUR (the scale and the rpm
+reading), SORT and DIAL (README §7; SORT and DIAL in §4 below; COUNT in README, COUNT), run modifiers (§12), the stage
+and the kind hooks (§17). Every racket's jobs of 20 s or more get rounds; Nightlife's only once Roxie has given her
+word. No Work It round is a tap-on-cue game: the NEEDLE and the WHACK stay in the dev drill and the sandbox (the
+owner's decision).
 
 | File | What it is |
 |---|---|
-| `shared/play/skins.js` | the rules of the rounds (`WORK`), the racket table (`WORK_SKINS`), `workSkin`, `runEngine`, `minLeftMs`, `workRound`, `perfectCut`, `nextRound`, `lastWorkAt`, `roundShare`, `spanClock`; shared by server and client |
+| `shared/play/skins.js` | the rules of the rounds (`WORK`), the racket table (`WORK_SKINS`), `workSkin`, `runEngine`, `roundMsOf`, `minLeftMs`, `workRound`, `perfectCut`, `nextRound`, `lastWorkAt`, `roundShare`, `spanClock`; shared by server and client |
 | `server/game/kinds/work.js` | the kind: start, finish, forfeit, expire |
 | `public/js/play/kinds/work.js` | the client hooks: the row's button, pips and chips, the coach mark, the rail card, the stage's kicker and run bar, the cut and the row's lunge |
 | `public/css/play-work.css` | their looks |
@@ -20,6 +22,7 @@ more get rounds; Nightlife's only once Roxie has given her word.
 | `public/js/play/engines/{sort,dial}.js`, `public/css/play-{sort,dial}.css` | their renderers and looks |
 | `test/work.test.js` | the rules, the math, the lifecycle, the report, every racket's round, the client hooks, the copy, and one round over HTTP |
 | `test/play-sort-dial.test.js` | the SORT and DIAL engines, decks and drills |
+| `test/plays-together.test.js` | the owner's mapping job by job, no tap-on-cue round anywhere a player reaches, the ceilings played for real, and Work It with the other four features |
 
 ## 1. Rounds
 
@@ -27,7 +30,7 @@ A job's rounds are fixed when it starts (`run.work.n`, from its planned time, `r
 
 | Planned time | Rounds | Round 2 opens | Round 3 opens |
 |---|---|---|---|
-| under 20 s | 0 (no button) | | |
+| under 20 s | 0 (no button: Lift Some Wallets, 8 s, never offers Work It) | | |
 | 20 s to 59 s | 1 | | |
 | 60 s to 179 s | 2 | at 40% of the planned time | |
 | 180 s and up | 3 | at 30% | at 60% |
@@ -38,20 +41,29 @@ Round 1 opens at the start. A round only opens when all of these hold (`workRoun
 - 4 s have passed since any round started on any job (`WORK.gapAnyMs`; `lastAny` is the latest `run.work.lastAt`
   over the jobs on the clock, so no new state field. Collecting the job that holds the latest start lifts the gap
   with it: the gap only paces the rounds, the ceilings are per job);
-- a PERFECT can still take time off the job (`minLeftMs(engine)`), else the round has lapsed.
+- a PERFECT can still take time off the job (`minLeftMs(engine, art)`), else the round has lapsed.
 
 **Time for the cut.** A round on a job's last seconds could only stamp a PERFECT with nothing taken off: a human round
 takes the countdown and a few seconds of play, and the clamp never ends a job sooner than a second after the finish.
 So a round opens only while the job has the round's own time (`WORK.roundMs`: the countdown and a typical honest round
-on its engine), the clamp's last second (`WORK.floorMs`) and 4 s for the cut itself (`WORK.minCutMs`, the smallest
-share of any job: 20% of a 20 s job) left on its clock. PLAN §3.1 had 3 s; that let rounds open that could not cut.
+on its engine; a look that plays shorter than its engine has its own entry, `'pour:rpm'`; `roundMsOf(engine, art)`
+reads them), the clamp's last second (`WORK.floorMs`) and 4 s for the cut itself (`WORK.minCutMs`, the smallest share
+of any job: 20% of a 20 s job) left on its clock. PLAN §3.1 had 3 s; that let rounds open that could not cut.
 
-| Engine | A typical round | The job needs left | Dime Bags (20 s) can be worked |
+| Engine | A typical round | The job needs left | Where it comes from |
 |---|---|---|---|
-| NEEDLE | 5 s | 10 s | for its first 10 s |
-| POUR | 6 s | 11 s | |
-| SORT | 8 s | 13 s | |
-| DIAL | 9 s | 14 s | |
+| POUR · rpm | 4 s | 9 s | one key held 0.6-1.5 s, the engine settles 0.15-0.3 s after it comes off |
+| POUR · scale | 6 s | 11 s | two bags |
+| SCAN | 6 s | 11 s | a par of 3.4-4.8 s, the limit 6.5 s (Street Tips only) |
+| LIFT | 7 s | 12 s | a steady human draw clears in 4.8-5.5 s, the limit 7.5 s (Street Tips; the pickpocket's look) |
+| COUNT | 8 s | 13 s | a par of 3.5-6.9 s (5.5 s on average), the limit 8-9.7 s |
+| SORT | 8 s | 13 s | six cards, about 9 s |
+| DIAL | 9 s | 14 s | the limit 10 s |
+| NEEDLE | 5 s | 10 s | the dev drill only |
+
+Each figure adds the countdown (0.9-1.2 s) to the play. Sell Dime Bags (20 s, COUNT) can be worked for its first 7 s.
+A job too short for any round (under 20 s) simply never offers Work It; no round is shortened below its tested par to
+fit one in.
 
 A round started at the last moment and played at a normal pace takes at least 4 s off, or its whole share when that
 is the smaller (`perfectCut(run, t)` is what a PERFECT takes off when the round starts at `t`). A slower round can
@@ -160,14 +172,31 @@ itself after the stamp.
 
 ## 4. Rackets (`shared/play/skins.js WORK_SKINS`)
 
-| Racket | Engine · art | Title (stage) | Medal | Job titles |
+| Racket · job | Engine · art | Options (`opts`) | Title (stage) | Medal |
 |---|---|---|---|---|
-| Street | NEEDLE · sweep | Lift a Wallet | robber-hand | Sell Dime Bags: Make the Handoff · Boost a Car: Spark the Wires · Stick Up a Liquor Store: Case the Register · Break a Deadbeat's Legs: Lift His Wallet |
-| Rackets | NEEDLE · gauge | Lean on Him | brass-knuckles | |
-| Narcotics | POUR · scale | Bag It | powder-bag | Carry a Package: Weigh the Package · Cook a Batch: Cut the Batch |
-| Arms | SORT · crates | Check the Crates | wooden-crate | |
-| Nightlife | SORT · door | Work the Door | door-watcher | (only once Roxie has given her word) |
-| Heists | DIAL · dial | Crack the Dial | combination-lock | |
+| Street (any other job) | COUNT · roll | label `take`, scale 1 | Count the Take | money-stack |
+| · Lift Some Wallets (8 s: never gets a round) | LIFT · coat | coat `camel` | Lift a Wallet | robber-hand |
+| · Sell Dime Bags | COUNT · roll | label `price`, scale 1 ($35-$100) | Count His Money | money-stack |
+| · Boost a Car | POUR · rpm | one bag (one key) | Spark the Wires | car-key |
+| · Stick Up a Liquor Store | COUNT · register | label `tape`, scale 2 ($60-$200) | Empty the Drawer | banknote |
+| · Break a Deadbeat's Legs | COUNT · roll | label `owes`, scale 2 | Count What He Owes | money-stack |
+| Rackets (any other job) | COUNT · envelope | label `owes`, scale 3 ($190-$530) | Count the Envelope | envelope |
+| · Run a Card Game | COUNT · roll | label `take`, scale 4 ($500-$2,350) | Count the Pot | money-stack |
+| · Loan Shark | COUNT · envelope | label `owes`, scale 3 | Count the Vig | envelope |
+| Narcotics | POUR · scale | | Bag It (Carry a Package: Weigh the Package · Cook a Batch: Cut the Batch) | powder-bag |
+| Arms | SORT · crates | | Check the Crates | wooden-crate |
+| Nightlife | SORT · door | (only once Roxie has given her word) | Work the Door | door-watcher |
+| Heists | DIAL · dial | | Crack the Dial | combination-lock |
+
+The hints are the engines' own: a COUNT's says where to slap it (`count.js countHint(label)`: "… Slap it square on
+the price"), the running engine's and the LIFT's come from `POUR_LOOKS.rpm` and `LIFT_LOOKS.coat`.
+
+**A job's own round.** `WORK_SKINS[cat].jobs[id]` is a title (Narcotics' two) or a look of its own: `{ engine?, art?,
+title?, icon?, hint?, opts? }`. On the racket's engine it keeps what it leaves out (the art, the medal, the hint, and
+the racket's `opts` under its own); on another engine it keeps nothing of the racket's look. `workSkin(op).opts` is
+what the engine's gen is dealt with: `{ art }` (a SORT round's `{ deck }`), the racket's opts, then the job's. The
+server passes them to `prepare`, so the round's params carry the art, the COUNT's label and scale, the rpm reading
+(`art: 'rpm'`, `bags: 1`) and the LIFT's coat to the stage. Practice stays per engine (a SORT deck has its own).
 
 The stage's kicker is the racket's name and the round: "Narcotics · Round 1 of 2" (a one-round job: "Street ·
 Work it").
@@ -176,7 +205,7 @@ Work it").
 Nightlife has `gate: 'roxie'`, open when `viceOpen(state)` holds (the story flag `vice_open` on the server, the view's
 `flags.viceOpen` in the browser: the same function reads both). A Nightlife job can only start once she has given her
 word, but an old save may hold one from before that rule: it runs itself, as it always did. `workSkin` also names the
-SORT deck (`deck: 'crates' | 'door'`, the art), which the server passes to `prepare`; the SORT and DIAL skins take
+SORT deck (`deck: 'crates' | 'door'`, the art), which reaches `prepare` in its opts; the SORT and DIAL skins take
 their title, medal and hint from `shared/play/decks.js`, so the row, the stage and the renderer say the same words.
 
 | Engine | The move | One round |
