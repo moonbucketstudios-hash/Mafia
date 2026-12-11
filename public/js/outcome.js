@@ -10,6 +10,7 @@ import { store, serverNow, economyAt } from './store.js';
 import { act } from './actions.js';
 import { sfxOutcome } from './sfx.js';
 import { outcomeExtra, stamps as kindStamps } from './play/kinds/index.js';
+import { fitReport } from './play/kinds/yard.js';
 
 /**
  * The rubber stamps every page knows, by type: { icon, cls, label, sound }. The four operation results and the three
@@ -141,5 +142,30 @@ export function showOutcome(o, { index = 0, total = 1 } = {}) {
   for (const x of extras) {
     try { x.wire?.(m.panel, m); } catch (e) { console.warn('[outcome] a play kind could not wire its row', e); }
   }
+  keepInReach(m);
   return m.closed;
+}
+
+/**
+ * A report taller than the screen (a squeeze row under a crew line, or any report on a 375x553 phone) scrolls, so Back
+ * to work stays in reach: checked once every row is in, and again whenever the screen or a row changes size, until the
+ * report closes. One that fits keeps the stamp spilling over its edges (fitReport).
+ */
+export function keepInReach(m) {
+  let frame = 0;
+  const fit = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => fitReport(m.panel));
+  };
+  fitReport(m.panel);
+  window.addEventListener('resize', fit);
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+  ro?.observe(m.panel);
+  const body = m.panel.querySelector('.outcome');
+  if (body) ro?.observe(body);
+  m.closed.then(() => {
+    window.removeEventListener('resize', fit);
+    ro?.disconnect();
+    cancelAnimationFrame(frame);
+  });
 }

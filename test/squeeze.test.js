@@ -609,6 +609,53 @@ describe('the squeeze row (client)', async () => {
     assert.equal((code.match(/take\.textContent = /g) || []).length, 1, 'the figure is written in showTake only, so the line never lags it');
   });
 
+  test('a report the row makes taller than the screen scrolls, so Back to work stays in reach (375x553)', async () => {
+    const { keepInReach } = await load('public/js/outcome.js');
+    const saved = { raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame, RO: globalThis.ResizeObserver, add: window.addEventListener, remove: window.removeEventListener };
+    const resize = new Set();
+    const observers = [];
+    globalThis.requestAnimationFrame = (f) => { f(); return 1; };
+    globalThis.cancelAnimationFrame = () => {};
+    globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; this.on = []; observers.push(this); } observe(el) { this.on.push(el); } disconnect() { this.on = []; } };
+    window.addEventListener = (type, f) => { if (type === 'resize') resize.add(f); };
+    window.removeEventListener = (type, f) => { if (type === 'resize') resize.delete(f); };
+    try {
+      const body = {};
+      const on = new Set();
+      const panel = {
+        isConnected: true, scrollHeight: 591, clientHeight: 503, // the Dime Bags report with the row, on an iPhone SE in Safari
+        closest: (sel) => (sel === '.modal--outcome' ? {} : null),
+        querySelector: (sel) => (sel === '.outcome' ? body : null),
+        classList: { toggle: (c, yes) => (yes ? on.add(c) : on.delete(c)) }
+      };
+      let shut;
+      const modal = { panel, closed: new Promise((r) => { shut = r; }) };
+      keepInReach(modal);
+      assert.ok(on.has('is-tall'), 'it scrolls as soon as every row is in');
+      assert.equal(observers.length, 1);
+      assert.deepEqual(observers[0].on, [panel, body], 'a row that grows or goes is noticed');
+      panel.clientHeight = 671; // the phone turned, or the browser's bars went away
+      for (const f of resize) f();
+      assert.ok(!on.has('is-tall'), 'fits again: today\'s look, the stamp over the edges');
+      panel.scrollHeight = 760; // the row grew
+      observers[0].cb([]);
+      assert.ok(on.has('is-tall'));
+      shut();
+      await modal.closed;
+      await new Promise((r) => setImmediate(r));
+      assert.equal(resize.size, 0, 'nothing left listening once the report closes');
+      assert.deepEqual(observers[0].on, []);
+    } finally {
+      globalThis.requestAnimationFrame = saved.raf;
+      globalThis.cancelAnimationFrame = saved.caf;
+      globalThis.ResizeObserver = saved.RO;
+      window.addEventListener = saved.add;
+      window.removeEventListener = saved.remove;
+    }
+    const code = readFileSync(new URL('../public/js/outcome.js', import.meta.url), 'utf8');
+    assert.match(code, /x\.wire\?\.\(m\.panel, m\);[^\n]*\n\s*\}\n\s*keepInReach\(m\);/, 'checked after every kind has wired its row');
+  });
+
   test('the heartbeat is a fixed curve from one beat a second to one every 0.35 s, whatever the snap', async () => {
     const { beatGap, BEAT } = await load('public/js/play/engines/hold.js');
     assert.equal(beatGap(0), 1000);

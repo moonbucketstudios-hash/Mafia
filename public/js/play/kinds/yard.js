@@ -114,7 +114,8 @@ export function yardRow(v, now, { report = false } = {}) {
 /**
  * The operation report's panel lets its stamp spill over its edges (no scrolling). A report that grew taller than the
  * screen (the row on a chased bust at 360x740) scrolls instead, so its buttons stay in reach; one that fits keeps
- * today's look. Checked whenever the row is drawn, and by The Getaway when a chase lands.
+ * today's look. Checked for every report once its rows are in and whenever it changes size (outcome.js keepInReach),
+ whenever the row is drawn, and by The Getaway when a chase lands.
  */
 export function fitReport(panel) {
   if (!panel?.isConnected || !panel.closest?.('.modal--outcome')) return;
