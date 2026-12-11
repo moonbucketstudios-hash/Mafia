@@ -36,7 +36,7 @@ function views() {
 }
 
 describe('play kinds: the hook slots', () => {
-  test('every Release 1 kind has a stub with the full hook set, and the stubs say nothing', () => {
+  test('every Release 1 kind has the full hook set, the ones still to ship as stubs, and on a fresh boss nothing says a word', () => {
     for (const [kind, file] of Object.entries(KIND_FILES)) {
       const k = kinds.kindOf(kind);
       assert.ok(k, kind);
@@ -46,6 +46,8 @@ describe('play kinds: the hook slots', () => {
       if (isLive(kind)) continue;
       assert.deepEqual(k.stamps, {});
       assert.deepEqual(k.actions, {});
+      assert.equal(kinds.stageLook({ kind, engine: 'needle' }, null, T0), null, kind);
+      assert.equal(kinds.reportHook(kind), null, kind);
     }
     const [[, v]] = views();
     assert.equal(kinds.runExtras({ id: 'r1', opId: 'pickpocket' }, v, T0), '');
@@ -53,8 +55,6 @@ describe('play kinds: the hook slots', () => {
     assert.equal(kinds.pocketPill(v, T0, { route: 'hideout' }), '');
     assert.deepEqual(kinds.railCards(v, T0), []);
     assert.deepEqual(kinds.outcomeExtra({ type: 'success' }, v), []);
-    assert.equal(kinds.stageLook({ kind: 'work', engine: 'needle' }, v, T0), null);
-    assert.equal(kinds.reportHook('work'), null);
     assert.equal(kinds.kindOf('nope'), null);
   });
 
@@ -293,7 +293,8 @@ describe('the client module graph', () => {
   // A kind's client file starts plays (play/start.js) and may open the stage itself (play/stage.js). Either import
   // used to close a cycle (outcome.js → kinds/index.js → the kind → stage.js → outcome.js) in which outcome.js read the
   // kinds' stamps before kinds/index.js had defined them, and the whole client failed to boot. Every way into the graph
-  // is loaded first in a fresh process, on a copy where Work It's file imports both.
+  // is loaded first in a fresh process, on a copy where Work It's file imports both (it imports start.js of its own
+  // and reaches stage.js lazily; the copy adds a static openStage import on top).
   test('a kind that imports startPlay and openStage loads from every entry point', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rl-graph-'));
     try {
@@ -301,10 +302,12 @@ describe('the client module graph', () => {
       cpSync(join(root, 'public/js'), join(dir, 'public/js'), { recursive: true });
       cpSync(join(root, 'shared'), join(dir, 'shared'), { recursive: true });
       const work = join(dir, 'public/js/play/kinds/work.js');
-      const code = readFileSync(work, 'utf8').replace('actions: {}', "actions: { 'play-work': (el) => startPlay('work', el.dataset.run, { btn: el, engine: 'needle' }) }, open: openStage");
-      writeFileSync(work, `import { startPlay } from '../start.js';\nimport { openStage } from '../stage.js';\n${code}`);
+      const code = readFileSync(work, 'utf8');
+      assert.match(code, /^import \{ startPlay \} from '\.\.\/start\.js';$/m);
+      assert.doesNotMatch(code, /^import .* from '\.\.\/stage\.js';$/m, 'Work It reaches stage.js lazily, so the phone may load it first');
+      writeFileSync(work, `import { openStage as openStageToo } from '../stage.js';\n${code}\nexport const open = () => openStageToo;\n`);
       const base = pathToFileURL(`${dir}/`).href;
-      for (const entry of ['views/common.js', 'play/kinds/index.js', 'outcome.js', 'play/stage.js', 'director.js', 'views/ops.js', 'views/hideout.js', 'shell.js']) {
+      for (const entry of ['views/common.js', 'play/kinds/index.js', 'outcome.js', 'play/stage.js', 'director.js', 'views/ops.js', 'views/hideout.js', 'shell.js', 'views/phone.js']) {
         const script = `
           import { register } from 'node:module';
           register('data:text/javascript,' + encodeURIComponent(\`export async function resolve(s, c, n) { return n(s.startsWith('/shared/') ? ${JSON.stringify(base)} + s.slice(1) : s, c); }\`));
@@ -313,7 +316,7 @@ describe('the client module graph', () => {
           globalThis.window = { localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
           await import(${JSON.stringify(`${base}public/js/${entry}`)});
           const kinds = await import(${JSON.stringify(`${base}public/js/play/kinds/index.js`)});
-          if (typeof kinds.actions['play-work'] !== 'function') throw new Error('the kind action is missing');
+          if (typeof kinds.actions['work-it'] !== 'function') throw new Error('the kind action is missing');
         `;
         assert.doesNotThrow(() => execFileSync(process.execPath, ['--input-type=module', '-e', script], { stdio: 'pipe' }), entry);
       }

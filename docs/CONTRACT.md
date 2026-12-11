@@ -114,8 +114,8 @@ avenue (`roxieAt = now`),
 `POST /api/dev/bust` ends every active run now with risk 1 and no botch, so the next collect is a bust (The Getaway
 QA; "No job on the clock to bust." when there is none).
 All return `{ view }`. Dev mode also adds the `drill` play kind: `POST /api/play/start { kind: 'drill', ref }` with
-`ref` = any built engine's id (add `:practice` for a practice round) deals a real round with no game effect, for the
-stage and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does not exist.
+`ref` = a built engine's id (`sort:crates` or `sort:door` for a deck; add `:practice` for a practice round) deals a
+real round with no game effect, for the stage and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does not exist.
 
 - `me = { playerId, name }`.
 - Names: 3–20 code points after trimming (inner whitespace collapsed), only letters (`\p{L}`), decimal digits, spaces
@@ -187,7 +187,7 @@ stage and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it 
            viceChecked: true, viceGrandfathered?: true, metRoxie?: true },  // Roxie's word migration (below); she has made her offer
   phone: { booted: 0, got: { [textId]: ms }, read: { [textId]: 1 } },  // the burner's memory, shared by every device (POST /api/phone/sync)
   // Plays (docs/plays/README.md §4):
-  plays: { open: null | Play, seen: { [engine]: n }, squeeze: [], chase: null,  // public; one stage play at most
+  plays: { open: null | Play, seen: { [engine | 'sort:<deck>']: n }, squeeze: [], chase: null,  // public; one stage play at most
            choice: null | { id, kind, ref, engine, skin, meta, options, until } },
   hidden: { plays: { [playId]: { at, seed?, secret? } } },  // server-only (seeds, secrets); the view strips it wholesale
   day: { b: [[hourIndex, { [counter]: n }]] },              // the rolling 24 h ledger, at most 24 hourly buckets

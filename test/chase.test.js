@@ -1232,7 +1232,8 @@ describe('The Getaway on the client', () => {
     assert.equal(look.title, params.junctions[0].sign);
     assert.equal(look.icon, 'police-car');
     assert.equal(look.hint, KC.COPY.stageHint);
-    assert.equal(KINDS.stageLook({ kind: 'work', engine: 'needle' }, null, Date.now()), null);
+    // A kind with no client hooks (the dev drill) keeps the stage's defaults: the chase dresses only its own plays.
+    assert.equal(KINDS.stageLook({ kind: 'drill', engine: 'needle' }, null, Date.now()), null);
     assert.equal(typeof KINDS.reportHook('chase'), 'function');
     assert.equal(typeof JX.default, 'function');
   });

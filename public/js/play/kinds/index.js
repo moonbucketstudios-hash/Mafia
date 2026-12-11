@@ -11,8 +11,9 @@
 //   pocketPill(v, now, { route }) → HTML for a pill beside the pocket handset (shell.js)
 //   outcomeExtra(o, v)            → { html, wire(panel, modal), replacesStamp? } | null, inside the operation report
 //                                   (outcome.js): before its buttons, or in place of the stamp with replacesStamp
-//   stage(play, v, now)           → { kicker, title, icon, art, bar, nextLabels } | null: how this kind's plays look on
-//                                   the stage (play/stage.js); bar is the HTML of the mini run bar slot
+//   stage(play, v, now)           → { kicker, title, icon, art, bar, nextLabels, given } | null: how this kind's plays
+//                                   look on the stage (play/stage.js); bar is the HTML of the mini run bar slot, given
+//                                   a toast for a round the player walks away from (Esc, the X)
 //   onReport(report, ctl, play)   → true keeps the stage open after the stamp (the kind drives it from there)
 //   stamps                        { TYPE: { icon, cls, label, sound } } extra result stamps (outcome.js STAMPS)
 //   actions                       { name: (el, event) => void } for data-act (registered by main.js)

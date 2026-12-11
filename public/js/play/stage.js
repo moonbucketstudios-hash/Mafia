@@ -25,7 +25,7 @@ import { engineFor as sharedEngine } from '/shared/play/index.js';
 import { gradeRound } from '/shared/play/core.js';
 import { formatMoney, formatNumber } from '/shared/format.js';
 import { esc, cls, prefersReducedMotion, clock, sleep } from '../util.js';
-import { icon, medal, openModal } from '../ui.js';
+import { icon, medal, openModal, toast } from '../ui.js';
 import { post } from '../api.js';
 import { act, refreshAfterError } from '../actions.js';
 import { setView, serverNow, store } from '../store.js';
@@ -34,6 +34,7 @@ import { capture, eventAge } from '../gesture.js';
 import { stampOf, stampHtml } from '../outcome.js';
 import { stageLook, reportHook } from './kinds/index.js';
 import { loadRenderer, startPlay } from './start.js';
+import { SORT_LOOKS, DIAL_LOOKS } from '/shared/play/decks.js';
 
 export { preloadEngine, preloadEngines, startBody, startPlay } from './start.js';
 
@@ -45,9 +46,11 @@ const LOOKS = {
     sweep: { title: 'Lift a Wallet', icon: 'robber-hand', hint: 'Tap when the hand crosses the red' },
     gauge: { title: 'Lean on Him', icon: 'brass-knuckles', hint: 'Tap when the needle is in the red' }
   },
-  pour: { scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' } }
+  pour: { scale: { title: 'Bag It', icon: 'powder-bag', hint: 'Hold to pour. It keeps settling after you let go' } },
+  sort: SORT_LOOKS, // crates (Check the Crates) and door (Work the Door): a round's params.art is its deck
+  dial: DIAL_LOOKS // dial (Crack the Dial)
 };
-const FIRST_ART = { needle: 'sweep', pour: 'scale' };
+const FIRST_ART = { needle: 'sweep', pour: 'scale', sort: 'crates', dial: 'dial' };
 /** A result's sound when its stamp type has none. */
 const RESULT_SOUND = { PERFECT: 'cash', GOOD: 'coins', MISS: 'deny' };
 const STAMP_AT = 230; // ms: the stamp lands (outcome.js thud, sfx-rules STAMP_AT)
@@ -436,10 +439,10 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     showResult(report, graded, error);
   }
 
-  /** What a failed finish says: what went wrong, and whether the round counted. */
+  /** What a failed finish says: what went wrong, and whether the round counted (it cannot be played again). */
   function finishError(e) {
     const msg = e?.message || 'The line went dead.';
-    if (e?.code === 'network' || e?.code === 'timeout') return `${msg} This round may not have counted.`;
+    if (e?.code === 'network' || e?.code === 'timeout') return 'The line went dead. This round may not have counted.';
     if (Number(e?.status) >= 500) return `${msg} This round did not count.`;
     return msg;
   }
@@ -472,8 +475,10 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
       actions = next.options.map((o, i) => `<button class="${cls('btn', i === 0 ? 'btn--primary' : 'btn--ghost')}" type="button" data-stage-choice="${esc(o)}">${esc(labels[o] || o)}</button>`).join('');
     }
     const msg = why ? `<p class="stage__err">${icon('hazard-sign')}<span>${esc(why)}</span></p>` : '';
-    // The stamp lands over the art; what it did and what comes next sit in the thumb zone (play.css lays them out).
-    resultEl.innerHTML = `${showStamp ? `<div class="stage__stamp">${stampHtml(type, text)}</div>` : ''}
+    // The stamp lands over the art; what it did and what comes next sit in the thumb zone (play.css lays them out). A
+    // stamp with more on it than the grade ("PERFECT −0:12") is set smaller, so it fits across a phone.
+    const long = String(text).length > 9;
+    resultEl.innerHTML = `${showStamp ? `<div class="stage__stamp">${stampHtml(type, text, { extra: long ? 'stamp--long' : '' })}</div>` : ''}
       <div class="stage__after">${fx ? `<div class="stage__fxs">${fx}</div>` : ''}${msg}
       ${actions ? `<div class="stage__actions">${actions}</div>` : ''}</div>`;
     resultEl.hidden = false;
@@ -536,6 +541,8 @@ function mountStage(play, { onReport, local, reduced: wantReduced }) {
     if ((was === 'loading' || was === 'ready' || was === 'playing') && why !== 'replaced') {
       sfx('close');
       if (!local && play.id) post('/play/forfeit', { id: play.id }, { quiet: true }).then((d) => d?.view && setView(d.view)).catch(refreshAfterError);
+      // The kind's word for a round given up (Work It: the round is spent), once the sheet is on its way out.
+      if (!local && hook.given) toast(hook.given, 'info', { ic: 'exit-door' });
     }
   }
   /** The sheet is gone (after its fade): the renderer goes, and closed resolves to the report. */

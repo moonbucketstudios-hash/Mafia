@@ -144,6 +144,7 @@
 .stage__stamp { grid-area: area; display: grid; place-items: center; min-height: 104px; }
 .stage__after { grid-area: thumb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px; min-width: 0; }
 .stage__stamp .stamp { font-size: 40px; white-space: nowrap; }
+.stage__stamp .stamp--long { font-size: min(30px, 7.6vw); letter-spacing: .1em; gap: 10px; padding: 10px 18px; }
 .stage__fxs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; animation: fxin .4s var(--ease-out) .42s both; }
 .stage__fx {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
@@ -182,6 +183,46 @@
   .stage__thumb { min-height: 112px; }
   .stage__head { height: 50px; }
 }
+/* a phone held upright: the thumb deck is a console of a fixed share of the screen at the bottom, in the thumb's
+   reach, with a pad sized to it. The art takes the space left above it, edge to edge and centred, its top fading into
+   the sheet and a wet-street reflection under it (the --pool under the art, a share of the width); the countdown, the
+   "Too early" cue and the stamp centre on the art, not on its reflection. After the round the console stays lit:
+   the stamp lands on the art, what it did and the next step sit in the console. */
+@media (max-width: 759px) and (min-height: 521px) {
+  .stage__play { --deck: clamp(184px, 31dvh, 272px); --pool: 30%; grid-template: "area" minmax(0, 1fr) "thumb" var(--deck) / minmax(0, 1fr); }
+  .stage__area {
+    align-self: center; width: auto; height: auto; max-height: 100%; aspect-ratio: auto; margin: 0 -16px; padding-bottom: var(--pool);
+    border-radius: 0; background: radial-gradient(90% 30% at 50% 100%, rgba(110, 9, 16, .45), transparent 80%); box-shadow: none;
+    -webkit-mask: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 8px), transparent);
+    mask: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 8px), transparent);
+  }
+  .stage__area > svg {
+    width: 100%; height: auto; aspect-ratio: 358 / 230;
+    -webkit-box-reflect: below 0 linear-gradient(transparent 50%, rgba(255, 255, 255, .28));
+  }
+  .stage__area::after { background: radial-gradient(130% 80% at 50% 36%, transparent 60%, rgba(0, 0, 0, .45)); }
+  .stage__count, .stage__stamp { padding-bottom: var(--pool); }
+  .stage__early { padding-bottom: calc(var(--pool) + 16px); }
+  .stage__thumb { min-height: 0; }
+  .stage .ndl-pad, .stage .pour-pad { --pad: clamp(104px, calc(var(--deck) - 96px), 164px); padding: 14px 14px 12px; }
+  .stage .ndl-pad__ring { width: var(--pad); height: var(--pad); }
+  .stage .ndl-pad__core { width: calc(var(--pad) * .77); height: calc(var(--pad) * .77); }
+  .stage .ndl-pad__core b { font-size: max(17px, calc(var(--pad) * .13)); }
+  .stage .pour-pad__btn { width: var(--pad); height: var(--pad); }
+  .stage .pour-pad__cap { width: calc(var(--pad) * .78); height: calc(var(--pad) * .78); }
+  .stage__result { background: none; }
+  .stage__stamp { margin: 0 -16px; background: radial-gradient(60% 44% at 50% 40%, rgba(7, 6, 6, .7), rgba(7, 6, 6, .3)); }
+  .stage__stamp .stamp:not(.stamp--long) { font-size: 46px; }
+  .stage__after { gap: 16px; padding: 14px 12px; }
+  .stage__fx { padding: 8px 13px; font-size: 13.5px; }
+  .stage__actions { width: 100%; max-width: 340px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .stage__actions .btn { --h: 50px; min-width: 0; }
+}
+/* a tall phone: the art cannot grow past the screen's width, so the height it would leave as a deep, empty pool goes
+   to the console instead (a shallower reflection, a larger pad) */
+@media (max-width: 759px) and (min-height: 780px) {
+  .stage__play { --deck: clamp(184px, 35dvh, 312px); --pool: 20%; }
+}
 /* a short landscape screen (a phone on its side, a squat window): the whole screen, the art on the left sized by
    the height, the thumb zone on the right, the footer still under both */
 @media (max-height: 520px) and (min-width: 560px) {
@@ -199,6 +240,8 @@
   .stage__bar { margin-bottom: 6px; }
   .stage__play { grid-template: "area thumb" minmax(0, 1fr) / auto minmax(176px, 1fr); gap: 12px; }
   .stage__area { width: auto; height: var(--stage-h); max-width: calc(100vw - 32px - 12px - 176px); }
+  /* a kind's bar over the play (Work It's run bar) takes its height off the art: --stage-bar-h, set by the kind */
+  .stage:has(> .stage__bar) .stage__area { height: calc(var(--stage-h) - var(--stage-bar-h, 76px)); }
   .stage__thumb { min-height: 0; }
   .stage__foot { height: 38px; }
   .stage__cd--num { font-size: 92px; }
@@ -368,3 +411,5 @@
 .modal--stage.is-reduced .stage.is-shake .stage__area { animation: none; }
 @keyframes callout-still { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (min-width: 760px) and (min-height: 521px) { .stage__thumb { min-height: 224px; } }
+/* a tall desk screen: a larger card, so the art is not a postage stamp in the middle of 1440 px */
+@media (min-width: 760px) and (min-height: 860px) { .modal--stage .modal__panel { width: min(500px, 100%); } }

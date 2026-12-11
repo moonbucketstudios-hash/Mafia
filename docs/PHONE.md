@@ -668,8 +668,9 @@ widgets: the status bar shows them on every page, and every app's header carries
 - **Head**: `stopwatch` "On the clock", with `n/slots` on the right.
 - **Rows**: up to 2 runs, ready ones first, then by `endsAt`.
   - Each row has the op's glyph in a small rounded square (ember when ready), the name (ellipsized), and a countdown
-    (`data-cd=endsAt data-cd-on="run"`) or "Ready".
-  - More runs show as "+n more".
+    (`data-cd=endsAt data-cd-on="run"`) or "Ready". A job with a Work It round ready has a lit ember and "Work it"
+    beside its countdown, on the same line (a status, not a button: docs/plays/work.md §5).
+  - More runs show as "+n more"; a widget too short for two rows and that line drops it whole (the head counts them).
 - **Foot**: "Ready to collect" (or "2 ready to collect") in cash green when something is done, otherwise "Operations".
 - **Empty state**: "Nothing on the clock. The street is waiting."
 - **Tap target**: `#/ops`, the On the clock card at the top of Operations, where Collect lives. The widget has no

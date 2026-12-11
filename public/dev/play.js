@@ -1,10 +1,10 @@
 // Stage sandbox (dev preview page, public/dev/play.html). Loaded as an external module so it runs under the app's
-// Content-Security-Policy. Plays the built engines (the NEEDLE as sweep or gauge, the POUR, the JUNCTION, the ROTARY
-// and the GUARD) on the real stage (play/stage.js), either graded here with the shared engine, or against the server
-// as a drill: POST /api/play/start { kind: 'drill', ref: <engine> (+ ':practice'), reduced? } and the stage's own
-// /api/play/finish. Against the server, the last round shows the server's grade next to the one this page gave the
-// same inputs, and whether they agree. The Reduced motion box starts at the device's setting, so the sandbox deals
-// what a player on this device is dealt.
+// Content-Security-Policy. Plays the built engines (the NEEDLE as sweep or gauge, the POUR, the SORT as crates or
+// door, the DIAL, the JUNCTION, the ROTARY and the GUARD) on the real stage (play/stage.js), either graded here with
+// the shared engine, or against the server as a drill: POST /api/play/start { kind: 'drill', ref: <engine> (+ ':door'
+// for the SORT's door, + ':practice'), reduced? } and the stage's own /api/play/finish. Against the server, the last
+// round shows the server's grade next to the one this page gave the same inputs, and whether they agree. The Reduced
+// motion box starts at the device's setting, so the sandbox deals what a player on this device is dealt.
 import { engineFor } from '/shared/play/index.js';
 import { openStage } from '/js/play/stage.js';
 import { post } from '/js/api.js';
@@ -44,7 +44,7 @@ function playHere() {
   const { engine, art, practice, reduced, lead } = choice();
   const E = engineFor(engine);
   const seed = Number($('seed').value) >>> 0;
-  const params = E.gen(seed, { practice, reduced });
+  const params = E.gen(seed, { practice, reduced, ...(E.decks?.includes(art) ? { deck: art } : {}) });
   const now = Date.now();
   const goAt = now + lead + (practice ? PRACTICE_DEMO_MS : 0);
   const play = { id: `local-${seed}`, kind: 'drill', engine, skin: { art }, params, goAt, deadline: goAt + E.limitMs(params), now };
@@ -61,10 +61,13 @@ async function playServer(btn) {
   out(`Starting a ${engine} drill on the server…`);
   try {
     // The box has the last word on the pace; it starts at the device's setting, as the game's startBody() asks.
-    const data = await post('/play/start', { kind: 'drill', ref: practice ? `${engine}:practice` : engine, ...(reduced ? { reduced: true } : {}) }, { quiet: true });
+    // A SORT drill names its deck (sort:door); the other engines' looks are only art, picked on this page.
+    const deck = engineFor(engine)?.decks?.includes(art) ? `:${art}` : '';
+    const data = await post('/play/start', { kind: 'drill', ref: `${engine}${deck}${practice ? ':practice' : ''}`, ...(reduced ? { reduced: true } : {}) }, { quiet: true });
     const play = data.result?.play;
     if (!play) throw new Error('The server answered without a play.');
-    // The drill's skin is the server's; the art picked here only chooses between the NEEDLE's two looks.
+    // The drill's skin is the server's; the art picked here chooses between the NEEDLE's two looks (a SORT deck's
+    // art is the deck the server dealt, the same one).
     const ctl = openStage({ ...play, skin: { art } }, { reduced });
     window.sandbox = { play, ctl };
     out(`Drill ${play.id} open: GO in ${Math.max(0, play.goAt - play.now)} ms, deadline ${play.deadline - play.goAt} ms after GO.`);

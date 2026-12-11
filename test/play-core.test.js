@@ -11,7 +11,7 @@ import { slotRate, streetMinute, typicalSlots, TYPICAL_SLOTS, rankPayoutMult } f
 import * as SHARED_CONTENT from '../shared/content.js';
 import { PHONE_TEXTS, PLAY_TEXTS, phoneTexts } from '../shared/content.js';
 import { LIVE, isLive } from '../shared/play/features.js';
-import { engineFor } from '../shared/play/index.js';
+import { engineFor, engineBuilt, ENGINE_IDS } from '../shared/play/index.js';
 import * as STORY from '../server/game/story.js';
 import * as E from '../server/game/engine.js';
 import { GameError } from '../server/game/engine.js';
@@ -565,7 +565,8 @@ describe('the dev drill (RL_DEV=1 only)', () => {
     const f = E.forfeitPlay(out.state, T0 + 500, seededRandom(1), { id: play.id }).result.report;
     assert.equal(f.grade, 'FORFEIT');
     assert.equal(E.tick(out.state, play.deadline + PLAY.expireAfterMs + 1, seededRandom(1)).state.plays.open, null);
-    for (const ref of ['sort', 'bogus', 'needle:x', 'needle:practice:1', undefined, '']) {
+    const unbuilt = ENGINE_IDS.filter((id) => !engineBuilt(id));
+    for (const ref of [...unbuilt, 'bogus', 'needle:x', 'needle:practice:1', 'needle:door', 'sort:door:door', 'sort:practice:practice', 'dial:crates', undefined, '']) {
       throwsGame(() => E.startPlay(s, T0, seededRandom(1), { kind: 'drill', ref, dev: true }), /Drill on a built engine/, 'bad_ref');
     }
     throwsGame(() => E.passPlay(s, T0, seededRandom(1), { kind: 'drill', dev: true }), /Nothing to let go/, 'no_pass');

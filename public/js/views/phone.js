@@ -31,6 +31,7 @@ import { phoneWireView } from './ledger.js';
 import { messagesApp, contactOf, threadIds, onMessagesChange } from './messages.js';
 import { WIRE_KIND_LABEL, wireHot } from './common.js';
 import { row, group, glyph, face, pill } from './phone-kit.js';
+import { roundReady } from '../play/kinds/work.js';
 
 // ───────────────────────────── the apps ─────────────────────────────
 /** Every app: label (`short` where the full name is too long under an icon), glyph, and for apps that open later a line for the locked preview. */
@@ -241,17 +242,18 @@ function clockWidget(v, now) {
     return ra === rb ? a.endsAt - b.endsAt : ra ? -1 : 1;
   });
   const ready = runs.filter((r) => r.endsAt <= now + 500).length;
+  const work = runs.filter((r) => r.endsAt > now + 500 && roundReady(r, v, now)).length;
   const rows = runs.slice(0, 2).map((r) => {
     const done = r.endsAt <= now + 500;
     const op = OPS_BY_ID[r.opId] || { name: 'Old business', icon: 'briefcase' };
     return `<li class="${cls('wjob', done && 'is-ready')}" data-key="wj-${esc(r.runId)}">${glyph(op.icon, done ? 'ember' : '')}
       <span class="wjob__name">${esc(op.name)}</span>
-      <span class="wjob__time">${done ? 'Ready' : `<span data-cd="${r.endsAt}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">…</span>`}</span></li>`;
+      <span class="wjob__time">${done ? 'Ready' : `<span data-cd="${r.endsAt}" data-cd-fmt="clock" data-cd-on="run" data-cd-done="0:00">…</span>`}${!done && roundReady(r, v, now) ? '<span class="wjob__work"><i aria-hidden="true"></i>Work it</span>' : ''}</span></li>`;
   }).join('');
   const more = runs.length > 2 ? `<li class="wjob__more">+${runs.length - 2} more</li>` : '';
   const foot = ready ? `<span class="wclock__go is-ready">${icon('receive-money')}${ready > 1 ? `${ready} ready to collect` : 'Ready to collect'}</span>`
     : `<span class="wclock__go">${icon('pistol-gun')}Operations</span>`;
-  return `<a class="wdg w-2x2 wdg--jobs" href="#/ops" data-key="w-jobs" aria-label="${esc(`On the clock: ${state.active.length} of ${slots} slots${ready ? `, ${ready} ready to collect` : ''}. Open Operations`)}">
+  return `<a class="wdg w-2x2 wdg--jobs" href="#/ops" data-key="w-jobs" aria-label="${esc(`On the clock: ${state.active.length} of ${slots} slots${ready ? `, ${ready} ready to collect` : ''}${work ? `, ${work} ${work > 1 ? 'rounds' : 'round'} to work` : ''}. Open Operations`)}">
     <span class="wdg__head">${icon('stopwatch')}On the clock<b>${state.active.length}/${slots}</b></span>
     ${runs.length ? `<ul class="wjobs">${rows}${more}</ul>` : '<p class="wjobs__empty">Nothing on the clock. The street is waiting.</p>'}
     ${foot}

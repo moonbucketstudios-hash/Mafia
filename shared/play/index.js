@@ -7,14 +7,16 @@ import pour from './pour.js';
 import junction from './junction.js';
 import rotary from './rotary.js';
 import guard from './guard.js';
+import sort from './sort.js';
+import dial from './dial.js';
 
 export const ENGINE_IDS = Object.freeze(['needle', 'pour', 'sort', 'dial', 'whack', 'monte', 'hold', 'junction', 'rotary', 'guard']);
 
 export const ENGINES = Object.freeze({
   needle,
   pour,
-  sort: stubEngine('sort'), // P1b: Work It, Check the Crates and Work the Door
-  dial: stubEngine('dial'), // P1b: Work It, Crack the Dial
+  sort, // P1b: Work It, Check the Crates and Work the Door
+  dial, // P1b: Work It, Crack the Dial
   whack: stubEngine('whack'), // P2: Street Tips, Snitch in the Window
   monte: stubEngine('monte'), // P2: Street Tips, Three-Card Monte
   hold: stubEngine('hold'), // P3: The Squeeze
