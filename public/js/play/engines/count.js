@@ -18,7 +18,7 @@
 //
 // params (shared/play/count.js gen): { art, label, scale, target, par, beat, gapMs, limitMs, practice, reduced,
 // bills: [{ d, f, s }] }. mount(el, params, api) → { slots, inputs(), frame(t), end(t), destroy() }; api is the stage's.
-import { COUNT, COUNT_ARTS, COUNT_LABELS, COUNT_TELLS, COUNT_WORDS, NOTE_WORDS, artOf, countWalk, parFor, squareAt } from '/shared/play/count.js';
+import { COUNT, COUNT_ARTS, COUNT_FLICK, COUNT_LABELS, COUNT_TELLS, COUNT_WORDS, NOTE_WORDS, artOf, countHands, countHint, countWalk, flickOf, parFor, squareAt } from '/shared/play/count.js';
 import { formatMoney } from '/shared/format.js';
 import { eventAge } from '../../gesture.js';
 import { esc } from '../../util.js';
@@ -33,9 +33,8 @@ const PX = 132; // the pile's centre on the table
 const PY = 52;
 const PS = 0.56; // the pile is further down the table
 const PILE_ROT = -2.5; // a squared pile sits a little off true
+const PILE_DY = 1.6; // each bill on the pile sits this much higher: the pile's edge thickens as you count
 const TX = 262; // the tally column
-const SWIPE_PX = 30; // the least travel that flicks a bill
-const SLOP_PX = 12; // a tap may wander this far
 const WHEELS = 4;
 let uid = 0;
 
@@ -222,23 +221,39 @@ function rollArt(id) {
     </g>`;
 }
 
-/** Over the bills in the hand (the roll's look): a black leather thumb holding the stack down at its corner. */
+/**
+ * Over the bills in the hand (the roll's look): a black leather glove holds the stack, its thumb across the lower-left
+ * corner of the bill on top (a seam, the knuckle catching the light), the glove's wrist strap and a shirt cuff with a
+ * brass link at the frame's corner. The thumb lifts a hair as each bill slides out from under it.
+ */
 function overSvg(id, art) {
   if (art !== 'roll') return '';
   return `<svg class="cnt-over" viewBox="0 0 ${W} ${H}" aria-hidden="true">
     <defs>
-      <linearGradient id="${id}-thumb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050404"/><stop offset=".45" stop-color="#1e1818"/><stop offset=".7" stop-color="#3a3232"/><stop offset="1" stop-color="#120e0e"/></linearGradient>
-      <filter id="${id}-tblur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter>
+      <linearGradient id="${id}-glove" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#030202"/><stop offset=".38" stop-color="#1a1414"/><stop offset=".62" stop-color="#3a3030"/><stop offset=".8" stop-color="#1c1616"/><stop offset="1" stop-color="#060404"/></linearGradient>
+      <linearGradient id="${id}-back" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2222"/><stop offset=".5" stop-color="#110d0d"/><stop offset="1" stop-color="#030202"/></linearGradient>
+      <linearGradient id="${id}-shirt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4ecda"/><stop offset="1" stop-color="#b9ad98"/></linearGradient>
+      <linearGradient id="${id}-tbrassc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c2"/><stop offset=".5" stop-color="#d0a84e"/><stop offset="1" stop-color="#5a4210"/></linearGradient>
+      <filter id="${id}-tblur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter>
     </defs>
-    <g transform="translate(36 194) rotate(54)">
-      <ellipse cx="4" cy="12" rx="16" ry="30" fill="#000" opacity=".6" filter="url(#${id}-tblur)" transform="translate(6 3)"/>
-      <path d="M-14 62 C-14.6 38 -15 16 -13 2 C-11.4 -9 -5 -15 1.6 -15 C8.6 -15 13.6 -9.6 14.4 1 C15.2 14 14.6 38 14 62 Z" fill="url(#${id}-thumb)" stroke="#000" stroke-width=".8"/>
-      <path d="M-10.6 -3 C-7.6 -11.6 8.6 -12.6 11.6 -3" stroke="#a89890" stroke-opacity=".5" stroke-width="1.2" fill="none" stroke-linecap="round"/>
-      <path d="M10.4 -6 C12.8 4 13 22 12.6 50" stroke="#8a7a72" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-      <path d="M-11.4 13 C-5 15.4 5 15.4 12.4 12.4 M-11.6 17.6 C-4 20 5 20 12.6 17 M-11.8 22 C-5 23.8 4 23.6 12.6 21.4" stroke="#000" stroke-opacity=".65" stroke-width=".9" fill="none"/>
-      <path d="M-11 14.4 C-5 16.6 5 16.6 12 13.8 M-11.2 19 C-4 21.2 5 21.2 12.2 18.4" stroke="#6a5e5a" stroke-opacity=".45" stroke-width=".5" fill="none"/>
-      <path d="M-1.6 -12 C-2.4 4 -2.6 30 -2.4 62" stroke="#3a3232" stroke-width=".7" stroke-dasharray="1.4 1.2" fill="none"/>
-      <path d="M-13.6 40 C-6 43 6 43 14 40" stroke="#2a2222" stroke-width="3" fill="none"/>
+    <g class="cnt-hand" data-thumb>
+      <path d="M64 160 C72 170 58 190 40 206 L10 232 L-6 226 Z" fill="#000" opacity=".55" filter="url(#${id}-tblur)" transform="translate(5 5)"/>
+      <g transform="translate(58 168) rotate(37)">
+        <path d="M-10.5 5 C-10.5 -4 -5.6 -9.6 0 -9.6 C5.6 -9.6 10.5 -4 10.5 5 L11.8 34 C12.3 44 11.4 52 9.6 60 L-13 60 C-13.5 50 -13.2 42 -12 34 Z" fill="url(#${id}-glove)" stroke="#000" stroke-width=".8"/>
+        <path d="M-7.6 -2.6 C-5 -8 5 -8 7.6 -2.6" stroke="#c9bbb0" stroke-opacity=".55" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <path d="M6.4 -4.6 C9.4 6 10.2 22 10 40" stroke="#a89890" stroke-opacity=".5" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+        <path d="M-10.6 19 C-4 21.4 5 21.4 11.2 18.6 M-10.8 23 C-3.6 25.4 5 25.2 11.4 22.6" stroke="#000" stroke-opacity=".7" stroke-width=".9" fill="none"/>
+        <path d="M-10.2 20.4 C-4 22.6 5 22.6 11 20" stroke="#7a6c66" stroke-opacity=".55" stroke-width=".55" fill="none"/>
+        <ellipse cx="4.2" cy="21.6" rx="4.4" ry="2" fill="#d8ccc2" opacity=".22"/>
+        <path d="M-1.4 -8.6 C-2.4 8 -2.6 36 -2.4 60" stroke="#3a3232" stroke-width=".7" stroke-dasharray="1.4 1.2" fill="none"/>
+      </g>
+      <path d="M-14 190 C2 184 20 188 31 198 C40 206 44 218 44 234 L-14 234 Z" fill="url(#${id}-back)" stroke="#000" stroke-width=".8"/>
+      <path d="M6 194 C16 195 25 200 31 208" stroke="#8a7a72" stroke-opacity=".45" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      <path d="M-2 202 C10 203 19 209 24 219" stroke="#000" stroke-opacity=".6" stroke-width=".8" fill="none" stroke-dasharray="1.6 1.3"/>
+      <path d="M-14 208 C-2 202 12 206 21 218 L24 234 L-14 234 Z" fill="#0b0808" stroke="#000" stroke-width=".7"/>
+      <path d="M-12 210.6 C-1 205.4 11 209 18.6 219.4" stroke="#4a4040" stroke-width=".7" stroke-dasharray="1.6 1.2" fill="none"/>
+      <path d="M-14 219 C-6 215 3 217 9.4 225 L11 234 L-14 234 Z" fill="url(#${id}-shirt)" stroke="#5a4630" stroke-opacity=".6" stroke-width=".6"/>
+      <circle cx="-3" cy="225.6" r="2.5" fill="url(#${id}-tbrassc)" stroke="#2a1d06" stroke-width=".5"/>
     </g>
   </svg>`;
 }
@@ -281,11 +296,53 @@ function drawerArt(id) {
     for (let c = 0; c < 4; c++) cups += `<ellipse cx="${x - 8 + c * 5.4}" cy="${f1(219 + (c % 2) * 1.4)}" rx="4" ry="1.8" fill="${k < 2 ? '#d0a84e' : '#b9b6b0'}" stroke="#2a2a2a" stroke-width=".4"/>`;
   }
   return `<g class="cnt-drawer">
+      <path d="M0 170 H268 V240 H0 Z" fill="#070606"/>
+      <path d="M0 170.6 H268" stroke="url(#${id}-chrome)" stroke-width="1.6"/>
+      <path d="M4 172 V240 M264 172 V240" stroke="#2a2627" stroke-width="3"/><path d="M5.6 172 V240 M262.4 172 V240" stroke="#8d8984" stroke-opacity=".45" stroke-width=".6"/>
       <rect x="10" y="180" width="248" height="60" rx="3" fill="url(#${id}-tray)" stroke="#000" stroke-width="1"/>
       <rect x="10" y="180" width="248" height="4" fill="url(#${id}-chrome)" opacity=".8"/>
       ${slots}${cups}
       <rect x="6" y="226" width="256" height="12" rx="2" fill="url(#${id}-chrome)" stroke="#111" stroke-width=".6"/>
       <circle cx="134" cy="232" r="3.4" fill="#2a2a2c" stroke="#d9d2c4" stroke-width=".7"/><path d="M134 230 V234" stroke="#d9d2c4" stroke-width=".9"/>
+    </g>`;
+}
+
+/** Each scene's light: a bar lamp's amber, a desk lamp's brass, the street's sodium through the store's blinds. */
+const LIGHT = { roll: '#ffc27a', envelope: '#ffe0a0', register: '#ff9a3c' };
+
+/**
+ * A hanging bar lamp at the top of the frame (the roll): an enamel shade, its lit rim and bulb, the light falling on
+ * the table in a cone. Or a brass desk lamp on an arm from the left (the envelope), aimed at the blotter.
+ */
+function lampSvg(id, kind) {
+  if (kind === 'pendant') {
+    return `<g class="cnt-lampg">
+      <path d="M22 26 L-30 236 L250 236 L96 26 Z" fill="url(#${id}-cone)" filter="url(#${id}-haze)" opacity=".75"/>
+      <path d="M58 -12 V-2" stroke="#3a3232" stroke-width="1.6"/>
+      <path d="M44 -4 L72 -4 L98 22 C80 27 36 27 18 22 Z" fill="#14100f" stroke="#000" stroke-width=".8"/>
+      <path d="M46 -2.6 L52 -2.6 L30 20.6 L24 20" fill="#8a7a72" opacity=".35"/>
+      <path d="M70 -3 L96 21" stroke="#d0a84e" stroke-opacity=".5" stroke-width=".8"/>
+      <ellipse cx="58" cy="22.6" rx="40" ry="6.2" fill="#fff0c2" stroke="#2a2020" stroke-width="1"/>
+      <ellipse cx="58" cy="22" rx="34" ry="4.6" fill="#ffd9a0"/>
+      <ellipse cx="58" cy="21.4" rx="14" ry="4.4" fill="url(#${id}-bulbglow)"/>
+      <ellipse cx="58" cy="26" rx="62" ry="16" fill="url(#${id}-bulbglow)" opacity=".35" filter="url(#${id}-blur)"/>
+    </g>`;
+  }
+  return `<g class="cnt-lampg">
+      <path d="M36 36 L-24 236 L232 236 L86 28 Z" fill="url(#${id}-cone)" filter="url(#${id}-haze)" opacity=".7"/>
+      <ellipse cx="104" cy="132" rx="96" ry="52" fill="${LIGHT.envelope}" opacity=".12" filter="url(#${id}-blur)"/>
+      <path d="M-14 74 C0 58 10 42 20 22" stroke="url(#${id}-brassv)" stroke-width="4.4" fill="none" stroke-linecap="round"/>
+      <path d="M-13 72.6 C1 56.6 10.6 41 19.6 21.4" stroke="#fff0c2" stroke-opacity=".55" stroke-width=".8" fill="none"/>
+      <circle cx="20" cy="21" r="3.8" fill="url(#${id}-brass)" stroke="#2a1d06" stroke-width=".6"/>
+      <g transform="translate(50 22) rotate(26)">
+        <path d="M-34 6 C-32 -10 -16 -20 0 -20 C16 -20 32 -10 34 6 Z" fill="url(#${id}-brass)" stroke="#2a1d06" stroke-width=".9"/>
+        <path d="M-28 0 C-24 -10 -12 -16 0 -16" stroke="#fffaf0" stroke-opacity=".7" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        <path d="M-33 6 C-31 -2 -26 -8 -20 -12" stroke="#5a4210" stroke-width=".6" fill="none"/>
+        <ellipse cx="0" cy="6" rx="34" ry="6" fill="#fff6dc" stroke="#5a4210" stroke-width="1"/>
+        <ellipse cx="0" cy="5.6" rx="28" ry="4.2" fill="#ffe7b0"/>
+        <ellipse cx="0" cy="5.2" rx="11" ry="3.6" fill="url(#${id}-bulbglow)"/>
+      </g>
+      <ellipse cx="64" cy="42" rx="60" ry="22" fill="url(#${id}-bulbglow)" opacity=".3" filter="url(#${id}-blur)"/>
     </g>`;
 }
 
@@ -299,8 +356,12 @@ function sceneSvg(id, art) {
     <linearGradient id="${id}-brassv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a4210"/><stop offset=".45" stop-color="#e9cf86"/><stop offset="1" stop-color="#4a360c"/></linearGradient>
     <linearGradient id="${id}-chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e6e1"/><stop offset=".45" stop-color="#8d8984"/><stop offset=".55" stop-color="#5d5a57"/><stop offset="1" stop-color="#2a2827"/></linearGradient>
     <linearGradient id="${id}-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b7480"/><stop offset=".35" stop-color="#343a43"/><stop offset=".7" stop-color="#1c2026"/><stop offset="1" stop-color="#0e1013"/></linearGradient>
+    <radialGradient id="${id}-hand" cx="${HX}" cy="${HY - 6}" r="150" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${LIGHT[art]}" stop-opacity=".34"/><stop offset=".45" stop-color="${LIGHT[art]}" stop-opacity=".12"/><stop offset="1" stop-color="${LIGHT[art]}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}-cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${LIGHT[art]}" stop-opacity=".42"/><stop offset=".55" stop-color="${LIGHT[art]}" stop-opacity=".12"/><stop offset="1" stop-color="${LIGHT[art]}" stop-opacity="0"/></linearGradient>
+    <radialGradient id="${id}-bulbglow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".3" stop-color="${LIGHT[art]}" stop-opacity=".9"/><stop offset="1" stop-color="${LIGHT[art]}" stop-opacity="0"/></radialGradient>
     <filter id="${id}-soft" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="3"/></filter>
-    <filter id="${id}-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>`;
+    <filter id="${id}-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="${id}-haze" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>`;
   let body = '';
   let extra = '';
   if (art === 'envelope') {
@@ -320,7 +381,7 @@ function sceneSvg(id, art) {
       ${tooled}
       <path d="M20 -4 L44 -4 L20 22 Z M264 -4 L240 -4 L264 22 Z" fill="#140406" opacity=".9"/>
       <rect width="${W}" height="${H}" fill="url(#${id}-pool)"/>
-      <ellipse cx="96" cy="70" rx="120" ry="60" fill="#ffd2a0" opacity=".07" filter="url(#${id}-blur)"/>
+      <rect width="${W}" height="${H}" fill="url(#${id}-hand)"/>
       <g class="cnt-gun" transform="translate(186 22) rotate(-12) scale(1.22)">
         <path d="M6 9 L60 4 L60 10 L28 13 L12 28 L0 27 Z" fill="#000" opacity=".55" transform="translate(4 7)" filter="url(#${id}-soft)"/>
         <path d="M6 8 C3 13 0 19 -2 24 C-2.6 25.6 -1 26.6 1 26.4 L6.6 26 C8 25.8 8.6 24.8 8.4 23.6 C8.2 19 9.4 14 12 10 Z" fill="url(#${id}-grip)" stroke="#120804" stroke-width=".6"/>
@@ -345,40 +406,57 @@ function sceneSvg(id, art) {
         <path d="M3 -1.4 H40" stroke="#fff" stroke-opacity=".22" stroke-width=".6"/>
       </g>
       ${envelopeArt(id)}
-      <g class="cnt-lamp"><ellipse cx="70" cy="40" rx="120" ry="70" fill="url(#${id}-bulb)" opacity=".5"/>
-      </g>`;
+      ${lampSvg(id, 'desk')}`;
   } else if (art === 'register') {
     extra = `
       <linearGradient id="${id}-counter" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1416"/><stop offset="1" stop-color="#0d0909"/></linearGradient>
       <linearGradient id="${id}-enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2426"/><stop offset=".6" stop-color="#151112"/><stop offset="1" stop-color="#050404"/></linearGradient>
       <linearGradient id="${id}-tray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3536"/><stop offset="1" stop-color="#151213"/></linearGradient>
       <radialGradient id="${id}-key" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="#d9cfbd"/><stop offset="1" stop-color="#8f8676"/></radialGradient>
+      <linearGradient id="${id}-brassr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0c2"/><stop offset=".45" stop-color="#d0a84e"/><stop offset="1" stop-color="#6a4e14"/></linearGradient>
       <pattern id="${id}-fleck" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r=".6" fill="#ece3d3" opacity=".08"/><circle cx="10" cy="9" r=".5" fill="#ff3b4a" opacity=".1"/><circle cx="7" cy="12" r=".4" fill="#ece3d3" opacity=".06"/></pattern>`;
+    // the key bank: two rows of amount keys, NO SALE in red, the brass TOTAL bar; the tape curls out of its slot
+    const amounts = [['1', '2', '5', '10', '20', '50', '100'], ['.01', '.05', '.10', '.25', '.50', '1', '5']];
     let keys = '';
-    for (let k = 0; k < 9; k++) {
-      const x = 30 + k * 24;
-      keys += `<circle cx="${x}" cy="10" r="8" fill="#0b0909" stroke="url(#${id}-chrome)" stroke-width="1.6"/><circle cx="${x - 0.5}" cy="9.4" r="6" fill="url(#${id}-key)"/>
-        <text class="cnt__key" x="${x - 0.5}" y="12" text-anchor="middle">${k + 1}</text>`;
-    }
+    amounts.forEach((row, r) => row.forEach((a, k) => {
+      const x = 8 + k * 17;
+      const y = -3 + r * 12;
+      keys += `<rect x="${x}" y="${y}" width="14" height="9" rx="2" fill="#0b0909" stroke="url(#${id}-chrome)" stroke-width="1"/><rect x="${x + 1.4}" y="${y + 1}" width="11.2" height="6.4" rx="1.4" fill="url(#${id}-key)"/>
+        <text class="cnt__key" x="${x + 7}" y="${y + 6.2}" text-anchor="middle">${a}</text>`;
+    }));
+    let blinds = '';
+    for (let k = 0; k < 7; k++) blinds += `<path d="M${-60 + k * 40} -10 L${-38 + k * 40} -10 L${132 + k * 40} 240 L${110 + k * 40} 240 Z"/>`;
     body = `<rect width="${W}" height="${H}" fill="url(#${id}-counter)"/>
       <rect width="${W}" height="${H}" fill="url(#${id}-fleck)"/>
       <rect width="${W}" height="${H}" fill="url(#${id}-pool)"/>
+      <g class="cnt-blinds" fill="${LIGHT.register}" opacity=".13" filter="url(#${id}-haze)">${blinds}</g>
+      <rect width="${W}" height="${H}" fill="url(#${id}-hand)"/>
       <ellipse cx="300" cy="10" rx="120" ry="70" fill="#ff3b4a" opacity=".16" filter="url(#${id}-blur)"/>
       <ellipse cx="250" cy="120" rx="70" ry="14" fill="#ff3b4a" opacity=".07" filter="url(#${id}-blur)"/>
-      <g class="cnt-regbody">
-        <rect x="-4" y="-6" width="274" height="28" rx="4" fill="url(#${id}-enamel)" stroke="#000" stroke-width="1"/>
-        <path d="M-4 21 H270" stroke="url(#${id}-chrome)" stroke-width="2.4"/>
+      <g class="cnt-regbody" transform="translate(0 6)">
+        <path d="M-6 -10 H272 V24 C272 28 270 30 266 30 H-6 Z" fill="url(#${id}-enamel)" stroke="#000" stroke-width="1"/>
+        <path d="M2 -10 V25 H262" fill="none" stroke="#d0a84e" stroke-opacity=".4" stroke-width=".6"/>
+        <path d="M-6 30 H268" stroke="url(#${id}-chrome)" stroke-width="2.6"/>
         ${keys}
+        <rect x="130" y="-3" width="26" height="21" rx="2.4" fill="#0b0909" stroke="url(#${id}-chrome)" stroke-width="1.1"/>
+        <rect x="131.6" y="-1.6" width="22.8" height="18.2" rx="1.8" fill="#9c0d1d"/>
+        <path d="M132 -1 H154" stroke="#ffd9d2" stroke-opacity=".45" stroke-width=".7"/>
+        <text class="cnt__key cnt__key--red" x="143" y="6.4" text-anchor="middle">${esc(COUNT_WORDS.noSale.split(' ')[0])}</text>
+        <text class="cnt__key cnt__key--red" x="143" y="12.6" text-anchor="middle">${esc(COUNT_WORDS.noSale.split(' ').slice(1).join(' '))}</text>
+        <rect x="162" y="-2" width="58" height="19" rx="3" fill="url(#${id}-brassr)" stroke="#2a1d06" stroke-width=".9"/>
+        <path d="M165 0 H217" stroke="#fffaf0" stroke-opacity=".6" stroke-width=".8"/>
+        <text class="cnt__key cnt__key--total" x="191" y="11" text-anchor="middle">${esc(COUNT_WORDS.total)}</text>
+        <rect x="230" y="2" width="30" height="5" rx="1" fill="#050404" stroke="url(#${id}-chrome)" stroke-width=".8"/>
+        <path d="M236 6 C236 16 240 22 246 30 C250 36 252 42 250 50 L258 50 C260 42 258 34 254 28 C249 20 246 14 246 6 Z" fill="#ece3d3" stroke="#8f8676" stroke-width=".5"/>
+        <path d="M239 12 H246 M240.6 17 H248 M243 22 H251" stroke="#2a2420" stroke-opacity=".45" stroke-width=".7"/>
       </g>
-      <path d="M0 22 V${H}" stroke="url(#${id}-chrome)" stroke-width="0"/>
-      <rect x="0" y="22" width="14" height="${H - 22}" fill="#050404"/><path d="M14 22 V${H}" stroke="url(#${id}-chrome)" stroke-width="2"/>
-      <path d="M0 22 V${H}" stroke="#2a2426" stroke-width="2"/>
-      <g class="cnt-bottle" transform="translate(236 64)">
+      <g class="cnt-bottle" transform="translate(236 72)">
         <ellipse cx="0" cy="34" rx="13" ry="4" fill="#000" opacity=".6" filter="url(#${id}-soft)"/>
         <path d="M-9 34 L-9 4 Q-9 -2 -3 -6 L-3 -22 L3 -22 L3 -6 Q9 -2 9 4 L9 34 Z" fill="#3a1206" fill-opacity=".85" stroke="#d0a84e" stroke-opacity=".35" stroke-width=".7"/>
         <rect x="-8" y="8" width="16" height="16" fill="#ece3d3" opacity=".85"/><path d="M-6 12 H6 M-5 16 H5 M-6 20 H6" stroke="#6e0910" stroke-width="1"/>
         <rect x="-3.6" y="-26" width="7.2" height="5" rx="1" fill="#6e0910"/>
         <path d="M-6 -2 Q-7 14 -6 30" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" fill="none"/>
+        <path d="M5 -2 Q6.4 14 5.4 30" stroke="${LIGHT.register}" stroke-opacity=".5" stroke-width="1" fill="none"/>
       </g>
       ${drawerArt(id)}`;
   } else {
@@ -391,7 +469,8 @@ function sceneSvg(id, art) {
     body = `<rect width="${W}" height="${H}" fill="url(#${id}-wood)"/>
       ${grain(rng, { n: 22 })}
       <rect width="${W}" height="${H}" fill="url(#${id}-pool)"/>
-      <g class="cnt-glass" transform="translate(44 34)">
+      <rect width="${W}" height="${H}" fill="url(#${id}-hand)"/>
+      <g class="cnt-glass" transform="translate(46 70)">
         <ellipse cx="4" cy="6" rx="22" ry="20" fill="#000" opacity=".55" filter="url(#${id}-soft)"/>
         <circle r="20" fill="#ece3d3" fill-opacity=".06" stroke="#ece3d3" stroke-opacity=".55" stroke-width="1.2"/>
         <circle r="16.5" fill="url(#${id}-whisky)"/>
@@ -414,7 +493,8 @@ function sceneSvg(id, art) {
       <g class="cnt-gutter"><rect x="0" y="0" width="16" height="${H}" fill="#060303"/>
         ${Array.from({ length: 26 }, (_, k) => `<path d="M1.5 ${4 + k * 9} H14.5" stroke="#2a2020" stroke-width="2"/>`).join('')}
         <path d="M16.5 0 V${H}" stroke="url(#${id}-brassv)" stroke-width="2.2"/><path d="M1 0 V${H}" stroke="#4a360c" stroke-width="1"/></g>
-      ${rollArt(id)}`;
+      ${rollArt(id)}
+      ${lampSvg(id, 'pendant')}`;
   }
   return `<svg class="cnt-scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>${defs}${extra}</defs>
@@ -439,19 +519,19 @@ function tallySvg(id, art, label, target) {
     roll: `<g transform="rotate(-3 310 32)">
         <path d="M270 8 L350 6 L352 56 L272 58 Z" fill="url(#${id}-napkin)" stroke="#8f8676" stroke-opacity=".5" stroke-width=".6"/>
         <path d="M272 14 L350 12 M273 52 L351 50" stroke="#b9ad98" stroke-opacity=".5" stroke-width=".5" stroke-dasharray="1.6 1.4"/>
-        <text class="cnt__pencil cnt__pencil--label" x="311" y="25" text-anchor="middle">${esc(COUNT_LABELS[label])}</text>
+        <text class="cnt__pencil cnt__pencil--label" x="311" y="26" text-anchor="middle">${esc(COUNT_LABELS[label])}</text>
         <text class="cnt__pencil cnt__pencil--sum" x="311" y="47" text-anchor="middle" data-target>${esc(money(target))}</text>
         <path d="M284 50 Q311 54 340 49" stroke="#3b3733" stroke-opacity=".7" stroke-width="1" fill="none"/>
       </g>`,
     envelope: `<g transform="rotate(2 310 32)">
         <rect x="271" y="8" width="78" height="48" rx="1.5" fill="url(#${id}-napkin)" stroke="#5a4630" stroke-opacity=".5" stroke-width=".6"/>
         <path d="M278 4 L278 22 Q278 25 281 25 L285 25 Q288 25 288 22 L288 8" fill="none" stroke="url(#${id}-tbrass)" stroke-width="1.6"/>
-        <text class="cnt__type cnt__type--label" x="310" y="30" text-anchor="middle">${esc(COUNT_LABELS[label])}</text>
+        <text class="cnt__type cnt__type--label" x="311" y="31" text-anchor="middle">${esc(COUNT_LABELS[label])}</text>
         <text class="cnt__type cnt__type--sum" x="310" y="49" text-anchor="middle" data-target>${esc(money(target))}</text>
       </g>`,
     register: `<g>
         <rect x="268" y="6" width="84" height="52" rx="3" fill="#0b0909" stroke="url(#${id}-tchrome)" stroke-width="1.6"/>
-        <text class="cnt__flaglabel" x="310" y="19" text-anchor="middle">${esc(COUNT_LABELS[label])}</text>
+        <text class="cnt__flaglabel" x="310" y="20" text-anchor="middle">${esc(COUNT_LABELS[label])}</text>
         <rect x="274" y="25" width="72" height="26" rx="1.5" fill="#1c1617"/>
         <text class="cnt__flags" x="310" y="45" text-anchor="middle" data-target>${esc(money(target))}</text>
         <path d="M274 38 H346" stroke="#000" stroke-opacity=".35" stroke-width=".6"/>
@@ -494,6 +574,7 @@ function tallySvg(id, art, label, target) {
 const padHtml = (hint) => `<div class="cnt-pad">
     <span class="stage__hint">${esc(hint)}</span>
     <span class="cnt-pad__tells"><b>${esc(COUNT_WORDS.fakes)}</b> ${Object.values(COUNT_TELLS).map((t) => `<i>${esc(t)}</i>`).join('')}</span>
+    <span class="cnt-pad__par"><i aria-hidden="true"></i>${esc(COUNT_WORDS.par)}</span>
     <span class="cnt-pad__cue" aria-hidden="true"><span class="cnt-pad__chev cnt-pad__chev--l"><i></i><i></i></span><b>${esc(COUNT_WORDS.swipe)}</b><span class="cnt-pad__chev cnt-pad__chev--u"><i></i><i></i></span></span>
     <span class="cnt-pad__btns">
       <span class="cnt-pad__btn cnt-pad__btn--toss" data-c="toss"><em aria-hidden="true"></em>${esc(COUNT_WORDS.toss)}</span>
@@ -522,6 +603,9 @@ export default function mount(el, params, api) {
   el.innerHTML = `<div class="cnt-stage cnt-stage--${art}${reduced ? ' is-reduced' : ''}">
     ${sceneSvg(id, art)}
     ${tallySvg(id, art, label, target)}
+    <svg class="cnt-pile" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <g transform="translate(${PX} ${PY}) rotate(${PILE_ROT})"><ellipse class="cnt-pile__shadow" data-pile-shadow cx="2" cy="10" rx="62" ry="26" style="opacity:0"/><g data-pile></g></g>
+    </svg>
     <div class="cnt-bills">
       ${bills.map((b, i) => `<div class="cnt-bill" data-i="${i}">${billSvg(b, `${id}-b${i}`, !!params.practice)}</div>`).join('')}
       ${demoBills.map((b, i) => `<div class="cnt-bill is-demo" data-demo="${i}">${billSvg(b, `${id}-d${i}`, true)}<span class="ghost-finger cnt-ghost"></span></div>`).join('')}
@@ -537,7 +621,11 @@ export default function mount(el, params, api) {
       <g data-fx></g>
     </svg>
   </div>`;
-  api.thumb.innerHTML = padHtml(api.hint || COUNT_ARTS[art].hint);
+  // The hint: the skin's or the kind's own, else the words for this round's label (a feature that picks 'take' on the
+  // roll gets "…on the take", not the roll's "…on the price").
+  const hint = api.hint && api.hint !== COUNT_ARTS[art].hint ? api.hint : countHint(label);
+  api.thumb.innerHTML = padHtml(hint);
+  api.thumb.setAttribute('aria-label', hint);
   const stageEl = el.querySelector('.cnt-stage');
   const tally = el.querySelector('.cnt-tally');
   const fx = el.querySelector('[data-fx]');
@@ -547,6 +635,24 @@ export default function mount(el, params, api) {
   const billEls = [...el.querySelectorAll('.cnt-bill:not(.is-demo)')];
   const demoEls = [...el.querySelectorAll('.cnt-bill.is-demo')];
   const rollBody = el.querySelector('[data-roll-body]');
+  const cueEl = api.thumb.querySelector('.cnt-pad__cue');
+  const pileEl = el.querySelector('[data-pile]');
+  const pileShadow = el.querySelector('[data-pile-shadow]');
+  const thumbEl = el.querySelector('[data-thumb]');
+  // The par, as a brass mark on the stage's fuse: square it before the ember burns past the mark for the pace. It
+  // marks a moment, never a target to tap on; it moves a beat on for every bill counted past the honest count.
+  const fuseEl = el.closest('.stage')?.querySelector('.stage__fuse');
+  const parMark = fuseEl ? document.createElement('b') : null;
+  if (parMark) {
+    parMark.className = 'cnt-par';
+    parMark.setAttribute('aria-hidden', 'true');
+    fuseEl.appendChild(parMark);
+  }
+  let parNow = params.par;
+  function setPar(used) {
+    parNow = parFor(params, used);
+    if (parMark) parMark.style.left = `${(100 * Math.max(0, 1 - parNow / limit)).toFixed(2)}%`;
+  }
   const btn = {
     toss: api.thumb.querySelector('[data-c="toss"]'),
     count: api.thumb.querySelector('[data-c="count"]'),
@@ -559,7 +665,6 @@ export default function mount(el, params, api) {
   let piled = 0; // bills on the pile
   let lastAt = -Infinity; // the last input's recorded time
   let over = false;
-  let drag = null; // { id, x0, y0, t0, w, h, btn, pile, done }
   const timers = new Set();
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
 
@@ -572,7 +677,7 @@ export default function mount(el, params, api) {
     const jx = squared ? 0 : (r() - 0.5) * 16;
     const jy = squared ? 0 : (r() - 0.5) * 9;
     const rot = squared ? PILE_ROT : PILE_ROT + (r() - 0.5) * 18;
-    return `${pct(PX - HX + jx, PY - HY + jy - k * 0.8)} rotate(${f1(rot)}deg) scale(${PS})`;
+    return `${pct(PX - HX + jx, PY - HY + jy - k * PILE_DY)} rotate(${f1(rot)}deg) scale(${PS})`;
   }
   function stack() {
     billEls.forEach((c, i) => {
@@ -586,6 +691,27 @@ export default function mount(el, params, api) {
     if (rollBody) rollBody.style.transform = `scaleY(${f1(0.62 + 0.38 * Math.max(0, n - cur) / Math.max(1, n))})`;
   }
   stack();
+  setPar(0);
+
+  /** The pile's edge: a sheet of paper more for every bill on it, in two tones, and a deeper shadow under it. */
+  function growPile(k) {
+    const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    r.setAttribute('class', `cnt-pile__sheet${k % 2 ? ' is-alt' : ''}`);
+    r.setAttribute('x', f1(-(BW * PS) / 2));
+    r.setAttribute('y', f1(-(BH * PS) / 2 - k * PILE_DY));
+    r.setAttribute('width', f1(BW * PS));
+    r.setAttribute('height', f1(BH * PS));
+    r.setAttribute('rx', '.8');
+    pileEl.appendChild(r);
+    pileShadow.style.opacity = f1(Math.min(0.75, 0.3 + k * 0.05));
+  }
+  /** The gloved thumb on the roll lets the bill go: it lifts a hair and settles back. */
+  function lift() {
+    if (!thumbEl || reduced) return;
+    thumbEl.classList.remove('is-lift');
+    void thumbEl.getBoundingClientRect();
+    thumbEl.classList.add('is-lift');
+  }
 
   // ── the tally: the wheels roll to the pile, the tape prints ──
   function setCounter(v, state = '') {
@@ -601,7 +727,7 @@ export default function mount(el, params, api) {
   setCounter(0);
   function print(text, tone = '') {
     for (const l of linesEl.querySelectorAll('text')) {
-      const y = Number(l.getAttribute('data-y')) + 11;
+      const y = Number(l.getAttribute('data-y')) + 12.5;
       l.setAttribute('data-y', String(y));
       l.style.transform = `translateY(${y - 112}px)`;
       if (y > H + 10) l.remove();
@@ -650,17 +776,29 @@ export default function mount(el, params, api) {
     fx.appendChild(t);
     later(() => t.remove(), 800);
   }
-  /** The word over the art: a bill's call (small, quick) or the count's end (big, held). */
+  /** The word over the art on a dark plate: a bill's call (small, quick) or the count's end (big, held). */
   function callout(word, tone, { big = false, sub = '' } = {}) {
     fx.querySelectorAll('.cnt-call').forEach((o) => o.remove());
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', `cnt-call${big ? ' is-big' : ''} is-${tone}`);
-    g.innerHTML = `<text class="cnt-call__word" x="${HX}" y="${big ? 100 : 95}" text-anchor="middle">${esc(word)}</text>${sub ? `<text class="cnt-call__sub" x="${HX}" y="${big ? 113 : 105}" text-anchor="middle">${esc(sub)}</text>` : ''}`;
+    const y = big ? 98 : 94;
+    g.innerHTML = `<text class="cnt-call__word" x="${HX}" y="${y}" text-anchor="middle">${esc(word)}</text>${sub ? `<text class="cnt-call__sub" x="${HX}" y="${y + (big ? 16 : 13)}" text-anchor="middle">${esc(sub)}</text>` : ''}`;
     fx.appendChild(g);
+    // the plate: sized to the words as drawn (the group animates as a whole, so its own box is the words' box)
+    try {
+      const b = g.getBBox();
+      if (b.width > 0) {
+        const plate = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        plate.setAttribute('class', 'cnt-call__plate');
+        for (const [k, v] of [['x', b.x - 9], ['y', b.y - 4], ['width', b.width + 18], ['height', b.height + 8]]) plate.setAttribute(k, f1(v));
+        plate.setAttribute('rx', '3');
+        g.insertBefore(plate, g.firstChild);
+      }
+    } catch { /* not drawn yet: the words' own stroke carries them */ }
     later(() => g.remove(), big ? 1400 : 620);
   }
   function flash(cls) {
-    stageEl.classList.remove('is-hit', 'is-miss', 'is-slap');
+    stageEl.classList.remove('is-hit', 'is-miss', 'is-slap', 'is-toss');
     void stageEl.getBoundingClientRect();
     stageEl.classList.add(cls);
   }
@@ -724,13 +862,15 @@ export default function mount(el, params, api) {
       const k = piled;
       c.dataset.k = String(k); // its place in the pile, for the slap that squares it
       piled += 1;
-      later(() => { c.style.zIndex = String(60 + k); c.classList.add('is-landed'); }, reduced ? 0 : 230);
+      later(() => { c.style.zIndex = String(60 + k); c.classList.add('is-landed'); growPile(k); }, reduced ? 0 : 230);
+      lift();
       api.sfx('key', { gain: 0.32 });
       print(`${art === 'roll' ? '' : '+'}${art === 'roll' ? bills[i].d : cents(bills[i].d)}`);
       later(() => dust(PX, PY + 22, 4, 40), reduced ? 0 : 200);
       if (mark === 'count') {
-        float(`+${money(bills[i].d)}`, PX + 54, PY - 4);
+        float(`+${money(bills[i].d)}`, PX + 54, PY - 4 - k * PILE_DY);
         api.vibrate(12);
+        flash('is-hit');
         // The counter only counts: reading it against the target, and stopping there, is the player's job.
         setCounter(w.pile);
         api.say(money(w.pile));
@@ -752,10 +892,11 @@ export default function mount(el, params, api) {
       c.style.zIndex = String(210);
       c.style.transform = `${pct(-178, 14)} rotate(-34deg) scale(.74)`;
       later(() => { c.style.visibility = 'hidden'; }, reduced ? 220 : 520);
+      lift();
       api.sfx('tap');
       if (mark === 'toss') {
         api.vibrate(12);
-        flash('is-hit');
+        flash('is-toss');
         sparks(20, HY - 10, 180, 22);
         callout(COUNT_WORDS.tossed, 'perfect', { sub: COUNT_TELLS[bills[i].f] || '' });
         api.say(`${COUNT_WORDS.tossed} ${COUNT_TELLS[bills[i].f] || ''}`);
@@ -768,6 +909,7 @@ export default function mount(el, params, api) {
       }
     }
     stack();
+    setPar(w.used);
     // The stack is spent and the pile is short of the target: nothing left to count.
     if (cur >= n && w.pile < target) {
       endCue('short', w, at);
@@ -814,27 +956,50 @@ export default function mount(el, params, api) {
     return true;
   }
 
-  // ── input: a finger anywhere on the stage flicks the bill in the hand (the stage's own capture keeps the pointer);
-  // a button press with no flick acts as the thumb lifts, timed when it went down; a tap on the pile slaps it ──
+  // ── input: every finger is its own (countHands, the shared tracker the tests hold). A finger anywhere on the stage
+  // flicks the bill in the hand by the shared rule (flickOf: on a button only the way that button allows, SQUARE
+  // never), and the finger that moves owns the bill, so a thumb resting on the stage or the other thumb never blocks a
+  // flick. A finger on a button that never flicked acts as its button when it lifts, timed when it went down; a tap on
+  // the pile slaps it; a plain tap on the bill shows the way. A thumb set down before GO waits (holdAcrossGo: the stage
+  // says nothing): it flicks when it moves after GO, a button it holds acts as it lifts; a flick, a button or a key
+  // that lands before GO says "Too early" here and does nothing. ──
   const surface = api.area.closest('.stage__play') || api.area.parentElement;
   const timeOf = (e) => api.now() - eventAge(e);
   const inside = (r, e) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  const hands = countHands();
+  let riding = null; // the finger the bill is drawn on
+  let unit = { w: 200, h: 86 }; // a bill's size on the screen (px)
   function onPile(e) {
     const r = stageEl.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * W;
     const y = ((e.clientY - r.top) / r.height) * H;
-    return piled > 0 && Math.abs(x - PX) < 66 && y > PY - 34 && y < PY + 34;
+    return piled > 0 && Math.abs(x - PX) < 66 && y > PY - 34 - piled * PILE_DY && y < PY + 34;
   }
-  const act = (name, t) => (name === 'count' ? call(t, 'U') : name === 'toss' ? call(t, 'L') : slap(t));
-  function dragTo(e) {
+  function buttonAt(e) {
+    for (const [name, b] of Object.entries(btn)) if (inside(b.getBoundingClientRect(), e)) return name;
+    return null;
+  }
+  /** A call from any hand (a flick, a button, a key): the bill moves on, and every finger still down starts afresh. */
+  const act = (name, t) => {
+    const ok = name === 'count' ? call(t, 'U') : name === 'toss' ? call(t, 'L') : slap(t);
+    if (ok) {
+      hands.rebase();
+      riding = null;
+    }
+    return ok;
+  };
+  /** The bill rides the finger, only the way that finger can flick it (a TOSS press never lifts it). */
+  function ride(f) {
     const c = billEls[cur];
-    if (!c || !drag) return;
-    const dx = e.clientX - drag.x0;
-    const dy = e.clientY - drag.y0;
+    if (!c) return;
+    let dx = f.x - f.x0;
+    let dy = f.y - f.y0;
+    if (f.btn === 'toss') { dx = Math.min(0, dx); dy = 0; }
     c.classList.add('is-drag');
     const tilt = reduced ? 0 : Math.max(-12, Math.min(12, dx * 0.06));
-    c.style.transform = `translate(${f1((dx / drag.w) * 100)}%, ${f1((dy / drag.h) * 100)}%) rotate(${f1(homeRot(bills[cur]) + tilt)}deg)`;
-    lit(-dy >= SWIPE_PX * 0.6 && -dy >= Math.abs(dx) ? 'count' : -dx >= SWIPE_PX * 0.6 && -dx > Math.abs(dy) ? 'toss' : drag.btn?.name ?? null);
+    c.style.transform = `translate(${f1((dx / unit.w) * 100)}%, ${f1((dy / unit.h) * 100)}%) rotate(${f1(homeRot(bills[cur]) + tilt)}deg)`;
+    const d = flickOf({ dx, dy, btn: f.btn }, COUNT_FLICK.swipe * 0.6);
+    lit(d === 'U' ? 'count' : d === 'L' ? 'toss' : f.btn);
   }
   function snapBack() {
     const c = billEls[cur];
@@ -842,53 +1007,81 @@ export default function mount(el, params, api) {
     stack();
     lit(null);
   }
-  const onDown = (e) => {
-    if (over || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const t = timeOf(e);
-    if (t < 0) return; // before GO the stage says "Too early"; nothing moves
-    let b = null;
-    for (const [name, el2] of Object.entries(btn)) if (inside(el2.getBoundingClientRect(), e)) b = { name, el: el2, t };
-    if (drag) {
-      // a second finger on a button while the first holds the bill: a plain tap
-      if (b) { press(b.name); act(b.name, t); }
-      return;
+  /** The bill goes home when the finger it rode lets go of it (or another finger takes it). */
+  function unride() {
+    if (riding === null) return;
+    riding = null;
+    snapBack();
+  }
+  /** A flick, a button or a key before GO: the count says so, and nothing moves. */
+  function early() {
+    callout(COUNT_WORDS.early, 'miss');
+    api.sfx('deny', { gain: 0.4 });
+    api.say(COUNT_WORDS.early);
+  }
+  /** A plain tap on the bill does nothing but show how: the bill lifts a hair, COUNT and the flick cue pulse. */
+  function nudge() {
+    const c = billEls[cur];
+    if (!c || over) return;
+    for (const x of [c, btn.count, cueEl]) {
+      if (!x) continue;
+      x.classList.remove('is-nudge');
+      void x.offsetWidth;
+      x.classList.add('is-nudge');
     }
-    if (b) { b.el.classList.add('is-down'); lit(b.name); }
-    const r = billEls[cur]?.getBoundingClientRect();
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: t, w: r?.width || 200, h: r?.height || 86, btn: b, pile: !b && onPile(e), done: false };
+    later(() => [c, btn.count, cueEl].forEach((x) => x?.classList.remove('is-nudge')), 760);
+  }
+  const at = (e) => ({ x: e.clientX, y: e.clientY, t: timeOf(e) });
+  const onDown = (e) => {
+    if (over || hands.finger(e.pointerId) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const p = at(e);
+    const b = buttonAt(e);
+    if (b) {
+      btn[b].classList.add('is-down');
+      if (p.t >= 0) lit(b);
+    }
+    const r = stageEl.getBoundingClientRect();
+    unit = { w: (r.width * BW) / W || 200, h: (r.height * BH) / H || 86 };
+    hands.down(e.pointerId, { ...p, btn: b, pile: !b && onPile(e) });
   };
   const onMove = (e) => {
-    if (!drag || e.pointerId !== drag.id || over || drag.done) return;
-    const dx = e.clientX - drag.x0;
-    const dy = e.clientY - drag.y0;
-    if (cur >= n) return;
-    dragTo(e);
-    const up = -dy >= SWIPE_PX && -dy >= Math.abs(dx);
-    const left = -dx >= SWIPE_PX && -dx > Math.abs(dy);
-    if (up || left) {
-      drag.done = true;
-      drag.btn?.el.classList.remove('is-down');
-      call(timeOf(e), up ? 'U' : 'L');
+    const f = hands.finger(e.pointerId);
+    if (!f || over) return;
+    const r = hands.move(e.pointerId, at(e));
+    if (r) {
+      if (f.btn) btn[f.btn].classList.remove('is-down');
+      unride();
+      if (r.early) early();
+      else if (cur < n) act(r.flick === 'U' ? 'count' : 'toss', r.t);
       lit(null);
+      return;
+    }
+    if (f.done || cur >= n) return;
+    if (hands.owner === f.id) {
+      if (riding !== f.id) snapBack();
+      riding = f.id;
+      ride(f);
     }
   };
   const onUp = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const d = drag;
-    drag = null;
-    d.btn?.el.classList.remove('is-down');
-    if (d.done || over) { lit(null); return; }
-    const moved = Math.hypot(e.clientX - d.x0, e.clientY - d.y0);
-    if (d.btn && (moved < SWIPE_PX || d.btn.name === 'square')) {
-      if (act(d.btn.name, d.t0)) { lit(null); if (d.btn.name !== 'square') snapBack(); return; }
-    } else if (d.pile && moved < SLOP_PX && slap(d.t0)) return;
-    snapBack();
+    const f = hands.finger(e.pointerId);
+    if (!f) return;
+    if (f.btn) btn[f.btn].classList.remove('is-down');
+    const r = over ? null : hands.up(e.pointerId, at(e));
+    if (over) hands.cancel(e.pointerId);
+    if (riding === f.id) unride();
+    if (!r) return;
+    if (r.early) early();
+    else if (r.tap) nudge();
+    else act(r.act, r.t);
+    lit(null);
   };
   const onCancel = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    drag.btn?.el.classList.remove('is-down');
-    drag = null;
-    snapBack();
+    const f = hands.finger(e.pointerId);
+    if (!f) return;
+    if (f.btn) btn[f.btn].classList.remove('is-down');
+    hands.cancel(e.pointerId);
+    if (riding === f.id) unride();
   };
   const onKey = (e) => {
     if (over || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -897,7 +1090,10 @@ export default function mount(el, params, api) {
     if (e.target?.closest?.('button, a, input, select') && !e.target.closest('.stage__thumb')) return;
     e.preventDefault();
     const t = timeOf(e);
-    if (t < 0) return;
+    if (t < 0) {
+      early();
+      return;
+    }
     press(name);
     act(name, t);
   };
@@ -953,6 +1149,7 @@ export default function mount(el, params, api) {
   }
 
   function frame(t) {
+    parMark?.classList.toggle('is-past', t > parNow);
     if (t < 0) {
       if (demo) demoFrame(t + api.lead);
       return;
@@ -960,15 +1157,15 @@ export default function mount(el, params, api) {
     if (demoEls.length && demoEls[0].isConnected) demoEls.forEach((c) => c.remove());
   }
 
-  /** Time ran out: a thumb still resting on a button acts as it went down; the count says how it ended. */
+  /**
+   * Time ran out: a thumb still resting on a button acts as it went down (or at the limit, when it went down before
+   * GO); then the count says how it ended, unless that press already ended it.
+   */
   function settle(t) {
     if (over) return;
-    const b = drag?.btn;
-    if (b && !drag.done) {
-      drag = null;
-      b.el.classList.remove('is-down');
-      if (act(b.name, b.t)) return;
-    }
+    Object.values(btn).forEach((b) => b.classList.remove('is-down'));
+    riding = null;
+    for (const h of hands.held(t)) if (!over) act(h.act, h.t);
     if (over) return;
     const w = countWalk(params, calls);
     over = true;
@@ -979,6 +1176,7 @@ export default function mount(el, params, api) {
 
   return {
     slots: 3,
+    holdAcrossGo: true, // a thumb resting on the bill (or a button) at GO is no tap: it acts when it moves or lifts
     inputs(t) {
       settle(t);
       over = true;
@@ -994,6 +1192,7 @@ export default function mount(el, params, api) {
       surface.removeEventListener('pointerup', onUp);
       surface.removeEventListener('pointercancel', onCancel);
       document.removeEventListener('keydown', onKey);
+      parMark?.remove();
       el.replaceChildren();
       api.thumb.replaceChildren();
     }
