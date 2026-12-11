@@ -318,8 +318,8 @@ as many ms as in the normal round (`test/play-engines.test.js` checks it).
 | monte | Street Tips | `{ pick: 0..2, at }` | stub |
 | hold | The Squeeze | `{ holdMs }` | stub |
 | junction | The Getaway | `{ turns: [{ j, d: 'L'\|'U'\|'R', at }] }` | stub |
-| rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | stub |
-| guard | Do Your Time | `{ path: [[t, x]] }` | stub |
+| rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | built |
+| guard | Do Your Time | `{ path: [[t, x]] }` | built |
 
 **Shared parts** (`shared/play/core.js`): `GRADES`, `bandGrade(score, bands, { practice })` (a practice round never
 grades below GOOD), `scaleBands` (fewer parts, smaller bands), `timingFault(times, count, { minGapMs, maxInputs,

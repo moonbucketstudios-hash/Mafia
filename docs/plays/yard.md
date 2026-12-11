@@ -1,15 +1,179 @@
 # RED LEDGER · Do Your Time
 
-**Not open yet.** The Do Your Time package fills this page in with the feature's spec, and replaces the stub in
-`server/game/kinds/yard.js` in the same change. Until then the kind refuses every call with "Not open yet." and none
-of its hooks run.
+Jail is no longer dead air. While the boss sits in County, the jail banner (Operations) and a slim banner over the
+Hideout's rail get a **Do your time** row with two moves:
 
-What the foundation already has for it ([README.md](README.md)):
-- the kind id `yard`: `POST /api/play/start { kind: 'yard', ref }` while in jail, then finish or forfeit (§2, §3);
-- engines: ROTARY and GUARD (stubs) (§7);
-- the 24 h ledger for caps on what time served can earn back (§11);
-- the phone text `jail.call` (the Consigliere, `jail`) behind the feature switch `LIVE.yard` in
-  `shared/play/features.js` (§14).
+- **Make your call** (engine ROTARY): dial Ferro's number from memory on the inmate phone. CONNECTED cuts 20% of the
+  time left and of the bail (35% with a Lawyer on the crew).
+- **Slip an envelope** (engine GUARD): slide an envelope across the visiting table while the guard looks away.
+  SLIPPED cuts 30% of the time left (bail shrinks with it); CAUGHT adds 15%, once per sentence.
 
-To ship: replace `kinds/yard.js`, flip `LIVE.yard` to `true` (the text goes out with it), write this page, and add
-`test/yard.test.js` with a `copyCheck` over every string the kind shows (§15).
+Ignoring it is exactly the game as it was: nothing happens unless the boss presses one of the two buttons, and no cash
+is ever created. The kind is `yard` (`server/game/kinds/yard.js`); the rules are shared by the server and the page in
+`shared/play/yard.js`; the jail terms are `server/game/jail.js`. Content: a jail, a phone call and a bribe envelope.
+No prison violence, abuse or sexual content; the guard is just a guard.
+
+## 1. The rules (`shared/play/yard.js`)
+
+```js
+YARD = {
+  call: { frac: 0.2, lawyerFrac: 0.35, minLeftMs: 30_000, max: 1 },
+  env:  { frac: 0.3, minLeftMs: 45_000, max: 1, longMax: 2, longMs: 300_000 },
+  caughtFrac: 0.15,  // CAUGHT adds this share of the time left, once per sentence
+  cap: 0.5,          // the most one sentence can be cut, all cuts together
+  floorMs: 5000      // nothing releases the boss sooner than 5 s from now
+}
+```
+
+- **One call per sentence**, with at least 30 s left.
+- **One envelope per sentence, two when the sentence is long** (it runs 5 min or more, since → until; a cut that takes
+  it under 5 min does not take the second envelope away: `yard.long` remembers it). At least 45 s left.
+- **The envelope comes with the second sentence.** On the boss's very first term (`yard.first`) the row shows the
+  call only.
+- **Spent the moment it starts.** `start` counts the attempt on the term before it deals the play; a forfeit, an
+  expiry or a late finish does not give it back.
+- **Cuts compound and stop at half.** 20% then 30% is 44% in all; the cut that would pass 50% is trimmed to land on
+  it exactly (`cappedFrac`, `addCut`), and from then on both buttons say "That is all the time this sentence will
+  give." A catch is not a cut: it does not count toward the cap.
+- **The count lives on the term** (`s.jail.yard`), so a second bust that merges into a running term keeps it (no free
+  second call); a fresh term starts over.
+
+`yardOptions(s, now)` → `null` when free, else `{ left, cut, capped, lawyer, call: Option, env: Option }` with
+`Option = { ref, used, max, frac, ok, show?, code?, why? }`. The page draws the row from it and the server refuses a
+start with the same `why` and `code`:
+
+| code | why (both sides) |
+|---|---|
+| `first` | The envelope comes with your next sentence. |
+| `used` | You made your call. One per sentence. / No more envelopes this sentence. |
+| `capped` | That is all the time this sentence will give. |
+| `short` | Not worth it with under 30 seconds to go. (45 for the envelope) |
+
+The kind also refuses `bad_ref` ("Pick the call or the envelope.") and `not_jailed` ("You are not in jail.").
+
+## 2. The term (`server/game/jail.js`, `docs/CONTRACT.md` "Jail terms")
+
+`s.jail = { since, until, bail, reason, yard }`, with
+`yard = { call, env, cut (0..0.5), caught, first, long }` (`freshYard`, `yardOf`).
+
+- `imposeJail` keeps `yardOf(running)` when a term merges into a running one, and starts a fresh term at
+  `freshYard({ first })`, `first` when `stats.jailSeconds` was 0 (the boss's very first term).
+- **Migration:** a term from before Do Your Time has no `yard`; `yardOf` reads it as a fresh sentence that is not
+  the first (both moves offered), and the first start writes the count. Nothing runs at load.
+- `shortenJail(s, now, frac)`: `newUntil = max(now + 5 s, now + left × (1 − frac))`, never later than it was;
+  `bail × (newUntil − since) / (until − since)`, so `bailCost` at `now` drops by the same share;
+  `stats.jailSeconds` drops by the seconds cut. → `{ until, ms (≤ 0), bail (≤ 0) }`.
+- `lengthenJail(s, now, frac)`: the mirror image, `newUntil = now + left × (1 + frac)`, never sooner.
+  → `{ until, ms (≥ 0), bail (≥ 0) }`. The Getaway imports it.
+- `shortenJailBy(s, now, ms)` / `lengthenJailBy(s, now, ms)`: the same by a length of time; `jailLeft(s, now)`.
+- All of them do nothing (and return zeros) when the boss is not in jail.
+
+## 3. The API
+
+`POST /api/play/start { kind: 'yard', ref: 'call' | 'envelope' }` → `{ view, result: { play } }`, the play's
+`engine` `rotary` or `guard`, `skin: null`. The first round of each engine is a practice round (`isPractice`).
+
+`POST /api/play/finish { id, inputs }` → `{ view, result: { report } }`:
+
+| grade | stamp | effects | line | extra fields |
+|---|---|---|---|---|
+| `CONNECTED` | Connected | `[{ k: 'jail', v: −ms }, { k: 'bail', v: −$ }]` | "Ferro. Sit tight, the lawyer is on his way." (Lawyer: "Ferro. Sit tight. Your lawyer is already in the judge's chambers.") | `ref, dialled, lawyer, cut` |
+| `WRONG_NUMBER` | Wrong number | `[]` | "Wrong number. The guard taps his watch." | `ref, dialled, wrongAt` |
+| `SLIPPED` | Slipped | `[{ k: 'jail', v: −ms }, { k: 'bail', v: −$ }]` | "{Span} off. Somebody upstairs likes you." (from the real cut: "Two minutes off…") | `ref, reachedAt, cut` |
+| `CAUGHT` | Caught | first time `[{ k: 'jail', v: +ms }, { k: 'bail', v: +$ }]`, then `[]` | "Caught. The guard pockets the envelope and adds {span} to your sentence." / "Caught again. He keeps the envelope and only shakes his head." | `ref, caughtAt, cut` |
+| `MISS` | Visiting over | `[]` | "Visiting hours are over. The envelope goes back in your coat." (time ran out short of the hand) | `ref, cut` |
+| `MISS` | Line dead | `[]` | "The line went dead before anyone heard you." (a finish after deadline + 2 s) | `ref` |
+| `FORFEIT` | — | `[]` | "You hung up." / "You kept the envelope in your coat." | `ref` |
+
+An expiry (housekeeping, 5 s past the deadline) is a `MISS` with `expired: true` and no effect. A finish when the
+boss is already out (bail, or the term ran out) is refused: "You are already out." Effects with a 0 value are left
+out. Each cut or catch logs a `jail` line ("One call to Ferro, and the lawyer is on his way: forty-two seconds off
+your sentence.").
+
+**The outcome follows the engine's marks, not the band.** A practice round never grades below GOOD (README §5), so
+the kind reads `graded.wrongAt === -1` (all seven right) for the call and `graded.marks[0] === 'slipped'` for the
+envelope: the practice round is easier, never free. Any fault (`malformed`, `count`, `gap`) on the envelope is CAUGHT;
+on the call it is a WRONG_NUMBER.
+
+## 4. ROTARY (`shared/play/rotary.js`)
+
+The number is the 555 exchange and four seeded digits. A paper slip shows it for 1.5 s after GO (practice: 2.5 s,
+and it stays scratched on the wall, `params.pin`), then it is gone. Digit n (1-9, 0 as 10) travels n × 30° from its
+hole to the finger stop at four o'clock; a release past 80% of that counts; the wheel springs back at ten holes a
+second (`(d || 10) × 100` ms) and the next digit cannot start until it is back.
+
+- Params: `{ v, digits, showMs, pin, stepDeg: 30, countAt: 0.8, returnPerStepMs: 100, dragMinMs: 250, limitMs
+  (25 s; practice 30 s), practice }`.
+- Inputs: `{ digits: [{ d: 0..9, at }] }`, `at` = the release in ms from GO, at most 7, at least 350 ms apart.
+- `earliestAt(params, prev) = (prev ? prev.at + returnMs(prev.d) : showMs) + 250`. A digit sooner than that makes
+  the inputs impossible (fault `gap`, the worst grade). `floorMs` is the ideal dial's last release.
+- `grade` → `{ ok, parts (1 per right digit), marks, dialled, wrongAt (first wrong position, or -1), score, grade }`.
+  All seven right is PERFECT; anything less, a missing digit or one after the limit is a MISS.
+
+The stage (`public/js/play/engines/rotary.js`): the steel inmate phone on a cinderblock wall with a red Dymo strip of
+the seven slots; on the thumb, the black bakelite wheel (neutral greys, bone-ringed holes, chrome finger stop), the
+holes 44 px or more on a phone and on a tall desk. The finger goes into a hole and drags the wheel round (pointer
+capture; a drag that jumps more than 100° is ignored); a clack and sparks at the stop; the wheel ticks back ('key'
+per hole). Keys 0-9 dial on a desk. Practice refuses a wrong hole with a 'deny' and a ghost finger pulls the first
+digit before GO. A wrong digit ends the call at once ("Wrong number", a shake); seven right ring twice ('buzz') and
+"Somebody picks up". On CONNECTED the result shows Ferro's portrait and types his line (`dialogue.js` typewriter).
+
+## 5. GUARD (`shared/play/guard.js`)
+
+Slide the envelope 280 px across the felt to the visitor's hand. The guard starts looking away, then turns back and
+forth on a seeded schedule (away 0.9-2.0 s, watching 0.8-1.6 s); his keys jingle 400 ms before he turns to look, and
+he gives 150 ms of grace when he turns. Moving more than 3 px within any 100 ms while he watches is caught. The felt
+drags: the envelope never moves faster than 0.15 px/ms, so the crossing takes two or three looks away. 12 s limit.
+
+- Params: `{ v, track: 280, speed: 0.15, tellMs: 400, graceMs: 150, still: 3, stillMs: 100, maxStep: 60, slack: 4,
+  limitMs: 12_000, practice, watches: [{ a, b }] }` (practice: looks away 1.3× longer, looks 0.8× shorter, and he
+  never catches).
+- Inputs: `{ path: [[t, x], …] }`, x = 0-280 at t ms from GO, at most 300 samples, t increasing and ≥ 30 ms apart;
+  straight lines between samples. A step over 60 px, faster than the felt, or off the table is `malformed`.
+- `grade` → `{ ok, parts: [score], marks: ['slipped' | 'caught' | 'short'], caught, caughtAt, reachedAt, x, score,
+  grade }`. Helpers: `watchAt`, `nextWatch`, `xAt`, `reachedAt`, `caughtAt(params, path, until)`, `pathFault`.
+
+The stage (`public/js/play/engines/guard.js`): the visiting room, the guard's wire-glass window with an eye medallion
+that lights while he watches, the keys, the red wood table with a felt groove, the visitor's hand. Drag anywhere on
+the play area (relative, so a thumb never covers the envelope), or hold Space / → on a desk. Each state is a word and
+a shape as well as a light (`data-mode`: away, tell, watch, caught, slipped), so reduced motion loses nothing. The
+keys tell is three 'key' clicks; caught is a red flash, a shake, a buzz and 'busted'; slipped is sparks and 'coins'.
+A practice guard freezes the envelope while he looks and says "He would have seen that".
+
+## 6. The page (`public/js/play/kinds/yard.js`, `public/css/play-yard.css`)
+
+- `blockerExtras('jail', v, now)` → the row (`yardRow`): a kicker "Do your time", one button per move
+  (`data-act="yard-call"` / `"yard-envelope"`, 52 px tall, its gain "−20% time and bail" / "−30% time and bail ·
+  risky", a pip per attempt left), and a note on the cut so far or the cap. A button that cannot start is disabled,
+  says why in short ("Call made", "Envelope spent", "Under 30 s left", "Half the sentence is gone") and carries the
+  server's own words as its title and label. Nothing for laying low.
+- `stage(play)` → kicker "Do your time · One call" / "Do your time · Visiting room", titles "Call Ferro" / "Slip the
+  Guard".
+- `stamps`: CONNECTED (rotary phone, 'text'), WRONG_NUMBER (candlestick phone, 'deny'), SLIPPED (envelope, 'coins'),
+  CAUGHT (handcuffs, the BUSTED look, 'busted'). MISS uses the stage's own stamp with the report's word.
+- `onReport` puts the report's line over the effect chips: CONNECTED with Ferro's portrait, typed; the rest plain.
+  A Done button closes the stage; it closes by itself once the line has been read.
+- Sounds are from the set only: tap, deny, key, buzz, text, coins, busted.
+
+## 7. The phone text
+
+`jail.call` (Ferro, `when: 'jail'`, feature `yard`): "They give you one call. Make it to me. Dial from memory; the
+guards do not lend paper." It goes out with `LIVE.yard`, once, the first time a boss with a burner is in jail.
+
+## 8. Dev
+
+`POST /api/dev/jail { seconds? }` (dev mode only, 404 otherwise) puts the boss in County for `seconds` (10-3600,
+default 120) as a bust would, merging into a running term. `POST /api/dev/finish` clears it.
+
+## 9. Settled for the package
+
+- **A fifth outcome.** An envelope that never reaches the hand before 12 s is neither slipped nor caught: MISS
+  "Visiting over", no effect (the plan named four grades).
+- **The felt has a speed limit** (0.15 px/ms), so the envelope cannot be flicked across in one look away; a path
+  faster than that is malformed, and malformed is caught.
+- **A wrong digit ends the call** at once (it is a wrong number either way; no reason to dial four more).
+- **The digit's time is the wheel's.** A release before the wheel is back would be impossible input; the stage
+  clamps a hurried digit's `at` to `earliestAt` (the wheel was still turning) instead of sending it.
+- **The second envelope stays** once a long sentence is cut under 5 min (`yard.long`).
+- **No rail cards.** Do Your Time shows only in the jail banners; there is nothing to do about it when free.
+- **The practice number stays on the wall**, and practice is not a free win (outcomes from the marks, §3).

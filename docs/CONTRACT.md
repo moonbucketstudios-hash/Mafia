@@ -110,6 +110,7 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 `POST /api/dev/finish` makes every active run finish now (`endsAt = now`), clears jail and brings Roxie back to the
 avenue (`roxieAt = now`),
 `POST /api/dev/event { eventId? }` spawns a pending dialogue event (random eligible one when no id).
+`POST /api/dev/jail { seconds? }` puts the boss in jail for `seconds` (10-3600, default 120) as a bust would.
 All return `{ view }`. Dev mode also adds the `drill` play kind: `POST /api/play/start { kind: 'drill', ref }` with
 `ref` = `needle` or `pour` (add `:practice` for a practice round) deals a real round with no game effect, for the stage
 and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does not exist.
@@ -159,7 +160,7 @@ and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does n
   layLowUntil: 0,
   layLowLockedUntil: 0,                    // the part of a lay-low imposed by a dialogue (cannot be ended early)
   layLowBonus: 0,                          // heat shed beyond the normal rate while laying low by choice
-  jail: null | { since, until, bail, reason },  // bail = full bail amount at `since`
+  jail: null | { since, until, bail, reason, yard },  // bail = full bail amount at `since`; yard: Do Your Time's count (docs/plays/yard.md)
   hideout: 1,
   upgrades: { burners: 0, scanner: 0, fake_ids: 0, vault: 0, armored: 0 },
   payroll: { beat_cop: false, detective: false, captain: false, judge: false, senator: false },
@@ -321,6 +322,11 @@ keeps the later release (`until = max(running.until, now + seconds·1000)`), and
 `bail` is what was still owed on the running term (`bailCost(running, now)`) plus the new charge, with
 `since = now`. `stats.jailSeconds` grows only by the time actually added. `bailCost(jail, now) =
 max(10, ceil(bail × clamp((until − now) / (until − since), 0, 1)))`, 0 once released, never above the full bail.
+A term carries Do Your Time's count, `yard = { call, env, cut, caught, first, long }`: kept when a term merges into a
+running one, fresh otherwise (`first` on the boss's very first term); a term without it reads as fresh
+(`shared/play/yard.js` `yardOf`). `shortenJail(s, now, frac)` / `lengthenJail(s, now, frac)` move the release by a
+share of the time left (never sooner than now + 5 s), scale `bail` with the stay so `bailCost` moves by the same
+share, and keep `stats.jailSeconds` honest ([docs/plays/yard.md](plays/yard.md) §2).
 
 **Other actions** (all tick first, validate, spend with "stash first, then clean", log a line, return the view):
 hire (`bedsUsed(state) < crewCap`, price `hireCost(c, bedsUsed(state))`, `invested = price`), fire (not busy; others −2
