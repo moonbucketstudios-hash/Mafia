@@ -18,6 +18,7 @@ import * as engine from './game/engine.js';
 import { GameError } from './game/engine.js';
 import { buildView } from './game/view.js';
 import { cryptoRandom } from './game/rng.js';
+import { KIND_IDS, DEV_KIND_IDS } from './game/kinds/index.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = resolve(ROOT, 'public');
@@ -72,6 +73,47 @@ export function runtimeFlags(env = process.env) {
   const platform = PROXIED_PLATFORMS.find((k) => env[k]);
   const trustProxy = env.TRUST_PROXY === undefined && platform ? 1 : parseTrustProxy(env.TRUST_PROXY);
   return { production, dev: env.RL_DEV === '1' && !devBlocked, devBlocked, trustProxy };
+}
+
+// ───────────── play inputs (docs/plays/README.md) ─────────────
+// A finish body's `inputs` is deep-copied through a whitelist before the engine sees it: only these keys (others are
+// dropped), only finite numbers and these words as values, arrays of at most 300 items, containers nested at most 3
+// deep. Anything else makes the inputs malformed (null), which the play framework grades as the worst grade rather
+// than a 400, so a client cannot probe a round for free.
+const INPUT_KEYS = new Set(['taps', 'holds', 'calls', 'stops', 'hits', 'pick', 'turns', 'digits', 'path', 'holdMs', 'j', 'd', 'i', 'w', 'n', 'at']);
+const INPUT_WORDS = new Set(['in', 'out', 'L', 'U', 'R']);
+export const INPUT_LIMITS = Object.freeze({ items: 300, depth: 3 });
+const BAD = Symbol('bad');
+
+/** The sanitized copy of a play's inputs: undefined when absent, null when malformed, else a clean object. */
+export function sanitizePlayInputs(value) {
+  if (value === undefined) return undefined;
+  const copy = (v, depth) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : BAD;
+    if (typeof v === 'string') return INPUT_WORDS.has(v) ? v : BAD;
+    if (!v || typeof v !== 'object' || depth >= INPUT_LIMITS.depth) return BAD;
+    if (Array.isArray(v)) {
+      if (v.length > INPUT_LIMITS.items) return BAD;
+      const out = [];
+      for (const x of v) {
+        const c = copy(x, depth + 1);
+        if (c === BAD) return BAD;
+        out.push(c);
+      }
+      return out;
+    }
+    const out = {};
+    for (const [k, x] of Object.entries(v)) {
+      if (!INPUT_KEYS.has(k)) continue;
+      const c = copy(x, depth + 1);
+      if (c === BAD) return BAD;
+      out[k] = c;
+    }
+    return out;
+  };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const clean = copy(value, 0);
+  return clean === BAD ? null : clean;
 }
 
 function clampInt(v, lo, hi, dflt) {
@@ -471,8 +513,10 @@ export function createApp({
     next();
   };
 
+  // The poll is the only request that says the player is here (present: true): play kinds spawn offers, such as street
+  // tips, only then. The sweep and every action tick without it.
   api.get('/state', requireAuth, readRateLimit, async (req, res) => {
-    const { view } = await mutatePlayer(req.playerId, (state, now) => engine.tick(state, now, rng), { positionMaxAgeMs: positionCacheMs });
+    const { view } = await mutatePlayer(req.playerId, (state, now) => engine.tick(state, now, rng, { present: true }), { positionMaxAgeMs: positionCacheMs });
     res.json({ ok: true, view });
   });
 
@@ -514,6 +558,16 @@ export function createApp({
     got: b.got && typeof b.got === 'object' && !Array.isArray(b.got) ? b.got : undefined,
     read: Array.isArray(b.read) ? b.read.filter((id) => typeof id === 'string') : undefined
   }));
+  // Plays (docs/plays/README.md). The kind comes from an enum (the dev-only drill only in dev mode, where the engine is
+  // told so too); ids and refs are short strings; inputs go through the whitelist above. Same rate limit as every action.
+  const playKinds = new Set(dev ? [...KIND_IDS, ...DEV_KIND_IDS] : KIND_IDS);
+  const playKind = (v) => (typeof v === 'string' && playKinds.has(v) ? v : undefined);
+  const shortStr = (v) => (typeof v === 'string' && v.length <= 40 ? v : undefined);
+  action('/play/start', engine.startPlay, (b) => ({ kind: playKind(b.kind), ref: shortStr(b.ref), dev }));
+  action('/play/finish', engine.finishPlay, (b) => ({ id: shortStr(b.id), inputs: sanitizePlayInputs(b.inputs) }));
+  action('/play/forfeit', engine.forfeitPlay, (b) => ({ id: shortStr(b.id) }));
+  action('/play/next', engine.nextPlay, (b) => ({ id: shortStr(b.id), choice: b.choice === 'walk' || b.choice === 'again' ? b.choice : undefined }));
+  action('/play/pass', engine.passPlay, (b) => ({ kind: playKind(b.kind), ref: shortStr(b.ref), dev }));
 
   if (dev) {
     const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);

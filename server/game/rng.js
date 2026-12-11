@@ -16,28 +16,9 @@ export function cryptoRandom() {
   return (hi * 67108864 + lo) / 9007199254740992;
 }
 
-/** Small, fast, seedable PRNG (mulberry32) for tests and reproducible simulations. */
-export function seededRandom(seed = 1) {
-  let a = seed >>> 0;
-  return function rng() {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Integer in [min, max], inclusive. */
-export function randInt(rng, min, max) {
-  if (max < min) [min, max] = [max, min];
-  return min + Math.floor(rng() * (max - min + 1));
-}
-
-/** Uniform pick from a non-empty array. */
-export function pick(rng, list) {
-  return list[Math.floor(rng() * list.length) % list.length];
-}
+// The seedable PRNG (mulberry32) and the small helpers live in shared/play/rand.js, where the play engines use them
+// in the browser too; re-exported here so every existing import keeps working (mulberry32 is seededRandom by name).
+export { seededRandom, mulberry32, randInt, pick } from '../../shared/play/rand.js';
 
 /** Weighted pick: items with weightFn(item) > 0. Returns null for an empty/zero-weight list. */
 export function weightedPick(rng, items, weightFn) {

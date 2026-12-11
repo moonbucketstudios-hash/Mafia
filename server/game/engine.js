@@ -15,19 +15,18 @@ import { cryptoRandom, randInt, pick, weightedPick } from './rng.js';
 import { generateName } from './names.js';
 import { spawnEvent, applyChoice, getEventDef, isEligible, activeEvents } from './events.js';
 import { imposeJail } from './jail.js';
+import { GameError } from './errors.js';
+import * as P from './play.js';
+import { kinds } from './kinds/index.js';
+import { normalizeDay } from './day.js';
+import { planRun, normalizeRun } from './runmods.js';
 
 const { MIN, HOUR } = TIME;
 const STEP_MS = 10 * MIN;
 const STATE_VERSION = 1;
 
-export class GameError extends Error {
-  constructor(message, code) {
-    super(message);
-    this.name = 'GameError';
-    this.status = 400;
-    if (code) this.code = code;
-  }
-}
+// The refusal every action throws (HTTP 400). It lives in errors.js so the play kinds can throw it too.
+export { GameError };
 
 // ───────────────────────────── small helpers ─────────────────────────────
 
@@ -39,21 +38,23 @@ const firstName = (m) => m.nick || m.name.split(' ')[0];
 const roleName = (role) => ROLES[role]?.name || role;
 const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 
-function nextId(s, prefix) {
+export function nextId(s, prefix) {
   const id = `${prefix}${s.seq}`;
   s.seq += 1;
   return id;
 }
 
+// addLog, spend, nextId and checkRankUp are exported for the play kinds (server/game/kinds, docs/plays/README.md).
+
 /** Adds a log line, keeping the log newest first even when the line is back-dated (e.g. a jail release). */
-function addLog(s, kind, text, t) {
+export function addLog(s, kind, text, t) {
   const i = s.log.findIndex((l) => !(l.t > t));
   s.log.splice(i < 0 ? s.log.length : i, 0, { t, kind, text });
   if (s.log.length > GAME.maxLog) s.log.length = GAME.maxLog;
 }
 
 /** Pays `amount` from the stash first, then clean money. Throws if the player cannot afford it. */
-function spend(s, amount, what = 'that') {
+export function spend(s, amount, what = 'that') {
   amount = Math.max(0, Math.round(amount));
   if (totalCash(s) + 1e-6 < amount) throw new GameError(`Not enough cash for ${what}. You need ${formatMoney(amount)}.`, 'cash');
   const fromStash = Math.min(s.stash, amount);
@@ -80,7 +81,11 @@ function fill(text, vars) {
 // ───────────────────────────── state creation & migration ─────────────────────────────
 
 function emptyStats() {
-  return { opsStarted: 0, opsSuccess: 0, opsBotched: 0, busts: 0, raids: 0, earned: 0, seized: 0, wagesPaid: 0, bribesPaid: 0, eventsSeen: 0, jailSeconds: 0, bestScore: 0 };
+  return {
+    opsStarted: 0, opsSuccess: 0, opsBotched: 0, busts: 0, raids: 0, earned: 0, seized: 0, wagesPaid: 0, bribesPaid: 0, eventsSeen: 0, jailSeconds: 0, bestScore: 0,
+    // the plays (docs/plays/README.md): Work It rounds, the Squeeze, the Getaway
+    rounds: 0, perfects: 0, perfectStreak: 0, bestPerfectStreak: 0, squeezed: 0, squeezeStreak: 0, bestSqueezeStreak: 0, getaways: 0, closeCalls: 0
+  };
 }
 
 /** Fills in anything missing from an older or partial state (forward compatible with new data ids). Mutates. */
@@ -113,6 +118,8 @@ export function normalizeState(s) {
   s.recruits = s.recruits || { list: [], refreshAt: 0 };
   s.fronts = s.fronts || {};
   s.active = s.active || [];
+  // Runs started before the plays get their planned time from their own clock, empty mods and no Work It rounds.
+  for (const run of s.active) normalizeRun(run);
   s.pattern = s.pattern || {};
   s.buffs = s.buffs || [];
   s.event = s.event || null;
@@ -151,6 +158,18 @@ export function normalizeState(s) {
     } else if (s.flags.metRoxie && !viceOpen(s)) s.flags.metRoxie = false;
   }
   s.seq = s.seq || 1;
+  // The plays (docs/plays/README.md): s.plays (public), s.hidden (server-only: buildView strips it), the rolling 24 h
+  // ledger s.day, and Street Tips' public state s.tips (nextAt 0: the first tip comes 90 s after the next present poll).
+  P.normalizePlays(s);
+  s.day = normalizeDay(s.day);
+  const tips = s.tips && typeof s.tips === 'object' && !Array.isArray(s.tips) ? s.tips : {};
+  s.tips = {
+    ...tips,
+    offer: tips.offer && typeof tips.offer === 'object' && !Array.isArray(tips.offer) ? tips.offer : null,
+    nextAt: Number.isFinite(tips.nextAt) ? tips.nextAt : 0,
+    lastKind: typeof tips.lastKind === 'string' ? tips.lastKind : null,
+    n: Number.isSafeInteger(tips.n) && tips.n >= 0 ? tips.n : 0
+  };
   // Crew assigned to runs that no longer exist are freed.
   const runIds = new Set(s.active.map((r) => r.runId));
   for (const m of s.crew) if (m.runId && !runIds.has(m.runId)) m.runId = null;
@@ -399,6 +418,9 @@ function housekeeping(s, now, rng, ctx) {
   if (now >= (s.recruits.refreshAt || 0)) {
     s.recruits = { list: generateCandidates(s, now, rng), refreshAt: now + GAME.recruitRefreshMinutes * MIN };
   }
+  // The plays last, so any draw they make comes after every existing one: expiry, the 24 h ledger, and each kind's
+  // housekeeping (which may only draw from rng while ctx.present).
+  P.playHousekeeping(s, now, rng, ctx);
 }
 
 /** The STORY_CREW entry behind a story member (see server/game/story.js), or null for everyone else. */
@@ -426,11 +448,12 @@ function walkouts(s, now, ctx) {
 /**
  * Run any action: clone, tick, apply. Actions count as activity (lastActive, which keeps passive income flowing
  * for GAME.offlineCapHours) unless `active` is false or the action sets ctx.passive = true because it changed
- * nothing that matters (so free no-op requests cannot keep the offline cap open forever).
+ * nothing that matters (so free no-op requests cannot keep the offline cap open forever). ctx.present is true only
+ * for the GET /api/state poll (tick with { present: true }): the player has the game open in front of them.
  */
-function mutate(state, now, rng, fn, { active = true } = {}) {
+function mutate(state, now, rng, fn, { active = true, present = false } = {}) {
   const s = normalizeState(structuredClone(state));
-  const ctx = { now, rng, posts: [], passive: !active };
+  const ctx = { now, rng, posts: [], passive: !active, present: present === true };
   tickInPlace(s, now, rng, ctx);
   const result = fn(s, ctx) ?? null;
   if (!ctx.passive) s.lastActive = Math.max(s.lastActive || 0, now);
@@ -442,15 +465,19 @@ function mutate(state, now, rng, fn, { active = true } = {}) {
   return { state: s, result, posts: ctx.posts };
 }
 
-/** Read/sweep tick: brings state up to date without counting as player activity. Returns { state, result:null, posts }. */
-export function tick(state, now, rng = cryptoRandom) {
-  return mutate(state, now, rng, () => null, { active: false });
+/**
+ * Read/sweep tick: brings state up to date without counting as player activity. Returns { state, result:null, posts }.
+ * Only the GET /api/state poll passes { present: true } (the background sweep and every action pass nothing): the
+ * play kinds' housekeeping spawns offers such as street tips only then.
+ */
+export function tick(state, now, rng = cryptoRandom, { present = false } = {}) {
+  return mutate(state, now, rng, () => null, { active: false, present });
 }
 
 // ───────────────────────────── ranks ─────────────────────────────
 
 /** Logs + posts a promotion if respect moved the player up a rank. Returns the rankUp object or null. */
-function checkRankUp(s, beforeRespect, now, ctx) {
+export function checkRankUp(s, beforeRespect, now, ctx) {
   const from = rankForRespect(beforeRespect);
   const to = rankForRespect(s.respect);
   if (to.index <= from.index) return null;
@@ -531,6 +558,7 @@ export function startOp(state, now, rng = cryptoRandom, { opId, crewIds } = {}) 
       risk: p.risk, botch: p.botch, payMin: p.payMin, payMax: p.payMax, respect: p.respect, heat: op.heat,
       jailSeconds: p.jailSeconds, seizeFrac: p.seizeFrac, arrestChance: p.arrestChance
     };
+    planRun(run, p.time * 1000); // planned, mods, work (server/game/runmods.js)
     for (const id of p.buffIds) {
       const b = s.buffs.find((x) => x.id === id);
       if (b) b.uses -= 1;
@@ -570,13 +598,63 @@ const BUST_HEADLINES = [
   'Flashbulbs outside County: {name}, cuffed, after "{op}" went wrong.'
 ];
 
+/** The job a run is for (a job removed from the data since counts as old street business). */
+function opOf(run) {
+  return own(OPS_BY_ID, run.opId) || { id: run.opId, name: 'Old business', cat: 'street', rank: 0, pay: [run.payMin, run.payMax] };
+}
+
+/**
+ * The bust branch of resolveRun: seizure, jail, bust heat, lost face and crew arrests (CONTRACT §5 "Collect"). Mutates
+ * s, `members` and `out`; returns the xp each member gains. Records ctx.bust = { runId, seized, jailBefore (a copy of
+ * s.jail before this term, or null), jailUntil, jailAdded (seconds the stay grew by), arrested: [{ id,
+ * jailUntilBefore, loyaltyBefore }], respectDelta, heatDelta, avgPay }, everything The Getaway (docs/plays/chase.md)
+ * needs to give a bust back.
+ */
+function applyBust(s, run, members, out, now, ctx) {
+  const { rng } = ctx;
+  const op = opOf(run);
+  const rankBefore = rankForRespect(s.respect);
+  out.type = 'busted';
+  out.title = 'BUSTED';
+  const mods = empireModifiers(s, now);
+  out.seized = Math.round(s.stash * (1 - mods.protect) * run.seizeFrac);
+  s.stash -= out.seized;
+  out.jailSeconds = run.jailSeconds;
+  const jailBefore = s.jail ? { ...s.jail } : null;
+  const avgPay = (run.payMin + run.payMax) / 2;
+  const term = imposeJail(s, now, run.jailSeconds, bailFor(avgPay, rankBefore.index), op.name);
+  const heatBefore = s.heat;
+  s.heat = Math.min(100, s.heat + GAME.bustHeat);
+  // Getting cuffed costs face (a quarter of the job's respect), but never a rank: the floor is the current rank.
+  const floor = Math.min(s.respect, rankBefore.min);
+  out.respect = Math.max(floor, s.respect - Math.round(run.respect * 0.25)) - s.respect;
+  const xpGain = Math.round(run.respect * 0.25);
+  const arrested = [];
+  for (const m of members) {
+    if (rng() < run.arrestChance) {
+      arrested.push({ id: m.id, jailUntilBefore: m.jailUntil, loyaltyBefore: m.loyalty });
+      m.jailUntil = now + 2 * run.jailSeconds * 1000;
+      m.loyalty = Math.max(0, m.loyalty - 10);
+      out.crewArrested.push({ id: m.id, name: crewDisplayName(m) });
+    } else {
+      m.loyalty = Math.max(0, m.loyalty - 3);
+    }
+  }
+  s.stats.busts += 1;
+  s.stats.seized += out.seized;
+  ctx.bust = {
+    runId: run.runId, seized: out.seized, jailBefore, jailUntil: term.until, jailAdded: term.added, arrested,
+    respectDelta: out.respect, heatDelta: Math.round((s.heat - heatBefore) * 100) / 100, avgPay
+  };
+  return xpGain;
+}
+
 /** Resolves one finished run. Mutates s; returns the outcome. */
 function resolveRun(s, run, now, ctx) {
   const { rng } = ctx;
-  const op = own(OPS_BY_ID, run.opId) || { id: run.opId, name: 'Old business', cat: 'street', rank: 0, pay: [run.payMin, run.payMax] };
+  const op = opOf(run);
   s.active = s.active.filter((r) => r.runId !== run.runId);
   const members = run.crew.map((id) => s.crew.find((m) => m.id === id)).filter(Boolean);
-  const rankBefore = rankForRespect(s.respect);
   const respectBefore = s.respect;
   const heatBefore = s.heat;
   const out = {
@@ -602,29 +680,7 @@ function resolveRun(s, run, now, ctx) {
     s.heat = Math.min(100, s.heat + 3);
     s.stats.opsBotched += 1;
   } else {
-    out.type = 'busted';
-    out.title = 'BUSTED';
-    const mods = empireModifiers(s, now);
-    out.seized = Math.round(s.stash * (1 - mods.protect) * run.seizeFrac);
-    s.stash -= out.seized;
-    out.jailSeconds = run.jailSeconds;
-    imposeJail(s, now, run.jailSeconds, bailFor((run.payMin + run.payMax) / 2, rankBefore.index), op.name);
-    s.heat = Math.min(100, s.heat + GAME.bustHeat);
-    // Getting cuffed costs face (a quarter of the job's respect), but never a rank: the floor is the current rank.
-    const floor = Math.min(s.respect, rankBefore.min);
-    out.respect = Math.max(floor, s.respect - Math.round(run.respect * 0.25)) - s.respect;
-    xpGain = Math.round(run.respect * 0.25);
-    for (const m of members) {
-      if (rng() < run.arrestChance) {
-        m.jailUntil = now + 2 * run.jailSeconds * 1000;
-        m.loyalty = Math.max(0, m.loyalty - 10);
-        out.crewArrested.push({ id: m.id, name: crewDisplayName(m) });
-      } else {
-        m.loyalty = Math.max(0, m.loyalty - 3);
-      }
-    }
-    s.stats.busts += 1;
-    s.stats.seized += out.seized;
+    xpGain = applyBust(s, run, members, out, now, ctx);
   }
   s.stash += out.payout;
   s.stats.earned += out.payout;
@@ -752,8 +808,14 @@ export function collectOp(state, now, rng = cryptoRandom, { runId } = {}) {
     const run = typeof runId === 'string' ? s.active.find((r) => r.runId === runId) : null;
     if (!run) throw new GameError('That job is not on your books.');
     if (run.endsAt > now + 1000) throw new GameError(`Not finished yet. ${formatDuration((run.endsAt - now) / 1000)} to go.`);
+    // Collecting a job forfeits its open Work It round (docs/plays/work.md).
+    P.forfeitOpenIf(s, now, ctx, (play) => play.kind === 'work' && play.ref === run.runId);
+    ctx.bust = null;
     const outcome = resolveRun(s, run, now, ctx);
     outcome.event = maybeTriggerEvent(s, now, rng);
+    // The collect hook (docs/plays/README.md): after maybeTriggerEvent, so every draw a kind makes comes after all the
+    // existing ones. Single collects only: Collect all gets no hook.
+    for (const K of kinds()) if (typeof K.onCollect === 'function') K.onCollect(s, run, outcome, now, ctx);
     return { outcome };
   });
 }
@@ -769,6 +831,8 @@ export function collectAll(state, now, rng = cryptoRandom, { cats } = {}) {
     const inScope = (r) => !only || only.has(OPS_BY_ID[r.opId]?.cat || 'street');
     const ready = s.active.filter((r) => r.endsAt <= now + 1000 && inScope(r)).sort((a, b) => a.endsAt - b.endsAt);
     if (!ready.length) throw new GameError('Nothing is ready to collect.');
+    const readyIds = new Set(ready.map((r) => r.runId));
+    P.forfeitOpenIf(s, now, ctx, (play) => play.kind === 'work' && readyIds.has(play.ref));
     const outcomes = ready.map((run) => resolveRun(s, run, now, ctx));
     const ev = maybeTriggerEvent(s, now, rng);
     if (ev) outcomes[outcomes.length - 1].event = true;
@@ -1058,6 +1122,35 @@ export function chooseEvent(state, now, rng = cryptoRandom, { optionId } = {}) {
   });
 }
 
+// ───────────────────────────── plays ─────────────────────────────
+// Hands-on rounds (docs/plays/README.md): the framework is server/game/play.js, the kinds server/game/kinds, the
+// engines shared/play. `dev` is set by the route (true only with RL_DEV=1); the dev-only drill kind needs it.
+
+/** POST /api/play/start { kind, ref } → { play, forfeited? } */
+export function startPlay(state, now, rng = cryptoRandom, { kind, ref, dev = false } = {}) {
+  return mutate(state, now, rng, (s, ctx) => P.startPlay(s, now, rng, ctx, { kind, ref, dev }));
+}
+
+/** POST /api/play/finish { id, inputs } → { report } */
+export function finishPlay(state, now, rng = cryptoRandom, { id, inputs } = {}) {
+  return mutate(state, now, rng, (s, ctx) => P.finishPlay(s, now, rng, ctx, { id, inputs }));
+}
+
+/** POST /api/play/forfeit { id } → { report } */
+export function forfeitPlay(state, now, rng = cryptoRandom, { id } = {}) {
+  return mutate(state, now, rng, (s, ctx) => P.forfeitPlay(s, now, rng, ctx, { id }));
+}
+
+/** POST /api/play/next { id, choice } → { report } or { play } */
+export function nextPlay(state, now, rng = cryptoRandom, { id, choice } = {}) {
+  return mutate(state, now, rng, (s, ctx) => P.nextPlay(s, now, rng, ctx, { id, choice }));
+}
+
+/** POST /api/play/pass { kind, ref } → {} */
+export function passPlay(state, now, rng = cryptoRandom, { kind, ref, dev = false } = {}) {
+  return mutate(state, now, rng, (s, ctx) => P.passPlay(s, now, rng, ctx, { kind, ref, dev }));
+}
+
 // ───────────────────────────── dev tools (RL_DEV only) ─────────────────────────────
 
 export function devGrant(state, now, rng = cryptoRandom, { cash, clean, respect, heat } = {}) {
@@ -1100,5 +1193,5 @@ export function devEvent(state, now, rng = cryptoRandom, { eventId } = {}) {
 export const ACTIONS = {
   startOp, collectOp, collectAll, hireCrew, rerollRecruits, fireCrew, trainCrew, bonusCrew,
   buyFront, upgradeFront, upgradeHideout, buyUpgrade, hirePayroll, dropPayroll, layLow, bribe, postBail,
-  tutorialDone, chooseEvent, visitRoxie, devGrant, devFinish, devEvent
+  tutorialDone, chooseEvent, visitRoxie, startPlay, finishPlay, forfeitPlay, nextPlay, passPlay, devGrant, devFinish, devEvent
 };

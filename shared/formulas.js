@@ -340,6 +340,38 @@ const BEST_PAY_BY_RANK = (() => {
 export function bestUnlockedPay(rankIndex) {
   return BEST_PAY_BY_RANK[clamp(Math.floor(rankIndex) || 0, 0, BEST_PAY_BY_RANK.length - 1)];
 }
+
+// ───────────────────────────── play money units (docs/plays/README.md) ─────────────────────────────
+// Rewards the plays pay in cash are counted in units that depend on rank only, so a bigger hideout cannot inflate them.
+
+/** Job slots a typical boss keeps busy at each rank index (Legend tiers keep the last value). */
+export const TYPICAL_SLOTS = Object.freeze([1, 1.5, 2, 2.5, 3, 3.5, 4.5, 5, 5.5, 6, 6.5, 7]);
+export function typicalSlots(rankIndex) {
+  return TYPICAL_SLOTS[clamp(Math.floor(rankIndex) || 0, 0, TYPICAL_SLOTS.length - 1)];
+}
+
+/**
+ * The best net $/min of one job slot at a rank: over every job unlocked by rank alone, (average pay × rankPayoutMult
+ * − cost) / minutes. Street Rat $420, Runner $697, Hustler $1,276, Capo $14,601.
+ */
+export function slotRate(rankIndex) {
+  const r = Math.max(0, Math.floor(rankIndex) || 0);
+  const mult = rankPayoutMult(r);
+  let best = 0;
+  for (const o of OPS) {
+    if (o.rank > r) continue;
+    best = Math.max(best, (((o.pay[0] + o.pay[1]) / 2) * mult - o.cost) / (o.time / 60));
+  }
+  return best;
+}
+
+/**
+ * A "street minute": what a street tip pays per minute of its worth. slotRate × (1 + 0.25 × (typicalSlots − 1)).
+ * Street Rat $420, Runner $784, Hustler $1,595, Capo $27,377.
+ */
+export function streetMinute(rankIndex) {
+  return slotRate(rankIndex) * (1 + 0.25 * (typicalSlots(rankIndex) - 1));
+}
 /** A buff is live until its expiresAt (buffs saved before expiry existed never expire). */
 export function buffActive(b, now) {
   return !(b.expiresAt && b.expiresAt <= now);

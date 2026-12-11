@@ -1,0 +1,411 @@
+# RED LEDGER · Plays
+
+A **play** is a hands-on round of a few seconds: tap when the needle crosses the band, hold to pour and let go before
+the target, and so on. The server deals it, times it and grades it; the browser only draws it and sends back what the
+player did and when. Release 1 has five features built on plays, each in a file of its own:
+
+| Kind | Feature | Doc | What starts it |
+|---|---|---|---|
+| `work` | Work It: rounds that shove a job's clock | [work.md](work.md) | the player, on a running job (`ref` = the run id) |
+| `tip` | Street Tips: grab an offer before the fuse burns out | [tips.md](tips.md) | the player, on an offer the spawner made |
+| `squeeze` | The Squeeze: hold to collect more | [squeeze.md](squeeze.md) | a single collect (`onCollect`); no start |
+| `chase` | The Getaway: turn a bust into a chase | [chase.md](chase.md) | a bust on a single collect (`onCollect`) |
+| `yard` | Do Your Time: jail is no longer dead air | [yard.md](yard.md) | the player, while in jail |
+
+This document is the foundation those features share: the framework, the routes, the state, the engines, the rules
+every play keeps, and the hooks a feature plugs into. **The five kinds ship as stubs** that refuse with "Not open
+yet."; each feature package replaces its own kind file (and engine files) and touches nothing else here.
+
+Contents: 1 Files · 2 Routes · 3 Lifecycle and the finish checks · 4 State · 5 The hidden-state rule · 6 Kinds ·
+7 Engines · 8 The drill (dev only) · 9 Presence · 10 The collect hook and the bust record · 11 The 24 h ledger ·
+12 Run modifiers · 13 Money units · 14 Phone texts and the feature switch · 15 Copy and content safety · 16 Tests
+
+## 1. Files
+
+| File | What it is |
+|---|---|
+| `server/game/play.js` | the framework: start, finish, forfeit, next, pass, expiry, the finish checks, `prepare()` for kinds |
+| `server/game/kinds/index.js` | the kind registry (`KIND_IDS`, `DEV_KIND_IDS`, `kindFor`, `kinds`, test-only `registerKind`/`unregisterKind`) |
+| `server/game/kinds/{work,tips,squeeze,chase,yard}.js` | one kind each (stubs until their package ships; `tips.js` is kind `tip`) |
+| `server/game/kinds/drill.js` | the dev-only drill (§8) |
+| `server/game/errors.js` | `GameError` (a refusal, HTTP 400), shared by the engine and the kinds |
+| `server/game/day.js` | the rolling 24 h ledger `s.day` (§11) |
+| `server/game/runmods.js` | `run.planned`, `run.mods`, `run.work` and the one clamp on `endsAt` (§12) |
+| `server/game/copycheck.js` | the copy rules every kind's strings are tested against (§15) |
+| `shared/play/index.js` | engine id → engine; the ten ids, unbuilt ones as stubs |
+| `shared/play/core.js` | grade words, band grading, the timing rules, `worstGrade`, `stubEngine` |
+| `shared/play/rand.js` | the seeded PRNG (mulberry32) and its helpers; `server/game/rng.js` re-exports it |
+| `shared/play/{needle,pour}.js` | the two built engines (§7) |
+| `shared/play/features.js` | `LIVE`: which features have shipped (§14) |
+
+Everything under `shared/` is served to the browser, so engines hold no secrets: a round's params are public, its
+seed is not.
+
+## 2. Routes
+
+All five are game actions (`action()` in `server/routes.js`): POST, signed in, `X-Requested-With: RedLedger`, the
+action rate limit (20 burst at 10/s per player, shared with every other action), and the usual answer
+`200 { ok: true, view, result }`. A refusal is `400 { ok: false, error, code }`.
+
+| Route | Body | `result` |
+|---|---|---|
+| `POST /api/play/start` | `{ kind, ref? }` | `{ play, forfeited?: report }` |
+| `POST /api/play/finish` | `{ id, inputs }` | `{ report }` |
+| `POST /api/play/forfeit` | `{ id }` | `{ report }` |
+| `POST /api/play/next` | `{ id, choice: 'walk' \| 'again' }` | `{ report }` or `{ play, forfeited?: report }` |
+| `POST /api/play/pass` | `{ kind, ref? }` | `{}` |
+
+**The body.** The route cleans it before the engine sees it:
+- `kind`: one of `work tip squeeze chase yard` (plus `drill` in dev mode only); anything else is dropped, and the
+  engine answers "No such play.";
+- `id` and `ref`: strings of at most 40 characters, else dropped;
+- `choice`: `walk` or `again`, else dropped;
+- `inputs` (`sanitizePlayInputs`, exported for tests): a deep copy through a whitelist. Only the keys
+  `taps holds calls stops hits pick turns digits path holdMs j d i w n at` are kept (others are dropped), every value
+  must be a finite number or one of the words `in out L U R`, arrays hold at most 300 items and containers nest at
+  most 3 deep (`INPUT_LIMITS`). Anything else makes the inputs **malformed**, which is graded as the worst grade (§3),
+  not refused, so a client cannot probe a round for free. No `inputs` at all means "no input".
+
+**The play** (what a start, or a `next` that deals again, returns; also `view.state.plays.open`):
+
+```js
+play = {
+  id,          // 'p123', single use
+  kind, ref,   // ref: the run id, offer id, … the kind was started for (null when none)
+  engine,      // 'needle', 'pour', …
+  skin,        // the kind's look for the engine (a title, art) or null
+  params,      // the engine's public params: everything the client needs to draw and pre-grade the round
+  goAt,        // server ms of GO
+  deadline,    // server ms after which no input counts (goAt + the engine's limit)
+  issuedAt,    // server ms the play was dealt
+  meta,        // the kind's public extras (round 2 of 3, …) or null
+  now          // the server's clock when it answered (not stored)
+}
+```
+
+The client starts its local timeline at `performance.now() + (goAt − now)` and sends offsets in ms from that point.
+Its GO is one-way latency later than the server's, so honest offsets are always smaller than the server's elapsed time.
+
+**The report** (finish, forfeit, expiry, a choice's answer):
+
+```js
+report = {
+  id, kind,
+  grade,       // 'PERFECT' | 'GOOD' | 'MISS' from the engine, or the kind's own word ('FORFEIT', …); null if none
+  stamp,       // what the stamp says, or null for no stamp
+  parts,       // the engine's per-part scores (e.g. [1, 0.7, 0] for three needle stops); [] for the worst grade
+  score,       // their sum
+  effects,     // [{ k, v }]: what changed, for the result line (the kind applies them)
+  fault?,      // why it got the worst grade: 'early' | 'malformed' | 'time' | 'gap' | 'count' | 'future'
+  late?,       // true: finished later than deadline + 2 s, graded as no input
+  next?,       // { options: ['walk', 'again'] }: a choice is open (§3)
+  …            // the kind's own fields (marks, run, …)
+}
+```
+
+**Codes.** `bad_kind` ("No such play.": unknown kind, or the drill outside dev mode), `bad_ref` (a ref that is not a
+short string; the drill's own message for a bad engine), `not_open` ("Not open yet."), `no_start` (a kind with no
+start, like the squeeze), `play_gone` ("That round is over." / "That offer is gone."), `bad_choice` ("Pick one of
+the options."), `no_pass` ("Nothing to let go."), plus whatever a kind throws.
+
+## 3. Lifecycle and the finish checks
+
+Times (`PLAY` in `server/game/play.js`):
+
+| | ms |
+|---|---|
+| countdown before GO, an engine's first three plays | 1,200 |
+| countdown after that | 900 |
+| extra on a practice round (the ghost-finger demo) | + 2,000 |
+| a finish counts as "no input" after | deadline + 2,000 |
+| housekeeping closes a play (the kind's `expire`) after | deadline + 5,000 |
+| the last input may be later than the server's elapsed time since GO by | 400 |
+| an unanswered choice takes the kind's default after | 30,000 |
+| a hidden record nothing points at is dropped after | 600,000 |
+
+- **One stage play at a time.** Starting a play forfeits the open one first (neutral, through the kind's `forfeit`).
+- **Starting burns the attempt.** The kind counts it in `start` (a round spent, an offer taken), and every start
+  draws a fresh seed, so nobody can re-roll for an easy round.
+- **Single use.** A finish or forfeit takes the play away before anything else happens: a second finish, a replay,
+  or a finish after a forfeit is `400 play_gone`.
+- **Practice.** An engine's first counted play (`s.plays.seen[engine]` still 0) is a practice round: the kind passes
+  `practice: true` to `prepare()` (§6), the engine makes it easier, and it never grades below GOOD.
+
+**The finish checks**, in this order (`gradePlay`), once the play has been taken:
+
+1. The id is the open stage play, or a side play a kind holds (an open squeeze, the chase; through the kind's `take`
+   hook). Otherwise `400 play_gone`.
+2. `now > deadline + 2,000`: graded as if there were no input (`late: true`).
+3. `now − goAt < engine.floorMs(params)`: nobody finishes faster than the round allows. The worst grade, fault
+   `early`.
+4. The inputs must pass the engine's shape check (`sanitize`) and the timing rules (`timingFault` in
+   `shared/play/core.js`): at most `maxInputs` inputs; every timestamp finite, ≥ 0, strictly increasing and at least
+   `minGapMs` after the one before; the last one no later than `(now − goAt) + 400`. A breach is the worst grade,
+   fault `malformed`, `count`, `time`, `gap` or `future`.
+5. `engine.grade(params, inputs)`: the same pure function the client uses for instant feedback.
+6. The kind's `finish` applies the effects (through the clamps of §11 and §12) and returns the report.
+
+The worst grade is `{ grade: 'MISS', parts: [], score: 0, fault }`. It is never a 400: the round is spent either way.
+
+**Choices.** A kind's `finish` can return `next: { options: ['walk', 'again'] }` (Monte's walk or double). The
+framework then keeps `s.plays.choice = { id, kind, ref, engine, skin, meta, options, until }` (public). `POST
+/api/play/next { id, choice }` calls the kind's `next(s, choice, pick, now, rng, ctx)`, which returns `{ report }` or
+`{ start: spec }` (a new stage play, dealt like a start). An unanswered choice gets the kind's default after 30 s
+(`next(…, null, now, null, ctx)`: no pick and no rng), and so does a forfeit of the choice's id. There is one open
+choice at a time: a finish that opens a new one gives an older, unanswered one its default first.
+
+**Expiry.** Housekeeping (every tick) closes the open play 5 s past its deadline through the kind's `expire`, and an
+open play whose kind no longer exists at once.
+
+## 4. State
+
+```js
+s.plays = {                        // public (the view shows it)
+  open: null | Play,               // the stage play, without `now`
+  seen: { [engine]: n },           // counted plays per engine: practice round and countdown
+  squeeze: [],                     // open squeezes (The Squeeze keeps them here)
+  chase: null,                     // the open chase (The Getaway)
+  choice: null | { id, kind, ref, engine, skin, meta, options, until }
+}
+s.hidden = {                       // server-only: buildView strips it wholesale
+  plays: { [playId]: { at, seed?, secret? } },   // at: when dealt; seed: the 32-bit seed; secret: the kind's
+  …                                // a kind's own bag (squeeze, chase) if it keeps one
+}
+s.day = { b: [[hourIndex, { key: n }], …] }       // §11
+s.tips = { offer: null, nextAt: 0, lastKind: null, n: 0 }   // Street Tips' public state (tips.md)
+run.planned                        // ms, set at start (§12)
+run.mods = { shave: 0, heat: 0, loyalty: 0 }
+run.work = { n, done: [], lastAt: 0 }            // Work It rounds for this run (work.md)
+s.stats += { rounds, perfects, perfectStreak, bestPerfectStreak, squeezed, squeezeStreak, bestSqueezeStreak,
+             getaways, closeCalls }
+```
+
+`normalizeState` fills all of it in for older saves: no open play, nothing seen, an empty ledger, no tip offer, and
+runs started before plays existed get `planned = endsAt − startedAt`, empty mods and **no** Work It rounds (`n: 0`).
+A malformed open play or choice is dropped; bad counters are dropped from `seen` and the ledger.
+
+## 5. The hidden-state rule
+
+- Everything secret goes in `s.hidden`: play seeds and anything a kind must not show (where a squeeze breaks, what a
+  chase would give back). `buildView` removes `hidden` before anything else, the same way it removes `event`.
+- Public mirrors (the play, the report, `s.plays`, `s.tips`) are built from explicit fields, never by copying a
+  hidden record.
+- A play's hidden record goes when the play does (finish, forfeit, expiry); a stray one is dropped after 10 minutes.
+- Tests: `test/play-core.test.js` and the simulation bot assert that no view carries `state.hidden` or a play seed,
+  and that no play action's result has a key named `L`, `secret` or `seed` (or `hidden`, `seedUsed`) outside
+  `params`. Each kind's own test also checks its own secret.
+
+## 6. Kinds
+
+```js
+// server/game/kinds/<kind>.js
+export default {
+  kind: 'work',
+  devOnly?: true,                            // only with RL_DEV=1 (the drill)
+  start(s, now, rng, ctx, { ref }),          // → spec: { engine, params, goAt, deadline, seedUsed?, skin?, meta?, secret? }
+  finish(s, play, graded, now, ctx),         // → report fields; effects already applied; next: { options } opens a choice
+  forfeit(s, play, now, ctx),                // → the neutral report
+  expire(s, play, now, ctx),                 // → report | null
+  next?(s, choice, pick, now, rng, ctx),     // → { report } | { start: spec }; pick and rng are null for the default
+  pass?(s, ref, now, ctx),                   // let an offer go
+  take?(s, id, now, action),                 // a side play with this id → the play (removed from the kind's state) | null
+  housekeeping?(s, now, rng, ctx),           // every tick, after the framework's; draws from rng only when ctx.present
+  onCollect?(s, run, outcome, now, ctx),     // after a single collect, after maybeTriggerEvent (§10)
+};
+```
+
+- Every hook runs inside the engine's `mutate()`: `s` is the cloned, normalized, ticked state, and a `GameError`
+  refuses the whole action (HTTP 400). Hooks run in registry order (`work tip squeeze chase yard drill`).
+- `ctx = { now, rng, posts, passive, present, bust?, hidden? }`. `ctx.hidden` is the play's hidden record during
+  `finish`, `forfeit` and `expire` (and only then). `ctx.bust` is the bust record during `onCollect` (§10).
+- `forfeit` and `expire` must not draw from rng: they also run inside other actions (a second start, a collect) and
+  inside every tick.
+- `graded` is what the finish checks produced: the engine's grade, or the worst grade with its `fault`, plus `late`.
+- A side play's `take` returns it in the play shape (`{ id, engine, params, goAt, deadline, issuedAt, meta, … }`);
+  the framework then runs the finish checks and the kind's `finish` (or `forfeit`) on it. Side plays may keep their
+  hidden record in `s.hidden.plays[id]` (then `ctx.hidden` gets it) or in a bag of their own.
+- **For kinds:** `prepare(s, now, rng, engineId, { practice, opts, count = true, leadMs })` in `play.js` does the
+  engine part of a start: it draws the seed from the injected rng, generates the params, sets GO after the countdown
+  and the deadline, counts the play in `s.plays.seen` (unless `count: false`), and returns
+  `{ engine, params, seedUsed, goAt, deadline }`. `isPractice(s, engineId)` says whether the next counted play is a
+  practice round. `engine.js` exports `addLog`, `spend`, `nextId` and `checkRankUp`; `runmods.js` and `day.js` have
+  the clamps.
+- **Tests only:** `registerKind(def)` puts a kind in the registry (covering one with the same id, which keeps its place
+  in hook order) and `unregisterKind(id)` brings back what it covered.
+- Kind ids are what players send; a new kind is added to `KIND_IDS` and the route's enum by the package that adds it.
+
+## 7. Engines
+
+```js
+// shared/play/<engine>.js: pure and public
+export default {
+  id: 'needle',
+  bands,                     // { perfect, good } score thresholds for the full round
+  minGapMs, maxInputs,       // the timing rules (§3)
+  gen(seed, opts),           // → params (public); opts.practice for the practice round
+  grade(params, inputs),     // → { ok, parts, marks, score, grade, …extras } or the worst grade with a fault
+  sanitize(inputs),          // → normalized inputs | null (shape only); undefined → "no input"
+  floorMs(params),           // the fastest an honest finish can come after GO
+  limitMs(params),           // GO → deadline
+  times(clean),              // the timestamps the timing rules walk, in order
+  count(clean),              // how many inputs count against maxInputs
+  ideal(params)              // inputs that score PERFECT as early as possible (tests, bots, the stage's demo)
+};
+```
+
+`shared/play/index.js` maps the ten ids to engines (`engineFor(id)`, `engineBuilt(id)`). Unbuilt ones are
+`stubEngine(id)`: they generate nothing, grade everything as "not open", and `prepare()` refuses them with
+"Not open yet.".
+
+| Engine | Package | Input | Status |
+|---|---|---|---|
+| needle | foundation | `{ taps: [ms] }` | built |
+| pour | foundation | `{ holds: [[downMs, upMs]] }` | built |
+| sort | Work It (Arms, Nightlife) | `{ calls: [{ i, d: 'in'\|'out', at }] }` | stub |
+| dial | Work It (Heists) | `{ stops: [{ n: 0..39, at }] }` | stub |
+| whack | Street Tips | `{ hits: [{ w: 0..5, at }] }` | stub |
+| monte | Street Tips | `{ pick: 0..2, at }` | stub |
+| hold | The Squeeze | `{ holdMs }` | stub |
+| junction | The Getaway | `{ turns: [{ j, d: 'L'\|'U'\|'R', at }] }` | stub |
+| rotary | Do Your Time | `{ digits: [{ d: 0..9, at }] }` | stub |
+| guard | Do Your Time | `{ path: [[t, x]] }` | stub |
+
+**Shared parts** (`shared/play/core.js`): `GRADES`, `bandGrade(score, bands, { practice })` (a practice round never
+grades below GOOD), `scaleBands` (fewer parts, smaller bands), `timingFault(times, count, { minGapMs, maxInputs,
+maxAt })`, `worstGrade(fault)`, `roundScore` (scores compare after rounding to 3 decimals). `rand.js`:
+`seededRandom` (mulberry32, also exported as `mulberry32`), `randInt`, `pick`, `seed32(rng)`.
+
+**NEEDLE.** A needle sweeps a 0-1000 track back and forth; tap when it crosses the red band. Three stops: one full
+back-and-forth takes 1,100, then 900, then 750 ms; band half-widths 90, 70, 50, with seeded centres in 250-750. The
+needle of stop 0 moves from GO; after each tap the next stop's needle starts from its own seeded phase 600 ms later
+(`minGapMs` 600, so a tap during that pause breaks the timing rules). Per stop: within 35% of the half-width = 1.0,
+inside the band = 0.7, within 60 units of it = 0.3 ("close"), else 0; a missing tap, or one after the 6 s limit,
+scores 0. PERFECT ≥ 2.7, GOOD ≥ 1.5. Practice: bands ×1.5, sweep ×1.3 slower. `floorMs` = 1,200.
+Params: `{ v, track, restartMs, limitMs, practice, stops: [{ c, w, p, ph }] }` (centre, half-width, sweep ms,
+start phase 0..1). The grade adds `marks` (perfect/good/close/miss) and `pos` (where the needle was).
+
+**POUR.** Hold to pour powder onto the scale, release early: the fill drifts on. Two bags with seeded targets from
+3.5, 7, 14 and 28 g; the fill is `g × (t / hit)^1.6`, with `hit` seeded so the target falls at 0.9-1.6 s of holding,
+and a seeded 200-450 ms drift after release. The next bag slides in 500 ms after a release. Per bag: error ≤ 1.5% =
+1.0, ≤ 4% = 0.7, ≤ 8% = 0.3, beyond that 0 ("spilt" when over by more than 15%); a hold still down at the 9 s limit is
+released there. PERFECT ≥ 1.8, GOOD ≥ 1.0. Practice: tolerances ×1.5, fill ×1.3 slower. `floorMs` = 500.
+Params: `{ v, exp, gapMs, limitMs, spill, tol, practice, bags: [{ g, hit, drift }] }`. The grade adds `marks` and
+`fills` (grams on the scale).
+
+An engine package adds its file, replaces its stub line in `shared/play/index.js`, and adds its tests to
+`test/play-engines.test.js` (or a test file of its own): perfect, edge, missing, late and malformed inputs.
+
+## 8. The drill (dev only)
+
+A play with no game effect, so the stage, the dev sandbox and QA can run a real start → finish over HTTP:
+`POST /api/play/start { kind: 'drill', ref: 'needle' }` (or `pour`; add `:practice` for practice params), then
+`POST /api/play/finish { id, inputs }`. The report carries the engine's `grade`, `stamp`, `parts`, `score` and
+`marks`, and no effects; forfeit says `FORFEIT`. A drill never counts towards `s.plays.seen` and changes nothing but
+the open play.
+
+It exists only with `RL_DEV=1` (the same gate as `/api/dev/*`, see CONTRACT §2): outside dev mode the route's enum
+leaves `drill` out and the engine refuses it too (`devOnly`), both as "No such play.". Any other ref is refused with
+"Drill on a built engine: needle or pour (add :practice for a practice round)."
+
+## 9. Presence
+
+`engine.tick(state, now, rng, { present })` puts `present` on `ctx.present`. **Only `GET /api/state` passes
+`present: true`** (the browser's poll: the player has the game open); the background sweep and every action pass
+nothing. A kind's `housekeeping` may spawn offers (street tips) and draw from rng only while `ctx.present`, so the
+scripted-rng tests keep their sequences. The framework's own housekeeping (expiry, choices, hidden records, the
+ledger) never draws.
+
+## 10. The collect hook and the bust record
+
+- `collectOp`, after `maybeTriggerEvent`, calls each kind's `onCollect(s, run, outcome, now, ctx)`. Every draw a kind
+  makes comes after all the existing ones. `collectAll` gets no hook.
+- Collecting a job forfeits an open Work It play on that run (`kind === 'work' && ref === runId`); Collect all does
+  the same for every run it collects.
+- The bust branch of `resolveRun` is `applyBust(s, run, members, out, now, ctx)`, with the numbers unchanged. It
+  writes the bust record, everything The Getaway needs to give a bust back:
+
+```js
+ctx.bust = {
+  runId, seized,
+  jailBefore,                      // a copy of s.jail before this term, or null
+  jailUntil, jailAdded,            // the new release time; seconds the stay grew by
+  arrested: [{ id, jailUntilBefore, loyaltyBefore }],
+  respectDelta, heatDelta, avgPay
+}                                  // null on a collect that was not a bust
+```
+
+## 11. The 24 h ledger
+
+`s.day = { b: [[hourIndex, { key: n }], …] }`, at most 24 hourly buckets, oldest first, pruned every tick.
+`dayAdd(s, now, key, n = 1)` adds to this hour's counter and returns the rolling 24 h total; `dayTotal(s, now, key,
+windowHours = 24)` sums the last N hours, this one included (buckets stamped in the future still count, so a clock
+that went back cannot dodge a cap). Keys are short identifiers (`/^[A-Za-z][A-Za-z0-9_]{0,23}$/`). Release 1 uses it
+for the 40 tips a day cap and the 20 heat an hour relief cap.
+
+## 12. Run modifiers
+
+- `run.planned` (ms) is set when a job starts; `run.work.n` is its Work It rounds: 0 under 20 s, 1 under 60 s, 2
+  under 180 s, else 3 (`workRounds`).
+- `run.mods = { shave: 0..0.20, heat: 0..3, loyalty: 0..3 }`. `addRunMod(run, key, delta)` clamps and returns what it
+  actually added, so the caller applies exactly that much heat or loyalty.
+- `applyRunMods(run, now)` is the only function that rewrites `endsAt`:
+  `endsAt = max(now + 1000, startedAt + planned × (1 − shave))`, the factor kept within 0.75-1.30. Shave is always
+  recomputed from the planned time, never subtracted twice, and a run that has already finished is left alone. The
+  client needs no formula: it re-reads `endsAt` from the view.
+
+## 13. Money units
+
+Rewards plays pay in cash are counted in units that depend on rank alone, so a bigger hideout cannot inflate them
+(`shared/formulas.js`):
+- `slotRate(rank)`: the best net $/min of one job slot over every job unlocked by rank alone
+  (average pay × `rankPayoutMult` − cost, per minute): Street Rat $420, Runner $697, Hustler $1,276, Capo $14,601;
+- `TYPICAL_SLOTS` / `typicalSlots(rank)`: job slots a typical boss keeps busy (1, 1.5, 2, … 7);
+- `streetMinute(rank) = slotRate × (1 + 0.25 × (typicalSlots − 1))`: what a street tip pays per minute of its worth.
+  Street Rat $420, Runner $784, Hustler $1,595, Capo $27,377.
+
+## 14. Phone texts and the feature switch
+
+`shared/play/features.js` has one line per feature:
+
+```js
+export const LIVE = Object.freeze({ work: false, tip: false, squeeze: false, chase: false, yard: false });
+```
+
+The Release 1 phone texts are written once, in `shared/content.js` `PLAY_TEXTS`, each with the `feature` it waits
+for:
+
+| Text | From | When | Feature |
+|---|---|---|---|
+| `nico.squeeze` | Two-Tone | `rank:1` | `squeeze` |
+| `nico.wheel` | Two-Tone | `rank:2` (button: Find recruits) | `chase` |
+| `jail.call` | the Consigliere | `jail` | `yard` |
+
+`PHONE_TEXTS` holds only the texts of live features (`phoneTexts(live)` builds it), so until a feature ships its text
+is nowhere: the phone never mentions a move the game cannot make, and the server does not accept its id in
+`/api/phone/sync`. **A feature package turns its text on** by flipping its line in `features.js` to `true`, in the
+same commit that replaces its kind stub. Every boss its `when` already holds for gets the text on the next look at
+the phone.
+
+## 15. Copy and content safety
+
+`server/game/copycheck.js`: `copyCheck(label, strings, { max = 160, nightlife })` throws with every problem listed,
+`copyErrors(…)` returns them. `strings` can be a string, an array or an object (nested is fine). Every kind's test
+runs it over its own strings: skin titles, captions, counterpart lines, stamps, texts. The rules (`COPY_RULES`) are
+the game's content lines: an 18+ noir game with blood and adult language, but no minors or age play, no sexual
+violence, no nudity or sex acts on screen, no trafficking, no slurs (the old ones hiding in crime slang included), no
+gory anatomy, and players never read the Nightlife racket's internal id. Nightlife copy adds `NIGHTLIFE_RULES`
+(`nightlife: true`): nobody owns, holds or breaks anybody, no age words near the trade, and the women who work there
+are never cards to be judged or rated. Lines are at most 160 characters unless a kind sets its own budget.
+
+## 16. Tests
+
+- `test/play-engines.test.js`: the engine registry and stubs, the PRNG, bands and timing rules, and NEEDLE and POUR
+  (generation, perfect, edge, missing, late, malformed and practice inputs).
+- `test/play-core.test.js`: the lifecycle on a throwaway drill (`registerKind`) over both engines; every finish check;
+  single use; forfeit; one stage play; expiry; the hidden-state rule; choices, passes and side plays; the engine
+  hooks (onCollect, the bust record, collect forfeits, presence); state defaults; the ledger; run mods; money units;
+  the gated texts; the copy check; the routes and the dev-only drill.
+- `test/simulation.test.js`: the random bot also starts, finishes, forfeits and answers plays, checking the play
+  invariants at every step.
+- `test/api-hardening.test.js`: the inputs whitelist, junk inputs over HTTP, the drill outside dev mode, the shared
+  rate limit.

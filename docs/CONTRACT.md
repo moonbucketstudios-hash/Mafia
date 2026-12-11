@@ -94,6 +94,11 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 | `POST /api/roxie/visit` | — | `{ view, result: { visit: 'roxie' } }`: Roxie's event is now waiting (`view.event`). Before her word (Nightlife racket shut) it is her offer, `roxie_offer`, and needs `VICE_RESPECT` (250, `shared/data.js`) respect: below it `400 code:"respect"` ("Roxie does not talk business with a nobody…"). After her word it is one of her visits (`roxie_tip`, `roxie_fine`, `roxie_warning`, not the last one again). Also no other event waiting, not in jail, and not before `state.roxieAt` (she is back `ROXIE_VISIT_MINUTES` = 30 after each meeting, the offer included) |
 | `POST /api/tutorial/done` | | `{ view }` |
 | `POST /api/phone/sync` | `{ booted?, got?: { textId: ms }, read?: [textId] }` | `{ view }`; merges what this device's burner has seen into `state.phone` (earliest times win, read only grows, unknown text ids are dropped). Needs a burner (`400` otherwise). |
+| `POST /api/play/start` | `{ kind, ref? }` (`kind`: `work tip squeeze chase yard`, plus `drill` in dev mode) | `{ view, result: { play, forfeited? } }`; `play = { id, kind, ref, engine, skin, params, goAt, deadline, issuedAt, meta, now }`. Hands-on rounds: [docs/plays/README.md](plays/README.md) §2. Release 1 kinds answer `400 code:"not_open"` ("Not open yet.") until their feature ships; an unknown kind is `400 code:"bad_kind"` |
+| `POST /api/play/finish` | `{ id, inputs }` (`inputs` deep-copied through a whitelist: [docs/plays/README.md](plays/README.md) §2) | `{ view, result: { report } }`; `report = { id, kind, grade, stamp, parts, score, effects, fault?, late?, next?, … }`. Malformed, early or impossible inputs are graded as the worst grade, not refused; a used or unknown id is `400 code:"play_gone"` |
+| `POST /api/play/forfeit` | `{ id }` | `{ view, result: { report } }` (the kind's neutral result) |
+| `POST /api/play/next` | `{ id, choice: 'walk' \| 'again' }` | `{ view, result: { report } }` or `{ view, result: { play, forfeited? } }` |
+| `POST /api/play/pass` | `{ kind, ref? }` | `{ view, result: {} }` (let an offer go) |
 | `GET /api/leaderboard?limit=100` | | `{ rows, you, total }` |
 | `GET /api/wire?limit=40` | | `{ items }` |
 | `GET /api/players/:id` | | `{ profile }` |
@@ -105,7 +110,9 @@ over 10 KB: `413 code:"too_large"`) are answered plainly and **not logged**. Off
 `POST /api/dev/finish` makes every active run finish now (`endsAt = now`), clears jail and brings Roxie back to the
 avenue (`roxieAt = now`),
 `POST /api/dev/event { eventId? }` spawns a pending dialogue event (random eligible one when no id).
-All return `{ view }`.
+All return `{ view }`. Dev mode also adds the `drill` play kind: `POST /api/play/start { kind: 'drill', ref }` with
+`ref` = `needle` or `pour` (add `:practice` for a practice round) deals a real round with no game effect, for the stage
+and QA ([docs/plays/README.md](plays/README.md) §8). Outside dev mode it does not exist.
 
 - `me = { playerId, name }`.
 - Names: 3–20 code points after trimming (inner whitespace collapsed), only letters (`\p{L}`), decimal digits, spaces
@@ -171,16 +178,26 @@ All return `{ view }`.
   roxieAt: 0,                              // Roxie is off Pell Avenue until then (Find Roxie, POST /api/roxie/visit)
   eventCooldowns: { [eventId]: ms },       // repeatable events with a `cooldown` cannot come back by chance until then; server-only
   log: [{ t, kind, text }],                // newest first, max GAME.maxLog; kinds: op bust raid crew front upgrade event rank wage jail system
-  stats: { opsStarted, opsSuccess, opsBotched, busts, raids, earned, seized, wagesPaid, bribesPaid, eventsSeen, jailSeconds, bestScore },
+  stats: { opsStarted, opsSuccess, opsBotched, busts, raids, earned, seized, wagesPaid, bribesPaid, eventsSeen, jailSeconds, bestScore,
+           rounds, perfects, perfectStreak, bestPerfectStreak, squeezed, squeezeStreak, bestSqueezeStreak, getaways, closeCalls },  // the second line: plays
   flags: { tutorialDone: false, phoneChecked: true, phoneGrandfathered?: true, burnerAt?: ms,  // the phone migration; when the first burner was bought (docs/PHONE.md)
            viceChecked: true, viceGrandfathered?: true, metRoxie?: true },  // Roxie's word migration (below); she has made her offer
   phone: { booted: 0, got: { [textId]: ms }, read: { [textId]: 1 } },  // the burner's memory, shared by every device (POST /api/phone/sync)
-  seq: 1                                   // id counter for crew/runs/buffs/candidates
+  // Plays (docs/plays/README.md §4):
+  plays: { open: null | Play, seen: { [engine]: n }, squeeze: [], chase: null,  // public; one stage play at most
+           choice: null | { id, kind, ref, engine, skin, meta, options, until } },
+  hidden: { plays: { [playId]: { at, seed?, secret? } } },  // server-only (seeds, secrets); the view strips it wholesale
+  day: { b: [[hourIndex, { [counter]: n }]] },              // the rolling 24 h ledger, at most 24 hourly buckets
+  tips: { offer: null, nextAt: 0, lastKind: null, n: 0 },   // Street Tips (docs/plays/tips.md)
+  seq: 1                                   // id counter for crew/runs/buffs/candidates/plays
 }
 Member    = { id, name, nick, gender, seed, role, level, xp, skill, loyalty, invested, hiredAt, runId: null, jailUntil: 0, hurtUntil: 0, wageMult: 1,
               npc?: npcId }                // story crew only (see below): the NPC whose name and portrait the member carries
 Candidate = { id, name, nick, gender, seed, role, level, skill, loyalty }      // price = hireCost(candidate, bedsUsed(state))
-Run       = { runId, opId, startedAt, endsAt, crew: [ids], cost, risk, botch, payMin, payMax, respect, heat, jailSeconds, seizeFrac, arrestChance }
+Run       = { runId, opId, startedAt, endsAt, crew: [ids], cost, risk, botch, payMin, payMax, respect, heat, jailSeconds, seizeFrac, arrestChance,
+              planned,                     // ms, set at start (older runs: endsAt − startedAt)
+              mods: { shave, heat, loyalty },   // what plays did to this run, clamped (docs/plays/README.md §12)
+              work: { n, done: [], lastAt } }   // Work It rounds for this run (older runs: n 0)
 ```
 
 Crew status is derived with `crewStatus(m, now)`: `jailed` › `busy` (has runId) › `hurt` › `idle`.
@@ -199,7 +216,8 @@ loyalty reaches 0 she leaves with her own Log line and Wire item (`STORY_CREW[ke
 ```js
 view = {
   now,                      // server ms; the browser keeps an offset to its own clock
-  state,                    // the persisted state with `event`, `recentEvents`, `eventCooldowns` and `storyFlags` removed
+  state,                    // the persisted state with `event`, `recentEvents`, `eventCooldowns`, `storyFlags` and `hidden` removed
+                            // (`hidden` holds play seeds and secrets: docs/plays/README.md §5; `state.plays` stays)
   event: null | { id, npc, crew: null | { id, name, nick, gender, seed, role, npc? }, title, text,
                   options: [{ id, label, hint, cost, disabled, reason }] },   // cost already scaled; text tokens already filled
   derived: {
