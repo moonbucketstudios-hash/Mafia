@@ -863,6 +863,15 @@ describe('Do Your Time copy', () => {
       ['one minute', 'one minute', 'a minute and a half', 'two minutes', 'two and a half minutes', 'four and a half minutes']);
   });
 
+  test("the inmate phone's placard: its small print fits on the cream label", () => {
+    // The label is a 74-unit card on the steel box. Special Elite advances about half an em a letter (0.52 measured
+    // in the browser), so a line longer than the label spills onto the steel and under the handset's clip.
+    const label = Number(src('public/js/play/engines/rotary.js').match(/<rect x="55" y="43" width="(\d+)"/)[1]);
+    const size = Number(src('public/css/play-yard.css').match(/\.rot__plate-b \{ font: 400 ([\d.]+)px/)[1]);
+    const wide = ROTARY_UI.plateSub.length * size * 0.55;
+    assert.ok(wide <= label - 4, `"${ROTARY_UI.plateSub}" is about ${wide.toFixed(0)} units on a ${label}-unit label`);
+  });
+
   test('every string the feature shows passes the copy check', () => {
     const filled = [1000, 21_000, 300_000].flatMap((ms) => Object.values(YARD_COPY).filter((v) => typeof v === 'string' && v.includes('{'))
       .map((v) => v.replace('{Span}', spanWords(ms)).replace('{span}', spanWords(ms))));

@@ -40,7 +40,7 @@ export const ROTARY_UI = Object.freeze({
   hud: 'One call',
   line: "Ferro's line",
   plate: 'Carmine County',
-  plateSub: 'Inmate phone · calls are recorded',
+  plateSub: 'Calls are recorded', // the placard's small print: it has to fit the 74-unit cream label (test/yard.test.js)
   card: 'Inmate line',
   slipBack: "Ferro's number",
   slipName: 'Ferro',
