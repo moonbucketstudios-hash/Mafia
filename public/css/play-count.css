@@ -217,12 +217,15 @@
   .stage .cnt-pad { --btn: clamp(52px, calc(var(--deck) - 190px), 100px); justify-content: space-evenly; padding: 12px 12px 14px; }
   .stage .cnt-pad__cue { margin-top: 0; }
 }
-/* a console with less room says less: the flick cue goes first, then the par line, then the tells (the console's
-   own height on an upright phone; a screen too short for that layout drops all three) */
+/* the pad says how once: the hint (how to flick, where to slap it square), or the flick cue for a skin with no hint */
+.cnt-pad > .stage__hint:not(:empty) ~ .cnt-pad__cue { display: none; }
+/* a console with less room says less: the flick cue goes first, then the par line, then the hint; what a fake looks
+   like (the tells) stays at every height an upright phone gives the console (its own height there; a screen too
+   short for that layout drops them all) */
 @media (max-height: 779px) and (max-width: 759px) { .stage .cnt-pad { gap: 10px; } }
 @container deck (max-height: 329px) { .cnt-pad__cue { display: none; } }
 @container deck (max-height: 259px) { .cnt-pad__par { display: none; } }
-@container deck (max-height: 219px) { .cnt-pad__tells { display: none; } .stage .cnt-pad { padding: 8px; } }
+@container deck (max-height: 199px) { .cnt-pad > .stage__hint { display: none; } .stage .cnt-pad { padding: 8px; } }
 @media (max-height: 520px) and (max-width: 759px) { .cnt-pad__cue, .cnt-pad__par, .cnt-pad__tells { display: none; } .stage .cnt-pad { padding: 8px; } }
 /* a short landscape screen: the buttons stack in the thumb column */
 @media (max-height: 520px) and (min-width: 560px) {

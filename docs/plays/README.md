@@ -712,8 +712,10 @@ close(why) }`. One stage at a time: opening one closes the last (the server forf
   screen the art narrows instead. The play surface (`play`) and the console (`deck`) are CSS size containers: inside
   the console `--deck` is its own height (`100cqh`), and every pad (the COUNT's buttons, the LIFT's pace dial and
   strip, the SCAN's map and mark, the POUR's key and the tachometer's, the MONTE's three keys, the SORT's buttons, the
-  guard's plate, the junction's cards) sizes its controls from it, never under 44 px; the COUNT drops its cue, then
-  its par, then its fakes list as the console gets shorter (`@container deck`). Desktop and landscape are unchanged.
+  guard's plate, the junction's cards) sizes its controls from it, never under 44 px; the COUNT says how once (its
+  hint; the flick cue only stands in for a skin with no hint), and as the console gets shorter it drops its par, then
+  its hint, and keeps its fakes list at every height an upright phone gives it (`@container deck`). Desktop and
+  landscape are unchanged.
 
 **Renderers** (`public/js/play/engines/<engine>.js`): default export `mount(el, params, api)` →
 `{ slots?, inputs(t), frame?(t), press?(t), release?(t), end?(t), destroy(), holdAcrossGo? }`. `api = { area, thumb, art, params,

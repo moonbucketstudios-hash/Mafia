@@ -535,6 +535,20 @@ describe('COUNT on the page', () => {
     assert.match(r, /api\.hint && api\.hint !== COUNT_ARTS\[art\]\.hint \? api\.hint : countHint\(label\)/, 'a skin\'s own hint wins; the art\'s default gives way to the label\'s');
   });
 
+  test('the pad says how once, and keeps what a fake looks like on a 375x667 phone\'s console (about 207 px)', () => {
+    const css = src('public/css/play-count.css');
+    assert.match(css, /\.cnt-pad > \.stage__hint:not\(:empty\) ~ \.cnt-pad__cue \{ display: none; \}/, 'the hint already says flick up, flick left');
+    assert.match(src('public/js/play/engines/count.js'), /<span class="stage__hint">[^\n]*\n\s*<span class="cnt-pad__tells">[^\n]*\n\s*<span class="cnt-pad__par">[^\n]*\n\s*<span class="cnt-pad__cue"/, 'the cue comes after the hint');
+    // What each console height drops: the cue, then the par, then the hint; the tells never.
+    const drops = [...css.matchAll(/@container deck \(max-height: (\d+)px\) \{([^}]*)\}/g)].map(([, h, body]) => [Number(h), body]);
+    const dropAt = (sel) => drops.find(([, body]) => body.includes(sel))?.[0] ?? 0;
+    assert.ok(dropAt('.cnt-pad__cue') > dropAt('.cnt-pad__par') && dropAt('.cnt-pad__par') > dropAt('.stage__hint'), JSON.stringify(drops));
+    assert.ok(dropAt('.stage__hint') < 207, 'the SE keeps the hint');
+    assert.equal(dropAt('.cnt-pad__tells'), 0, 'the tells stay at every console height');
+    assert.ok(dropAt('.stage__hint') >= 184, 'and the hint goes on the shortest console an upright phone gives (play.css --deck)');
+    assert.match(src('public/css/play.css'), /--deck: clamp\(184px, 31dvh, 272px\)/);
+  });
+
   test('the renderer\'s hands are the shared tracker: every finger its own, a thumb may rest across GO, the limit ends with a word', () => {
     const r = src('public/js/play/engines/count.js');
     assert.match(r, /const hands = countHands\(\)/, 'fingers tracked by the pure, tested tracker');

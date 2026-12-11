@@ -1021,7 +1021,10 @@ export default function mount(el, params, api) {
     api.sfx('deny', { gain: 0.4 });
     api.say(COUNT_WORDS.early);
   }
-  /** A plain tap on the bill does nothing but show how: the bill lifts a hair, COUNT and the flick cue pulse. */
+  /**
+   * A plain tap on the bill does nothing but show how: the bill lifts a hair, COUNT (and the flick cue, where it shows)
+   * pulses.
+   */
   function nudge() {
     const c = billEls[cur];
     if (!c || over) return;
