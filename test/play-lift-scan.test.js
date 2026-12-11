@@ -1,6 +1,6 @@
 // LIFT and SCAN (shared/play/lift.js, scan.js; docs/plays/README.md, LIFT and SCAN): the same seed gives the same round;
-// the graders are deterministic and walk the very meter and rules the stage shows (liftMeter, markOf); steady, eased,
-// brisk, yanked, stalled and still lifts; quick, slow, wrong-then-right, burned and lost reads; practice and reduced
+// the graders are deterministic and walk the very meter, recorder and rules the stage shows (liftMeter, liftRecorder,
+// markOf); steady, crawled, frozen, brisk, yanked, stalled and still lifts and the pace window; quick, slow, wrong-then-right, burned and lost reads; practice and reduced
 // motion; malformed inputs and the generic timing rules; the dev drill plays both; and every string either shows passes
 // the copy check.
 import { test, describe } from 'node:test';
@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 
 import { engineFor, engineBuilt, ENGINES } from '../shared/play/index.js';
 import { gradeRound, worstGrade, FUTURE_SLACK_MS } from '../shared/play/core.js';
-import lift, { LIFT, LIFT_UI, LIFT_LOOKS, liftMeter, joltOf, stirAt, stirTellAt } from '../shared/play/lift.js';
+import lift, { LIFT, LIFT_UI, LIFT_LOOKS, liftMeter, liftRate, liftRecorder, joltOf, stirAt, stirTellAt } from '../shared/play/lift.js';
 import scan, { SCAN, SCAN_UI, SCAN_LOOKS, SCAN_SCENES, cellOf, windowDist, markOf } from '../shared/play/scan.js';
 import { copyCheck } from '../server/game/copycheck.js';
 import * as E from '../server/game/engine.js';
@@ -40,8 +40,12 @@ function drawn(params, speed, dt = 40) {
   }
   return { path };
 }
-/** Steady at `k` × his pace, holding still through each stir from `react` ms in (null: never eases off). */
-const steady = (k, react = 0) => (t, P) => (react !== null && P.stirs.some((s) => t >= s.a + react - 40 && t < s.b) ? 0 : k * P.ease);
+/**
+ * Steady at `k` × his pace; from `react` ms after each stir's tell shows (null: never eases off) to the stir's end, a
+ * crawl at `crawl` × his pace (0: a dead stop).
+ */
+const steady = (k, react = 0, crawl = 0.2) => (t, P) =>
+  (react !== null && P.stirs.some((s) => t >= s.a - P.tellMs + react && t < s.b) ? crawl * P.ease : k * P.ease);
 
 describe('LIFT: the round', () => {
   test('is built and keeps the engine interface', () => {
@@ -67,11 +71,13 @@ describe('LIFT: the round', () => {
       paces.add(p.ease);
       assert.equal(p.stirs.length, 2);
       const [s1, s2] = p.stirs;
-      assert.ok(s1.a >= 800 && s1.a <= 1500);
+      assert.ok(s1.a >= 1300 && s1.a <= 2000, 'the first stir comes once the draw is going');
+      assert.ok(s1.a - p.tellMs >= 600, 'and its tell after GO');
       for (const s of p.stirs) assert.ok(s.b - s.a >= 400 && s.b - s.a <= 700);
-      assert.ok(s2.a - s1.b >= 700 && s2.a - s1.b <= 1300);
-      assert.ok(s2.b < p.limitMs);
-      assert.equal(p.limitMs, 6000);
+      assert.ok(s2.a - s1.b >= 900 && s2.a - s1.b <= 1500);
+      assert.ok(s2.b <= p.limitMs - p.leaveMs, 'both stirs are over before his tram comes');
+      assert.equal(p.tellMs, 700);
+      assert.equal(p.limitMs, 7500);
       assert.equal(p.floorMs, 1200);
       assert.equal(p.perfect, 0.5);
       assert.ok(Number.isInteger(p.s) && p.s > 0);
@@ -92,14 +98,15 @@ describe('LIFT: the round', () => {
     assert.deepEqual(rest, base, 'the look never changes the round');
   });
 
-  test('practice is a patient mark: less heat, one stir told sooner, 1.3× the time; reduced motion is the same round', () => {
+  test('practice is a patient mark: less heat, one stir told sooner, the same clock; reduced motion is the same round', () => {
     const p = lift.gen(77);
     const pr = lift.gen(77, { practice: true });
     assert.equal(pr.practice, true);
     assert.equal(pr.stirs.length, 1);
-    assert.equal(pr.tellMs, 400);
-    assert.equal(pr.limitMs, 7800);
-    assert.ok(pr.heat < p.heat && pr.stirHeat < p.stirHeat && pr.jerk < p.jerk);
+    assert.equal(pr.tellMs, 900);
+    assert.equal(pr.limitMs, p.limitMs, 'the first lift teaches the real pace');
+    assert.equal(pr.ease, p.ease);
+    assert.ok(pr.heat < p.heat && pr.stirHeat < p.stirHeat && pr.stirStill < p.stirStill && pr.jerk < p.jerk);
     const rd = lift.gen(77, { reduced: true });
     assert.equal(rd.reduced, true);
     assert.deepEqual({ ...rd, reduced: false }, p, 'reduced motion never changes the mark');
@@ -124,7 +131,8 @@ describe('LIFT: the meter and the grade', () => {
       const p = lift.gen(seed);
       const best = lift.ideal(p);
       const g = lift.grade(p, best);
-      assert.deepEqual([g.grade, g.score, g.marks[0], g.peak], ['PERFECT', 1, 'perfect', 0], `seed ${seed}`);
+      assert.deepEqual([g.grade, g.score, g.marks[0]], ['PERFECT', 1, 'perfect'], `seed ${seed}`);
+      assert.ok(g.peak < 0.05, `seed ${seed} peak ${g.peak}`);
       assert.ok(g.clearAt > p.floorMs && g.clearAt < p.limitMs);
       assert.equal(gradeRound(lift, p, best, lastT(best) + 100).grade, 'PERFECT');
       // samples at least the gap apart, in order, inside the track
@@ -135,21 +143,62 @@ describe('LIFT: the meter and the grade', () => {
     }
   });
 
-  test('steady and easing off for each stir is PERFECT; brisk is GOOD; a rush or a yank turns him', () => {
+  test('steady and crawling through each stir is PERFECT; well over his pace is GOOD; a rush or a yank turns him', () => {
     for (const seed of seeds) {
       const p = lift.gen(seed);
-      const calm = lift.grade(p, drawn(p, steady(0.95, 100)));
+      const calm = lift.grade(p, drawn(p, steady(0.95, 300)));
       assert.equal(calm.grade, 'PERFECT', `seed ${seed} calm ${calm.peak}`);
+      const late = lift.grade(p, drawn(p, steady(0.95, p.tellMs)));
+      assert.equal(late.grade, 'PERFECT', `seed ${seed}: a crawl from the moment he stirs is still in time`);
       const rush = lift.grade(p, drawn(p, steady(1.9, null)));
       assert.deepEqual([rush.grade, rush.marks[0]], ['MISS', 'fumbled'], `seed ${seed} rush`);
       assert.ok(rush.turnedAt > 0 && rush.clearAt === null);
       const yank = lift.grade(p, { path: [[40, 0], [80, 160]] });
       assert.deepEqual([yank.grade, yank.marks[0], yank.turnedAt], ['MISS', 'fumbled', 40], 'a yank from rest turns him at once');
     }
-    // a fifth over his pace, still easing off for the stirs: he feels it (GOOD), but it comes out
-    const brisk = seeds.map((seed) => lift.grade(lift.gen(seed), drawn(lift.gen(seed), steady(1.2, 60))));
-    assert.ok(brisk.filter((g) => g.grade === 'GOOD').length >= seeds.length * 0.8, brisk.map((g) => g.grade).join(','));
-    assert.ok(brisk.every((g) => g.marks[0] !== 'perfect'), 'brisk is never clean');
+    // two fifths over his pace, still crawling through the stirs: he feels it (GOOD), but it comes out
+    const brisk = seeds.map((seed) => lift.grade(lift.gen(seed), drawn(lift.gen(seed), steady(1.4, 300))));
+    assert.ok(brisk.every((g) => g.grade === 'GOOD'), brisk.map((g) => g.grade).join(','));
+  });
+
+  test('the pace window the dial marks: anywhere from 0.65× to his pace, crawling through the stirs, is clean', () => {
+    for (const seed of seeds) {
+      const p = lift.gen(seed);
+      for (const k of [0.65, 0.8, 1]) {
+        const g = lift.grade(p, drawn(p, steady(k, 300)));
+        assert.equal(g.grade, 'PERFECT', `seed ${seed} at ${k}×: ${g.peak}`);
+        assert.ok(g.clearAt < p.limitMs - 300, `seed ${seed} at ${k}× clears with time to spare (${g.clearAt})`);
+      }
+    }
+  });
+
+  test('a crawl moves with him; a dead stop in a stir tugs; pushing on at his pace wakes him most', () => {
+    let frozeGood = 0;
+    for (const seed of seeds) {
+      const p = lift.gen(seed);
+      const crawl = lift.grade(p, drawn(p, steady(0.95, 300)));
+      const froze = lift.grade(p, drawn(p, steady(0.95, 300, 0)));
+      const pushed = lift.grade(p, drawn(p, steady(0.95, null)));
+      assert.ok(crawl.peak < froze.peak, `seed ${seed}: a dead stop is felt (${crawl.peak} < ${froze.peak})`);
+      assert.ok(crawl.peak < pushed.peak, `seed ${seed}: pushing on is felt`);
+      assert.ok(froze.grade !== 'MISS', `seed ${seed}: freezing is never a fumble on its own`);
+      if (froze.grade === 'GOOD') frozeGood += 1;
+    }
+    assert.ok(frozeGood >= 5, `freezing through the stirs costs the clean lift sometimes (${frozeGood})`);
+  });
+
+  test('liftRate: over his pace heats; at or under it cools; in a stir a crawl cools, faster heats, a dead stop tugs', () => {
+    const p = lift.gen(5);
+    assert.ok(Math.abs(liftRate(p, 1.5, false) - (p.heat * 0.5 - p.cool * (1 - p.coolMove))) < 1e-12);
+    assert.ok(liftRate(p, 1, false) < 0 && liftRate(p, 0, false) === -p.cool);
+    assert.ok(liftRate(p, 0.2, true) < 0, 'a crawl moves with him');
+    assert.equal(liftRate(p, p.stirLow, true), -p.cool * p.stirCool);
+    assert.equal(liftRate(p, p.stirFree, true), -p.cool * p.stirCool);
+    assert.ok(Math.abs(liftRate(p, 0.8, true) - p.stirHeat * (0.8 - p.stirFree)) < 1e-12);
+    assert.ok(liftRate(p, 1.5, true) > liftRate(p, 1.5, false), 'a rush in a stir is worse');
+    assert.equal(liftRate(p, 0, true), p.stirStill, 'a dead stop with the wallet out tugs');
+    assert.ok(liftRate(p, 0.05, true) > 0 && liftRate(p, 0.05, true) < p.stirStill, 'tapering to nothing at stirLow');
+    assert.equal(liftRate(p, 0, true, false), 0, 'still in the pocket: nothing to tug');
   });
 
   test('moving while he stirs is what wakes him: the same slow hand that cools outside a stir heats inside one', () => {
@@ -160,17 +209,26 @@ describe('LIFT: the meter and the grade', () => {
     const m = liftMeter(p);
     m.to(s.a, 0.5 * p.ease * s.a);
     m.to(s.b, m.state.p + 0.5 * p.ease * (s.b - s.a));
-    assert.ok(m.state.a > 0.25, `half his pace through a stir: ${m.state.a}`);
-    // ignoring the stirs at his own pace wakes him far more than easing off does
+    assert.ok(m.state.a > 0.1, `half his pace through a stir: ${m.state.a}`);
+    const crawl = liftMeter(p);
+    crawl.to(s.a, 0.5 * p.ease * s.a);
+    crawl.to(s.b, crawl.state.p + 0.2 * p.ease * (s.b - s.a));
+    assert.equal(crawl.state.a, 0, 'a crawl through it: nothing');
+    const still = liftMeter(p);
+    still.to(s.a, 0.5 * p.ease * s.a);
+    still.to(s.b, still.state.p);
+    assert.ok(Math.abs(still.state.a - p.stirStill * (s.b - s.a)) < 1e-9, 'dead still with the wallet out: it tugs');
+    assert.equal(liftMeter(p).to(s.b, 0).state.a, 0, 'never started: nothing to tug');
+    // ignoring the stirs at his own pace wakes him far more than crawling through them
     let worse = 0;
     for (const seed of seeds) {
       const q = lift.gen(seed);
-      const eased = lift.grade(q, drawn(q, steady(1, 100)));
+      const eased = lift.grade(q, drawn(q, steady(1, 300)));
       const pushed = lift.grade(q, drawn(q, steady(1, null)));
-      assert.ok(pushed.peak > eased.peak, `seed ${seed}`);
-      if (pushed.grade === 'MISS') worse += 1;
+      assert.ok(pushed.peak > eased.peak + 0.2, `seed ${seed}`);
+      if (pushed.grade !== 'PERFECT') worse += 1;
     }
-    assert.ok(worse >= seeds.length * 0.4, `pushing through his stirs fumbles often (${worse}/${seeds.length})`);
+    assert.ok(worse >= seeds.length * 0.8, `pushing through his stirs costs the clean lift (${worse}/${seeds.length})`);
   });
 
   test('a jolt costs: a sudden speed-up, a reversal (in full) and a hard stop (in part), double inside a stir', () => {
@@ -214,13 +272,16 @@ describe('LIFT: the meter and the grade', () => {
     assert.deepEqual(lift.grade(p, after), g, 'nothing after the clear changes it');
     const late = { path: [[40, 0], [p.limitMs + 40, 1000]] };
     assert.equal(lift.grade(p, late).marks[0], 'still', 'a sample after the limit is not taken');
+    const m = liftMeter(p).to(40, 10);
+    m.to(p.limitMs + 1, 1000);
+    assert.deepEqual([m.state.t, m.state.p, m.state.clearAt], [40, 10, null], 'nor by the meter the stage walks');
   });
 
   test('the grader is deterministic and agrees with the meter the stage walks', () => {
     for (const seed of seeds.slice(0, 20)) {
       const p = lift.gen(seed);
       for (const k of [0.8, 1.1, 1.4]) {
-        const inputs = drawn(p, steady(k, 120), 37);
+        const inputs = drawn(p, steady(k, 300), 37);
         const a = lift.grade(p, inputs);
         assert.deepEqual(a, lift.grade(JSON.parse(JSON.stringify(p)), JSON.parse(JSON.stringify(inputs))));
         const m = liftMeter(p);
@@ -237,23 +298,101 @@ describe('LIFT: the meter and the grade', () => {
     for (const bad of [null, [], 'x', 5, { path: 'x' }, { path: [[40, 'a']] }, { path: [[40]] }, { path: [[40, 1, 2]] }, { path: [{ t: 40, p: 1 }] },
       { path: [[40, -1]] }, { path: [[40, 1001]] }, { path: [[0, 5]] }, { path: [[40, NaN]] }, { path: Array.from({ length: 301 }, (_, k) => [40 + k * 30, 0]) }]) {
       assert.deepEqual(lift.grade(p, bad), worstGrade('malformed'), JSON.stringify(bad)?.slice(0, 60));
-      assert.deepEqual(gradeRound(lift, p, bad, 6000), worstGrade('malformed'));
+      assert.deepEqual(gradeRound(lift, p, bad, 7000), worstGrade('malformed'));
     }
     // times that run backwards are malformed to the grader, and the round's timing rules catch them first
     for (const [bad, fault] of [[{ path: [[-40, 0]] }, 'time'], [{ path: [[40, 10], [40, 20]] }, 'gap'], [{ path: [[80, 10], [40, 20]] }, 'gap']]) {
       assert.deepEqual(lift.grade(p, bad), worstGrade('malformed'), JSON.stringify(bad));
-      assert.equal(gradeRound(lift, p, bad, 6000).fault, fault, JSON.stringify(bad));
+      assert.equal(gradeRound(lift, p, bad, 7000).fault, fault, JSON.stringify(bad));
     }
     assert.deepEqual(lift.sanitize(undefined), { path: [] });
     const best = lift.ideal(p);
     assert.equal(lift.floorMs(p), 1200);
-    assert.equal(lift.limitMs(p), 6000);
+    assert.equal(lift.limitMs(p), 7500);
     assert.deepEqual(gradeRound(lift, p, best, lift.floorMs(p) - 1), worstGrade('early'));
     assert.deepEqual(gradeRound(lift, p, { path: [[40, 10], [60, 20]] }, 3000), worstGrade('gap'));
     assert.deepEqual(gradeRound(lift, p, best, lastT(best) - FUTURE_SLACK_MS - 1), worstGrade('future'));
     assert.equal(gradeRound(lift, p, best, lastT(best) - FUTURE_SLACK_MS).grade, 'PERFECT');
     assert.deepEqual(lift.times(lift.sanitize(best)), best.path.map((s) => s[0]));
     assert.equal(lift.count(lift.sanitize(best)), best.path.length);
+  });
+});
+
+describe('LIFT: the stage\'s record (liftRecorder)', () => {
+  const seeds = Array.from({ length: 30 }, (_, k) => 5 + k * 13);
+  const valid = (params, path) => path.every(([t, q], i) => t > 0 && t <= params.limitMs && q >= 0 && q <= params.track
+    && (!i || t - path[i - 1][0] >= LIFT.minGapMs));
+  /** A finger at `k` × his pace (a crawl through each stir), a move every 16 ms, handed over `late` ms after it happened in batches. */
+  function record(params, { k = 0.9, late = 0, batch = 1, stop = null } = {}) {
+    const rec = liftRecorder(params);
+    const speed = steady(k, 300);
+    const queue = [];
+    let q = 0;
+    for (let t = 16; t <= params.limitMs + 200 && !rec.meter.done; t += 16) {
+      if (!(stop && t >= stop[0] && t < stop[1])) {
+        q = Math.min(params.track, q + speed(t, params) * 16);
+        queue.push([t, q]);
+      }
+      if (queue.length >= batch) {
+        for (const [mt, mq] of queue.splice(0)) rec.moveTo(mt, mq, t + late);
+      }
+      rec.settle(t, t + late);
+    }
+    rec.close(params.limitMs);
+    return rec;
+  }
+
+  test('what the stage records, the server grades the same: steady, late and batched moves alike', () => {
+    for (const seed of seeds) {
+      const params = lift.gen(seed);
+      for (const opts of [{}, { late: 60, batch: 5 }, { k: 1.3, late: 30, batch: 3 }]) {
+        const rec = record(params, opts);
+        assert.ok(valid(params, rec.path), `seed ${seed} ${JSON.stringify(opts)}`);
+        const g = lift.grade(params, { path: rec.path });
+        assert.equal(g.peak, Math.round(rec.meter.state.peak * 1000) / 1000, `seed ${seed} ${JSON.stringify(opts)}`);
+        assert.equal(g.clearAt, rec.meter.state.clearAt);
+        assert.equal(gradeRound(lift, params, { path: rec.path }, lastT({ path: rec.path }) + 50).grade, g.grade);
+      }
+    }
+  });
+
+  test('a pause is recorded as a pause: the stop goes in when it happens, the rest ends just before the next move', () => {
+    const params = lift.gen(77);
+    const stop = [params.stirs[0].b + 100, params.stirs[0].b + 600];
+    const rec = record(params, { stop });
+    const path = rec.path;
+    const still = path.findIndex(([t, q], i) => i && q === path[i - 1][1] && path[i - 1][0] <= stop[0] + 60 && t >= stop[1] - 60);
+    assert.ok(still > 0, `a still stretch spans the pause: ${JSON.stringify(path.filter(([t]) => t > stop[0] - 100 && t < stop[1] + 100))}`);
+    assert.ok(path[still + 1][0] - path[still][0] <= 60, 'and the move after it starts from rest');
+    assert.ok(path[still + 1][1] > path[still][1]);
+  });
+
+  test('nothing goes in past the limit, so a clear the stage shows is a clear the server grades', () => {
+    const params = lift.gen(3);
+    const rec = liftRecorder(params);
+    rec.moveTo(params.limitMs - 100, 20);
+    rec.moveTo(params.limitMs - 20, 40);
+    assert.equal(rec.last.t, params.limitMs - 20);
+    assert.equal(rec.moveTo(params.limitMs - 10, 50), true, 'the hand moved');
+    assert.equal(rec.moveTo(params.limitMs + 5, 60), false, 'not after the limit');
+    rec.close(params.limitMs + 20);
+    assert.ok(rec.path.every(([t]) => t <= params.limitMs), 'a vertex that would land past the limit is not taken');
+    // a steady draw at his pace that ends anywhere around the limit: the page's meter and the grade agree on the clear
+    const dur = params.track / params.ease;
+    let clears = 0;
+    for (let end = params.limitMs - 80; end <= params.limitMs + 20; end += 1) {
+      const r = liftRecorder(params);
+      for (let t = Math.ceil(end - dur); t <= end + 16; t += 16) {
+        r.moveTo(t, Math.min(params.track, (t - (end - dur)) * params.ease), t);
+        r.settle(t, t);
+      }
+      r.close(params.limitMs);
+      assert.ok(r.path.every(([t]) => t <= params.limitMs), `end ${end}`);
+      const g = lift.grade(params, { path: r.path });
+      assert.equal(g.clearAt, r.meter.state.clearAt, `end ${end}`);
+      if (g.clearAt !== null) clears += 1;
+    }
+    assert.ok(clears > 40 && clears < 101, `some clear, some run out (${clears})`);
   });
 });
 

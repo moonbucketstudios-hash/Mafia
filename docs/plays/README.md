@@ -352,32 +352,42 @@ released there. PERFECT ≥ 1.8, GOOD ≥ 1.0. Practice: tolerances ×1.5, fill 
 Params: `{ v, exp, gapMs, limitMs, spill, tol, practice, bags: [{ g, hit, drift }] }`. The grade adds `marks` and
 `fills` (grams on the scale).
 
-**LIFT.** (The Fat Wallet tip, in place of the NEEDLE's tap.) Close behind a man in a camel coat on an evening
-street, two fingers on the corner of a fat wallet at his slash pocket: drag to draw it out (the thumb zone's draw
-strip, 200-320 px of finger for the whole 1000-unit track, so the grip stays under the finger; on a desk hold → or
-Space to draw at 0.9× his pace). His attention (0 … 1) is a meter walked one vertex at a time (`liftMeter`, the same
-walk on the page and the server): each stretch between two samples moves at one velocity. Past his seeded
-comfortable pace (`ease`, 0.36-0.46 units/ms: 2.2-2.8 s steady) it heats 0.0011/ms per step of pace over; at or
-under it, it cools (0.0002/ms still, 40% of that at full pace). The corner where a stretch starts adds a jolt
-(`joltOf`: a speed-up's gain, a reversal's whole change, 0.4 of an easing-off; past 0.85× his pace each step of pace
-changed costs 0.38). Two seeded stirs of 400-700 ms (the first 0.8-1.5 s after GO, the next 0.7-1.3 s after it ends):
-while he stirs any movement heats 0.0017/ms per step of pace, nothing cools and a jolt counts double; the stage tells
-each one 300 ms ahead (the coat sways, the shoulder rolls). At 1 he turns. Clear of the pocket (p = 1000) with peak
-attention under 0.5 = 1.0, PERFECT; clear before he turns = 0.7, GOOD (the tip says LIFTED); he turned (fumbled), or
-the 6 s limit came first (he walks; `still` when the wallet never moved) = 0, MISS. `floorMs` = 1,200 (the stage
-finishes no sooner than the floor + 160 ms). `minGapMs` 30, `maxInputs` 300; a progress outside 0..1000, times that
-do not increase, or a first sample at 0 ms away from 0 are malformed; samples after the limit do not count, nor
-anything after the clear or the turn. Practice: heat, stir heat and jolts ×0.7, one stir told 400 ms ahead, the limit
-×1.3 (7.8 s). Reduced motion: the very same round (the stirs are his), drawn as a shape instead of a sway. The stage
-sends a vertex every 40 ms of movement, pins a stop after 100 ms with nothing moving it and a rest's end just before a
-move, and takes coalesced pointer moves at their own times, so a busy frame never reads as a jerk.
-Params: `{ v, art: 'coat', coat, label, track, ease, heat, cool, coolMove, stirHeat, jerkFree, jerk, slowDown,
-stirJerk, tellMs, perfect, limitMs, floorMs, practice, reduced, s, stirs: [{ a, b }] }` (stirs in ms from GO; `s`
-seeds the art). The grade adds `marks` (perfect, good, fumbled, walked, still), `peak`, `drawn`, `clearAt` and
-`turnedAt`. A feature picks the look with `gen` opts `coat` (`camel` by default, `navy`, `tweed`) and `label` (the
-wallet's word on the art, at most 16 characters, `Wallet` by default), passed through `prepare(…, { opts })`; the
-stage's default look is `LIFT_LOOKS.coat` ({ title: 'The Lift', icon: 'robber-hand', hint }), which the play's skin
-(`{ title, icon, hint }`) overrides. Every word on the art and pad is in `LIFT_UI`.
+**LIFT.** (The Fat Wallet tip, in place of the NEEDLE's tap.) Close behind a man in a camel coat at an evening tram
+stop, two fingers on the corner of a fat wallet at his slash pocket: drag to draw it out (anywhere on the stage, or
+the thumb zone's draw strip: 200-320 px of finger for the whole 1000-unit track, so the grip stays under the finger;
+lift and take it again to carry on). On a desk Space or → is a throttle: held, the pace climbs from 0.25× his pace by
+1.5× a second up to 2×; let go, it falls away (by e every 300 ms). His attention (0 … 1) is a meter walked one vertex
+at a time (`liftMeter`, the same walk on the page and the server): each stretch between two samples moves at one
+velocity and changes attention at `liftRate`'s rate. Outside a stir, past his seeded comfortable pace (`ease`,
+0.36-0.46 units/ms: 2.2-2.8 s steady) it heats 0.0011/ms per step of pace over; at or under it, it cools (0.0002/ms
+still, 40% of that at full pace). The corner where a stretch starts adds a jolt (`joltOf`: a speed-up's gain, a
+reversal's whole change, 0.4 of an easing-off; past 0.85× his pace each step of pace changed costs 0.38). Two seeded
+stirs of 400-700 ms (the first 1.3-2.0 s after GO, the next 0.9-1.5 s after it ends), each told 700 ms ahead (his head
+goes to the street, his shoulders roll, two soft footfalls, and the pace dial's brass band drops from Easy to Crawl):
+while he stirs a crawl of 0.1-0.3× his pace moves with him (it cools at half the still rate); faster heats 0.0017/ms
+per step of pace over 0.3 (on top of any rush); a dead stop with the wallet out tugs it against your fingers (0.0008/ms,
+tapering to nothing at 0.1×); a jolt counts double. At 1 he turns. Clear of the pocket (p = 1000) with peak attention
+under 0.5 = 1.0, PERFECT; clear before he turns = 0.7, GOOD (the tip says LIFTED); he turned (fumbled), or the 7.5 s
+limit came first (his tram pulls in for the last 1.5 s and he walks; `still` when the wallet never moved) = 0, MISS.
+The window: anywhere from 0.65× to his pace, crawling through both stirs, is clean and clears inside the limit;
+freezing through a stir is felt (often GOOD); pushing on at his pace through them rarely stays clean; 1.4× is GOOD and
+1.6× turns him. `floorMs` = 1,200 (the stage finishes no sooner than the floor + 160 ms). `minGapMs` 30, `maxInputs`
+300; a progress outside 0..1000, times that do not increase, or a first sample at 0 ms away from 0 are malformed;
+samples after the limit do not count, nor anything after the clear or the turn. Practice: heat, stir heat, the tug and
+jolts ×0.7, one stir told 900 ms ahead, the same 7.5 s clock (the first lift teaches the real pace). Reduced motion:
+the very same round (the stirs are his), drawn without the sway: an ember edge along his shoulder and the dial's band
+tell it. The stage records with `liftRecorder` (pure, tested in Node): a vertex every 40 ms of movement, a stop pinned
+after 100 ms of real time with nothing moving it and a rest's end just before the next move, nothing past the limit;
+it takes coalesced pointer moves at their own times, so a busy frame never reads as a jerk, and feeds each vertex to
+its own `liftMeter`, so the page's meter, its pre-grade and the server agree.
+Params: `{ v, art: 'coat', coat, label, track, ease, heat, cool, coolMove, stirFree, stirLow, stirCool, stirHeat,
+stirStill, jerkFree, jerk, slowDown, stirJerk, tellMs, leaveMs, perfect, limitMs, floorMs, practice, reduced, s,
+stirs: [{ a, b }] }` (stirs in ms from GO; `s` seeds the art). The grade adds `marks` (perfect, good, fumbled, walked,
+still), `peak`, `drawn`, `clearAt` and `turnedAt`. A feature picks the look with `gen` opts `coat` (`camel` by
+default, `navy`, `tweed`) and `label` (the wallet's word on the art, at most 16 characters, `Wallet` by default),
+passed through `prepare(…, { opts })`; the stage's default look is `LIFT_LOOKS.coat` ({ title: 'The Lift', icon:
+'robber-hand', hint }), which the play's skin (`{ title, icon, hint }`) overrides. Every word on the art and pad is in
+`LIFT_UI`.
 
 **SCAN.** (The Snitch tip, in place of the WHACK.) Night, through binoculars, across the street at a tenement of
 twelve lit windows, 3 across and 4 floors, bigger than the glasses: drag anywhere to look round (a flick glides, then
